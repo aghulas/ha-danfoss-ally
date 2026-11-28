@@ -202,8 +202,8 @@ in `Room R`.
 
 All four heads `H1`–`H4` read `ext_measured_rs` back on the sensor: 1560, 1550, 1550, 1550 (the sensor read
 15.5–15.6 °C), `radiator_covered` still true. At +15 min (about 16:01) they were still at -32768. So a bridge put-back
-does make the heads take the sensor as their reference, with a delay between 15 and about 55 min; the late
-"+15 min" stop rule above is too short for it.
+does make the heads take the sensor as their reference, with a delay between 15 and about 55 min; the
+"+15 min" stop rule in the plan is too short for it.
 
 Still open: when exactly the heads drop the measurement after a take-out (no read during the ~2 h 50 that
 followed it), and the app read-back. Opening the gate to every sensor is a separate decision.
