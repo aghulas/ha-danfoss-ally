@@ -1,7 +1,8 @@
-# Cloud-bridge relay room linkage — supervised trial plan (NOT RUN)
+# Cloud-bridge relay room linkage — supervised trial (PASSED — 2026-11-28)
 
-**Status: plan only, not run.** Nothing in this file has touched real hardware. Every live write below needs
-Rémi's explicit go-ahead, **one go-ahead per write**, given at the keyboard.
+**Status: run on 2026-11-28, passed for the link itself.** The relay's own on/off reaction was not observed
+(see Results). Every live write had the owner's explicit go-ahead, one per write. The plan the trial
+followed is kept below, after the results.
 
 What it covers: unlinking one room from a boiler relay (`014G2400`) served by the `danfoss2mqtt` cloud bridge,
 then linking it back, from the relay's page in the integration's side panel (`room_link`, contract
@@ -10,6 +11,37 @@ then linking it back, from the relay's page in the integration's side panel (`ro
 
 ⚠ **This changes the boiler's heat demand.** A linked room that asks for heat closes the relay and starts the
 boiler. An unlinked room no longer does.
+
+## Results (2026-11-28)
+
+Versions on the live install: integration `2.3.1`, add-on `danfoss2mqtt` `0.1.11`, `pydanfoss-cloud` `0.9.0`.
+Anonymised: `Relay T` is the relay of one home, `Room X` one of its rooms.
+
+| Step | What was seen | Verdict |
+|---|---|---|
+| Baseline `L0` | `Relay T` online and **off**; MCP `danfoss_tuya_relais_pieces`: 32 rooms, all 32 linked; panel read-only with the same list. `Room X`: its 3 heads at a 5 °C setpoint in every mode, `pi_heating_demand` 0, valve 0 % | OK |
+| Arm | Add-on log: one "relay room linkage writes OPEN (trial relay … only)". Overview: `room_link_writable` true on `Relay T` only; the other relay stayed read-only | OK |
+| Write 1 — unlink `Room X` | `relay/link_room` answered `sent`. `bridge/relays` showed `Room X` unlinked **3 s** after the request (31/32). MCP read: `Room X` unlinked, every other room as in `L0`. `Relay T` still off | **Pass** |
+| Write 2 — link `Room X` back | `sent`; `bridge/relays` linked again after **3 s** (32/32). MCP read: **equal to `L0`**. `Relay T` still off | **Pass** |
+| Disarm | Add-on restarted without the "OPEN" warning; both relays read-only again | OK |
+
+The requests went through the integration's WebSocket command `relay/link_room`, the same backend the panel's
+buttons call. The button flow itself (confirmation dialog, "Awaiting the bridge…") was covered by the
+frontend tests, not clicked on the live install.
+
+**Not observed:**
+
+- **The relay's reaction.** `Relay T` was off for the whole trial, because no linked room was calling for heat.
+  So the trial proves that the link changes in the cloud, not that the relay then ignores the room. That
+  follows from how the cloud drives the relay, but it was not seen.
+- **The raw `enable` / `cancel` flags.** The MCP connector only returns the derived "linked", so the
+  caveat above (is "linked" only a default?) is answered only in part: the derived flag did move both ways,
+  as read by an independent route.
+- **The bridge's "confirmed" line.** It is logged at INFO and does not show in the add-on log at the default
+  level. The MCP read stands in for it.
+
+**Decision:** the gate stays closed (`relay_links_writes: false`). Opening it, on one relay or on all, is a
+separate decision.
 
 ## What is written, and how it is checked
 
@@ -25,7 +57,7 @@ boiler. An unlinked room no longer does.
 The MCP connector's own write (`danfoss_tuya_relais_piece_preparer`) uses the same endpoint and is reported
 validated there. **Through this bridge it is not proven yet**: this trial is its first write.
 
-## Builds needed (not released yet)
+## Builds needed (released since: `pydanfoss-cloud` 0.8.0, add-on 0.1.9, integration 2.2.0)
 
 - `pydanfoss-cloud` with `relay_links` (branch `claude/relay-room-links`), in a release;
 - add-on `danfoss2mqtt` with the options `relay_links_writes` / `relay_links_trial_relay` and a pin on that
