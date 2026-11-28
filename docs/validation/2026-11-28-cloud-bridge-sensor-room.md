@@ -10,7 +10,9 @@ into the Tuya room of the heads it should serve, from the sensor's page in the i
 routes. The general rules are in [`../first-write-procedure.md`](../first-write-procedure.md).
 
 ⚠ **This changes what the room's heads regulate on.** A sensor in a room is meant to become the reference
-measurement of its heads (`ext_measured_rs` stops being -8000).
+measurement of its heads (`ext_measured_rs` stops being -8000). When the app did it on 2026-11-28, a head of that
+room also showed `radiator_covered` = true (design note §1, "Observed side effect"): this trial records it at
+every read, to tell whether the gateway sets it on association or the app sends a second write.
 
 ## What is written, and how it is checked
 
@@ -22,7 +24,7 @@ measurement of its heads (`ext_measured_rs` stops being -8000).
 | Read back | Bridge | Re-reads the device → room map (up to 3 reads, 5 s apart), republishes `bridge/sensor_rooms` at once with what it read; logs "confirmed" or "NOT confirmed" |
 | Show | Panel | Re-reads the overview every 3 s (2 min at most) and clears "Awaiting" only when `bridge/sensor_rooms` shows the asked room |
 | Independent read-back (link) | The Danfoss app | The sensor's page shows its room (the app reads the same map, but through its own session) |
-| Independent read-back (effect) | MCP connector `danfoss-ally` | `danfoss_appareil` on each head of the room: `ext_measured_rs`. Does not go through the bridge, the broker or Home Assistant |
+| Independent read-back (effect) | MCP connector `danfoss-ally` | `danfoss_appareil` on each head of the room: `ext_measured_rs` and `radiator_covered` (raw and decoded). Does not go through the bridge, the broker or Home Assistant |
 
 The route was captured from the app on 2026-11-28 (app name `thing.m.custom.wkf.device.relation.save` /
 `.delete`, keys above). **Through this bridge it is not proven yet**, and neither is the `smartlife.m.*` wire
@@ -59,8 +61,8 @@ Check what actually runs on the Pi before the trial (a HACS update can replace a
      listed in its `rooms`. Record the whole entry as `E0` (anonymised: no ids here).
    - Panel, `Sensor S`'s page: **Danfoss room** = "In no room", read-only note (the gate is still closed).
    - App: `Sensor S` in no room.
-   - MCP `danfoss_appareil` on every head of `Room R`: record `ext_measured_rs` (expected -8000) and the
-     measured temperature, as `H0`. Also `danfoss_appareil` on `Sensor S`: its temperature.
+   - MCP `danfoss_appareil` on every head of `Room R`: record `ext_measured_rs` (expected -8000),
+     `radiator_covered` (raw value and decoded) and the measured temperature, as `H0`. Also `danfoss_appareil` on `Sensor S`: its temperature.
    All three must agree on "no room". Stop if not.
 2. **Arm** (add-on options, needs the go-ahead "arm"): `sensor_rooms_writes: true`,
    `sensor_rooms_trial_sensor: <Sensor S device id>`. Restart the add-on. Check:
@@ -76,7 +78,11 @@ Check what actually runs on the Pi before the trial (a HACS update can replace a
    - `bridge/rooms`: the schedule group of `Room R` (if any) names `Sensor S` as its `sensor` on the next
      cycle (the write wakes it at once).
    - **Effect**, MCP `danfoss_appareil` on each head of `Room R`, at +2, +5 and +15 min: `ext_measured_rs`
-     leaves -8000 and follows `Sensor S`'s temperature (×100). Record the delay.
+     leaves -8000 and follows `Sensor S`'s temperature (×100); record `radiator_covered` (raw and decoded) at
+     each read too. Record the delays.
+   - **Stop** if, at +15 min, the heads show `ext_measured_rs` but **not** `radiator_covered` (the app's gesture
+     gave both): the app likely sends a second write the bridge does not. Restore from the app, record the
+     values, and do not open the gate wider; that write must be captured and designed first.
    Pass: panel, bridge and app agree on `Room R`, nothing else moved on `bridge/sensor_rooms`, and the heads
    take the sensor. Room moved but heads still -8000 after 15 min: **"applied, no effect"**, not a pass:
    record it, take the sensor out (step 5) only if Rémi asks, and stop the widening there.
@@ -87,7 +93,10 @@ Check what actually runs on the Pi before the trial (a HACS update can replace a
    heads' valve openings stay sensible (no runaway heating or cooling compared with the days before).
 5. **Write 2 — take it out** (go-ahead "write 2"; only to prove the `delete` route, and only if Rémi wants the
    proof now). Click **Take out of this room**, accept.
-   - Panel / log / app: "In no room". MCP: the heads' `ext_measured_rs` back to -8000 within about 15 min.
+   - Panel / log / app: "In no room". MCP at +2, +5 and +15 min on each head of `Room R`: `ext_measured_rs`
+     back to -8000, and `radiator_covered` (raw and decoded): record whether it goes back to `H0` or stays
+     true (either way, record it; a `radiator_covered` that stays true with no sensor is reported to Rémi
+     before write 3).
 6. **Write 3 — put it back** (go-ahead "write 3"), as step 3. Ends in the state Rémi wants to keep.
 7. **Refusals (no cloud write, no go-ahead needed, one at a time).**
    - Panel: the picker never lists a room that holds another sensor; with `Sensor S` in a room, only
@@ -108,6 +117,7 @@ Check what actually runs on the Pi before the trial (a HACS update can replace a
 
 - the app does not show the change within about a minute while the panel or the bridge does;
 - any other sensor's room, or any head outside `Room R`, changes;
+- the bridge's write gives `ext_measured_rs` but not `radiator_covered` on `Room R`'s heads within 15 min (step 3);
 - the bridge logs "NOT confirmed" or a write failure (record the error; it may be the `smartlife.m.*` wire name);
 - `Room R`'s heads behave oddly once on the sensor (setpoint jumps, valves fully open with the room warm);
 - the app is logged out, or there is any doubt about restoring.

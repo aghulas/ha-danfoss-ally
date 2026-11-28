@@ -52,6 +52,31 @@ Two independent sources, as the first-write procedure asks:
    within a few minutes. This is evidence of the effect, never the link itself. If the room moves but the
    heads never take the sensor, the write is recorded as "applied, no effect", not as a pass.
 
+### Observed side effect: `radiator_covered` (2026-11-28)
+
+After the owner put the sensor in its room through the app (the gesture of §1), a read of one of that room's
+heads through the MCP per-device route gave `ext_measured_rs` = 1570 (the sensor's 15.7 °C, as expected)
+**and `radiator_covered` = true**. The bridge does not write `radiator_covered`. Two hypotheses, not yet
+settled:
+
+1. **Set by the gateway or the cloud on association.** On a Danfoss head, "radiator covered" (Zigbee attribute
+   `0x4016`, [`interface-contract.md`](interface-contract.md)) tells the head to regulate on the external room
+   sensor value instead of its own. Putting a sensor in the room would then switch it on for each head, with
+   no separate app request. If so, the bridge's `relation.save` alone gives both, and `relation.delete` should
+   clear both.
+2. **An extra write by the app.** The recorded capture shows no other write around either gesture: between
+   `relation.delete` / `relation.save` and the next screen, every request is a read (`sort.list`, device
+   lists, `s.m.dev.dp.get`, …), and there is no `dp.publish` or settings route. But that does not rule it out:
+   - the gesture that actually took the sensor from "no room" into the room (the first one) was **not**
+     captured; the recorded pair is "out of the room, then back into the same room";
+   - the hook sees only the app's HTTP API requests (`ThingApiParams`). A DP publish over the Tuya cloud MQTT
+     broker, or anything the gateway does on its own, does not appear in it.
+
+The trial (§ trial plan) tells them apart: if the bridge's write gives `ext_measured_rs` but not
+`radiator_covered` while the app gave both, hypothesis 2 holds; the trial stops there, and the missing write
+must be captured (cloud-MQTT capture of the app) and designed before anything else. No extra write is
+implemented today.
+
 ## 3. Bridge contract (`danfoss2mqtt`, `pydanfoss-cloud` `sensor_rooms`)
 
 ### New retained topic `<prefix>/bridge/sensor_rooms`
@@ -126,6 +151,7 @@ loop's publish); the logic and its I/O live in `sensor_rooms.py`.
 |---|---|
 | The cloud refuses `smartlife.m.…relation.save` (signing-name rewrite not as assumed) | The write fails, the read-back shows no change, the bridge logs "NOT confirmed". The trial plan stops there; next step would be a capture of the wire name. |
 | The cloud accepts the call but does not apply it (the "accepted, not applied" pattern seen elsewhere) | Never trusted: only the re-read map counts, and the MCP per-device read of the heads is the independent check. |
+| The bridge's write gives `ext_measured_rs` but not `radiator_covered`, while the app's gesture gave both (§1, observed side effect) | Trial stop condition: the app may send a second write the bridge does not. Restore from the app, capture that write, design it apart. |
 | The room moves but the heads do not take the sensor (`ext_measured_rs` stays -8000) | Recorded as "applied, no effect"; the gate is not widened on that result. The gateway may need time, or the link may need a schedule group with that room's name: investigate before any other write. |
 | The heads take the sensor and regulate worse (sensor placed badly, near a radiator or a door) | Put the sensor in the room the owner chooses, on a sensor the owner can see; the way back is "Take out of this room" or the app. Watch the room's temperature for a day. |
 | Two sensors in one room | Refused by the panel and by the bridge (fresh read). |
