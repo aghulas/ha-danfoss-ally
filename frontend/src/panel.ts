@@ -39,7 +39,8 @@
  * registres du frontend. Lecture seule, comme le reste du panneau.
  */
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { property, state } from "lit/decorators.js";
+import { customElement } from "./define";
 
 import { type AreaClimates, areaClimateLine, areaSummary, areasWithClimates } from "./area";
 import { climateLine, headNameHint, isHealthy, isSingleHead, namedAfterHead } from "./fleet";

@@ -3,7 +3,7 @@
  * Copyright 2019 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const t$3 = globalThis, e$2 = t$3.ShadowRoot && (void 0 === t$3.ShadyCSS || t$3.ShadyCSS.nativeShadow) && "adoptedStyleSheets" in Document.prototype && "replace" in CSSStyleSheet.prototype, s$2 = Symbol(), o$4 = /* @__PURE__ */ new WeakMap();
+const t$2 = globalThis, e$2 = t$2.ShadowRoot && (void 0 === t$2.ShadyCSS || t$2.ShadyCSS.nativeShadow) && "adoptedStyleSheets" in Document.prototype && "replace" in CSSStyleSheet.prototype, s$2 = Symbol(), o$4 = /* @__PURE__ */ new WeakMap();
 let n$3 = class n {
   constructor(t2, e2, o2) {
     if (this._$cssResult$ = true, o2 !== s$2) throw Error("CSSResult is not constructable. Use `unsafeCSS` or `css` instead.");
@@ -32,7 +32,7 @@ const r$4 = (t2) => new n$3("string" == typeof t2 ? t2 : t2 + "", void 0, s$2), 
 }, S$1 = (s2, o2) => {
   if (e$2) s2.adoptedStyleSheets = o2.map((t2) => t2 instanceof CSSStyleSheet ? t2 : t2.styleSheet);
   else for (const e2 of o2) {
-    const o3 = document.createElement("style"), n3 = t$3.litNonce;
+    const o3 = document.createElement("style"), n3 = t$2.litNonce;
     void 0 !== n3 && o3.setAttribute("nonce", n3), o3.textContent = e2.cssText, s2.appendChild(o3);
   }
 }, c$2 = e$2 ? (t2) => t2 : (t2) => t2 instanceof CSSStyleSheet ? ((t3) => {
@@ -262,7 +262,7 @@ y$1.elementStyles = [], y$1.shadowRootOptions = { mode: "open" }, y$1[d$1("eleme
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const t$2 = globalThis, i$1 = (t2) => t2, s$1 = t$2.trustedTypes, e = s$1 ? s$1.createPolicy("lit-html", { createHTML: (t2) => t2 }) : void 0, h = "$lit$", o$2 = `lit$${Math.random().toFixed(9).slice(2)}$`, n$1 = "?" + o$2, r$2 = `<${n$1}>`, l = document, c = () => l.createComment(""), a = (t2) => null === t2 || "object" != typeof t2 && "function" != typeof t2, u = Array.isArray, d = (t2) => u(t2) || "function" == typeof t2?.[Symbol.iterator], f = "[ 	\n\f\r]", v = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, _ = /-->/g, m = />/g, p = RegExp(`>|${f}(?:([^\\s"'>=/]+)(${f}*=${f}*(?:[^ 	
+const t$1 = globalThis, i$1 = (t2) => t2, s$1 = t$1.trustedTypes, e = s$1 ? s$1.createPolicy("lit-html", { createHTML: (t2) => t2 }) : void 0, h = "$lit$", o$2 = `lit$${Math.random().toFixed(9).slice(2)}$`, n$1 = "?" + o$2, r$2 = `<${n$1}>`, l = document, c = () => l.createComment(""), a = (t2) => null === t2 || "object" != typeof t2 && "function" != typeof t2, u = Array.isArray, d = (t2) => u(t2) || "function" == typeof t2?.[Symbol.iterator], f = "[ 	\n\f\r]", v = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, _ = /-->/g, m = />/g, p = RegExp(`>|${f}(?:([^\\s"'>=/]+)(${f}*=${f}*(?:[^ 	
 \f\r"'\`<>=]|("|')|))|$)`, "g"), g = /'/g, $ = /"/g, y2 = /^(?:script|style|textarea|title)$/i, x = (t2) => (i2, ...s2) => ({ _$litType$: t2, strings: i2, values: s2 }), b = x(1), w = x(2), E = Symbol.for("lit-noChange"), A = Symbol.for("lit-nothing"), C = /* @__PURE__ */ new WeakMap(), P = l.createTreeWalker(l, 129);
 function V(t2, i2) {
   if (!u(t2) || !t2.hasOwnProperty("raw")) throw Error("invalid template strings array");
@@ -475,8 +475,8 @@ class Z {
     M(this, t2);
   }
 }
-const B = t$2.litHtmlPolyfillSupport;
-B?.(S, k), (t$2.litHtmlVersions ??= []).push("3.3.3");
+const B = t$1.litHtmlPolyfillSupport;
+B?.(S, k), (t$1.litHtmlVersions ??= []).push("3.3.3");
 const D = (t2, i2, s2) => {
   const e2 = s2?.renderBefore ?? i2;
   let h2 = e2._$litPart$;
@@ -523,16 +523,6 @@ o$1?.({ LitElement: i });
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const t$1 = (t2) => (e2, o2) => {
-  void 0 !== o2 ? o2.addInitializer(() => {
-    customElements.define(t2, e2);
-  }) : customElements.define(t2, e2);
-};
-/**
- * @license
- * Copyright 2017 Google LLC
- * SPDX-License-Identifier: BSD-3-Clause
- */
 const o = { attribute: true, type: String, converter: u$1, reflect: false, hasChanged: f$1 }, r$1 = (t2 = o, e2, r2) => {
   const { kind: n3, metadata: i2 } = r2;
   let s2 = globalThis.litPropertyMetadata.get(i2);
@@ -568,6 +558,16 @@ function n2(t2) {
 function r(r2) {
   return n2({ ...r2, state: true, attribute: false });
 }
+function defineOnce(tagName, cls) {
+  if (customElements.get(tagName) !== void 0) {
+    return false;
+  }
+  customElements.define(tagName, cls);
+  return true;
+}
+const customElement = (tagName) => (cls) => {
+  defineOnce(tagName, cls);
+};
 const STRINGS = {
   en: {
     card_name: "Danfoss Ally — Schedule",
@@ -1695,14 +1695,14 @@ async function linkRelayRoom(hass, relay, roomId, linked) {
     throw toCommandError(err);
   }
 }
-var __defProp$3 = Object.defineProperty;
-var __getOwnPropDesc$3 = Object.getOwnPropertyDescriptor;
-var __decorateClass$3 = (decorators, target, key, kind) => {
-  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$3(target, key) : target;
+var __defProp$4 = Object.defineProperty;
+var __getOwnPropDesc$4 = Object.getOwnPropertyDescriptor;
+var __decorateClass$4 = (decorators, target, key, kind) => {
+  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$4(target, key) : target;
   for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
     if (decorator = decorators[i2])
       result = (kind ? decorator(target, key, result) : decorator(result)) || result;
-  if (kind && result) __defProp$3(target, key, result);
+  if (kind && result) __defProp$4(target, key, result);
   return result;
 };
 let DanfossAllyScheduleCardEditor = class extends i {
@@ -1784,20 +1784,20 @@ DanfossAllyScheduleCardEditor.styles = i$3`
       font-size: 0.9rem;
     }
   `;
-__decorateClass$3([
+__decorateClass$4([
   n2({ attribute: false })
 ], DanfossAllyScheduleCardEditor.prototype, "hass", 2);
-__decorateClass$3([
+__decorateClass$4([
   r()
 ], DanfossAllyScheduleCardEditor.prototype, "_config", 2);
-__decorateClass$3([
+__decorateClass$4([
   r()
 ], DanfossAllyScheduleCardEditor.prototype, "_rooms", 2);
-__decorateClass$3([
+__decorateClass$4([
   r()
 ], DanfossAllyScheduleCardEditor.prototype, "_loaded", 2);
-DanfossAllyScheduleCardEditor = __decorateClass$3([
-  t$1("danfoss-ally-schedule-card-editor")
+DanfossAllyScheduleCardEditor = __decorateClass$4([
+  customElement("danfoss-ally-schedule-card-editor")
 ], DanfossAllyScheduleCardEditor);
 const SNAP_MINUTES = 5;
 const MIN_RANGE_MINUTES = SNAP_MINUTES;
@@ -1974,14 +1974,14 @@ function validateDay(ranges, day = null) {
     errors
   };
 }
-var __defProp$2 = Object.defineProperty;
-var __getOwnPropDesc$2 = Object.getOwnPropertyDescriptor;
-var __decorateClass$2 = (decorators, target, key, kind) => {
-  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$2(target, key) : target;
+var __defProp$3 = Object.defineProperty;
+var __getOwnPropDesc$3 = Object.getOwnPropertyDescriptor;
+var __decorateClass$3 = (decorators, target, key, kind) => {
+  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$3(target, key) : target;
   for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
     if (decorator = decorators[i2])
       result = (kind ? decorator(target, key, result) : decorator(result)) || result;
-  if (kind && result) __defProp$2(target, key, result);
+  if (kind && result) __defProp$3(target, key, result);
   return result;
 };
 let DanfossAllyScheduleCard = class extends i {
@@ -2913,62 +2913,62 @@ DanfossAllyScheduleCard.styles = [
       }
     `
 ];
-__decorateClass$2([
+__decorateClass$3([
   n2({ attribute: false })
 ], DanfossAllyScheduleCard.prototype, "hass", 2);
-__decorateClass$2([
+__decorateClass$3([
   n2({ type: Boolean })
 ], DanfossAllyScheduleCard.prototype, "embedded", 2);
-__decorateClass$2([
+__decorateClass$3([
   r()
 ], DanfossAllyScheduleCard.prototype, "_config", 2);
-__decorateClass$2([
+__decorateClass$3([
   r()
 ], DanfossAllyScheduleCard.prototype, "_rooms", 2);
-__decorateClass$2([
+__decorateClass$3([
   r()
 ], DanfossAllyScheduleCard.prototype, "_info", 2);
-__decorateClass$2([
+__decorateClass$3([
   r()
 ], DanfossAllyScheduleCard.prototype, "_schedule", 2);
-__decorateClass$2([
+__decorateClass$3([
   r()
 ], DanfossAllyScheduleCard.prototype, "_loaded", 2);
-__decorateClass$2([
+__decorateClass$3([
   r()
 ], DanfossAllyScheduleCard.prototype, "_refreshing", 2);
-__decorateClass$2([
+__decorateClass$3([
   r()
 ], DanfossAllyScheduleCard.prototype, "_ready", 2);
-__decorateClass$2([
+__decorateClass$3([
   r()
 ], DanfossAllyScheduleCard.prototype, "_editing", 2);
-__decorateClass$2([
+__decorateClass$3([
   r()
 ], DanfossAllyScheduleCard.prototype, "_draft", 2);
-__decorateClass$2([
+__decorateClass$3([
   r()
 ], DanfossAllyScheduleCard.prototype, "_saving", 2);
-__decorateClass$2([
+__decorateClass$3([
   r()
 ], DanfossAllyScheduleCard.prototype, "_error", 2);
-__decorateClass$2([
+__decorateClass$3([
   r()
 ], DanfossAllyScheduleCard.prototype, "_job", 2);
-__decorateClass$2([
+__decorateClass$3([
   r()
 ], DanfossAllyScheduleCard.prototype, "_restoring", 2);
-__decorateClass$2([
+__decorateClass$3([
   r()
 ], DanfossAllyScheduleCard.prototype, "_copyFrom", 2);
-__decorateClass$2([
+__decorateClass$3([
   r()
 ], DanfossAllyScheduleCard.prototype, "_copyTargets", 2);
-__decorateClass$2([
+__decorateClass$3([
   r()
 ], DanfossAllyScheduleCard.prototype, "_serverValidation", 2);
-DanfossAllyScheduleCard = __decorateClass$2([
-  t$1("danfoss-ally-schedule-card")
+DanfossAllyScheduleCard = __decorateClass$3([
+  customElement("danfoss-ally-schedule-card")
 ], DanfossAllyScheduleCard);
 const ADJUSTABLE_MODES = /* @__PURE__ */ new Set(["at_home", "leaving_home"]);
 const SETPOINT_STEP = 0.5;
@@ -3257,6 +3257,161 @@ function areaClimateLine(summary) {
   const right = lo === hi ? degrees$1(lo) : `${Number.isInteger(lo) ? lo : lo.toFixed(1)}–${degrees$1(hi)}`;
   return `${left} → ${right}`;
 }
+var __defProp$2 = Object.defineProperty;
+var __getOwnPropDesc$2 = Object.getOwnPropertyDescriptor;
+var __decorateClass$2 = (decorators, target, key, kind) => {
+  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$2(target, key) : target;
+  for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
+    if (decorator = decorators[i2])
+      result = (kind ? decorator(target, key, result) : decorator(result)) || result;
+  if (kind && result) __defProp$2(target, key, result);
+  return result;
+};
+let DanfossAllyRoomCardEditor = class extends i {
+  constructor() {
+    super(...arguments);
+    this._config = {};
+    this._rooms = [];
+    this._loaded = false;
+  }
+  setConfig(config) {
+    this._config = { ...config };
+  }
+  updated(changed) {
+    if (changed.has("hass") && this.hass && !this._loaded) {
+      this._loaded = true;
+      void this._load();
+    }
+  }
+  async _load() {
+    if (this.hass) {
+      this._rooms = await fetchRooms(this.hass);
+    }
+  }
+  get _areas() {
+    return this.hass ? areasWithClimates(this.hass) : [];
+  }
+  _emit(config) {
+    this._config = config;
+    this.dispatchEvent(
+      new CustomEvent("config-changed", {
+        detail: { config },
+        bubbles: true,
+        composed: true
+      })
+    );
+  }
+  /** Une pièce choisie retire la zone (et inversement) : une seule source par carte. */
+  _pick(key, value) {
+    const rest = { ...this._config };
+    delete rest.room_id;
+    delete rest.area_id;
+    this._emit(value ? { ...rest, [key]: value } : { ...rest, room_id: "" });
+  }
+  _roomChanged(ev) {
+    this._pick("room_id", ev.target.value);
+  }
+  _areaChanged(ev) {
+    this._pick("area_id", ev.target.value);
+  }
+  _writesChanged(ev) {
+    const rest = { ...this._config };
+    delete rest.allow_foreign_writes;
+    this._emit(ev.target.checked ? { ...rest, allow_foreign_writes: true } : rest);
+  }
+  render() {
+    const areas = this._areas;
+    const roomId = this._config.area_id ? "" : this._config.room_id;
+    return b`
+      <div class="editor">
+        <div class="hint">${t(this.hass, "pick_hint")}</div>
+        <label for="room">${t(this.hass, "pick_room")}</label>
+        <select id="room" @change=${this._roomChanged}>
+          <option value="" ?selected=${!roomId}>—</option>
+          ${this._rooms.map(
+      (room) => b`
+              <option value=${room.id} ?selected=${room.id === roomId}>${room.name}</option>
+            `
+    )}
+        </select>
+        ${this._rooms.length === 0 ? b`<div class="hint">${t(this.hass, "rooms_unavailable")}</div>` : A}
+        <label for="area">${t(this.hass, "pick_area")}</label>
+        <select id="area" @change=${this._areaChanged}>
+          <option value="" ?selected=${!this._config.area_id}>—</option>
+          ${areas.map(
+      (area) => b`
+              <option value=${area.area_id} ?selected=${area.area_id === this._config.area_id}>
+                ${area.name} (${area.entity_ids.length})
+              </option>
+            `
+    )}
+        </select>
+        ${areas.length === 0 ? b`<div class="hint">${t(this.hass, "areas_unavailable")}</div>` : A}
+        ${this._config.area_id ? b`
+              <label class="check">
+                <input
+                  id="writes"
+                  type="checkbox"
+                  .checked=${this._config.allow_foreign_writes === true}
+                  @change=${this._writesChanged}
+                />
+                ${t(this.hass, "allow_foreign_writes")}
+              </label>
+              <div class="hint">${t(this.hass, "allow_foreign_writes_hint")}</div>
+            ` : A}
+      </div>
+    `;
+  }
+};
+DanfossAllyRoomCardEditor.styles = i$3`
+    :host {
+      display: block;
+    }
+    .editor {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 8px 0;
+    }
+    label {
+      font-weight: 500;
+      color: var(--primary-text-color);
+      margin-top: 6px;
+    }
+    select {
+      padding: 8px;
+      border-radius: 6px;
+      border: 1px solid var(--divider-color, #ccc);
+      background: var(--card-background-color, #fff);
+      color: var(--primary-text-color, #000);
+      font: inherit;
+    }
+    .hint {
+      color: var(--secondary-text-color);
+      font-size: 0.9rem;
+    }
+    label.check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 400;
+    }
+  `;
+__decorateClass$2([
+  n2({ attribute: false })
+], DanfossAllyRoomCardEditor.prototype, "hass", 2);
+__decorateClass$2([
+  r()
+], DanfossAllyRoomCardEditor.prototype, "_config", 2);
+__decorateClass$2([
+  r()
+], DanfossAllyRoomCardEditor.prototype, "_rooms", 2);
+__decorateClass$2([
+  r()
+], DanfossAllyRoomCardEditor.prototype, "_loaded", 2);
+DanfossAllyRoomCardEditor = __decorateClass$2([
+  customElement("danfoss-ally-room-card-editor")
+], DanfossAllyRoomCardEditor);
 var __defProp$1 = Object.defineProperty;
 var __getOwnPropDesc$1 = Object.getOwnPropertyDescriptor;
 var __decorateClass$1 = (decorators, target, key, kind) => {
@@ -4028,7 +4183,7 @@ __decorateClass$1([
   r()
 ], DanfossAllyRoomCard.prototype, "_busyClimate", 2);
 DanfossAllyRoomCard = __decorateClass$1([
-  t$1("danfoss-ally-room-card")
+  customElement("danfoss-ally-room-card")
 ], DanfossAllyRoomCard);
 function isSingleHead(room) {
   return room.kind === "single_head";
@@ -5504,7 +5659,7 @@ __decorateClass([
   r()
 ], DanfossAllyPanel.prototype, "_sensorChoice", 2);
 DanfossAllyPanel = __decorateClass([
-  t$1("danfoss-ally-panel")
+  customElement("danfoss-ally-panel")
 ], DanfossAllyPanel);
 const OTHER_AREAS_KEY = "danfoss-ally-panel.show-other-areas";
 function readShowOtherAreas() {

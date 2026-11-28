@@ -23,7 +23,8 @@
  * proprement et n'appelle que les commandes WebSocket du contrat §5.3.
  */
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { property, state } from "lit/decorators.js";
+import { customElement } from "./define";
 
 import {
   type ClimateView,
@@ -75,6 +76,9 @@ import type {
   Target,
   WriteJob,
 } from "./types";
+// The visual editor returned by `getConfigElement`: it must be in the bundle, or Lovelace shows
+// an empty editor for this card (the schedule card imports its own the same way).
+import "./room-card-editor";
 import { CARD_VERSION, needsReload } from "./version";
 import {
   ScheduleCommandError,

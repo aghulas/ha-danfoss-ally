@@ -7,7 +7,8 @@
  * comme attendu par l'éditeur de tableau de bord Lovelace.
  */
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { property, state } from "lit/decorators.js";
+import { customElement } from "./define";
 
 import { t } from "./localize";
 import type { HassLike, Room, ScheduleCardConfig } from "./types";
