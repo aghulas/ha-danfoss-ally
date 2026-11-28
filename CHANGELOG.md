@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.3.1 — Cards survive an update in an open tab; room card editor
+
+**Fixed**
+
+- Frontend: a browser tab left open during an integration update no longer breaks. It kept the old
+  bundle and then imported the new one, and the second definition of the same elements threw
+  "the name … has already been used with this registry" (seen in the live install's log after an
+  update). An element already defined is now left as is; the tab keeps the old version until it is
+  reloaded.
+- Frontend: the room card's visual editor is now in the bundle. Nothing imported it, so Lovelace
+  showed an empty editor for that card.
+
 ## 2.3.0 — Put a room sensor in a room from the panel
 
 **Added**
