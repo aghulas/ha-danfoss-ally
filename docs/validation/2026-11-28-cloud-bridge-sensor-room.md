@@ -1,9 +1,9 @@
 # Cloud-bridge sensor room — supervised trial
 
-**Status: run on 2026-11-28 — routes PROVEN, effect on the heads NOT proven ("applied, no effect yet").** Both
-cloud writes (take out, put back) went through the bridge and were read back from the cloud's device → room map;
-the room's heads dropped their external measurement at some point after the take-out, and had not taken the
-sensor back 15 min after the put-back. The gate is closed again. Results: [Results](#results-2026-11-28) at the
+**Status: run on 2026-11-28 — routes PROVEN, effect of the put-back on the heads PROVEN (late); effect of the
+take-out not pinned down.** Both cloud writes (take out, put back) went through the bridge and were read back from
+the cloud's device → room map; the room's heads took the sensor back between +15 min and about +55 min after the
+put-back. The gate is closed again. Results: [Results](#results-2026-11-28) at the
 end. Every live write below needed Rémi's explicit go-ahead, **one go-ahead per write**, given at the keyboard.
 
 What it covers: putting a cloud room sensor (`014G2480`, served by `danfoss2mqtt`) that is in no Danfoss room
@@ -191,11 +191,19 @@ in `Room R`.
 - **Proven through the bridge**: both routes (`relation.delete`, `relation.save`) change the cloud's device →
   room map, read back from an independent route within seconds to about a minute; the gate confines writes to the
   trial sensor and closes cleanly.
-- **Not proven**: that the heads take the sensor as their reference after a bridge put-back (still -32768 at
-  +15 min), and when they drop it after a take-out.
+- **Proven, late**: after a bridge put-back the heads take the sensor as their reference, between +15 and about
+  +55 min (see the follow-up read).
+- **Not pinned down**: when the heads drop it after a take-out (still 1570 at +15 min, -32768 at the next read).
 - **`radiator_covered`**: true throughout, with and without a sensor in the room — not set by the association
   itself in this trial.
 - Not done: the refusal checks of step 7, the app read-back.
 
-Open: re-read `H1`–`H4` later to see whether `ext_measured_rs` returns to the sensor's temperature. Do not open
-the gate to every sensor before that effect is seen.
+### Follow-up read (16:43, about 57 min after the put-back)
+
+All four heads `H1`–`H4` read `ext_measured_rs` back on the sensor: 1560, 1550, 1550, 1550 (the sensor read
+15.5–15.6 °C), `radiator_covered` still true. At +15 min (about 16:01) they were still at -32768. So a bridge put-back
+does make the heads take the sensor as their reference, with a delay between 15 and about 55 min; the late
+"+15 min" stop rule above is too short for it.
+
+Still open: when exactly the heads drop the measurement after a take-out (no read during the ~2 h 50 that
+followed it), and the app read-back. Opening the gate to every sensor is a separate decision.
