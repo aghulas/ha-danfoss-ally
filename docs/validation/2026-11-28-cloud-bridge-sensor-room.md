@@ -1,10 +1,10 @@
 # Cloud-bridge sensor room — supervised trial
 
-**Status: run on 2026-11-28 — routes PROVEN, effect of the put-back on the heads PROVEN (late); effect of the
-take-out not pinned down.** Both cloud writes (take out, put back) went through the bridge and were read back from
-the cloud's device → room map; the room's heads took the sensor back between +15 min and about +55 min after the
-put-back. The gate is closed again. Results: [Results](#results-2026-11-28) at the
-end. Every live write below needed Rémi's explicit go-ahead, **one go-ahead per write**, given at the keyboard.
+**Status: run twice on 2026-11-28 — routes PROVEN, effect on the heads PROVEN both ways.** Both cloud writes
+(take out, put back) went through the bridge and were read back from the cloud's device → room map. Second run
+(evening, with regular reads): after a take-out the heads read -8000 ("no sensor") between +10 and +19 min; after a
+put-back they read the sensor again within a few minutes, through a transient -32768. The gate is closed again.
+Results: [Results](#results-2026-11-28) at the end. Every live write below needed Rémi's explicit go-ahead, **one go-ahead per write**, given at the keyboard.
 
 What it covers: putting a cloud room sensor (`014G2480`, served by `danfoss2mqtt`) that is in no Danfoss room
 into the Tuya room of the heads it should serve, from the sensor's page in the integration's side panel
@@ -177,8 +177,10 @@ The drop from 1570 to -32768 happened **between the +15 min read after the take-
 put-back** (no read in those ~2 h 50). So it is not known whether the take-out caused it late, or the put-back
 reset the external measurement first. Two lessons for the plan above:
 
-- "no external measurement" reads **-32768** (0x8000) on these heads through the cloud, not -8000;
-- an effect on the heads, if any, takes far longer than 15 min: the "+15 min" stop rule is too short to judge.
+- *(Corrected by the second run below.)* -32768 is **not** the "no sensor" value: that one is -8000, as the plan
+  expected. -32768 (0x8000) appeared right after a put-back, as a transient;
+- an effect on the heads can take longer than 15 min after a take-out: the "+15 min" stop rule is too short to judge
+  a take-out.
 
 ### Disarm (16:07)
 
@@ -191,9 +193,9 @@ in `Room R`.
 - **Proven through the bridge**: both routes (`relation.delete`, `relation.save`) change the cloud's device →
   room map, read back from an independent route within seconds to about a minute; the gate confines writes to the
   trial sensor and closes cleanly.
-- **Proven, late**: after a bridge put-back the heads take the sensor as their reference, between +15 and about
-  +55 min (see the follow-up read).
-- **Not pinned down**: when the heads drop it after a take-out (still 1570 at +15 min, -32768 at the next read).
+- **Proven**: after a bridge put-back the heads take the sensor as their reference; after a take-out they drop to
+  -8000 ("no sensor"). Timings in the second run below (the first run's "+15 to +55 min" was only a bound between
+  two sparse reads).
 - **`radiator_covered`**: true throughout, with and without a sensor in the room — not set by the association
   itself in this trial.
 - Not done: the refusal checks of step 7, the app read-back.
@@ -205,5 +207,36 @@ All four heads `H1`–`H4` read `ext_measured_rs` back on the sensor: 1560, 1550
 does make the heads take the sensor as their reference, with a delay between 15 and about 55 min; the
 "+15 min" stop rule in the plan is too short for it.
 
-Still open: when exactly the heads drop the measurement after a take-out (no read during the ~2 h 50 that
-followed it), and the app read-back. Opening the gate to every sensor is a separate decision.
+## Second run (evening, 2026-11-28, regular reads)
+
+Same sensor `Sensor S`, same room `Room R`, same four heads, same versions. Gate armed again (19:56 local-Pi log time,
+trial sensor only), disarmed afterwards. One go-ahead per write. Times in UTC; "T" = time of the write.
+
+| Time | Event | `ext_measured_rs` on the heads |
+|---|---|---|
+| baseline | sensor in `Room R`, 15.5 °C | 1550 on all four |
+| 19:03:39 | **take-out** sent; cloud map read back: no room at +9 s | |
+| 19:04 (T+1 min) | | 1540 (heads #1, #4 read) |
+| ~19:13 (T+10 min) | | 1540 (heads #1, #4) |
+| 19:22 (T+19 min) | | **-8000** (heads #1, #4) |
+| 19:31 (T+28 min) | | **-8000 on all four** |
+| 19:38:14 | **put-back** sent; cloud map read back: `Room R` at +8 s | |
+| ~19:39 (T+1 min) | | 1540 (head #1) |
+| 19:42 (T+4 min) | | **-32768 on all four** |
+| 19:47 (T+9 min) | | 1540 (heads #1, #4) |
+| 19:50 (T+12 min) | | **1540 on all four** (sensor 15.4 °C) |
+
+What it shows:
+
+- **Take-out**: the heads lose the external measurement between +10 and +19 min and read **-8000**, the value the
+  plan expected for "no sensor". The cloud map changed within 9 s: the heads follow with a delay of 10–19 min.
+- **Put-back**: the heads read the sensor again within a few minutes, with a transient **-32768** on all four at +4 min
+  between two reads at 1540. The sequence 1540 → -32768 → 1540 is not explained (a transient state of the heads, or two
+  read routes updating at different times). The first run's -32768 readings (+2 to +15 min) were this same transient;
+  the recovery it then showed at +57 min was only the first read after it had cleared.
+- `radiator_covered` stayed **true** at every read, with and without a sensor in the room.
+- Disarm: add-on restarted after a backup; no "sensor room writes OPEN" line; `Sensor S` `room_writable` false again
+  (the integration showed it true for a short while after the restart, then false). `Sensor S` stays in `Room R`.
+
+Still open: the app read-back, and the refusal checks of step 7 (not run). Opening the gate to every sensor is a
+separate decision.
