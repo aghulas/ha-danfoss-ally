@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.3.0 — Put a room sensor in a room from the panel
+
+**Added**
+
+- v2 Companion: a cloud room sensor's page in the side panel shows its Danfoss room and the rooms of
+  its home. An admin can put it in a room, or take it out of its room, as the Danfoss Ally app does.
+  ⚠ In Danfoss Ally a sensor in a room becomes the reference measurement of that room's heads, so
+  this changes heating.
+  - The control appears only while the sensor's `danfoss2mqtt` bridge advertises `sensor_room`.
+    That needs `danfoss2mqtt` 0.1.11 (`pydanfoss-cloud` 0.9.0) with its `sensor_rooms_writes`
+    option open; the option is off by default.
+  - A room that already holds another sensor is refused. A sensor in another room must be taken
+    out first.
+  - The panel shows the new room only once the bridge has read it back from the cloud.
+  - Not yet written through the bridge on real hardware. The route was captured from the app.
+    Assigning a sensor in the app was also seen to turn on "radiator covered" on the room's heads;
+    the supervised trial plan checks whether the bridge's write does the same
+    (`docs/validation/2026-11-28-cloud-bridge-sensor-room.md`).
+
 ## 2.2.2 — Cloud sensors in an isolated head's room
 
 **Added**
