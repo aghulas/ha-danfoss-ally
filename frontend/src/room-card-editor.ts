@@ -8,7 +8,8 @@
  * Émet `config-changed` comme attendu par l'éditeur de tableau de bord Lovelace.
  */
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { property, state } from "lit/decorators.js";
+import { customElement } from "./define";
 
 import { type AreaClimates, areasWithClimates } from "./area";
 import { t } from "./localize";

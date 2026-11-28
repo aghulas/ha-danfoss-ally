@@ -19,7 +19,8 @@
  * sortie d'édition.
  */
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { property, state } from "lit/decorators.js";
+import { customElement } from "./define";
 
 import {
   ICON_ALERT,
