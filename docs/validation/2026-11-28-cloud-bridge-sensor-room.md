@@ -1,7 +1,10 @@
-# Cloud-bridge sensor room — supervised trial plan (NOT RUN)
+# Cloud-bridge sensor room — supervised trial
 
-**Status: plan only, not run.** Nothing in this file has touched real hardware through the bridge. Every live
-write below needs Rémi's explicit go-ahead, **one go-ahead per write**, given at the keyboard.
+**Status: run on 2026-11-28 — routes PROVEN, effect on the heads NOT proven ("applied, no effect yet").** Both
+cloud writes (take out, put back) went through the bridge and were read back from the cloud's device → room map;
+the room's heads dropped their external measurement at some point after the take-out, and had not taken the
+sensor back 15 min after the put-back. The gate is closed again. Results: [Results](#results-2026-11-28) at the
+end. Every live write below needed Rémi's explicit go-ahead, **one go-ahead per write**, given at the keyboard.
 
 What it covers: putting a cloud room sensor (`014G2480`, served by `danfoss2mqtt`) that is in no Danfoss room
 into the Tuya room of the heads it should serve, from the sensor's page in the integration's side panel
@@ -129,3 +132,70 @@ Restore through the sensor's room setting in the app, back to the state Rémi ch
 - Open the gate to every sensor only by a separate decision (`sensor_rooms_trial_sensor: ""`), recorded here.
 - Update `CloudClient.async_sensor_room_save` / `_delete`'s docstrings and the contract to say the bridge route
   is proven, in a pull request of its own.
+
+## Results (2026-11-28)
+
+Versions on the Pi: integration 2.3.1, add-on `danfoss2mqtt` 0.1.11 (`pydanfoss-cloud` 0.9.0). Times in UTC.
+Anonymised: `Sensor S` (a `014G2480` served by the bridge), `Room R` (its Tuya room, 4 grouped heads `H1`–`H4`,
+reduced setback 14 °C, `pi_heating_demand` 1, valves 1 %, no comfort period during the trial).
+
+`Sensor S` was already in `Room R` (put there from the app earlier that day), so the trial started at step 5
+(take out), then step 6 (put back), as the preconditions allow.
+
+### Baseline (E0 / H0)
+
+- `bridge/sensor_rooms`: `Sensor S` → `Room R`; the three other sensors of the account each in their own room.
+- MCP `danfoss_appareil` on `H1`–`H4`: `ext_measured_rs` **1570** (= the sensor's 15.7 °C ×100), `radiator_covered`
+  **true** on all four. `Sensor S`: 15.7 °C.
+
+### Arm (12:56)
+
+`sensor_rooms_writes: true`, `sensor_rooms_trial_sensor: <Sensor S>`, add-on restarted. Log: one warning
+"sensor room writes OPEN (trial sensor … only)"; only `Sensor S` was `room_writable` in the integration.
+
+### Write 2 — take out (12:56:44)
+
+- WebSocket `sensor/set_room` (`room_id: null`) → `status: sent`.
+- `bridge/sensor_rooms` (re-read by the bridge from the device → room map): `Sensor S` → no room **within 8 s**.
+  So `smartlife.m.custom.wkf.device.relation.delete` is accepted and applied by the cloud: the `smartlife.m.*`
+  wire name works.
+- Heads `H1`–`H4` at +2, +5 and +15 min: **unchanged**, `ext_measured_rs` 1570 and `radiator_covered` true.
+  `heat_available` went false → true meanwhile (boiler side, not written).
+- App read-back: not done (Rémi was asked; no observation recorded).
+- No "NOT confirmed" and no error in the add-on log (the confirmation line is INFO, not shown there).
+
+### Write 3 — put back (15:46:18)
+
+- WebSocket `sensor/set_room` (`room_id: <Room R>`) → `status: sent`.
+- `bridge/sensor_rooms`: `Sensor S` → `Room R`; the integration's overview showed it within 98 s (not seen yet at
+  +11 s; finer timing not measured). Nothing else moved on `bridge/sensor_rooms`.
+- Heads `H1`–`H4`, first read at about +2 min, then +4 and +15 min: `ext_measured_rs` **-32768** on all four,
+  `radiator_covered` still **true**. The heads' own temperatures did change between reads (14.0–15.7 °C), so the
+  cloud status was not frozen.
+
+The drop from 1570 to -32768 happened **between the +15 min read after the take-out and the first read after the
+put-back** (no read in those ~2 h 50). So it is not known whether the take-out caused it late, or the put-back
+reset the external measurement first. Two lessons for the plan above:
+
+- "no external measurement" reads **-32768** (0x8000) on these heads through the cloud, not -8000;
+- an effect on the heads, if any, takes far longer than 15 min: the "+15 min" stop rule is too short to judge.
+
+### Disarm (16:07)
+
+`sensor_rooms_writes: false`, `sensor_rooms_trial_sensor: ""`, add-on restarted (backup taken first). No
+"sensor room writes OPEN" line any more; every sensor `room_writable: false` in the integration. `Sensor S` stays
+in `Room R`.
+
+### Verdict
+
+- **Proven through the bridge**: both routes (`relation.delete`, `relation.save`) change the cloud's device →
+  room map, read back from an independent route within seconds to about a minute; the gate confines writes to the
+  trial sensor and closes cleanly.
+- **Not proven**: that the heads take the sensor as their reference after a bridge put-back (still -32768 at
+  +15 min), and when they drop it after a take-out.
+- **`radiator_covered`**: true throughout, with and without a sensor in the room — not set by the association
+  itself in this trial.
+- Not done: the refusal checks of step 7, the app read-back.
+
+Open: re-read `H1`–`H4` later to see whether `ext_measured_rs` returns to the sensor's temperature. Do not open
+the gate to every sensor before that effect is seen.
