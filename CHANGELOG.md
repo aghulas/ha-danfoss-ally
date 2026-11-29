@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.4.0 — Move a room sensor to another room in one gesture
 
 **Added**
 
@@ -10,6 +10,8 @@
   still refused. If the put-in fails after the take-out, the sensor stays in no room and the bridge log
   says so (no automatic rollback). ⚠ Changes heating; to validate with one supervised move on real
   hardware before relying on it.
+  Needs the `danfoss2mqtt` add-on 0.1.13 (`pydanfoss-cloud` 0.11.0): with an older bridge the move is
+  refused.
 
 **Fixed**
 
