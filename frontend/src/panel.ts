@@ -695,7 +695,8 @@ export class DanfossAllyPanel extends LitElement {
   /**
    * Pièce Danfoss d'un capteur servi par le pont cloud (`bridge/sensor_rooms`) : la pièce
    * relue par le pont et, si le pont annonce `sensor_room` et que l'utilisateur est
-   * administrateur, le geste possible (placer dans une pièce sans capteur, ou retirer).
+   * administrateur, les gestes possibles (placer ou déplacer dans une pièce sans capteur, ou
+   * retirer).
    * Rien si le backend ne publie pas la pièce Danfoss du capteur.
    */
   private _renderSensorRoom(sensor: FleetSensor): TemplateResult | typeof nothing {
@@ -732,7 +733,7 @@ export class DanfossAllyPanel extends LitElement {
               ${t(this.hass, "sensor_room_remove")}
             </button>`
           : nothing}
-        ${action === "assign" && choices.length > 0
+        ${action !== null && choices.length > 0
           ? html`<div class="sensor-room-pick">
               <select
                 aria-label=${t(this.hass, "sensor_room_title")}
@@ -755,7 +756,7 @@ export class DanfossAllyPanel extends LitElement {
                 ?disabled=${this._sensorChoice === ""}
                 @click=${() => void this._changeSensorRoom(sensor, this._sensorChoice)}
               >
-                ${t(this.hass, "sensor_room_assign")}
+                ${t(this.hass, action === "remove" ? "sensor_room_move" : "sensor_room_assign")}
               </button>
             </div>`
           : nothing}
@@ -780,10 +781,20 @@ export class DanfossAllyPanel extends LitElement {
     }
     const target = roomId === null ? sensor.cloud_room : sensor.cloud_rooms?.find((r) => r.room_id === roomId);
     const roomName = target ? (target.name ?? target.room_id) : (roomId ?? "");
-    const question = t(this.hass, roomId === null ? "sensor_room_confirm_remove" : "sensor_room_confirm_assign", {
-      sensor: sensor.name,
-      room: roomName,
-    });
+    const moving = roomId !== null && sensor.cloud_room;
+    const question = t(
+      this.hass,
+      roomId === null
+        ? "sensor_room_confirm_remove"
+        : moving
+          ? "sensor_room_confirm_move"
+          : "sensor_room_confirm_assign",
+      {
+        sensor: sensor.name,
+        room: roomName,
+        from: sensor.cloud_room ? (sensor.cloud_room.name ?? sensor.cloud_room.room_id) : "",
+      },
+    );
     if (typeof globalThis.confirm !== "function" || !globalThis.confirm(question)) {
       return;
     }

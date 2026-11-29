@@ -186,6 +186,60 @@ describe("capteur — page du panneau", () => {
     expect(el._overview.homes[0].sensors[0].cloud_room.room_id).toBe("71");
   });
 
+  it("propose aussi de déplacer un capteur déjà rangé, vers une pièce libre", () => {
+    const placed = sensor({
+      cloud_room: { room_id: "70", name: "Salle A" },
+      cloud_rooms: [
+        { room_id: "70", name: "Salle A", sensor_id: "s1" },
+        { room_id: "71", name: "Salle B", sensor_id: null },
+        { room_id: "72", name: "Salle C", sensor_id: "s2" },
+      ],
+    });
+    const el = panel(placed, async () => ({}));
+    const text = templateText(el._renderSensorRoom(el._overview.homes[0].sensors[0]));
+    expect(text).toContain("Take out of this room");
+    expect(text).toContain("Move to this room");
+    expect(text).toContain("Salle B"); // libre
+    expect(text).not.toContain("Salle C"); // a déjà un capteur
+    expect(text).not.toContain("Put in this room");
+    expect(sensorRoomChoices(placed).map((r) => r.room_id)).toEqual(["71"]);
+  });
+
+  it("n'offre pas la pièce où le capteur se trouve déjà", () => {
+    const placed = sensor({ cloud_room: { room_id: "71", name: "Salle B" } });
+    expect(sensorRoomChoices(placed)).toEqual([]);
+  });
+
+  it("déplace en une demande, avec une confirmation qui nomme les deux pièces", async () => {
+    const calls: Record<string, unknown>[] = [];
+    const placed = sensor({
+      cloud_room: { room_id: "70", name: "Salle A" },
+      cloud_rooms: [
+        { room_id: "70", name: "Salle A", sensor_id: "s1" },
+        { room_id: "71", name: "Salle B", sensor_id: null },
+      ],
+    });
+    const moved = sensor({ cloud_room: { room_id: "71", name: "Salle B" } });
+    const el = panel(placed, async (msg) => {
+      calls.push(msg);
+      return msg.type === "danfoss_ally_cloud/overview" ? overviewWith(moved) : { status: "sent" };
+    });
+    let question = "";
+    vi.stubGlobal("confirm", (q: string) => {
+      question = q;
+      return true;
+    });
+    await el._changeSensorRoom(placed, "71");
+    expect(question).toContain("Move");
+    expect(question).toContain("Salle A");
+    expect(question).toContain("Salle B");
+    expect(question).not.toContain("{"); // chaque variable est remplacée, même répétée
+    expect(calls.filter((c) => c.type === "danfoss_ally_cloud/sensor/set_room")).toEqual([
+      { type: "danfoss_ally_cloud/sensor/set_room", sensor: "s1", room_id: "71" },
+    ]);
+    expect(el._overview.homes[0].sensors[0].cloud_room.room_id).toBe("71");
+  });
+
   it("retire avec room_id null", async () => {
     const calls: Record<string, unknown>[] = [];
     const placed = sensor({ cloud_room: { room_id: "71", name: "Salle B" } });

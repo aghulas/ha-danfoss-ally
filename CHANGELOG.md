@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+**Added**
+
+- v2 Companion: a room sensor already in a room can be **moved** to another room in one gesture from
+  its page in the side panel ("Move to this room"). The bridge takes it out, reads it out, puts it in the
+  new room and reads that back (`pydanfoss-cloud` 0.11.0). A room that already holds another sensor is
+  still refused. If the put-in fails after the take-out, the sensor stays in no room and the bridge log
+  says so (no automatic rollback). ⚠ Changes heating; to validate with one supervised move on real
+  hardware before relying on it.
+
+**Fixed**
+
+- Frontend: a placeholder repeated in a translated string (`{room}` twice in the sensor confirmations)
+  is now replaced everywhere, not only at its first occurrence.
+
 ## 2.3.1 — Cards survive an update in an open tab; room card editor
 
 **Fixed**

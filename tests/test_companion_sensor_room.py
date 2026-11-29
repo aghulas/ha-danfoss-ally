@@ -99,6 +99,30 @@ async def test_put_in_room_publishes_and_waits_for_the_bridge(
     assert _overview_sensor(store)["cloud_room"] == {"room_id": "71", "name": "Salle B"}
 
 
+async def test_move_to_another_room_is_one_published_request(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store, comp, pub = _store(hass, monkeypatch, entries=_entries("70"))
+    res = await ops.set_sensor_room(hass, store, SENSOR, "71")
+    assert res == {"sensor": SENSOR, "room_id": "71", "status": "sent"}
+    pub.assert_awaited_once()  # the bridge does the take-out and the put-in
+    assert json.loads(pub.await_args.args[2]) == {"sensor_room": {"room_id": "71"}}
+    # Nothing optimistic: still in the old room until the bridge republishes.
+    assert _overview_sensor(store)["cloud_room"] == {"room_id": "70", "name": "Salle A"}
+    comp.process_mqtt_message("danfoss2mqtt/bridge/sensor_rooms", json.dumps(_entries("71")))
+    assert _overview_sensor(store)["cloud_room"] == {"room_id": "71", "name": "Salle B"}
+
+
+async def test_move_into_a_room_that_holds_another_sensor_is_refused(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store, _comp, pub = _store(hass, monkeypatch, entries=_entries("70", "71"))
+    with pytest.raises(OperationError) as err:
+        await ops.set_sensor_room(hass, store, SENSOR, "71")
+    assert err.value.code == "room_has_sensor"
+    pub.assert_not_awaited()
+
+
 async def test_take_out_publishes_null(
     hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -118,7 +142,6 @@ async def test_take_out_publishes_null(
         ({}, SENSOR, "99", "unknown_room"),
         ({}, SENSOR, None, "no_change"),
         ({"entries": _entries("71")}, SENSOR, "71", "no_change"),
-        ({"entries": _entries("70")}, SENSOR, "71", "sensor_in_other_room"),
         ({"entries": _entries(None, "71")}, SENSOR, "71", "room_has_sensor"),
     ],
 )

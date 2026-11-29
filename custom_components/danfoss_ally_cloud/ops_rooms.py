@@ -287,10 +287,11 @@ async def set_sensor_room(
     ⚠ Changes what the room's heads regulate on. Companion only, admin-gated by the caller.
     Checked here before anything is published, against what the bridge last read
     (``bridge/sensor_rooms``): the sensor is known, its bridge advertises ``sensor_room`` for it,
-    the room is one of its home's rooms, the sensor is not in another room (take it out first),
-    and no other sensor is in that room. The result is ``status: "sent"``: the bridge re-reads,
-    writes, reads back and republishes ``bridge/sensor_rooms``; the new room shows only once it
-    does (never optimistic).
+    the room is one of its home's rooms and no other sensor is in that room. A sensor already in
+    another room is MOVED: the bridge takes it out, reads it out, puts it in the asked room and
+    reads that back (if the second step fails the sensor stays in no room). The result is
+    ``status: "sent"``: the bridge re-reads, writes, reads back and republishes
+    ``bridge/sensor_rooms``; the new room shows only once it does (never optimistic).
     """
     companion = store.get("companion")
     if companion is None:
@@ -322,10 +323,6 @@ async def set_sensor_room(
             raise OperationError("unknown_room", "this room is not one of the sensor's home rooms")
         if current == target:
             raise OperationError("no_change", "the sensor is already in this room")
-        if current is not None:
-            raise OperationError(
-                "sensor_in_other_room", "the sensor is in another room: take it out first"
-            )
         if any(
             sid != sensor and e.get("room_id") == target and e.get("home_id") == entry["home_id"]
             for sid, e in cloud.items()

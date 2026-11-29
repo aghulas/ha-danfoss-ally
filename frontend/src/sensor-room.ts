@@ -29,9 +29,15 @@ export function sensorRoomAction(
   return sensor.cloud_room === null ? "assign" : "remove";
 }
 
-/** Pièces proposées pour y placer le capteur : celles sans autre capteur. */
+/**
+ * Pièces proposées pour y placer le capteur, ou l'y déplacer : celles sans autre capteur, hors
+ * la pièce où il se trouve déjà.
+ */
 export function sensorRoomChoices(sensor: FleetSensor): FleetSensorRoom[] {
-  return (sensor.cloud_rooms ?? []).filter((room) => room.sensor_id === null);
+  const current = sensor.cloud_room?.room_id;
+  return (sensor.cloud_rooms ?? []).filter(
+    (room) => room.sensor_id === null && room.room_id !== current,
+  );
 }
 
 /** Le capteur de cette vue d'ensemble, ou `undefined`. */

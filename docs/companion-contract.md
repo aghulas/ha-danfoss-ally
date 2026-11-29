@@ -287,8 +287,9 @@ While `zigbee2mqtt` manages individual Zigbee devices, a Danfoss heating system 
      sensor) and its entry is known, else `[]`. ⚠ A sensor in a room is meant to become its heads'
      reference measurement. `/set` ← `{"sensor_room": {"room_id": "<id>" | null}}` puts it in that
      room / takes it out. The bridge re-reads the home's rooms and device -> room map, refuses a
-     room not of that home, a sensor already in another room (take it out first), and a room that
-     holds another sensor; writes one `relation.save` / `relation.delete` (captured from the app,
+     room not of that home and a room that holds another sensor; a sensor already in another room is
+     moved (`relation.delete`, read back, `relation.save`, read back; a failed put-in leaves it in no
+     room); writes `relation.save` / `relation.delete` (captured from the app,
      2026-11-28); reads the map back (3 × 5 s) and republishes `bridge/sensor_rooms` at once with
      what it read. The Companion checks the same before publishing (admin-only WebSocket
      `sensor/set_room`) and shows the new room only once the bridge has read it back.
