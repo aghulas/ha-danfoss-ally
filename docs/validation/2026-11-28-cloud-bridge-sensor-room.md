@@ -259,5 +259,14 @@ Run with the gate closed, after the second run.
   sensor stayed in its room on `bridge/sensor_rooms`; no cloud write. The gate therefore lets only the trial sensor
   through. Disarmed afterwards (backup, restart, no "sensor room writes OPEN" line).
 
-All step-7 checks are done. Opening the gate to every sensor is a separate decision.
+All step-7 checks are done.
+
+## Gate opened to every sensor (2026-11-29)
+
+Decision by Rémi, taken after the trial and the step-7 checks: `sensor_rooms_writes: true` with
+`sensor_rooms_trial_sensor` empty (add-on log: "sensor room writes OPEN (every sensor)"). Every sensor now
+advertises `sensor_room`. The proof behind it covers **one** sensor and its four heads; the other sensors were not
+exercised, and each assignment changes what the room's heads regulate on (heads follow a take-out after 10–19 min).
+The bridge's own checks stay in force: a room of the sensor's home, a sensor already in another room is refused
+(take it out first), a room that already holds another sensor is refused.
 
