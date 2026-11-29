@@ -110,9 +110,12 @@ implemented today.
 - **Validation** (bridge, pure checks in `sensor_rooms.py`): `room_id` must be a non-empty id or `null`
   (a boolean, `-1`, an empty string or a missing key is refused). The bridge then makes **fresh reads** of the
   sensor's home: its rooms and its device → room map. It refuses a room that is not one of the home's rooms,
-  a sensor that already sits in **another** room (take it out first, as the app does: moving is two writes),
   and a room that already holds **another room sensor** (the heads would get two references). A sensor
-  already as asked sends nothing.
+  already as asked sends nothing. A sensor that already sits in **another** room is **moved** (since
+  `pydanfoss-cloud` 0.11.0): the bridge takes it out, reads the device → room map to see it out, puts it in
+  the asked room and reads that back. The asked room is validated before the first write. If the take-out
+  is not confirmed, nothing else is sent. If the put-in then fails, the sensor stays in **no room** (the heads
+  regulate on their own sensor, as before it was placed): there is no automatic rollback, and the log says so.
 - **Write**: one `relation.save` (put in) or one `relation.delete` (take out, with the current room), one
   sensor write at a time.
 - **Read-back**: the device → room map is re-read up to 3 times, 5 s apart, until the sensor shows the asked
@@ -133,7 +136,7 @@ loop's publish); the logic and its I/O live in `sensor_rooms.py`.
   advertises `sensor_room` for it).
 - New admin-only WebSocket command `danfoss_ally_cloud/sensor/set_room` `{sensor, room_id | null}`. It checks
   the same rules as the bridge against the last `bridge/sensor_rooms` (sensor known, key advertised, room of
-  its home, not in another room, no other sensor there) before publishing, so a refused click never reaches
+  its home, no other sensor there) before publishing, so a refused click never reaches
   the broker. Result: `status: "sent"`.
 - Side panel, the sensor's page: a **Danfoss room** section with the room the bridge read (or "In no room").
   While the sensor advertises `sensor_room` and the user is an administrator: a warning that the room's heads
@@ -155,7 +158,7 @@ loop's publish); the logic and its I/O live in `sensor_rooms.py`.
 | The room moves but the heads do not take the sensor (`ext_measured_rs` stays -8000) | Recorded as "applied, no effect"; the gate is not widened on that result. The gateway may need time, or the link may need a schedule group with that room's name: investigate before any other write. |
 | The heads take the sensor and regulate worse (sensor placed badly, near a radiator or a door) | Put the sensor in the room the owner chooses, on a sensor the owner can see; the way back is "Take out of this room" or the app. Watch the room's temperature for a day. |
 | Two sensors in one room | Refused by the panel and by the bridge (fresh read). |
-| A sensor in room A sent to room B in one message | Refused: take it out first. One gesture = one cloud call. |
+| A sensor in room A sent to room B in one message | A move: out of A, read, into B, read (two proven writes, each confirmed before the next). The room B is validated first. A failed put-in leaves the sensor in no room, with a warning in the bridge log; the heads fall back to their own sensor 10–19 min later. Supervised trial before it is relied on. |
 | A stale `bridge/sensor_rooms` (app change since the last hourly read) | The bridge always re-reads before writing and republishes what it read, even on a refusal. |
 | `sort.list` v2.1 lags after a change (as the bulk device list does) | Up to 3 reads over 10 s; then "NOT confirmed" with the state read. The trial plan reads again by MCP a minute later before deciding. |
 | Moving a sensor out of a room that the bridge places it in on `bridge/rooms` | `bridge/rooms`' `sensor` follows the next map read (the write wakes the loop at once). |

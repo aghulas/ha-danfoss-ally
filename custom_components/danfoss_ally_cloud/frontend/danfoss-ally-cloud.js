@@ -763,10 +763,12 @@ const STRINGS = {
     sensor_room_warning: "Warning: a sensor in a room becomes that room's reference measurement in Danfoss Ally: the room's heads may then regulate on it.",
     sensor_room_choose: "Choose a room…",
     sensor_room_assign: "Put in this room",
+    sensor_room_move: "Move to this room",
     sensor_room_remove: "Take out of this room",
     sensor_room_no_choice: "Every room of this home already holds a sensor.",
     sensor_room_confirm_assign: "Put “{sensor}” in “{room}”? The heads of “{room}” may then regulate on this sensor.",
     sensor_room_confirm_remove: "Take “{sensor}” out of “{room}”? The heads of “{room}” will no longer use it as their reference.",
+    sensor_room_confirm_move: "Move “{sensor}” from “{from}” to “{room}”? It is taken out of “{from}” first (its heads stop using it), then put in “{room}” (its heads may then regulate on it). If the second step fails the sensor stays in no room.",
     sensor_room_timeout: "The bridge has not confirmed the change yet. The page shows what it last read; refresh later.",
     relay_rooms_timeout: "The bridge has not confirmed the change yet. The list shows what it last read; refresh later.",
     el_kind_gateway: "Gateway",
@@ -980,10 +982,12 @@ const STRINGS = {
     sensor_room_warning: "Attention : dans Danfoss Ally, un capteur placé dans une pièce devient la mesure de référence de la pièce : ses têtes peuvent alors réguler dessus.",
     sensor_room_choose: "Choisir une pièce…",
     sensor_room_assign: "Placer dans cette pièce",
+    sensor_room_move: "Déplacer dans cette pièce",
     sensor_room_remove: "Retirer de cette pièce",
     sensor_room_no_choice: "Toutes les pièces de cette maison ont déjà un capteur.",
     sensor_room_confirm_assign: "Placer « {sensor} » dans « {room} » ? Les têtes de « {room} » pourront alors réguler sur ce capteur.",
     sensor_room_confirm_remove: "Retirer « {sensor} » de « {room} » ? Les têtes de « {room} » ne l'utiliseront plus comme référence.",
+    sensor_room_confirm_move: "Déplacer « {sensor} » de « {from} » vers « {room} » ? Il est d'abord retiré de « {from} » (ses têtes ne l'utilisent plus), puis placé dans « {room} » (ses têtes pourront alors réguler dessus). Si la seconde étape échoue, le capteur reste dans aucune pièce.",
     sensor_room_timeout: "Le pont n'a pas encore confirmé la modification. La page montre sa dernière lecture ; actualisez plus tard.",
     relay_rooms_timeout: "Le pont n'a pas encore confirmé la modification. La liste montre sa dernière lecture ; actualisez plus tard.",
     el_kind_gateway: "Passerelle",
@@ -1012,7 +1016,7 @@ function t(hass, key, vars = {}) {
   const dict = STRINGS[lang(hass)];
   let text = dict[key] ?? STRINGS.en[key] ?? String(key);
   for (const [name, value] of Object.entries(vars)) {
-    text = text.replace(`{${name}}`, String(value));
+    text = text.split(`{${name}}`).join(String(value));
   }
   return text;
 }
@@ -4388,7 +4392,10 @@ function sensorRoomAction(sensor, writable, pending) {
   return sensor.cloud_room === null ? "assign" : "remove";
 }
 function sensorRoomChoices(sensor) {
-  return (sensor.cloud_rooms ?? []).filter((room) => room.sensor_id === null);
+  const current = sensor.cloud_room?.room_id;
+  return (sensor.cloud_rooms ?? []).filter(
+    (room) => room.sensor_id === null && room.room_id !== current
+  );
 }
 function findSensor(overview, sensorId) {
   for (const home of overview?.homes ?? []) {
@@ -4922,7 +4929,8 @@ let DanfossAllyPanel = class extends i {
   /**
    * Pièce Danfoss d'un capteur servi par le pont cloud (`bridge/sensor_rooms`) : la pièce
    * relue par le pont et, si le pont annonce `sensor_room` et que l'utilisateur est
-   * administrateur, le geste possible (placer dans une pièce sans capteur, ou retirer).
+   * administrateur, les gestes possibles (placer ou déplacer dans une pièce sans capteur, ou
+   * retirer).
    * Rien si le backend ne publie pas la pièce Danfoss du capteur.
    */
   _renderSensorRoom(sensor) {
@@ -4951,7 +4959,7 @@ let DanfossAllyPanel = class extends i {
             >
               ${t(this.hass, "sensor_room_remove")}
             </button>` : A}
-        ${action === "assign" && choices.length > 0 ? b`<div class="sensor-room-pick">
+        ${action !== null && choices.length > 0 ? b`<div class="sensor-room-pick">
               <select
                 aria-label=${t(this.hass, "sensor_room_title")}
                 @change=${(ev) => {
@@ -4972,7 +4980,7 @@ let DanfossAllyPanel = class extends i {
                 ?disabled=${this._sensorChoice === ""}
                 @click=${() => void this._changeSensorRoom(sensor, this._sensorChoice)}
               >
-                ${t(this.hass, "sensor_room_assign")}
+                ${t(this.hass, action === "remove" ? "sensor_room_move" : "sensor_room_assign")}
               </button>
             </div>` : A}
         ${action === "assign" && choices.length === 0 ? b`<div class="room-sub wrap note">${t(this.hass, "sensor_room_no_choice")}</div>` : A}
@@ -4993,10 +5001,16 @@ let DanfossAllyPanel = class extends i {
     }
     const target = roomId === null ? sensor.cloud_room : sensor.cloud_rooms?.find((r2) => r2.room_id === roomId);
     const roomName = target ? target.name ?? target.room_id : roomId ?? "";
-    const question = t(this.hass, roomId === null ? "sensor_room_confirm_remove" : "sensor_room_confirm_assign", {
-      sensor: sensor.name,
-      room: roomName
-    });
+    const moving = roomId !== null && sensor.cloud_room;
+    const question = t(
+      this.hass,
+      roomId === null ? "sensor_room_confirm_remove" : moving ? "sensor_room_confirm_move" : "sensor_room_confirm_assign",
+      {
+        sensor: sensor.name,
+        room: roomName,
+        from: sensor.cloud_room ? sensor.cloud_room.name ?? sensor.cloud_room.room_id : ""
+      }
+    );
     if (typeof globalThis.confirm !== "function" || !globalThis.confirm(question)) {
       return;
     }

@@ -213,12 +213,15 @@ const STRINGS = {
       "Warning: a sensor in a room becomes that room's reference measurement in Danfoss Ally: the room's heads may then regulate on it.",
     sensor_room_choose: "Choose a room…",
     sensor_room_assign: "Put in this room",
+    sensor_room_move: "Move to this room",
     sensor_room_remove: "Take out of this room",
     sensor_room_no_choice: "Every room of this home already holds a sensor.",
     sensor_room_confirm_assign:
       "Put “{sensor}” in “{room}”? The heads of “{room}” may then regulate on this sensor.",
     sensor_room_confirm_remove:
       "Take “{sensor}” out of “{room}”? The heads of “{room}” will no longer use it as their reference.",
+    sensor_room_confirm_move:
+      "Move “{sensor}” from “{from}” to “{room}”? It is taken out of “{from}” first (its heads stop using it), then put in “{room}” (its heads may then regulate on it). If the second step fails the sensor stays in no room.",
     sensor_room_timeout:
       "The bridge has not confirmed the change yet. The page shows what it last read; refresh later.",
     relay_rooms_timeout:
@@ -448,12 +451,15 @@ const STRINGS = {
       "Attention : dans Danfoss Ally, un capteur placé dans une pièce devient la mesure de référence de la pièce : ses têtes peuvent alors réguler dessus.",
     sensor_room_choose: "Choisir une pièce…",
     sensor_room_assign: "Placer dans cette pièce",
+    sensor_room_move: "Déplacer dans cette pièce",
     sensor_room_remove: "Retirer de cette pièce",
     sensor_room_no_choice: "Toutes les pièces de cette maison ont déjà un capteur.",
     sensor_room_confirm_assign:
       "Placer « {sensor} » dans « {room} » ? Les têtes de « {room} » pourront alors réguler sur ce capteur.",
     sensor_room_confirm_remove:
       "Retirer « {sensor} » de « {room} » ? Les têtes de « {room} » ne l'utiliseront plus comme référence.",
+    sensor_room_confirm_move:
+      "Déplacer « {sensor} » de « {from} » vers « {room} » ? Il est d'abord retiré de « {from} » (ses têtes ne l'utilisent plus), puis placé dans « {room} » (ses têtes pourront alors réguler dessus). Si la seconde étape échoue, le capteur reste dans aucune pièce.",
     sensor_room_timeout:
       "Le pont n'a pas encore confirmé la modification. La page montre sa dernière lecture ; actualisez plus tard.",
     relay_rooms_timeout:
@@ -494,7 +500,7 @@ export function t(
   const dict = STRINGS[lang(hass)];
   let text = dict[key] ?? STRINGS.en[key] ?? String(key);
   for (const [name, value] of Object.entries(vars)) {
-    text = text.replace(`{${name}}`, String(value));
+    text = text.split(`{${name}}`).join(String(value));
   }
   return text;
 }
