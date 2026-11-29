@@ -106,6 +106,19 @@ switching them from the linked rooms' heat demand in the coordinator, fail-safe 
 supervised stages starting with a read-only observation of the cloud relays:
 `docs/relay-zigbee.md` (design only, 2026-11-28).
 
+Owner's answers (2026-11-29) to the installation questions of that design (§8, 1 to 4), which change its
+premises: the boiler runs on its own programme and regulation, and the relay is not a heat-demand contact but
+a standby switch for the circuit's regulation. Relay off = circuit in standby (pump stopped, no heat
+requested); frost protection stays active in standby; a long standby is harmless; the boiler's regulation
+manages its own cycle times; the programme resumes when the relay is switched on again; a manual way to put
+the circuit back in service exists in the boiler room. The boiler is wired on the relay's NC terminal (4, OFF),
+so a relay that loses its mains power falls back to standby. Accepted without confirmation: on a Zigbee link
+loss the relay probably keeps its last state (the Danfoss quick guide says nothing; the cloud does not expose
+the setting, and no direct Zigbee access to these relays exists yet); the worst case is a circuit left in
+standby or running, without risk for the boiler. The design's default-state proposal (§5.2, "heats" when
+something is down) and its hysteresis values (§4.3) still have to be reviewed against these answers before any
+stage.
+
 ### 6. Publication
 
 - Tagged releases are in place. Remaining: the **HACS inclusion pull request**. Only the owner can
