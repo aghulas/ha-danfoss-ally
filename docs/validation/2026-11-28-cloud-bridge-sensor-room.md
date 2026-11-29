@@ -198,7 +198,7 @@ in `Room R`.
   two sparse reads).
 - **`radiator_covered`**: true throughout, with and without a sensor in the room — not set by the association
   itself in this trial.
-- Not done: the refusal checks of step 7, the app read-back.
+- Not done in this run: the refusal checks of step 7 and the app read-back (done on 2026-11-29, see below).
 
 ### Follow-up read (16:43, about 57 min after the put-back)
 
@@ -238,5 +238,21 @@ What it shows:
 - Disarm: add-on restarted after a backup; no "sensor room writes OPEN" line; `Sensor S` `room_writable` false again
   (the integration showed it true for a short while after the restart, then false). `Sensor S` stays in `Room R`.
 
-Still open: the app read-back, and the refusal checks of step 7 (not run). Opening the gate to every sensor is a
-separate decision.
+## Read-back and refusal checks (2026-11-29)
+
+Run with the gate closed, after the second run.
+
+- **App read-back**: Rémi read the app (his own session, independent of the bridge): `Sensor S` is assigned to
+  `Room R`. `bridge/sensor_rooms` gave the same room, and the three other sensors were unchanged. Link confirmed
+  from a third source.
+- **Panel refusal**: with the gate closed, all four sensors read `room_writable: false` in the panel overview (the
+  pages are read-only).
+- **Bridge refusal**: one `{"sensor_room": {"room_id": "<another room of its home>"}}` published by hand on the
+  `/set` topic of **another** sensor (a sensor in its own room, unrelated to the trial), through the Home Assistant
+  `mqtt.publish` service, with Rémi's go-ahead on the preview. The add-on log answered `sensor_room refused for
+  sensor …: sensor room writes are closed (add-on option sensor_rooms_writes / sensor_rooms_trial_sensor)`;
+  `bridge/sensor_rooms` showed that sensor still in its room afterwards. No cloud write was sent.
+
+Not covered: the refusal of a **non-trial** sensor while the gate is open for the trial sensor (this check ran with
+the gate fully closed). Opening the gate to every sensor is a separate decision.
+
