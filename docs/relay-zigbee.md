@@ -1,6 +1,6 @@
 # Boiler relay on Zigbee2MQTT — design
 
-**Status: design only (2026-11-28).** Nothing here is implemented, paired or written. No stage below
+**Status: design only (2026-11-28, revised 2026-11-29 with the owner's answers on the installation: §5.1, §5.2, §8).** Nothing here is implemented, paired or written. No stage below
 starts without the owner's go-ahead, and each write stage follows
 [`first-write-procedure.md`](first-write-procedure.md). This note continues
 [`z2m-cloud-parity.md`](z2m-cloud-parity.md) (row 11 of its §2, and §5.7) and
@@ -10,6 +10,16 @@ The boiler is the school's real heating. **Safety and fail-safe behaviour come b
 a relay that sticks off leaves classrooms cold and pipes at risk; a relay that sticks on wastes
 energy but keeps the building warm. Each choice below is made with that difference in mind, and
 the choices that depend on how the boiler is wired are left as questions for the owner (§8).
+
+**Premises revised on 2026-11-29.** The first version assumed a relay that *calls for heat* from a boiler
+that would otherwise stay off. The owner's answers (§8, answers 1 to 4 and 6) describe something milder:
+the boiler runs on its own programme and regulation; the relay is a **standby switch for a circuit's
+regulation**. Relay OFF puts the circuit's regulation in standby (pump stopped, no heat requested), frost
+protection stays active in standby, a long standby does no harm, the boiler's regulation manages its own cycle
+times, the programme resumes on its own when the relay goes ON, and a manual way back exists in the boiler
+room. The worst failure is therefore a circuit left in standby (cold rooms, frost protection still on) or
+running (energy), not a boiler left uncontrolled. The text below keeps the original reasoning where it still
+holds and marks what the answers change.
 
 Proof levels, as in `z2m-cloud-parity.md`:
 
@@ -41,9 +51,10 @@ Proof levels, as in `z2m-cloud-parity.md`:
 - **First stage to run (read only):** a passive multi-day observation of the cloud relays against
   their rooms' head demand, to measure the delays and the aggregation the Danfoss side really uses
   (§7, stage A). It needs no write, no pairing and no site visit.
-- **The fail-safe question** (what the boiler does when the controller is gone) is for the owner
-  and the boiler installer to decide. It probably means checking the wiring (§5.1). Nothing
-  moves to Zigbee2MQTT before that is settled.
+- **The fail-safe question** (what the circuit does when the controller is gone) was put to the owner:
+  answered 2026-11-29 (§5.1, §8). Standby is harmless and the relay's last state is kept on a link loss
+  (accepted, not confirmed). What stays open is the per-relay wiring check and the relay's behaviour on a
+  link loss, to measure at the bench (stage C). Nothing moves to Zigbee2MQTT before stage C and D.
 
 ## 2. The device
 
@@ -227,7 +238,11 @@ Per relay, every time an input changes and at least once a minute:
 | `max_switches_per_hour` | 4 | Hard cap: above it the relay stays in its current state and an alarm is raised |
 
 Boilers usually have their own anti-short-cycling. These values sit on top of it and never
-replace it. The owner and the installer set the real ones (§8).
+replace it. **Revised 2026-11-29:** the owner states that the boiler's regulation manages its own cycle
+times (§8, answer 6), so `min_on_s`, `min_off_s` and `max_switches_per_hour` are no longer protections for the
+boiler. They stay as anti-flapping guards for the circuit's standby (pump on/off, rooms warming up), with
+the lowest values stage A and the owner find acceptable. `off_delay_s` stays longer than the cloud bridge lag
+(§4.2), which is a correctness constraint, not a boiler one.
 
 ### 4.4 Outputs
 
@@ -259,6 +274,14 @@ Rémi (with the heating installer if needed) should answer (§8):
 - **Is there a manual bypass** at the boiler (a switch that forces the demand contact closed),
   usable by staff without tools?
 
+**Answered by the owner on 2026-11-29** (§8, answers 1 to 4): the boiler is wired on the relay's **NC**
+terminal (terminal 4, COM–OFF). The input it reaches is the **standby of the circuit's regulation**: contact
+closed (relay OFF, or relay without power) = standby, pump stopped, no heat requested; contact open (relay ON)
+= the circuit runs on its own programme. Frost protection stays active in standby. The boiler runs on its
+own programme and regulation, and a manual way to put the circuit back in service exists in the boiler room.
+Not covered by the answers: hot water, and anything else in series (clock, building management, another
+thermostat). The wiring was given once, for the relays in general: confirm it relay by relay at stage D.
+
 ### 5.2 Default state when something is down
 
 Failures, from the controller's point of view:
@@ -269,17 +292,22 @@ Failures, from the controller's point of view:
 | Coordinator down | Last command (unless the relay has a timeout [H]) | Nothing; see the watchdog (§5.3) |
 | Mosquitto down | Last command | Coordinator cannot read or command; on reconnect it re-evaluates and re-commands |
 | Zigbee2MQTT down, or relay unreachable | Last command, or its own timeout [H] | Alarm; no state shown other than "unavailable" |
-| Relay loses mains | De-energised: COM–OFF closed (terminal 4) [D] | Alarm when the relay goes unavailable |
+| Relay loses mains | De-energised: COM–OFF closed (terminal 4) [D]. With the owner's NC wiring (§5.1) this is **standby** | Alarm when the relay goes unavailable |
 | All heads' demand unknown | — | Apply `fail_state` (below) |
 
 So **a relay with no timeout keeps its last state**, which may be off in cold weather. That is
-the main risk, and the reason for the watchdog in §5.3.
+the main risk, and the reason for the watchdog in §5.3. **Revised 2026-11-29:** with the owner's answers the
+risk is bounded (a circuit in standby keeps its frost protection and a long standby is harmless), so it is a
+comfort and detection risk, not a safety one. The relay's behaviour on a link loss is not documented (the
+Danfoss quick guide is silent) and the cloud does not expose it; the owner **accepts** the probable behaviour
+(it keeps its last state) without confirmation. Stage C still measures it, for the record.
 
 **`fail_state`** is the state the controller asks for when its input is unknown. The proposal is
-**ON** (heat) during the heating season. With ON, the boiler then regulates on its own controls
+**ON** (circuit running) during the heating season. With ON, the boiler then regulates on its own controls
 and the heads still close their valves room by room, so the cost is energy, not comfort or
-pipes. OFF is defensible only if the boiler's own frost protection works with the contact open
-(§5.1). This is the owner's call.
+pipes. OFF (standby) is now defensible, because frost protection stays active in standby (§5.1), at the price
+of cold rooms. The proposal for the heating season stays ON for comfort; this is the owner's call, and it is
+no longer a safety question.
 
 **Fail-safe in hardware (option, needs the installer).** Software alone cannot cover "the
 coordinator died while the relay was off". Two hardware options would:
@@ -295,6 +323,11 @@ coordinator died while the relay was off". Two hardware options would:
 
 Both need a qualified installer and the boiler documentation. (b) also needs the bench test of
 stage C. Without either, the fallback is the watchdog of §5.3 and the alarms of §5.4.
+
+**Revised 2026-11-29: neither option is pursued.** Both assume a boiler contact where *closed = heat*. The
+owner's wiring is the opposite polarity: NC closed = standby, so a relay that loses power already falls back
+to standby (§5.1). The owner accepts standby as a fallback, because frost protection stays active. These two
+options come back only if the owner decides that a fallback to standby is no longer acceptable.
 
 ### 5.3 Watchdog and keep-alive
 
@@ -335,7 +368,9 @@ Each is a Home Assistant Repairs issue plus a notification, raised by the Compan
 
 - **Physical**: the relay's **CH** button is documented as an override [D]. What it does exactly
   (toggle, forced on, for how long) is measured on the bench in stage C [H]. A bypass at the boiler,
-  if there is one (§5.1), is the override of last resort, and needs no software.
+  if there is one (§5.1), is the override of last resort, and needs no software. The owner states that a
+  manual way to put the circuit back in service exists in the boiler room (2026-11-29); its exact form is
+  to record at stage D.
 - **From Home Assistant**: a select `auto` / `force_on` / `force_off` per relay, forwarded to the
   coordinator as `bridge/request/relay/override`. Each forced state **expires** (default 4 h for
   `force_on`, 1 h for `force_off`) and goes back to `auto`. Administrator only, like the other
@@ -428,10 +463,25 @@ Installation (§5.1). These decide the fail-safe:
 5. Would the installer accept inverted wiring (§5.2 a), or the timed-command dead-man's switch
    (§5.2 b) if the bench shows the relay supports it?
 
+**Answers (2026-11-29, from the owner)**, numbered as the questions 1 to 6 above and below:
+
+1. Terminal: **NC (4, COM–OFF)**. Input: the **standby of the circuit's regulation** (closed = standby). To
+   confirm relay by relay at stage D.
+2. With the input closed (standby), **frost protection stays active**. Hot water and anything else in series:
+   not covered.
+3. A **manual way** to put the circuit back in service exists in the boiler room.
+4. The question assumed a boiler that would otherwise be off. What the owner described: the boiler is
+   autonomous, the relay switches the circuit's regulation between running and standby, and standby is
+   harmless. The owner **accepts** the probable fallback (the relay keeps its last state on a link loss; a
+   relay without power falls to standby), without confirmation.
+5. **Not pursued** (see §5.2): both options assume the opposite polarity and a fallback to heating.
+6. **The boiler's regulation manages its own cycle times**; the programme resumes when the relay goes ON.
+   No minimum times to take from the installer for the boiler's sake.
+
 Operation:
 
 6. Minimum on and off times the boilers need, or should we take the installer's or the boiler
-   manual's values?
+   manual's values? *(Answered above, 2026-11-29.)*
 7. Which relay goes first, and which building does it serve?
 8. Should a single calling room start the boiler (`min_rooms_calling = 1`, as today we believe),
    or more?
