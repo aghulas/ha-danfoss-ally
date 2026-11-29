@@ -253,6 +253,11 @@ Run with the gate closed, after the second run.
   sensor …: sensor room writes are closed (add-on option sensor_rooms_writes / sensor_rooms_trial_sensor)`;
   `bridge/sensor_rooms` showed that sensor still in its room afterwards. No cloud write was sent.
 
-Not covered: the refusal of a **non-trial** sensor while the gate is open for the trial sensor (this check ran with
-the gate fully closed). Opening the gate to every sensor is a separate decision.
+- **Bridge refusal, gate open for the trial sensor only** (same day, add-on re-armed for the trial sensor, then
+  disarmed): the same hand-published `sensor_room` on the same non-trial sensor's `/set`, with Rémi's go-ahead on the
+  preview. Same answer in the add-on log (`sensor_room refused for sensor …: sensor room writes are closed`); that
+  sensor stayed in its room on `bridge/sensor_rooms`; no cloud write. The gate therefore lets only the trial sensor
+  through. Disarmed afterwards (backup, restart, no "sensor room writes OPEN" line).
+
+All step-7 checks are done. Opening the gate to every sensor is a separate decision.
 
