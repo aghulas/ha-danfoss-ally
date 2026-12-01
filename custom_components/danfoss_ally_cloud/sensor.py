@@ -388,7 +388,12 @@ class DanfossHolidaySetpoint(DanfossHomeEntity, SensorEntity):
 
 
 class DanfossRelayRooms(DanfossEntity, SensorEntity):
-    """Number of rooms currently driving a boiler relay (read only — contract §4.6).
+    """Number of rooms LINKED to a boiler relay (read only — contract §4.6).
+
+    The rooms whose heat demand the cloud uses to switch the relay, as configured in the account
+    (``room_link``). It is NOT the number of rooms calling for heat right now: that is not computed
+    here (the head's own heat request is the ``heat_required`` binary sensor). Named "Rooms calling
+    for heat" until 2.4.2, which was misleading.
 
     Stays available while the relay is offline, unlike the relay's on/off: the linkage is a cloud
     configuration read from the account, not a reading of the relay, so it is still true then. The

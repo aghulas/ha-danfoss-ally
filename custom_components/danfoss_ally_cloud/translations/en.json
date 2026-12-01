@@ -138,7 +138,7 @@
         "name": "Last device alert"
       },
       "relay_rooms": {
-        "name": "Rooms calling for heat"
+        "name": "Linked rooms"
       },
       "programming_mode": {
         "name": "Programming mode",

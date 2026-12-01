@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+**Fixed**
+
+- Boiler relay: the sensor named "Rooms calling for heat" counted the rooms **linked** to the relay, not
+  the rooms calling for heat right now (it read 32 and 22 at any time). It is now named "Linked rooms"
+  ("Pièces liées"); its value and attribute are unchanged. Existing installs keep their entity id
+  (`sensor.<relay>_rooms_calling_for_heat`): rename it in Home Assistant if wanted. A head's own heat
+  request is the "Heat required" binary sensor.
+
 ## 2.4.1 — Heat-required sensor for cloud-bridge heads
 
 **Added**
