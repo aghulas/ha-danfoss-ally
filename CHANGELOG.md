@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.4.1 — Heat-required sensor for cloud-bridge heads
 
 **Added**
 
