@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+**Added**
+
+- v2 Companion: a head served by the cloud bridge gets a diagnostic **Heat required** binary sensor
+  (DP 162, read only, as published by `danfoss2mqtt`). Home Assistant's history then records it; it
+  is the signal the read-only observation of the boiler relays needs (`docs/relay-zigbee.md`,
+  stage A). A Zigbee2MQTT head keeps Zigbee2MQTT's own entity.
+
 ## 2.4.0 — Move a room sensor to another room in one gesture
 
 **Added**
