@@ -69,8 +69,10 @@ async def async_setup_entry(
         # The Companion fleet arrives over MQTT AFTER the platforms are set up: a boiler relay
         # known only later had no on/off entity (and no device). Add it when it appears. A head
         # served by a cloud-only bridge gets its open-window entity the same way (a Zigbee2MQTT
-        # head already has Zigbee2MQTT's); its connectivity is its availability, and heat demand /
-        # mounting mode stay on the room and the side panel.
+        # head already has Zigbee2MQTT's `heat_required` too); its connectivity is its
+        # availability, and mounting mode stays on the side panel. Its heat request (DP 162,
+        # diagnostic) is added as well, so Home Assistant's history records it: it is the signal
+        # the boiler-relay observation needs (docs/relay-zigbee.md, stage A).
         known: set[str] = {dev.id for dev in coordinator.data.values() if dev.is_relay}
 
         @callback
@@ -83,6 +85,7 @@ async def async_setup_entry(
                     added.append(DanfossRelay(coordinator, dev.id))
                 elif dev.is_head and companion.is_cloud_bridge_device(dev.id):
                     added.append(DanfossWindow(coordinator, dev.id))
+                    added.append(DanfossHeatRequired(coordinator, dev.id))
                 else:
                     continue
                 known.add(dev.id)

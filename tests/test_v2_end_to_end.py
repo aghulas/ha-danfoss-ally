@@ -1059,6 +1059,7 @@ async def test_companion_cloud_heads_get_their_readings_z2m_heads_do_not(
                 "battery": 64.0,
                 "pi_heating_demand": 12.0,
                 "window_open": True,
+                "heat_required": True,
             }
         ),
     )
@@ -1090,10 +1091,16 @@ async def test_companion_cloud_heads_get_their_readings_z2m_heads_do_not(
     assert float(state_of("sensor", "bf-cloud-1_battery") or 0) == 64.0
     assert float(state_of("sensor", "bf-cloud-1_valve_opening") or 0) == 12.0
     assert state_of("binary_sensor", "bf-cloud-1_window") == "on"
+    # Heat request (DP 162): recorded for a cloud head, so the relay observation can read it.
+    assert state_of("binary_sensor", "bf-cloud-1_heat_required") == "on"
     # Left out on purpose: the fault sensor, and every reading of the Zigbee2MQTT head.
     assert registry.async_get_entity_id("sensor", DOMAIN, "bf-cloud-1_fault") is None
     for uid in ("temperature", "battery", "valve_opening"):
         assert registry.async_get_entity_id("sensor", DOMAIN, f"0x842712fffe86dfbd_{uid}") is None
     assert (
         registry.async_get_entity_id("binary_sensor", DOMAIN, "0x842712fffe86dfbd_window") is None
+    )
+    assert (
+        registry.async_get_entity_id("binary_sensor", DOMAIN, "0x842712fffe86dfbd_heat_required")
+        is None
     )
