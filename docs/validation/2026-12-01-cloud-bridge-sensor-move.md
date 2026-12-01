@@ -69,6 +69,8 @@ Anonymised: `Sensor S` (the trial sensor), `Room R` (its room, 4 heads `H1`–`H
 
 ## Open
 
-- `radiator_covered` left true on `HT` after the sensor left: harmless in setback, to watch in comfort (it changes
-  how the head regulates). Clearing it is a separate write, not done.
+- ~~`radiator_covered` left true on `HT` after the sensor left.~~ **Restored** the same evening (about 21:30): written
+  false through the local tunnel (Zigbee attribute `0x4016`, the route proven on 2026-11-23/24), accepted by the
+  head (status 0), and read back false on the per-device cloud route right after. `HT` is back to its pre-trial
+  state. Lesson: after taking a sensor out of a room, check `radiator_covered` on that room's heads.
 - The move's failure paths (take-out not confirmed, put-in refused) are covered by tests only.
