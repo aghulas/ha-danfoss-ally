@@ -139,6 +139,48 @@ describe("entités d'une tête, appariées par appareil", () => {
     addEntity(reg, "sensor.t_local_temperature", "18.5", {}, { device_id: "dev" });
     expect(climateView(hassWith(reg), "climate.t")?.current).toBe(18.5);
   });
+
+  it("reconnaît les entités natives de ZHA (clés de traduction, °C, états en majuscule)", () => {
+    const reg = emptyRegistries();
+    z2mClimate(reg, "climate.salle_tete", "dev");
+    const zha = (key: string) => ({ device_id: "dev", platform: "zha", translation_key: key });
+    addEntity(reg, "sensor.salle_tete_pi_heating_demand", "35", {}, zha("pi_heating_demand"));
+    addEntity(reg, "binary_sensor.salle_tete_heat_required", "on", {}, zha("heat_required"));
+    addEntity(reg, "sensor.salle_tete_open_window_detected", "External", {}, zha("open_window_detected"));
+    addEntity(
+      reg,
+      "number.salle_tete_external_temperature_sensor",
+      "21.43",
+      { unit_of_measurement: "°C" },
+      zha("external_temperature_sensor"),
+    );
+    expect(headExtras(hassWith(reg), "climate.salle_tete")).toMatchObject({
+      valve_opening: 35,
+      heat_required: true,
+      window_open: true,
+      external_temperature: 21.4,
+    });
+
+    reg.states["sensor.salle_tete_open_window_detected"].state = "Closed";
+    reg.states["number.salle_tete_external_temperature_sensor"].state = "-80.0";
+    const closed = headExtras(hassWith(reg), "climate.salle_tete");
+    expect(closed.window_open).toBe(false);
+    expect(closed.external_temperature).toBeNull();
+
+    reg.states["sensor.salle_tete_open_window_detected"].state = "Open";
+    expect(headExtras(hassWith(reg), "climate.salle_tete").window_open).toBe(true);
+  });
+
+  it("ZHA : l'interrupteur « External window sensor » signale la fenêtre", () => {
+    const reg = emptyRegistries();
+    z2mClimate(reg, "climate.salle_tete", "dev");
+    addEntity(reg, "switch.salle_tete_external_window_sensor", "on", {}, {
+      device_id: "dev",
+      platform: "zha",
+      translation_key: "external_window_sensor",
+    });
+    expect(headExtras(hassWith(reg), "climate.salle_tete").window_open).toBe(true);
+  });
 });
 
 describe("écriture d'un climate hors Ally", () => {

@@ -35,17 +35,19 @@ const FEATURE_TARGET_TEMPERATURE = 1;
 /** Pas par défaut quand le climate ne publie pas `target_temp_step`. */
 const DEFAULT_STEP = 0.5;
 
-// Clés reconnues (Zigbee2MQTT d'abord, cette intégration ensuite), cf.
-// docs/zigbee2mqtt-alignment.md.
+// Clés reconnues (Zigbee2MQTT d'abord, cette intégration ensuite, puis les clés de
+// traduction natives de ZHA pour une tête Danfoss Ally), cf.
+// docs/zigbee2mqtt-alignment.md et docs/interface-contract.md §8.3.
 const KEYS_TEMPERATURE = ["local_temperature", "temperature"];
 const KEYS_BATTERY = ["battery"];
 const KEYS_BATTERY_LOW = ["battery_low"];
 const KEYS_VALVE = ["pi_heating_demand", "valve_opening"];
-const KEYS_WINDOW_STATE = ["window_open_internal"];
+const KEYS_WINDOW_STATE = ["window_open_internal", "open_window_detected"];
 const KEYS_WINDOW_BINARY = ["window_open_external", "window_open", "window"];
+const KEYS_WINDOW_SWITCH = ["window_open_external", "external_window_sensor"];
 const KEYS_HEAT = ["heat_required"];
 const KEYS_LINK = ["linkquality"];
-const KEYS_EXTERNAL = ["external_measured_room_sensor"];
+const KEYS_EXTERNAL = ["external_measured_room_sensor", "external_temperature_sensor"];
 
 /**
  * `external_measured_room_sensor` (Zigbee2MQTT, Danfoss Ally) : centièmes de °C,
@@ -54,8 +56,19 @@ const KEYS_EXTERNAL = ["external_measured_room_sensor"];
 const EXTERNAL_NONE = -8000;
 const EXTERNAL_MAX = 3500;
 
-/** États de `window_open_internal` (Zigbee2MQTT) qui signifient « ouverte ». */
-const WINDOW_OPEN_STATES = new Set(["open", "external_open"]);
+/**
+ * Même réglage exposé en °C (ZHA : `external_temperature_sensor`, unité °C) :
+ * plage −80…35 ; −80 (ou moins) = aucun capteur externe.
+ */
+const EXTERNAL_NONE_C = -80;
+const EXTERNAL_MAX_C = 35;
+
+/**
+ * États qui signifient « ouverte », comparés en minuscules : `window_open_internal`
+ * (Zigbee2MQTT : `open`, `external_open`) et `open_window_detected` (ZHA : `Open`,
+ * `External`).
+ */
+const WINDOW_OPEN_STATES = new Set(["open", "external_open", "external"]);
 
 /** Ce que les autres entités de l'appareil d'un climate apportent (null = absent). */
 export interface HeadExtras {
@@ -277,10 +290,10 @@ export function headExtras(hass: HassLike, entityId: string): HeadExtras {
   let window: boolean | null = null;
   const windowBinary =
     pick(list, "binary_sensor", ["window"], KEYS_WINDOW_BINARY) ??
-    pick(list, "switch", [], ["window_open_external"]);
+    pick(list, "switch", [], KEYS_WINDOW_SWITCH);
   const windowState = pick(list, "sensor", [], KEYS_WINDOW_STATE);
   if (windowState) {
-    window = WINDOW_OPEN_STATES.has(windowState.state.state);
+    window = WINDOW_OPEN_STATES.has(windowState.state.state.toLowerCase());
   }
   if (windowBinary) {
     window = Boolean(window) || windowBinary.state.state === "on";
@@ -302,15 +315,23 @@ export function headExtras(hass: HassLike, entityId: string): HeadExtras {
 
 /**
  * Température du capteur externe sur lequel régule la tête : entité `number` (ou
- * `sensor`) `external_measured_room_sensor` de son appareil, sinon attribut du même
- * nom sur le climate. Centièmes de °C ; −8000, hors plage ou indisponible = aucun.
+ * `sensor`) `external_measured_room_sensor` de son appareil (ZHA :
+ * `external_temperature_sensor`), sinon attribut du même nom sur le climate.
+ * Centièmes de °C, ou °C quand l'entité a l'unité °C ; « aucun capteur »,
+ * hors plage ou indisponible = aucun.
  */
 function externalTemperature(hass: HassLike, entityId: string, list: Sibling[]): number | null {
   const entity = pick(list, "number", [], KEYS_EXTERNAL) ?? pick(list, "sensor", [], KEYS_EXTERNAL);
   const raw = num(
     entity ? entity.state.state : hass.states?.[entityId]?.attributes.external_measured_room_sensor,
   );
-  if (raw === null || raw <= EXTERNAL_NONE || raw > EXTERNAL_MAX) {
+  if (raw === null) {
+    return null;
+  }
+  if (entity?.state.attributes.unit_of_measurement === "°C") {
+    return raw <= EXTERNAL_NONE_C || raw > EXTERNAL_MAX_C ? null : Math.round(raw * 10) / 10;
+  }
+  if (raw <= EXTERNAL_NONE || raw > EXTERNAL_MAX) {
     return null;
   }
   return Math.round(raw / 10) / 10;

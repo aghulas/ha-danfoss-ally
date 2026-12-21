@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+**Added**
+
+- Room card and panel, `area_id` mode: a Danfoss Ally head paired to Home Assistant's **ZHA**
+  integration shows its extras like a Zigbee2MQTT head: valve opening, heat demand, open window
+  (`open_window_detected` sensor or "External window sensor" switch) and the external room sensor
+  (`external_temperature_sensor`, read in °C). ZHA exposes these attributes natively, so no custom
+  quirk is shipped. Matched on the `zha` 2.5.2 library's entity definitions; not yet seen on a real
+  ZHA install.
+
 **Fixed**
 
 - Boiler relay: the Danfoss code number of the Ally™ Boiler Relay is `014G2479` (data sheet);
