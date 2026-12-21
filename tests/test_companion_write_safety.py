@@ -29,7 +29,7 @@ from custom_components.danfoss_ally_cloud.number import HEAD_BOUNDS, DanfossHead
 from custom_components.danfoss_ally_cloud.ops_common import OperationError
 from custom_components.danfoss_ally_cloud.switch import SWITCHES, DanfossSwitch
 
-Z2M_HEAD = "0x842712fffe86dfbd"
+Z2M_HEAD = "0x00000000000a0001"
 D2M_HEAD = "bf_d2m_iso"
 
 
