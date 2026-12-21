@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased — Boiler relay status from the room coordinator (read only)
+
+**Added**
+
+- Companion entities for the boiler relays the room coordinator shadows or drives on
+  Zigbee2MQTT (`<coordinator prefix>/bridge/relays`, `pydanfoss-cloud` 0.14.0): reported state,
+  drive target and reason, drive mode (`shadow` / `drive`), and one aggregated alarm sensor with
+  the alarm list. Read only: nothing commands the relay. Unavailable when the coordinator is
+  offline or its status is missing or older than its validity (re-checked every 30 s); a
+  `null` report reads unknown, never off. Repairs, while the relay is armed only, for its
+  grave alarms and for a drive status that is no longer received
+  (`docs/companion-contract.md` §3 item 3). The `danfoss2mqtt` linkage on the same topic name is
+  unchanged. Covered by the test suite only; not yet validated on the reference install.
+
 ## 2.4.5 — Companion ignores repeated MQTT messages
 
 **Fixed**

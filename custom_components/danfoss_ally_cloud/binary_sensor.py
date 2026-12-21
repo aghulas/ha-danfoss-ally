@@ -16,6 +16,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .api.mqtt_client import CloudMqttLink
+from .companion_relays import BINARY_SENSOR_CLASSES, async_track_relay_entities
 from .const import DATA_COORDINATOR, DATA_LOCAL, DATA_MQTT_LINK, DOMAIN
 from .coordinator import DanfossCoordinator, DanfossLocalCoordinator
 from .entity import DanfossEntity, DanfossHomeEntity, DanfossLocalEntity
@@ -94,6 +95,14 @@ async def async_setup_entry(
 
         entry.async_on_unload(companion.async_add_listener(_sync_companion_devices))
         _sync_companion_devices()
+
+        # Boiler relays a room coordinator shadows or drives (``<prefix>/bridge/relays``): their
+        # reported state and an aggregated alarm sensor, read only (companion_relays).
+        entry.async_on_unload(
+            async_track_relay_entities(
+                entry.entry_id, companion, BINARY_SENSOR_CLASSES, async_add_entities
+            )
+        )
 
 
 class DanfossBridgeConnectivity(BinarySensorEntity):

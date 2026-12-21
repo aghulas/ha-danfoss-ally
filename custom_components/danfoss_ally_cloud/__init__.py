@@ -28,6 +28,7 @@ from .api.mqtt_client import (
     MqttCredentials,
     build_credentials,
 )
+from .companion_relays import RELAY_STATUS_RECHECK_S
 from .const import (
     CLOUD_MQTT_PROBE_MAX_SECONDS,
     COMPANION_TELEMETRY_INTERVAL,
@@ -102,6 +103,7 @@ from .mqtt_coverage import CoverageStats
 from .mqtt_publisher import MqttPublisher
 from .repairs import (
     clear_repairs,
+    sync_coordinator_relays,
     sync_head_schedule_drift,
     sync_provider_conflict,
     sync_repairs,
@@ -245,6 +247,12 @@ async def _async_setup_companion_entry(hass: HomeAssistant, entry: ConfigEntry) 
             companion.holidays,
             companion.device_home,
         )
+        sync_coordinator_relays(hass, entry.entry_id, companion)
+
+    @callback
+    def _recheck_relays(_now: object = None) -> None:
+        # A coordinator that falls silent sends nothing: its relay status ages on the clock.
+        sync_coordinator_relays(hass, entry.entry_id, companion)
 
     async def _periodic_telemetry(_now: object = None) -> None:
         await room_manager.async_sync_telemetry()
@@ -270,6 +278,9 @@ async def _async_setup_companion_entry(hass: HomeAssistant, entry: ConfigEntry) 
         async_track_time_interval(
             hass, _periodic_telemetry, timedelta(seconds=COMPANION_TELEMETRY_INTERVAL)
         )
+    )
+    entry.async_on_unload(
+        async_track_time_interval(hass, _recheck_relays, timedelta(seconds=RELAY_STATUS_RECHECK_S))
     )
     return True
 

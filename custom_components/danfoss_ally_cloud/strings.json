@@ -204,6 +204,32 @@
       },
       "descale_time": {
         "name": "Valve exercise time"
+      },
+      "coordinator_relay_target": {
+        "name": "Relay target",
+        "state": {
+          "on": "On",
+          "off": "Off"
+        }
+      },
+      "coordinator_relay_reason": {
+        "name": "Relay target reason",
+        "state": {
+          "demand": "Room demand",
+          "hold_unknown": "Holding (demand unknown)",
+          "waiting": "Waiting (nothing known yet)",
+          "fail_safe": "Fail-safe",
+          "anti_flap": "Anti-flap delay",
+          "rate_limited": "Switch cap reached",
+          "other": "Other"
+        }
+      },
+      "coordinator_relay_mode": {
+        "name": "Relay drive mode",
+        "state": {
+          "shadow": "Shadow (read only)",
+          "drive": "Drive (commanded)"
+        }
       }
     },
     "binary_sensor": {
@@ -230,6 +256,12 @@
       },
       "heat_available": {
         "name": "Heat available"
+      },
+      "coordinator_relay_reported": {
+        "name": "Relay state (reported)"
+      },
+      "coordinator_relay_problem": {
+        "name": "Relay alarms"
       }
     },
     "switch": {
@@ -1059,6 +1091,14 @@
     "head_preheat_drift": {
       "title": "Danfoss Ally: preheat of {name} differs from the cloud",
       "description": "Preheat is **{head}** in head **{name}** (Zigbee attribute 0x0025, read through the local tunnel on {read_at}) but **{cloud}** in the setting the Danfoss cloud holds (DP 1), which the head returns to overnight. The head acts on its own value. Nothing was written. This warning clears by itself once both agree."
+    },
+    "coordinator_relay_alarm": {
+      "title": "Boiler relay {name}: drive alarm",
+      "description": "The room coordinator drives boiler relay **{name}** and reports: **{alarms}**. Relay reported: {reported}; drive target: {target} ({reason}). Check the relay and the boiler; to stop the drive, set `relay_drive` to false in the coordinator add-on and restart it. This warning clears by itself once the coordinator no longer reports these alarms."
+    },
+    "coordinator_relay_status_lost": {
+      "title": "Boiler relay {name}: drive status lost",
+      "description": "The room coordinator on `{prefix}` last reported that it **drives** boiler relay **{name}**, but its status is no longer received (coordinator offline or silent). The relay keeps its last state and Home Assistant cannot see what is commanded. Check the coordinator add-on and the MQTT broker. This warning clears by itself once a fresh status arrives."
     }
   }
 }

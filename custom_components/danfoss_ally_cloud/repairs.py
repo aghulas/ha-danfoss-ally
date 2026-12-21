@@ -1,4 +1,5 @@
-"""Home Assistant Repairs issues: offline gateways, head faults, head <-> cloud divergence.
+"""Home Assistant Repairs issues: offline gateways, head faults, head <-> cloud divergence,
+alarms of a boiler relay driven by a room coordinator.
 
 Issues are non-fixable warnings that are created automatically when a problem is observed in the
 coordinator fleet state and deleted automatically as soon as the device recovers (or the entry is
@@ -25,6 +26,12 @@ from .api.head_schedule import (
     holiday_end,
     summarize_days,
 )
+from .companion_relays import (
+    RELAY_CRITICAL_ALARMS,
+    RELAY_REPAIR_ALARMS,
+    relay_slug,
+    status_is_fresh,
+)
 from .const import CONF_CONNECTION_MODE, CONNECTION_MODE_MQTT_COMPANION, DOMAIN
 
 # Tracks issue_ids currently raised per config entry so cleared/removed devices are deleted cleanly.
@@ -42,6 +49,9 @@ _ACTIVE_DRIFT_ISSUES: dict[str, set[str]] = {}
 # Per entry, per home: whether its holiday was last seen running, and when it was seen ending.
 # The cloud may drop the holiday record at the exit, so this is the end time of last resort.
 _HOLIDAY_SEEN: dict[str, dict[str, dict[str, Any]]] = {}
+# Coordinator boiler relay issues (``<prefix>/bridge/relays``), tracked apart: recomputed from the
+# coordinators' relay status, not from the fleet.
+_ACTIVE_RELAY_ISSUES: dict[str, set[str]] = {}
 
 
 def _gateway_issue_id(entry_id: str, dev_id: str) -> str:
@@ -323,6 +333,89 @@ def sync_head_schedule_drift(
         _ACTIVE_DRIFT_ISSUES.pop(entry_id, None)
 
 
+def _relay_issue_ids(entry_id: str, prefix: str, key: str) -> tuple[str, str]:
+    slug = relay_slug(prefix, key)
+    return (
+        f"coordinator_relay_alarm_{entry_id}_{slug}",
+        f"coordinator_relay_status_lost_{entry_id}_{slug}",
+    )
+
+
+@callback
+def sync_coordinator_relays(
+    hass: HomeAssistant, entry_id: str, companion: Any, now: float | None = None
+) -> None:
+    """Raise / clear the Repairs of the boiler relays a room coordinator drives (read only).
+
+    - **Alarms** (``coordinator_relay_alarm``): only while the relay is ARMED, for the alarms in
+      ``RELAY_REPAIR_ALARMS``. In shadow mode nothing is raised (``off_with_demand`` is then
+      expected: the relay is not driven). Cleared by a fresh status without them.
+    - **Status lost** (``coordinator_relay_status_lost``): the last status known says ARMED but it
+      is no longer fresh (coordinator offline, or silent beyond ``valid_for_s``): the boiler relay
+      is commanded by something Home Assistant cannot see any more.
+
+    A status that is not fresh neither raises nor clears an alarm issue: the one from the last
+    fresh status stands. Placeholders carry the relay's friendly name, never its device key.
+    """
+    previous = _ACTIVE_RELAY_ISSUES.get(entry_id, set())
+    current: set[str] = set()
+    for prefix, status in companion.relay_status_by_prefix.items():
+        fresh = status_is_fresh(companion, prefix, now)
+        for key, relay in (status.get("relays") or {}).items():
+            alarm_id, lost_id = _relay_issue_ids(entry_id, prefix, key)
+            name = relay.get("name") or "Boiler relay"
+            if not fresh:
+                if alarm_id in previous:
+                    current.add(alarm_id)
+                if relay.get("armed"):
+                    current.add(lost_id)
+                    ir.async_create_issue(
+                        hass,
+                        DOMAIN,
+                        lost_id,
+                        is_fixable=False,
+                        severity=ir.IssueSeverity.ERROR,
+                        translation_key="coordinator_relay_status_lost",
+                        translation_placeholders={"name": name, "prefix": prefix},
+                    )
+                continue
+            ir.async_delete_issue(hass, DOMAIN, lost_id)
+            grave = (
+                sorted(set(relay.get("alarms") or ()) & RELAY_REPAIR_ALARMS)
+                if relay.get("armed")
+                else []
+            )
+            if not grave:
+                ir.async_delete_issue(hass, DOMAIN, alarm_id)
+                continue
+            current.add(alarm_id)
+            ir.async_create_issue(
+                hass,
+                DOMAIN,
+                alarm_id,
+                is_fixable=False,
+                severity=(
+                    ir.IssueSeverity.ERROR
+                    if RELAY_CRITICAL_ALARMS.intersection(grave)
+                    else ir.IssueSeverity.WARNING
+                ),
+                translation_key="coordinator_relay_alarm",
+                translation_placeholders={
+                    "name": name,
+                    "alarms": ", ".join(grave),
+                    "reported": str(relay.get("reported") or "unknown"),
+                    "target": str(relay.get("target") or "unknown"),
+                    "reason": str(relay.get("reason") or "unknown"),
+                },
+            )
+    for stale_id in previous - current:
+        ir.async_delete_issue(hass, DOMAIN, stale_id)
+    if current:
+        _ACTIVE_RELAY_ISSUES[entry_id] = current
+    else:
+        _ACTIVE_RELAY_ISSUES.pop(entry_id, None)
+
+
 @callback
 def clear_repairs(hass: HomeAssistant, entry_id: str) -> None:
     """Remove all Repairs issues owned by ``entry_id`` (called on unload)."""
@@ -331,5 +424,7 @@ def clear_repairs(hass: HomeAssistant, entry_id: str) -> None:
     for issue_id in _ACTIVE_PROVIDER_ISSUES.pop(entry_id, ()):
         ir.async_delete_issue(hass, DOMAIN, issue_id)
     for issue_id in _ACTIVE_DRIFT_ISSUES.pop(entry_id, ()):
+        ir.async_delete_issue(hass, DOMAIN, issue_id)
+    for issue_id in _ACTIVE_RELAY_ISSUES.pop(entry_id, ()):
         ir.async_delete_issue(hass, DOMAIN, issue_id)
     _HOLIDAY_SEEN.pop(entry_id, None)
