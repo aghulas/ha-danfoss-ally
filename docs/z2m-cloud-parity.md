@@ -54,7 +54,7 @@ taken over each function, one supervised trial at a time, then are retired (§6,
 | 8 | **Room sensor 014G2480** | Heads of a room with a sensor receive DP 140 (`room_sensor`) and DP 141 (`sensor_avg_temp`), together | [R] `docs/cloud-mqtt-channel.md` §6 (six heads of one room; that DP 141 is that sensor is likely, not established) | Regulates on `external_measured_room_sensor` while it is fed; resets it to −8000 by itself after 35 min (`radiator_covered` true) or 3 h (false) [Z] |
 | 9 | **Open window across a room** | Not observed. The head exposes an input, `window_open_external` | [H] no record that the gateway propagates a window between heads | Own detection (`window_open_feature`, `window_open_internal`) |
 | 10 | **Holidays** | Server-side plan per home and room list (`solution.wkf.vacation.*`): away at a fixed temperature, or at home following Saturday | [R] contract §4.5 (`plan.leave` and `cancel` validated; the rest not) | No calendar. `day_of_week = away_or_vacation` concerns valve exercise only [Z] |
-| 11 | **Boiler relay 014G2400** | The Danfoss server switches the relay from the heat demand of the rooms linked to it; there is no manual on/off | [R] contract §4.6 | Publishes `heat_required` and `pi_heating_demand`; `heat_available` is a writable input whose effect is unclear [Z] |
+| 11 | **Boiler relay 014G2479** | The Danfoss server switches the relay from the heat demand of the rooms linked to it; there is no manual on/off | [R] contract §4.6 | Publishes `heat_required` and `pi_heating_demand`; `heat_available` is a writable input whose effect is unclear [Z] |
 | 12 | **Alerts** | The app's message center: low battery, device added or removed, firmware | [R] `docs/message-center.md` | `battery`, `system_status_code`, availability |
 | 13 | **Clock** | Not studied on the gateway side | — | Zigbee2MQTT writes the time cluster at configure, on every device announce and every 24 h [Z] |
 | 14 | **Room management, pairing, firmware** | Cloud routes for rooms (§4.7); pairing over Tuya cloud MQTT | [R] contract §4.7, `docs/roadmap.md` | Pairing, removal and OTA are Zigbee2MQTT's own |
@@ -83,7 +83,7 @@ second is a deliberate reconciliation (§5.5).
   estimate often [R].
 - **Schedule read-back.** Recent converters expose `schedule_<day>` text properties (read and
   write, up to six transitions) [Z]; whether the installed Zigbee2MQTT has them is to check.
-- **Boiler relay 014G2400 is not supported by Zigbee2MQTT** (no definition) [Z]. A relay stays on
+- **Boiler relay 014G2479 is not supported by Zigbee2MQTT** (no definition) [Z]. A relay stays on
   a Danfoss gateway, where only cloud rooms can be linked to it.
 
 ## 4. What the Companion does today, and the gap
@@ -217,7 +217,7 @@ silently fought forever.
   calling for heat, highest valve opening, a timestamp, and a validity period. A consumer treats
   an expired or missing message as "unknown" and applies its own safe default; the coordinator's
   last-will clears it. The consumer (boiler integration, or an automation) is outside this
-  project; the Companion exposes the value as a sensor. The 014G2400 relay itself cannot follow
+  project; the Companion exposes the value as a sensor. The 014G2479 relay itself cannot follow
   Zigbee2MQTT rooms (§3).
 - **Alerts.** Stay in the Companion (Repairs), extended to low battery and a window open for too
   long, for both bridges alike. Nothing for the coordinator to do.

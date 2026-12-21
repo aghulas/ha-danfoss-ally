@@ -1,7 +1,7 @@
 # ha-danfoss-ally — Home Assistant Danfoss Ally integration (v2 Bridge + Companion & v1.x Direct Cloud)
 
 Guide for agent sessions on this repo. Goal: a community HA integration for Danfoss Ally heads,
-room sensors (`014G2480`), and boiler relays (`014G2400`) — running in **v2.x Bridge + Companion**
+room sensors (`014G2480`), and boiler relays (`014G2479`) — running in **v2.x Bridge + Companion**
 mode over Mosquitto (`zigbee2mqtt` + `danfoss2mqtt`, `docs/companion-contract.md`), while keeping
 the **1.4.x direct-cloud** line (path 1a + local tunnel + Tuya cloud MQTT) frozen for backward
 compatibility.

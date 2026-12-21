@@ -64,16 +64,16 @@ Proof levels, as in `z2m-cloud-parity.md`:
 |---|---|---|
 | Product | Danfoss Ally™ Boiler Relay, mains 230 V~, volt-free change-over output 3(1) A at 250 V~ | [D] data sheet |
 | Danfoss code number | **`014G2479`** | [D] data sheet, "Information to the User" |
-| Code used in this repository | `014G2400` (`companion-contract.md` §2, `z2m_contract.RELAY_MODELS`) | [R] |
+| Code used in this repository | `014G2479`; `014G2400` kept as an alias (`companion-contract.md` §2, `z2m_contract.RELAY_MODELS`) | [R] |
 | Tuya cloud | category `kg`, product `ypieax1h`, one data point: DP `1` = on/off | [R] `interface-contract.md` §4.6 |
 | Buttons | **PROG** (join, reset), **CH** (reset, **override**); factory reset = both buttons held 20–25 s | [D] data sheet |
 | Terminals | `N`, `L` mains; `2` COM; `3` **ON** (COM–3 closed when heat is on, normally open); `4` **OFF** (COM–4 closed when no heat is requested, normally closed) | [D] data sheet |
 | Radio | Zigbee 3.0, mains powered, so a Zigbee router | [D]; router role [H] (usual for a mains device) |
 
 **`014G2400` is the Ally Gateway's code number**, not the relay's [D]: the Download Center files
-`014G2400` under "Danfoss Ally™ Gateway". The repository uses `014G2400` as the relay's model
-string, inherited from an early capture. This note does not change it. Correcting it is a separate,
-small follow-up (§9).
+`014G2400` under "Danfoss Ally™ Gateway". The repository used `014G2400` as the relay's model
+string, inherited from an early capture; since 2026-12-21 it uses `014G2479` and keeps `014G2400` as
+an accepted alias, which the bridges in service still publish.
 
 Sources (fetched 2026-11-28):
 
@@ -497,9 +497,9 @@ Hardware and tooling:
 
 ## 9. Follow-ups, not in this design
 
-- Fix the relay's code number in the repository: `014G2400` is the gateway; the relay is
-  `014G2479` [D]. Keep `014G2400` as an accepted alias in `z2m_contract.RELAY_MODELS` for existing
-  installs.
+- Done 2026-12-21: the relay's code number is `014G2479` in the repository, `014G2400` (the
+  gateway's) kept as an accepted alias. Left: the model string the bridge publishes, which comes
+  from `pydanfoss-cloud`.
 - Writing `heat_available` (`0x4030`) to Zigbee2MQTT heads from the relay state, and choosing
   their `heating_system_mode`, as the gateway may do (§3.2 point 5): only after stage A shows what
   the gateway does, and in its own trial.
