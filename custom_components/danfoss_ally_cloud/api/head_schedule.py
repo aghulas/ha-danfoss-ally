@@ -187,7 +187,9 @@ def _holiday_kept(week: dict[str, list[Segment]], head: dict[str, Any], temperat
 
 
 def _preheat(verdict: Verdict, head: dict[str, Any], cloud: dict[str, Any]) -> Verdict:
-    hp, cp = head.get("preheat"), cloud.get("preheat")
+    # Against the cloud's DP 1 (the preheat setting it holds and pulls the head back to overnight,
+    # docs/preheat.md), not DP 172 (a mirror of 0x0025 that moves with the head).
+    hp, cp = head.get("preheat"), cloud.get("preheat_setting")
     verdict.head_preheat = hp if isinstance(hp, bool) else None
     verdict.cloud_preheat = cp if isinstance(cp, bool) else None
     if verdict.head_preheat is not None and verdict.cloud_preheat is not None:
@@ -213,8 +215,12 @@ def compare_entry(entry: Any, home_holiday: dict[str, Any] | None = None) -> Ver
       from a 17/20 day.
     - Any other cloud mode (manual, pause, off…): ``skipped``, the cloud holds no week to follow.
 
-    Preheat (0x0025 bit 1 against the cloud's DP 172 bit 1) is compared alongside whenever both
-    sides are known, whatever the schedule verdict.
+    A head whose ``0x0025`` bit 0 is off (no schedule running, R6) is ``differs`` in a schedule
+    mode even if its stored week equals the cloud's: it does not run it.
+
+    Preheat (0x0025 bit 1 against the cloud's DP 1 preheat setting, which a tunnel-only write is
+    pulled back to overnight) is compared alongside whenever both sides are known, whatever the
+    schedule verdict.
     """
     if not isinstance(entry, dict) or entry.get("status") != STATUS_OK:
         return Verdict(VERDICT_UNKNOWN, "not read")
@@ -261,6 +267,11 @@ def compare_entry(entry: Any, home_holiday: dict[str, Any] | None = None) -> Ver
     if comfort is None or setback is None or not isinstance(cdays, dict):
         return _preheat(Verdict(VERDICT_UNKNOWN, "cloud schedule incomplete"), head, cloud)
     v = Verdict(VERDICT_MATCH)
+    pm = head.get("programming_mode")
+    if isinstance(pm, int) and not isinstance(pm, bool) and not pm & 1:
+        # 0x0025 bit 0 off: the head ignores its stored week (manual, R6). Never a match.
+        v.status = VERDICT_DIFFERS
+        v.reason = "head not running a schedule"
     for d in DAYS:
         expected = cloud_day_segments(cdays.get(d) or [], comfort, setback)
         if not segments_equal(week[d], expected):
@@ -269,6 +280,7 @@ def compare_entry(entry: Any, home_holiday: dict[str, Any] | None = None) -> Ver
             v.cloud[d] = describe(expected)
     if v.days:
         v.status = VERDICT_DIFFERS
+        v.reason = v.reason or "schedule differs"
     return _preheat(v, head, cloud)
 
 
@@ -297,6 +309,14 @@ def read_head_week(link: Any, dev_id: str, node_id: str) -> dict[str, Any] | Non
         "setpoint_source": attrs.get("setpoint_source"),
         "current_setpoint": attrs.get("current_setpoint"),
     }
+
+
+def _bool_dp(v: Any) -> bool | None:
+    if isinstance(v, bool):
+        return v
+    if isinstance(v, str) and v.lower() in ("true", "false"):
+        return v.lower() == "true"
+    return None
 
 
 def _now_iso() -> str:
@@ -399,4 +419,5 @@ class HeadScheduleAudit:
             "holiday_setpoint": setpoints.get("holiday"),
             "mode": dev.mode,
             "preheat": dev.preheat,
+            "preheat_setting": _bool_dp((dev.dps or {}).get("1")),
         }

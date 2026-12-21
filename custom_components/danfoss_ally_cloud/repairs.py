@@ -227,7 +227,8 @@ def sync_head_schedule_drift(
                 translation_key="head_schedule_drift",
                 translation_placeholders={
                     "name": name,
-                    "days": ", ".join(verdict.days),
+                    "reason": verdict.reason,
+                    "days": ", ".join(verdict.days) or "-",
                     "read_at": read_at,
                     "head": summarize_days(verdict.head),
                     "cloud": summarize_days(verdict.cloud),

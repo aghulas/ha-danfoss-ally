@@ -1050,7 +1050,7 @@
     },
     "head_schedule_drift": {
       "title": "Danfoss Ally: {name} does not run the cloud's schedule",
-      "description": "The weekly schedule stored in head **{name}** (read through the local tunnel on {read_at}) does not match the one the Danfoss cloud holds for it, on **{days}**.\n\nIn the head: {head}\n\nIn the cloud: {cloud}\n\nThe head heats by what it holds, not by what the app shows. Nothing was written: check the head (for example with a tunnel read) before rewriting its schedule. This warning clears by itself once a later read of the head matches the cloud."
+      "description": "The weekly schedule stored in head **{name}** (read through the local tunnel on {read_at}) does not match the one the Danfoss cloud holds for it, on **{days}** ({reason}).\n\nIn the head: {head}\n\nIn the cloud: {cloud}\n\nThe head heats by what it holds, not by what the app shows. Nothing was written: check the head (for example with a tunnel read) before rewriting its schedule. This warning clears by itself once a later read of the head matches the cloud."
     },
     "head_holiday_not_applied": {
       "title": "Danfoss Ally: {name} ignores the holiday",
@@ -1058,7 +1058,7 @@
     },
     "head_preheat_drift": {
       "title": "Danfoss Ally: preheat of {name} differs from the cloud",
-      "description": "Preheat is **{head}** in head **{name}** (Zigbee attribute 0x0025, read through the local tunnel on {read_at}) but **{cloud}** in the Danfoss cloud. The head acts on its own value. Nothing was written. This warning clears by itself once both agree."
+      "description": "Preheat is **{head}** in head **{name}** (Zigbee attribute 0x0025, read through the local tunnel on {read_at}) but **{cloud}** in the setting the Danfoss cloud holds (DP 1), which the head returns to overnight. The head acts on its own value. Nothing was written. This warning clears by itself once both agree."
     }
   }
 }

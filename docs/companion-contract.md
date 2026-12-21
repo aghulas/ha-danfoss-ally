@@ -310,17 +310,21 @@ While `zigbee2mqtt` manages individual Zigbee devices, a Danfoss heating system 
        "duration_s", "head": {"days": {"mon": [{"h": "00:00", "c": 17.0}, …], …},
        "programming_mode", "preheat", "setpoint_source", "current_setpoint"},
        "cloud": {"target": {"type": "room" | "device", "id"}, "days": {"mon": [{"start", "end"}],
-       …}, "comfort", "setback", "holiday_setpoint", "mode", "preheat"}}}`. `head` days are the
+       …}, "comfort", "setback", "holiday_setpoint", "mode", "preheat",
+       "preheat_setting"}}}`. `head` days are the
        head's transitions as read (°C, hundredths), `cloud` days its comfort slots (contract
        §3.2); `comfort` / `setback` / `holiday_setpoint` are the head's DP 118 / 119 / 121, `mode`
-       its DP 2, `preheat` its DP 172 bit 1, all as the cloud holds them. Any failed read (tunnel
+       its DP 2, `preheat` its DP 172 bit 1 (a mirror of `0x0025`), `preheat_setting` its DP 1
+       (the preheat setting the cloud holds; `null` if absent), all as the cloud holds them. Any failed read (tunnel
        or cloud) gives `status: "unreadable"` with no `head`: never a partial week.
      - *Companion* (`api/head_schedule.compare_entry`, `repairs.sync_head_schedule_drift`): the
        bridge publishes facts, the verdict is computed in Home Assistant.
        - Cloud mode `at_home` / `leaving_home`: per day, the head's setpoint steps against the
          cloud's slots at the cloud's comfort / setback, ±0.25 °C. The setpoints are compared, not
          only the slots: a flat 21 °C week has no slot and still differs. A mismatch raises the
-         repair **`head_schedule_drift`** (days, head's and cloud's days).
+         repair **`head_schedule_drift`** (days, head's and cloud's days). A head whose `0x0025`
+         bit 0 is off (no schedule running, R6) is a divergence even if its stored week equals
+         the cloud's.
        - **Holiday — decision**: when the head's cloud mode is `holiday` / `holiday_sat`, the head
          is held to the holiday, not to its week. It keeps it if it shows an override
          (`0x0030` = 2, externally) at the holiday setpoint, or if its week never goes above it
@@ -331,8 +335,10 @@ While `zigbee2mqtt` manages individual Zigbee devices, a Danfoss heating system 
          keeps it is fine and any other head is compared with its week, so a room left out of the
          holiday is not flagged.
        - Other cloud modes (manual, pause, off…): skipped, the cloud holds no week to follow.
-       - Preheat: `0x0025` bit 1 in the head against the cloud's DP 172 bit 1, whenever both are
-         known: repair **`head_preheat_drift`**.
+       - Preheat: `0x0025` bit 1 in the head against the cloud's **DP 1** (`preheat_setting`),
+         whenever both are known: repair **`head_preheat_drift`**. DP 1 is the value a
+         tunnel-only preheat write is pulled back to overnight (`docs/preheat.md`); DP 172 moves
+         with the head and would almost always agree.
        - **Zero optimistic state**: an `unreadable` entry, or one missing what the comparison
          needs, neither raises nor clears: the issue from the last real read stands. A real read
          that matches deletes it. A head gone from the payload loses its issues. Issue texts carry

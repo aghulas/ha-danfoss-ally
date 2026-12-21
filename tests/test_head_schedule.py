@@ -76,7 +76,8 @@ def _entry(
             "setback": 17.0,
             "holiday_setpoint": holiday,
             "mode": mode,
-            "preheat": cloud_preheat,
+            "preheat": False,
+            "preheat_setting": cloud_preheat,
         },
     }
 
@@ -184,6 +185,15 @@ def test_skipped_and_unknown() -> None:
     assert hs.compare_entry(odd).status == hs.VERDICT_UNKNOWN
 
 
+def test_head_not_running_a_schedule_never_matches() -> None:
+    entry = _entry()
+    entry["head"]["programming_mode"] = 0
+    v = hs.compare_entry(entry)
+    assert v.status == hs.VERDICT_DIFFERS and v.days == [] and "not running" in v.reason
+    entry["head"]["programming_mode"] = 3
+    assert hs.compare_entry(entry).status == hs.VERDICT_MATCH
+
+
 def test_preheat_compared_alongside() -> None:
     v = hs.compare_entry(_entry(head_preheat=True, cloud_preheat=False))
     assert v.status == hs.VERDICT_MATCH and v.preheat_differs is True
@@ -231,6 +241,7 @@ def _dev(dev_id: str, *, gw: str | None = "gw-1", node: str | None = "n") -> Dan
         mode="at_home",
         preheat=False,
         setpoints={"comfort": 20.0, "setback": 17.0, "holiday": 5.0},
+        dps={"1": "true"} if dev_id == "head-2" else {"1": False},
     )
 
 
@@ -268,10 +279,13 @@ async def test_audit_round_robin_and_entries(monkeypatch: pytest.MonkeyPatch) ->
     assert e1 is not None and e1["status"] == "ok" and e1["read_at"] == "T"
     assert e1["cloud"]["target"] == {"type": "room", "id": "room-1"}
     assert e1["cloud"]["comfort"] == 20.0 and e1["cloud"]["holiday_setpoint"] == 5.0
+    assert e1["cloud"]["preheat_setting"] is False
     assert hs.compare_entry(e1).status == hs.VERDICT_MATCH
     await audit.step(_client(group=None), devices)
     assert set(audit.entries) == {"head-1", "head-2"}
     assert audit.entries["head-2"]["cloud"]["target"] == {"type": "device", "id": "head-2"}
+    assert audit.entries["head-2"]["cloud"]["preheat_setting"] is True
+    assert hs._bool_dp(1) is None
     assert all(link.closed for link in links)  # one link per read, closed after it
     assert await audit.step(client, []) is None
 

@@ -7,8 +7,10 @@
 - Head ↔ cloud divergence, read-only (roadmap §2.2). The Companion raises a Repairs issue when the
   weekly schedule stored **in a head** does not match the one the cloud holds for it
   (`head_schedule_drift`), when the cloud shows the head on holiday and the head keeps heating by
-  its week (`head_holiday_not_applied`), and when the head's preheat bit differs from the cloud's
-  (`head_preheat_drift`). Each clears by itself after a later read that matches; a head that could
+  its week (`head_holiday_not_applied`), and when the head's preheat bit differs from the preheat setting
+  the cloud holds, DP 1, which a tunnel-only write is pulled back to overnight
+  (`head_preheat_drift`). A head with no schedule running (`0x0025` bit 0 off) never counts as
+  matching. Each clears by itself after a later read that matches; a head that could
   not be read neither raises nor clears anything. A flat week at the holiday setpoint, or an
   override at it, counts as the holiday kept. Source: the new retained topic
   `bridge/head_schedules` (`docs/companion-contract.md` §3).
