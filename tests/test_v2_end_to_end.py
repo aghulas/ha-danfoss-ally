@@ -560,7 +560,7 @@ async def test_companion_climate_set_temperature_and_attributes(
         json.dumps(
             [
                 {
-                    "ieee_address": "0x842712fffe86dfbd",
+                    "ieee_address": "0x00000000000a0001",
                     "friendly_name": "Room Z2M",
                     "definition": {"vendor": "Danfoss", "model": "014G2461"},
                 }
@@ -582,7 +582,7 @@ async def test_companion_climate_set_temperature_and_attributes(
 
     mgr = CompanionRoomManager(comp)
     store = build_companion_store(comp, mgr)
-    entity = DanfossHeadClimate(store["coordinator"], "0x842712fffe86dfbd")
+    entity = DanfossHeadClimate(store["coordinator"], "0x00000000000a0001")
 
     attrs = entity.extra_state_attributes
     assert attrs["write_path"] == "mqtt_companion"
@@ -639,7 +639,7 @@ async def test_companion_switch_number_and_room_services(
         json.dumps(
             [
                 {
-                    "ieee_address": "0x842712fffe86dfbd",
+                    "ieee_address": "0x00000000000a0001",
                     "friendly_name": "Chapelle-1",
                     "definition": {"vendor": "Danfoss", "model": "014G2461"},
                 },
@@ -657,13 +657,13 @@ async def test_companion_switch_number_and_room_services(
     )
 
     # 1) Switch write (child_lock)
-    sw = DanfossSwitch(store["coordinator"], "0x842712fffe86dfbd", SWITCHES[0], None, None, False)
+    sw = DanfossSwitch(store["coordinator"], "0x00000000000a0001", SWITCHES[0], None, None, False)
     assert sw.extra_state_attributes["write_path"] == "mqtt_companion"
     await sw.async_turn_on()
     assert json.loads(pub.call_args.args[2]) == {"keypad_lockout": "lock"}
 
     # 2) Number write (upper bound)
-    num = DanfossHeadBound(store["coordinator"], "0x842712fffe86dfbd", HEAD_BOUNDS[0], None)
+    num = DanfossHeadBound(store["coordinator"], "0x00000000000a0001", HEAD_BOUNDS[0], None)
     assert num.extra_state_attributes["write_path"] == "mqtt_companion"
     await num.async_set_native_value(23.5)
     assert json.loads(pub.call_args.args[2]) == {"max_heat_setpoint_limit": 23.5}
@@ -676,7 +676,7 @@ async def test_companion_switch_number_and_room_services(
         {
             "room_id": "chapelle",
             "name": "B-0 Chapelle",
-            "head_ids": ["0x842712fffe86dfbd"],
+            "head_ids": ["0x00000000000a0001"],
             "sensor_id": "0xa4c138f86da7457d",
         },
         blocking=True,
@@ -1069,7 +1069,7 @@ async def test_companion_cloud_heads_get_their_readings_z2m_heads_do_not(
         json.dumps(
             [
                 {
-                    "ieee_address": "0x842712fffe86dfbd",
+                    "ieee_address": "0x00000000000a0001",
                     "friendly_name": "Salle Zigbee",
                     "definition": {"vendor": "Danfoss", "model": "014G2461"},
                 }
@@ -1096,11 +1096,11 @@ async def test_companion_cloud_heads_get_their_readings_z2m_heads_do_not(
     # Left out on purpose: the fault sensor, and every reading of the Zigbee2MQTT head.
     assert registry.async_get_entity_id("sensor", DOMAIN, "bf-cloud-1_fault") is None
     for uid in ("temperature", "battery", "valve_opening"):
-        assert registry.async_get_entity_id("sensor", DOMAIN, f"0x842712fffe86dfbd_{uid}") is None
+        assert registry.async_get_entity_id("sensor", DOMAIN, f"0x00000000000a0001_{uid}") is None
     assert (
-        registry.async_get_entity_id("binary_sensor", DOMAIN, "0x842712fffe86dfbd_window") is None
+        registry.async_get_entity_id("binary_sensor", DOMAIN, "0x00000000000a0001_window") is None
     )
     assert (
-        registry.async_get_entity_id("binary_sensor", DOMAIN, "0x842712fffe86dfbd_heat_required")
+        registry.async_get_entity_id("binary_sensor", DOMAIN, "0x00000000000a0001_heat_required")
         is None
     )

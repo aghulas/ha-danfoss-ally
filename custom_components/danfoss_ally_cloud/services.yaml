@@ -502,7 +502,7 @@ companion_set_room:
         text:
     head_ids:
       required: true
-      example: '["0x842712fffe86dfbd", "0x842712fffe87064d"]'
+      example: '["0x00000000000a0001", "0x00000000000a0002"]'
       selector:
         object:
     sensor_id:

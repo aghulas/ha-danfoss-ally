@@ -69,7 +69,7 @@ Anonymised sample of a device alert:
 | --- | --- | --- |
 | `idStr` | message id as a string (`id` is an int above 2^53: **use `idStr`**) | dedup key only, never exposed |
 | `time` | epoch seconds (UTC) | yes, timestamp |
-| `dateTime` | local wall time of the account, day not zero-padded (`2026-11-4 16:07`) | no (derive from `time`) |
+| `dateTime` | wall time **in UTC** (checked 2026-12-21: equals `time` to the minute on every message; not the account's local time), day not zero-padded (`2026-11-4 16:07`) | no (derive from `time`) |
 | `msgType` / `msgTypeContent` | category (see below) | yes |
 | `msgCode` | template code | yes |
 | `msgTitle` | present on alerts only | yes, else falls back to `msgTypeContent` |
@@ -87,7 +87,7 @@ Categories seen on the real account:
 | `4` | Low Battery Warning | `SMART_MSG_V3` (`bigMsgType: 1`) | low battery on a head |
 | `-1` | Home Message | `ADD_SUB_DEVICE_FOR_LOCATION_MSG_V2` | "Danfoss Ally™ Radiator Thermostat … can be used now." |
 | `-1` | Home Message | `DEVICE_USER_DELETE_MSG_V2` | "… removed <head name>." |
-| `-1` | Home Message | `MSG_CENTER_UPGRADE_INFO_INFORM_CLIENT_V3_*` | Zigbee module firmware update done |
+| `-1` | Home Message | `MSG_CENTER_UPGRADE_INFO_INFORM_CLIENT_V3_*` | Zigbee or Main Module firmware update done (`_V3_3`: "Your "<gateway>" Main Module update is completed.", see [`firmware-tracking.md`](firmware-tracking.md)) |
 | `0` | System Notification | `LOGIN_MSG_CENTER` | a new phone/session logged in (the connector's and the integration's own logins show up here) |
 
 No "device offline" message was present on the account at the time; by Tuya's convention it is

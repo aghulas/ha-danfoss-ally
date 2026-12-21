@@ -47,7 +47,7 @@ async def _companion_store_with_two_heads(
         json.dumps(
             [
                 {
-                    "ieee_address": "0x842712fffe86dfbd",
+                    "ieee_address": "0x00000000000a0001",
                     "friendly_name": "Z-1",
                     "definition": {"vendor": "Danfoss", "model": "014G2461"},
                 }
@@ -97,7 +97,7 @@ async def test_no_preheat_switch_on_any_companion_head(
     unique_ids = {getattr(e, "unique_id", None) for e in added}
     assert "tuya-c1_child_lock" in unique_ids
     assert "tuya-c1_window_detection" in unique_ids
-    assert "0x842712fffe86dfbd_child_lock" in unique_ids
+    assert "0x00000000000a0001_child_lock" in unique_ids
 
 
 async def test_diagnostics_preheat_block_is_explicit_in_companion_mode(
