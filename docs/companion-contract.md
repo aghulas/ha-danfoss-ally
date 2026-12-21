@@ -325,15 +325,22 @@ While `zigbee2mqtt` manages individual Zigbee devices, a Danfoss heating system 
          repair **`head_schedule_drift`** (days, head's and cloud's days). A head whose `0x0025`
          bit 0 is off (no schedule running, R6) is a divergence even if its stored week equals
          the cloud's.
-       - **Holiday — decision**: when the head's cloud mode is `holiday` / `holiday_sat`, the head
-         is held to the holiday, not to its week. It keeps it if it shows an override
-         (`0x0030` = 2, externally) at the holiday setpoint, or if its week never goes above it
-         (the flat 5 °C week the gateway pushes). Otherwise the repair
-         **`head_holiday_not_applied`** says so explicitly (the rooms that showed a holiday in the
-         cloud while their heads heated at 20 °C). When only the **home's** holiday is running
-         (`bridge/holidays` is per home; the rooms a holiday covers are not known), a head that
-         keeps it is fine and any other head is compared with its week, so a room left out of the
-         holiday is not flagged.
+       - **Holiday — decision**: the home's vacation plan (`bridge/holidays`) is the real lever.
+         The device's DP 2 `holiday` is only a label (R5), and a device record can stay frozen for
+         days (seen 2026-12-21). So a **known** home record wins over the label:
+         - *Home holiday active, label `holiday` / `holiday_sat`*: the head is held to the
+           holiday, not to its week. It keeps it if it shows an override (`0x0030` = 2,
+           externally) at the holiday setpoint, or if its week never goes above it (the gateway
+           replaces the week with a flat one at the holiday temperature about an hour after the
+           start). Otherwise the repair **`head_holiday_not_applied`** says so explicitly.
+         - *Home holiday active, any other label*: a head that keeps it is fine, and any other
+           head is compared with its week. The rooms a holiday covers are not known, so a room
+           left out of it is not flagged.
+         - *Home holiday known ended*: the label is ignored. The head is compared with the cloud's
+           week, and a head still on a holiday-like week raises `head_schedule_drift` ("holiday
+           ended, head still on holiday week"). That is the exit check. With no usable cloud week
+           the result is unknown, never "holiday".
+         - *No home record* (older bridge): the label alone decides, as in the first case.
        - Other cloud modes (manual, pause, off…): skipped, the cloud holds no week to follow.
        - Preheat: `0x0025` bit 1 in the head against the cloud's **DP 1** (`preheat_setting`),
          whenever both are known: repair **`head_preheat_drift`**. DP 1 is the value a
