@@ -3,89 +3,129 @@
 What is shipped, and what comes next. Release-by-release history is in `CHANGELOG.md`; this page
 only keeps what still decides future work.
 
-## Where the project stands (2026-11)
+## Where the project stands (2026-12-14)
 
-- **2.0.x — Bridge + Companion, stable since 2.0.0 (2026-11-22).** Home Assistant reads Zigbee2MQTT
-  (heads on a Zigbee coordinator) and `danfoss2mqtt` (heads on Danfoss gateways, cloud path)
-  through the local Mosquitto broker; the integration talks to the broker only
-  (`docs/companion-contract.md`). Current: 2.0.17. The switch-over from 1.x is done on the live
-  install (2026-11-24).
-- **1.4.x — frozen.** The direct-cloud line (cloud HTTP + Tuya cloud MQTT + local tunnel inside the
-  integration) gets no new feature. Its routing rules live on in `danfoss2mqtt`
-  (`docs/architecture.md`).
+- **2.x — Bridge + Companion, the only line in service.** Home Assistant reads Zigbee2MQTT (heads
+  on a Zigbee coordinator) and `danfoss2mqtt` (heads, room sensors and boiler relays on Danfoss
+  gateways, cloud path) through the local Mosquitto broker; the integration talks to the broker
+  only (`docs/companion-contract.md`). Current release: **2.4.1**. On `main` and not yet released:
+  the relay's "Linked rooms" sensor rename (#229).
+- **Shipped and proven on real hardware since the switch-over (2.1 → 2.4.1):**
+  - head settings through the cloud bridge (child lock, window detection, setpoint bounds), gate
+    open to every head;
+  - linking a boiler relay's rooms from the panel (proven, gate closed again);
+  - putting a room sensor in a room and moving it to another room in one gesture (proven both
+    ways, gate open to every sensor; `docs/validation/2026-12-01-cloud-bridge-sensor-move.md`);
+  - a heat-required binary sensor (DP 162) for cloud-bridge heads.
+- **Add-ons:** `danfoss2mqtt` (the cloud bridge) and `danfoss-room-coordinator` (room functions for
+  Zigbee2MQTT heads, §5).
+- **1.4.x — frozen.** The direct-cloud line gets no new feature. Its routing rules live on in
+  `danfoss2mqtt` (`docs/architecture.md`).
 - **`pydanfoss-cloud`** — the `api/` layer as a library, released from its own repository
   (`docs/publishing-pydanfoss-cloud.md`).
-- **Not done yet: public HACS inclusion.** Installable as a custom repository; nothing technical
-  blocks the inclusion request any more (§6).
+- **Not done yet: public HACS inclusion** (§6).
 
 Cross-cutting goal, unchanged: exercise the code on other installs (firmwares, product ids,
 gateway models) to make the DP assumptions more reliable.
 
+### What changed the priorities in December
+
+- **The boiler relay rule is known** (read-only analysis of the Home Assistant history,
+  2026-12-05 → 12-13, with DP 162): a relay is on as soon as **one** head of its building asks for
+  heat. No hysteresis, no delay beyond the bridge's read period, one room is enough. A single head
+  can keep a whole circuit running.
+- **The cloud can show a schedule an isolated head never received.** One isolated head ran a flat
+  21 °C day and night while the app showed a weekday schedule; it alone kept a relay on most of the
+  time. Three cloud writes (setback DP 119 over cloud MQTT, the weekly schedule addressed to the
+  head, then to its gateway) were accepted and never reached the head; only the local tunnel fixed
+  it, and only until the next night: the local schedule was overwritten at 01:55. The audit of
+  2026-12-14 found every other readable isolated head matching the cloud. The app capture of
+  2026-12-15 (`docs/validation/2026-12-app-capture-isolated-head-schedule.md`) shows the app
+  addresses the head itself (`gwId` = its devId, `create` only) and does reach it within 30 s, but
+  the gateway's push turns its week into a flat 21 °C. The fault is local to this head or to what
+  its gateway holds for it; the cause is not found.
+
 ## Next
 
-Ordered by what blocks what, not by date. No version number is attached until the work is scoped.
+Ordered by what blocks what. No version number is attached until the work is scoped.
 
-### 1. Finish the 2.x switch-over — done
+### 1. Now — before the school holidays
 
-Kept for the record; nothing left here.
+1. **Put the flat isolated head back on its weekday schedule before the term restarts**, through
+   the local tunnel, and read it back the next morning (on 2026-12-21 it read 14 °C all week). Its
+   cloud copy still reads Monday 08:00–18:00 (gesture 2 of the capture was not made).
+2. **Pending read-backs** of the writes of 2026-12-14 (`radiateur_couvert`, valve exercise day) and
+   of the relay that the flat head kept on.
+3. **Release 2.4.2** with #229, then rename the `sensor.<relay>_rooms_calling_for_heat` entity ids
+   on the live install.
+4. **Housekeeping:** delete the merged remote branches; check the boiler relay's product reference
+   (the Danfoss quick guide gives 014G2479, the docs say 014G2400, which may be the gateway's
+   reference) and fix whichever is wrong.
 
-- **Companion cutover on the live install**: done on 2026-11-24. The 1.x direct-cloud entry was
-  removed, and the third provider's MQTT discovery cut down to per-head liveness
-  (`docs/v2-cutover.md`).
-- **Real-hardware validation of Companion writes**, per bridge, owner present: done on 2026-11-22
-  (`docs/validation/2026-11-22-companion-v2-validation.md`).
-- **Head settings over `danfoss2mqtt`**: shipped in 2.0.16 and 2.0.17, behind an add-on gate.
-  - Child lock, window detection and both setpoint bounds are written by the bridge: through the
-    room group publish for a grouped head (the whole room takes the value), and through cloud MQTT
-    for an isolated head.
-  - All of them are proven on real heads (2026-11-27 and 2026-11-28,
-    `docs/validation/2026-11-27-cloud-bridge-head-settings.md`). The gate is open to every head on
-    the live install.
-  - Left out on purpose: lowering the pause setpoint when the lower bound goes down. It would be a
-    write the app does not make, and a "pause setpoint" setting would need its own trial.
+### 2. During the school holidays — empty buildings, a window for supervised trials
 
-### 2. Preheat that lasts
+1. **Why the gateway pushes a flat week to one isolated head** (capture done on 2026-12-15, see
+   above): its gateway's cached state, the mode the cloud shows for it (`leaving_home`), firmware
+   0.2.2, programming mode 3. Then one supervised write with the app's shape (`gwId` = the head,
+   `create` only) on an isolated head that works, read back in the head, before changing
+   `_resolve_target`. Guards 3 to 5 of `docs/isolated-head-schedule-writes.md` follow from it.
+2. **Head ↔ cloud divergence, read-only.** A Home Assistant repair when the schedule stored in a head
+   does not match the cloud's, and the same display for preheat (former "Preheat that lasts",
+   step 1). The Companion only reads the broker, so the head-side read goes through
+   `danfoss2mqtt` first (tunnel), then to the Companion.
+3. **Boiler relay, stage B** (`docs/relay-zigbee.md`):
+   - review the default state (§5.2) and the hysteresis (§4.3) against the owner's answers below
+     (§5) and the observed rule;
+   - run a **shadow mode** in the coordinator: it computes the relay decision from the linked
+     heads' heat demand and compares it with the cloud relay, writing nothing. It also measures what
+     a hysteresis or a "more than one room" threshold would save;
+   - a real switch only after that, owner on site.
+4. **Destructive or on-site trials** while the buildings are empty: a real `disconnect_head`
+   through Home Assistant (§"Device lifecycle"), and `radiator_covered` on a radiator that is really
+   covered (coordinator, `feed_external_sensor` suspended on the test head).
 
-A preheat write through the tunnel alone is undone overnight by the value the cloud holds
-(`docs/preheat.md`). In order:
+### 3. January
 
-1. show the divergence between the head and the cloud on the switch (read-only, can ship alone);
-2. run trial A1 to its morning read (the pair "DP 1 publish + settings block" against a
-   tunnel-only control, overnight), then A2 to A5;
-3. only then make the switch's write a pair, and decide what an install without cloud MQTT gets.
+1. **Cloud MQTT as a read source** — staged, each stage gated (`docs/cloud-mqtt-channel.md`):
 
-DP 1 over cloud MQTT stays a closed candidate until then.
+   | Stage | State |
+   |---|---|
+   | 1. Write path, child lock first | Shipped, validated 2026-11-19 |
+   | 2. More DPs, one supervised write each | Proven: 30, 116, 18, 27, 120, 118 + 16, 119. Candidates: 133 (trial passed, to promote), 101 (to run), 1 (see preheat) |
+   | 3. Measure inbound coverage | Tooling shipped (`cloud_mqtt_probe`, live listener); **the 24 h run on a real install is still to do** (§13) |
+   | 4. Push as a read source | Only if stage 3 shows full coverage. First step: decode DP 199 inbound, reusing the tunnel decoder (§14) |
+   | 5. Hardening | Code and docs done (§12); behaviour across a real session renewal still to observe |
 
-### 3. Cloud MQTT as a read source
+   Open captures that gate later moves (§10 and §14.5): the account topic (online / offline?), the
+   echo of a setting on an **isolated** head, DP 171 as a cloud-MQTT override.
+2. **Preheat that lasts.** A preheat write through the tunnel alone is undone overnight by the
+   value the cloud holds (`docs/preheat.md`). Run trial A1 to its morning read (the pair "DP 1
+   publish + settings block" against a tunnel-only control), then A2 to A5; only then make the
+   switch's write a pair, and decide what an install without cloud MQTT gets. DP 1 over cloud MQTT
+   stays a closed candidate until then.
+3. **Other supervised trials** (`docs/first-write-procedure.md`, one setting at a time, owner on
+   site):
+   - promote DP 133 (orientation, passed both ways on 2026-11-20); run DP 101 (viewing direction);
+   - tunnel settings: decide the promotion of radiator covered, regulation speed and valve
+     exercise; redo the setpoint offset scale on a weekday in a comfort slot; external room
+     sensor, external window, load balancing, adaptation run not tried;
+   - hold over time of tunnel-only settings (one setting held one night so far).
+4. **Coordinator follow-up:** review `feed_load_mean` (enabled 2026-11-27, two-week follow-up now
+   due), the test room's cycles and `mode_change_keeps_schedule`
+   (`docs/validation/2026-11-25-coordinator-stages3-7.md`).
+5. **On-site fixes:** heads reporting a gateway fault (clock invalid: take the battery out and put
+   it back; radio error: Zigbee range).
 
-Staged, each stage gated (`docs/cloud-mqtt-channel.md`):
+### 4. After that — public release and other installs
 
-| Stage | State |
-|---|---|
-| 1. Write path, child lock first | Shipped, validated 2026-11-19 |
-| 2. More DPs, one supervised write each | Proven: 30, 116, 18, 27, 120, 118 + 16, 119. Candidates: 133 (trial passed, to promote), 101 (to run), 1 (see "Preheat that lasts") |
-| 3. Measure inbound coverage | Tooling shipped (`cloud_mqtt_probe`); **the 24 h run on a real install is still to do** (§13) |
-| 4. Push as a read source | Only if stage 3 shows full coverage. First concrete step: decode DP 199 inbound, reusing the tunnel decoder (§14) |
-| 5. Hardening | Code and docs done (§12, "Link lifecycle"); the behaviour of an established connection across a real session renewal is still to observe |
-
-Open captures that gate later moves (§10 and §14.5): the account topic (online / offline?), the
-echo of a setting on an **isolated** head, DP 171 as a cloud-MQTT override.
-
-### 4. Supervised trials still open
-
-One setting at a time, owner on site (`docs/first-write-procedure.md`):
-
-- **Promote DP 133** (orientation): trial passed both ways on 2026-11-20.
-- **DP 101** (viewing direction): to run, the head's display being the proof.
-- **Tunnel settings**: radiator covered, regulation speed and valve exercise were written and read
-  back; decide their promotion. **Setpoint offset**: scale still unproven, to redo on a weekday in
-  a comfort slot. External room sensor, external window, load balancing, adaptation run: not tried.
-- **Hold over time** of tunnel-only settings: one setting held one night; nothing established for
-  the others.
-- **Schedule writes on an isolated head** (trials S0 to S3) and the app capture that would give
-  `restore_schedule` a real route: `docs/isolated-head-schedule-writes.md`. Guards 3 to 5 of that
-  note (verified product, override read-before-write, job verification through the tunnel) are
-  not implemented.
+1. **HACS inclusion pull request** (§6). Nothing blocks it; only the owner can submit it.
+2. **Ready for other installs:**
+   - the "Unknown Device has just logged in" notice: fixed in the bridge (session kept, device name
+     sent at login); the MCP connector and the direct-cloud line still log in without a name;
+   - an install guide for the 2.x stack on a fresh install (broker, Zigbee2MQTT, the two add-ons);
+   - an issue template asking for firmware, product id and gateway model.
+3. **Decommission the live install's LAN liveness bridge** (outside this repository): it has no
+   consumer left, and its liveness signal reports removed heads as online.
 
 ### 5. Zigbee2MQTT heads: parity with the cloud's room functions
 
@@ -97,14 +137,14 @@ approved on 2026-11-23.
 
 The coordinator ships as the `danfoss-room-coordinator` add-on, and stages 0 to 7 are built. The
 setpoint fan-out was proven in a supervised trial
-(`docs/validation/2026-11-23-setpoint-fanout-stage2.md`). Stages 3 to 7 run live on one test room, and what is
-left needs someone on site or a multi-day window
-(`docs/validation/2026-11-25-coordinator-stages3-7.md`).
+(`docs/validation/2026-11-23-setpoint-fanout-stage2.md`). Stages 3 to 7 run live on one test room;
+what is left is listed in §2.4 and §3.4.
 
 The boiler relays are the last gateway devices with no local route: moving them to Zigbee2MQTT and
 switching them from the linked rooms' heat demand in the coordinator, fail-safe first, in
-supervised stages starting with a read-only observation of the cloud relays:
-`docs/relay-zigbee.md` (design only, 2026-11-28).
+supervised stages: `docs/relay-zigbee.md`. Stage A (read-only observation of the cloud relays) is
+done: the rule is "on as soon as one linked head asks for heat" (see "What changed the priorities
+in December"). Next: stage B, the shadow mode (§2.3).
 
 Owner's answers (2026-11-29) to the installation questions of that design (§8, 1 to 4), which change its
 premises: the boiler runs on its own programme and regulation, and the relay is not a heat-demand contact but
@@ -122,8 +162,17 @@ stage.
 ### 6. Publication
 
 - Tagged releases are in place. Remaining: the **HACS inclusion pull request**. Only the owner can
-  submit it. Its prerequisites (the cutover and the Companion write validation, §1) are done.
+  submit it. Its prerequisites (the cutover and the Companion write validation) are done.
 - Keep the "unofficial" framing and the conservative polling defaults.
+
+### Done: the 2.x switch-over
+
+Kept for the record. Companion cutover on the live install on 2026-11-24 (`docs/v2-cutover.md`);
+Companion writes validated per bridge on 2026-11-22
+(`docs/validation/2026-11-22-companion-v2-validation.md`); head settings over `danfoss2mqtt`
+shipped in 2.0.16 / 2.0.17 and proven on 2026-11-27/28
+(`docs/validation/2026-11-27-cloud-bridge-head-settings.md`). Left out on purpose: lowering the
+pause setpoint when the lower bound goes down (a write the app does not make).
 
 ## Standing decisions
 
