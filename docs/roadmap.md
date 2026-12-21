@@ -38,8 +38,12 @@ gateway models) to make the DP assumptions more reliable.
   21 °C day and night while the app showed a weekday schedule; it alone kept a relay on most of the
   time. Three cloud writes (setback DP 119 over cloud MQTT, the weekly schedule addressed to the
   head, then to its gateway) were accepted and never reached the head; only the local tunnel fixed
-  it (`docs/validation/2026-12-app-capture-isolated-head-schedule.md`). Other isolated heads may
-  carry the same divergence: nobody has checked yet.
+  it, and only until the next night: the local schedule was overwritten at 01:55. The audit of
+  2026-12-14 found every other readable isolated head matching the cloud. The app capture of
+  2026-12-15 (`docs/validation/2026-12-app-capture-isolated-head-schedule.md`) shows the app
+  addresses the head itself (`gwId` = its devId, `create` only) and does reach it within 30 s, but
+  the gateway's push turns its week into a flat 21 °C. The fault is local to this head or to what
+  its gateway holds for it; the cause is not found.
 
 ## Next
 
@@ -47,13 +51,11 @@ Ordered by what blocks what. No version number is attached until the work is sco
 
 ### 1. Now — before the school holidays
 
-1. **Follow the fixed isolated head.** Read its schedule back through the tunnel in the evening
-   after the end of the comfort slot and the next morning, then check that its relay finally goes
-   off. If the cloud overwrites the local schedule (as in the incident of 2026-12-01/02), the app
-   capture (§2.1) becomes urgent.
-2. **Audit every isolated head, read-only.** Compare the schedule and setback stored in each head
-   (local tunnel) with the cloud's. This is the cheapest way to find other heads heating for
-   nothing.
+1. **Put the flat isolated head back on its weekday schedule before the term restarts**, through
+   the local tunnel, and read it back the next morning (on 2026-12-21 it read 14 °C all week). Its
+   cloud copy still reads Monday 08:00–18:00 (gesture 2 of the capture was not made).
+2. **Pending read-backs** of the writes of 2026-12-14 (`radiateur_couvert`, valve exercise day) and
+   of the relay that the flat head kept on.
 3. **Release 2.4.2** with #229, then rename the `sensor.<relay>_rooms_calling_for_heat` entity ids
    on the live install.
 4. **Housekeeping:** delete the merged remote branches; check the boiler relay's product reference
@@ -62,10 +64,11 @@ Ordered by what blocks what. No version number is attached until the work is sco
 
 ### 2. During the school holidays — empty buildings, a window for supervised trials
 
-1. **App capture of an isolated head's schedule edit** (plan:
-   `docs/validation/2026-12-app-capture-isolated-head-schedule.md`). It answers how the app writes
-   that schedule and whether it reaches the head, and would give `restore_schedule` a real route.
-   Guards 3 to 5 of `docs/isolated-head-schedule-writes.md` follow from it.
+1. **Why the gateway pushes a flat week to one isolated head** (capture done on 2026-12-15, see
+   above): its gateway's cached state, the mode the cloud shows for it (`leaving_home`), firmware
+   0.2.2, programming mode 3. Then one supervised write with the app's shape (`gwId` = the head,
+   `create` only) on an isolated head that works, read back in the head, before changing
+   `_resolve_target`. Guards 3 to 5 of `docs/isolated-head-schedule-writes.md` follow from it.
 2. **Head ↔ cloud divergence, read-only.** A Home Assistant repair when the schedule stored in a head
    does not match the cloud's, and the same display for preheat (former "Preheat that lasts",
    step 1). The Companion only reads the broker, so the head-side read goes through
