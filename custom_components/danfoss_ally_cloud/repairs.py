@@ -8,6 +8,7 @@ unloaded). No secret is ever included in issue placeholders.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import UTC, datetime
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
@@ -21,6 +22,7 @@ from .api.head_schedule import (
     VERDICT_HOLIDAY_NOT_APPLIED,
     VERDICT_UNKNOWN,
     compare_entry,
+    holiday_end,
     summarize_days,
 )
 from .const import CONF_CONNECTION_MODE, CONNECTION_MODE_MQTT_COMPANION, DOMAIN
@@ -37,6 +39,9 @@ _ACTIVE_PROVIDER_ISSUES: dict[str, set[str]] = {}
 # Head <-> cloud divergence issues (``bridge/head_schedules``), tracked apart again: they are
 # recomputed from the audit entries, not from the fleet.
 _ACTIVE_DRIFT_ISSUES: dict[str, set[str]] = {}
+# Per entry, per home: whether its holiday was last seen running, and when it was seen ending.
+# The cloud may drop the holiday record at the exit, so this is the end time of last resort.
+_HOLIDAY_SEEN: dict[str, dict[str, dict[str, Any]]] = {}
 
 
 def _gateway_issue_id(entry_id: str, dev_id: str) -> str:
@@ -170,16 +175,45 @@ def _drift_issue_ids(entry_id: str, dev_id: str) -> dict[str, str]:
     }
 
 
+def _track_holidays(
+    entry_id: str, holidays: Mapping[str, Any], now: datetime
+) -> dict[str, datetime | None]:
+    """Seen end of each home's holiday: when it went from running to not running, else None."""
+    seen = _HOLIDAY_SEEN.setdefault(entry_id, {})
+    for gid, record in holidays.items():
+        if not isinstance(record, dict):
+            continue
+        state = seen.setdefault(str(gid), {"running": False, "ended_at": None})
+        active = record.get("active")
+        if active is True:
+            state.update(running=True, ended_at=None)
+        elif active is False and state["running"]:
+            state.update(running=False, ended_at=now)
+    return {gid: state["ended_at"] for gid, state in seen.items()}
+
+
 def _home_holiday(
-    dev_id: str, holidays: Mapping[str, Any], device_home: Mapping[str, str]
+    dev_id: str,
+    holidays: Mapping[str, Any],
+    device_home: Mapping[str, str],
+    seen_end: Mapping[str, datetime | None],
+    now: datetime,
 ) -> dict[str, Any] | None:
     gid = device_home.get(dev_id)
     record = holidays.get(gid) if gid is not None else None
     if not isinstance(record, dict):
         return None
+    detail = record.get("detail")
+    end = holiday_end(detail)
+    if end is None or end > now:
+        # No usable end in the record (or one still ahead: a holiday ended early): the moment
+        # the Companion saw it end, if it did.
+        end = seen_end.get(str(gid)) or end
     return {
         "active": record.get("active"),
-        "temperature": holiday_temperature(record.get("detail")),
+        "temperature": holiday_temperature(detail),
+        "end": end,
+        "record": bool(detail),
     }
 
 
@@ -204,12 +238,16 @@ def sync_head_schedule_drift(
     """
     holidays = holidays or {}
     device_home = device_home or {}
+    now = datetime.now(UTC)
+    seen_end = _track_holidays(entry_id, holidays, now)
     previous = _ACTIVE_DRIFT_ISSUES.get(entry_id, set())
     current: set[str] = set()
 
     for dev_id, entry in entries.items():
         ids = _drift_issue_ids(entry_id, dev_id)
-        verdict = compare_entry(entry, _home_holiday(dev_id, holidays, device_home))
+        verdict = compare_entry(
+            entry, _home_holiday(dev_id, holidays, device_home, seen_end, now), now
+        )
         dev = devices.get(dev_id)
         name = (dev.name if dev is not None else None) or str(entry.get("name") or "?")
         read_at = str(entry.get("read_at") or "?")
@@ -294,3 +332,4 @@ def clear_repairs(hass: HomeAssistant, entry_id: str) -> None:
         ir.async_delete_issue(hass, DOMAIN, issue_id)
     for issue_id in _ACTIVE_DRIFT_ISSUES.pop(entry_id, ()):
         ir.async_delete_issue(hass, DOMAIN, issue_id)
+    _HOLIDAY_SEEN.pop(entry_id, None)

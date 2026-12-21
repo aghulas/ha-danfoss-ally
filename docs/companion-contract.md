@@ -341,6 +341,16 @@ While `zigbee2mqtt` manages individual Zigbee devices, a Danfoss heating system 
            ended, head still on holiday week"). That is the exit check. With no usable cloud week
            the result is unknown, never "holiday".
          - *No home record* (older bridge): the label alone decides, as in the first case.
+         - *Timing of the exit*: an entry carries the week as it was when it was read, and a full
+           round takes about a day. So when a holiday has ended, a head read before its end plus
+           **2 h** (the gateway's push back, about 1 h on 2026-12-21) is unknown ("read before
+           the holiday ended"), not judged. The end comes from the holiday record (`endDate` /
+           `endTime`, or an epoch, parsed defensively). When the record has none, or only an end
+           still ahead (a holiday ended early), the end is the moment the Companion saw the
+           holiday go from running to not running. That sighting is kept in memory only: after a
+           restart it is gone. If a record exists but no end can be read, a holiday-like week is
+           unknown, never a false alarm. With no record at all, no holiday is known and a flat
+           week is an ordinary drift.
        - Other cloud modes (manual, pause, off…): skipped, the cloud holds no week to follow.
        - Preheat: `0x0025` bit 1 in the head against the cloud's **DP 1** (`preheat_setting`),
          whenever both are known: repair **`head_preheat_drift`**. DP 1 is the value a
