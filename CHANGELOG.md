@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.4.4 — Repairs for head ↔ cloud schedule, holiday and preheat drift
 
 **Added**
 
@@ -18,9 +18,17 @@
   one head per period through the local tunnel (eight read frames, nothing written) together with
   the cloud schedule of the same target. The bridge that runs it is `danfoss2mqtt` from
   `pydanfoss-cloud` (aghulas/pydanfoss-cloud#36, options `head_schedule_audit`, off by default,
-  and `head_schedule_interval`, 900 s); the vendored `api/bridge_daemon.py` is not changed. Until
-  that release reaches the add-on (with the `local` extra) no bridge publishes the topic and no
-  issue is raised. Not yet run on real hardware.
+  and `head_schedule_interval`, 900 s), released in `pydanfoss-cloud` 0.12.0; the vendored
+  `api/bridge_daemon.py` is not changed. A bridge without that release, or with the option off,
+  publishes no topic and no issue is raised. The bridge side runs on the reference install
+  (danfoss2mqtt add-on 0.1.14, audit on); the Repairs issues are not yet seen in a real Home
+  Assistant.
+
+**Docs**
+
+- `docs/companion-contract.md` §2.1: the `danfoss.room_id` field (Tuya room id) that
+  `pydanfoss-cloud` 0.12.0 adds to each head's entry on `bridge/devices`, used by the boiler
+  relay's shadow mode; the Companion does not read it.
 
 ## 2.4.3 — ZHA heads in the room card; boiler relay code number
 

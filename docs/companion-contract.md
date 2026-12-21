@@ -84,6 +84,12 @@ entry (`{"dev_id": dev.id, "product_id": dev.product_id, "mesh_id": dev.mesh_id,
 so the Companion keeps the cloud `devId` when available, while falling back to `ieee_address` for
 pure `zigbee2mqtt` devices.
 
+Since `pydanfoss-cloud` 0.12.0, a head's `danfoss` block also carries `room_id`: the head's Tuya
+room id (from the cloud's device → room map, last known value kept; absent when unknown), the same
+id space as the relay rooms on `bridge/relays` (§3). It is read only, and used by the
+`danfoss-room-coordinator` add-on's boiler relay shadow mode (`bridge/relay_shadow`) so that isolated heads (in no schedule group) count
+for their room; the Companion does not read it.
+
 ### 2.2 Per-Device State Properties (`<prefix>/<friendly_name>`)
 
 Both bridges use the canonical Zigbee2MQTT property names established in
