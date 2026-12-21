@@ -58,9 +58,8 @@ Ordered by what blocks what. No version number is attached until the work is sco
    of the relay that the flat head kept on.
 3. **Release 2.4.2** with #229, then rename the `sensor.<relay>_rooms_calling_for_heat` entity ids
    on the live install.
-4. **Housekeeping:** delete the merged remote branches; check the boiler relay's product reference
-   (the Danfoss quick guide gives 014G2479, the docs say 014G2400, which may be the gateway's
-   reference) and fix whichever is wrong.
+4. **Housekeeping — done 2026-12-21:** merged remote branches deleted; the boiler relay's code
+   number is `014G2479` (Danfoss data sheet), `014G2400` being the gateway's, kept as an alias.
 
 ### 2. During the school holidays — empty buildings, a window for supervised trials
 

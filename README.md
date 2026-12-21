@@ -1,7 +1,7 @@
 # Danfoss Ally (Cloud & MQTT Companion) — Home Assistant integration
 
 An **unofficial** community integration for Danfoss Ally thermostatic heads (`014G2461`), room
-sensors (`014G2480`), and boiler relays (`014G2400`).
+sensors (`014G2480`), and boiler relays (`014G2479`).
 
 It supports **two connection modes**:
 

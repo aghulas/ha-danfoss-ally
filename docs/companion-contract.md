@@ -77,7 +77,7 @@ known model table:
 |---|---|---|---|
 | Radiator thermostat | `014G2461` | `03wvrwpv` | `"head"` |
 | Room temperature & humidity sensor | `014G2480` | `mxzo5rhf` | `"sensor"` |
-| Boiler relay | `014G2400` / `Ally Boiler Relay` | `ypieax1h` | `"relay"` |
+| Boiler relay | `014G2479` / `014G2400` (alias) / `Ally Boiler Relay` | `ypieax1h` | `"relay"` |
 
 When `danfoss2mqtt` publishes `bridge/devices`, it includes a `"danfoss"` metadata block on each
 entry (`{"dev_id": dev.id, "product_id": dev.product_id, "mesh_id": dev.mesh_id, "category": dev.category}`)

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+**Fixed**
+
+- Boiler relay: the Danfoss code number of the Ally™ Boiler Relay is `014G2479` (data sheet);
+  `014G2400`, used until now, is the Ally Gateway's. The Companion now recognises a relay announced
+  as `014G2479` and keeps accepting `014G2400`, which the bridges in service still publish. Docs
+  corrected.
+
 ## 2.4.2 — Boiler relay sensor named for what it counts
 
 **Fixed**

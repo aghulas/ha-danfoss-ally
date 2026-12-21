@@ -6,7 +6,8 @@ into a single fleet:
 
 - ``014G2461`` / ``03wvrwpv`` thermostats -> ``DanfossDevice(category="head")``
 - ``014G2480`` / ``mxzo5rhf`` room sensors -> ``DanfossDevice(category="sensor")``
-- ``014G2400`` / ``ypieax1h`` boiler relays -> ``DanfossDevice(category="relay")``
+- ``014G2479`` (alias ``014G2400``) / ``ypieax1h`` boiler relays
+  -> ``DanfossDevice(category="relay")``
 
 Non-Danfoss devices on ``zigbee2mqtt`` (Sonoff routers, Aqara contacts, lights, etc.) are ignored.
 Commands to any discovered device are published via ``async_send_device_set`` to the device's own

@@ -193,6 +193,19 @@ def test_room_sensor_014g2480_and_relay_roundtrip() -> None:
     assert encode_z2m_state(DanfossDevice(id="r2", name="R", category="relay", relay_on=None)) == {}
 
 
+def test_relay_code_numbers_both_decode_as_relay() -> None:
+    """014G2479 (the relay's code number) and 014G2400 (the gateway's, an alias) are relays."""
+    for model in ("014G2479", "014G2400"):
+        dec = decode_z2m_descriptor(
+            {
+                "friendly_name": "Relay",
+                "ieee_address": "0x00158d0001234567",
+                "definition": {"vendor": "Danfoss", "model": model},
+            }
+        )
+        assert dec is not None and dec.is_relay, model
+
+
 def test_non_danfoss_z2m_devices_are_ignored_and_edge_cases() -> None:
     """Non-Danfoss devices on Zigbee2MQTT are skipped; fallback vendor classification works."""
     non_danfoss = {"friendly_name": "Sonoff", "definition": {"vendor": "SONOFF"}}
