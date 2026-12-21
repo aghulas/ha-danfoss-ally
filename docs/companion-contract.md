@@ -90,6 +90,17 @@ id space as the relay rooms on `bridge/relays` (§3). It is read only, and used 
 `danfoss-room-coordinator` add-on's boiler relay shadow mode (`bridge/relay_shadow`) so that isolated heads (in no schedule group) count
 for their room; the Companion does not read it.
 
+**Firmware (`software_build_id`, `date_code`).** From the next `pydanfoss-cloud` release (firmware
+tracking on, its default), each head, sensor and relay entry of `danfoss2mqtt/bridge/devices`
+carries Zigbee2MQTT's own top-level fields: `software_build_id` = the device's ZigBee firmware
+version as the cloud lists it (`moduleMap.zigbee.verSw` of `smartlife.m.device.sub.list`, e.g.
+`"0.2.2"` on a head) and `date_code` = `""` (not known on this path). Both are present only once the
+bridge has read the version (absent before the first firmware pass, with tracking off, and on an
+older bridge), never a placeholder. Z2M entries carry the same fields with Z2M's own values, so the
+codec (`z2m_contract.decode_z2m_descriptor` → `DanfossDevice.software_build_id`) reads both sources
+the same way and the Companion fills `sw_version` from it (firmware plan C1). Gateways are not
+`bridge/devices` entries: they are on `bridge/gateways` (§3).
+
 ### 2.2 Per-Device State Properties (`<prefix>/<friendly_name>`)
 
 Both bridges use the canonical Zigbee2MQTT property names established in
@@ -370,6 +381,54 @@ While `zigbee2mqtt` manages individual Zigbee devices, a Danfoss heating system 
        aghulas/pydanfoss-cloud#36); the add-on must install the `local` extra. The vendored
        `api/head_schedule.py` here is the same module, for the Companion's comparison. An older
        bridge never publishes the topic: no verdict, no issue.
+   - **Firmware tracking** (`bridge/gateways`, `bridge/event`, read only; plan and why:
+     [`firmware-tracking.md`](firmware-tracking.md) §3.3, B1–B6).
+     - *Bridge*: option `firmware_interval` (seconds, default **43200** = 12 h, **0 = off**: no
+       request, no topic, no `software_build_id`; a non-zero value under 3600 is raised to 3600).
+       Per pass and per gateway, on the bridge's own session: `m.thing.firmware.upgrade.info.get`
+       (Main / ZigBee modules, `upgradeStatus`), `m.thing.device.product.check.for.updates`
+       (pending update) and `smartlife.m.device.sub.list` (every sub-device's ZigBee `verSw`):
+       3 requests per gateway, **never one per head**; the RSSI route is not called. The message
+       center (`smartlife.m.msg.list` v2.0) is read every 30 min, keeping only firmware messages
+       (`msgType` -1, `msgCode` `MSG_CENTER_UPGRADE_INFO_*`) behind a high-water mark; a new one
+       triggers a pass of its gateway at once and dates the change. `read.*` and `remove` are
+       never called, and nothing can start an update (§3.5 of the plan). The last versions seen
+       are kept in the add-on's `/data/firmware.json` (0600), so a restart neither loses them nor
+       raises events.
+     - *`danfoss2mqtt/bridge/gateways`* (`retain`), keyed by gateway device id, every gateway of
+       the account:
+       `{"<gateway id>": {"name": "Gateway 1", "online": true, "main_version": "5.28.10",
+       "zigbee_version": "1.0.9", "update_pending": false, "last_change": {"module": "main",
+       "from": "5.28.7", "to": "5.28.10", "at": "2026-12-16T16:12:52+01:00",
+       "source": "message_center"}, "read_at": "2026-12-21T09:00:00+01:00"}}`.
+       `online` comes from the device list (refreshed every poll cycle, no extra request);
+       `main_version` / `zigbee_version` from the Main and ZigBee modules; `update_pending` is
+       `true` only when the cloud reports something pending (`upgradeStatus` ≠ 0, or a
+       `check.for.updates` entry that is not the "Product Version" current-version entry; an
+       unknown shape counts as pending), `false` when it reports nothing, `null` before any
+       read (a failed check keeps the last value). `last_change` is that gateway's own latest
+       module change (`null` until one is seen; sub-device changes are only events). `read_at`
+       is the last successful read. Every value is `null` until read, never a guess. Republished
+       only when it changes.
+     - *`danfoss2mqtt/bridge/event`* (**not** retained), one message per change:
+       `{"type": "firmware_changed", "device": "<device id>", "name": "Gateway 1",
+       "module": "main" | "zigbee" | "<other module slug>", "from": "5.28.7", "to": "5.28.10",
+       "at": "<ISO 8601 with offset>", "source": "message_center" | "poll"}`. `device` is a
+       gateway (modules `main`, `zigbee`) or a sub-device (module `zigbee`, its `verSw`). `at` is
+       the `time` of the matching message-center message (same device, after the previous read,
+       same module when the text names one) when there is one, else the time of the poll that saw
+       the change (`source` says which). A first sighting (first start, new device) gives no event;
+       a device missing from a pass keeps its version (never "removed"). Zigbee2MQTT's own
+       `bridge/event` messages carry `{"type", "data"}`: the Companion tells them apart by `type`.
+     - *Companion* (plan C1–C6): `sw_version` from `software_build_id`, one HA device per gateway
+       from `bridge/gateways`, a read-only `update` entity (no install), the
+       `danfoss_ally_cloud_firmware_changed` event and the Repairs issue from `firmware_changed`.
+       An older bridge publishes none of this: no gateway device, no event.
+     - Runtime path: `danfoss2mqtt` from `pydanfoss-cloud` (`firmware.async_run_firmware`,
+       aghulas/pydanfoss-cloud#38). Not yet run against the real account through the bridge: the
+       routes are those of the MCP connector (validated 2026-11-15 and 2026-12-21). That an
+       upgrade message's `msgSrcId` is the gateway's devId is assumed (checked on alerts only);
+       without a match, `at` is the poll time.
    - `danfoss2mqtt/bridge/request/<action>` → `danfoss2mqtt/bridge/response/<action>` and
      `danfoss2mqtt/bridge/jobs/<job_id>` for room/schedule/vacation operations.
 2. **Companion-managed rooms (for `zigbee2mqtt` heads + `014G2480` sensors)**:
