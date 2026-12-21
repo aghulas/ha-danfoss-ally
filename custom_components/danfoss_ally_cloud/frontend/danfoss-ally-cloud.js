@@ -3003,14 +3003,17 @@ const KEYS_TEMPERATURE = ["local_temperature", "temperature"];
 const KEYS_BATTERY = ["battery"];
 const KEYS_BATTERY_LOW = ["battery_low"];
 const KEYS_VALVE = ["pi_heating_demand", "valve_opening"];
-const KEYS_WINDOW_STATE = ["window_open_internal"];
+const KEYS_WINDOW_STATE = ["window_open_internal", "open_window_detected"];
 const KEYS_WINDOW_BINARY = ["window_open_external", "window_open", "window"];
+const KEYS_WINDOW_SWITCH = ["window_open_external", "external_window_sensor"];
 const KEYS_HEAT = ["heat_required"];
 const KEYS_LINK = ["linkquality"];
-const KEYS_EXTERNAL = ["external_measured_room_sensor"];
+const KEYS_EXTERNAL = ["external_measured_room_sensor", "external_temperature_sensor"];
 const EXTERNAL_NONE = -8e3;
 const EXTERNAL_MAX = 3500;
-const WINDOW_OPEN_STATES = /* @__PURE__ */ new Set(["open", "external_open"]);
+const EXTERNAL_NONE_C = -80;
+const EXTERNAL_MAX_C = 35;
+const WINDOW_OPEN_STATES = /* @__PURE__ */ new Set(["open", "external_open", "external"]);
 const UNAVAILABLE$1 = /* @__PURE__ */ new Set(["unavailable", "unknown", ""]);
 function domainOf(entityId) {
   return entityId.split(".", 1)[0];
@@ -3119,10 +3122,10 @@ function headExtras(hass, entityId) {
   const batteryLow = pick(list, "binary_sensor", ["battery"], KEYS_BATTERY_LOW);
   const valve = num(pick(list, "sensor", [], KEYS_VALVE)?.state.state);
   let window2 = null;
-  const windowBinary = pick(list, "binary_sensor", ["window"], KEYS_WINDOW_BINARY) ?? pick(list, "switch", [], ["window_open_external"]);
+  const windowBinary = pick(list, "binary_sensor", ["window"], KEYS_WINDOW_BINARY) ?? pick(list, "switch", [], KEYS_WINDOW_SWITCH);
   const windowState = pick(list, "sensor", [], KEYS_WINDOW_STATE);
   if (windowState) {
-    window2 = WINDOW_OPEN_STATES.has(windowState.state.state);
+    window2 = WINDOW_OPEN_STATES.has(windowState.state.state.toLowerCase());
   }
   if (windowBinary) {
     window2 = Boolean(window2) || windowBinary.state.state === "on";
@@ -3144,7 +3147,13 @@ function externalTemperature(hass, entityId, list) {
   const raw = num(
     entity ? entity.state.state : hass.states?.[entityId]?.attributes.external_measured_room_sensor
   );
-  if (raw === null || raw <= EXTERNAL_NONE || raw > EXTERNAL_MAX) {
+  if (raw === null) {
+    return null;
+  }
+  if (entity?.state.attributes.unit_of_measurement === "°C") {
+    return raw <= EXTERNAL_NONE_C || raw > EXTERNAL_MAX_C ? null : Math.round(raw * 10) / 10;
+  }
+  if (raw <= EXTERNAL_NONE || raw > EXTERNAL_MAX) {
     return null;
   }
   return Math.round(raw / 10) / 10;

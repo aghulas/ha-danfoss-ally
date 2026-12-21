@@ -1081,12 +1081,20 @@ read from the frontend registries; no WebSocket command is added.
     equal to or ending in `_<key>`), unavailable states ignored: battery (`sensor` device class
     `battery`, or key `battery`; low at ≤ 10 % or a `binary_sensor` device class `battery` /
     `battery_low` on), valve opening (`pi_heating_demand`, `valve_opening`), window
-    (`binary_sensor` device class `window`, `window_open_internal` in `open` / `external_open`, or
-    `window_open_external` on), heat demand (`heat_required`), link quality (`linkquality`).
+    (`binary_sensor` device class `window`, a `sensor` `window_open_internal` or
+    `open_window_detected` whose state, compared in lower case, is `open` / `external_open` /
+    `external`, or a `switch` `window_open_external` / `external_window_sensor` on), heat demand
+    (`heat_required`), link quality (`linkquality`).
+  - **Heads paired to ZHA** (unreleased): Home Assistant's own ZHA integration already exposes the
+    Ally's manufacturer attributes; no custom quirk is needed. The keys above include its
+    translation keys (`pi_heating_demand`, `heat_required`, `open_window_detected` with states
+    `Open` / `External`, `external_window_sensor`, `external_temperature_sensor`), checked against
+    the `zha` 2.5.2 library. Not seen on a real ZHA install.
   - **External room sensor** (unreleased): a head whose device has a `number` (or `sensor`)
-    `external_measured_room_sensor`, else a climate attribute of that name, with a numeric value
-    above −8000 and at most 3500 (hundredths of °C, Zigbee2MQTT's range; −8000 = no external
-    sensor) regulates on that sensor. Its row shows that temperature (value / 100, to 0.1 °C) as
+    `external_measured_room_sensor` (ZHA: `external_temperature_sensor`), else a climate attribute
+    of that name, with a numeric value above −8000 and at most 3500 (hundredths of °C, Zigbee2MQTT's
+    range; −8000 = no external sensor) regulates on that sensor. An entity whose unit is `°C` (ZHA)
+    is read in °C instead: above −80 and at most 35 (−80 = no external sensor). Its row shows that temperature (value / 100, to 0.1 °C) as
     the reading, a "regulates on an external room sensor" badge, and the head's own
     `current_temperature` on a line labelled as the head's own reading. Without one, the row is
     unchanged.
