@@ -294,6 +294,52 @@ While `zigbee2mqtt` manages individual Zigbee devices, a Danfoss heating system 
      what it read. The Companion checks the same before publishing (admin-only WebSocket
      `sensor/set_room`) and shows the new room only once the bridge has read it back.
      **Not yet written on real hardware through the bridge.**
+   - **Head ↔ cloud schedule audit** (`bridge/head_schedules`, read-only, roadmap §2.2). The cloud
+     can hold a schedule a head never received; only a read of the head itself shows it.
+     - *Bridge*: with the option `head_schedule_audit` on (**off by default**: it adds tunnel
+       traffic on the gateways and needs the library's `local` extra, tinytuya), the bridge reads
+       **one head per `head_schedule_interval`** (default 900 s, never under 60 s; ~90 heads → one
+       pass a day), round robin over the heads it can reach (node id + a gateway whose local key it
+       fetched). Per head: one `ATTRS_STD` read (`0x0012`, `0x0025`, `0x0030`…) and the seven
+       `GetWeeklySchedule` days through the local tunnel — eight frames, the Danfoss attribute
+       frames are not sent; the link is opened for that head and closed right after. In the same
+       step, the cloud schedule of the same target: its room for a grouped head
+       (`async_resolve_group`), the head itself for an isolated one. Nothing is written anywhere.
+     - *Payload* (`retain`), keyed by head device id, the last entry per head:
+       `{"<head id>": {"name", "read_at", "status": "ok" | "unreadable", "error",
+       "duration_s", "head": {"days": {"mon": [{"h": "00:00", "c": 17.0}, …], …},
+       "programming_mode", "preheat", "setpoint_source", "current_setpoint"},
+       "cloud": {"target": {"type": "room" | "device", "id"}, "days": {"mon": [{"start", "end"}],
+       …}, "comfort", "setback", "holiday_setpoint", "mode", "preheat"}}}`. `head` days are the
+       head's transitions as read (°C, hundredths), `cloud` days its comfort slots (contract
+       §3.2); `comfort` / `setback` / `holiday_setpoint` are the head's DP 118 / 119 / 121, `mode`
+       its DP 2, `preheat` its DP 172 bit 1, all as the cloud holds them. Any failed read (tunnel
+       or cloud) gives `status: "unreadable"` with no `head`: never a partial week.
+     - *Companion* (`api/head_schedule.compare_entry`, `repairs.sync_head_schedule_drift`): the
+       bridge publishes facts, the verdict is computed in Home Assistant.
+       - Cloud mode `at_home` / `leaving_home`: per day, the head's setpoint steps against the
+         cloud's slots at the cloud's comfort / setback, ±0.25 °C. The setpoints are compared, not
+         only the slots: a flat 21 °C week has no slot and still differs. A mismatch raises the
+         repair **`head_schedule_drift`** (days, head's and cloud's days).
+       - **Holiday — decision**: when the head's cloud mode is `holiday` / `holiday_sat`, the head
+         is held to the holiday, not to its week. It keeps it if it shows an override
+         (`0x0030` = 2, externally) at the holiday setpoint, or if its week never goes above it
+         (the flat 5 °C week the gateway pushes). Otherwise the repair
+         **`head_holiday_not_applied`** says so explicitly (the rooms that showed a holiday in the
+         cloud while their heads heated at 20 °C). When only the **home's** holiday is running
+         (`bridge/holidays` is per home; the rooms a holiday covers are not known), a head that
+         keeps it is fine and any other head is compared with its week, so a room left out of the
+         holiday is not flagged.
+       - Other cloud modes (manual, pause, off…): skipped, the cloud holds no week to follow.
+       - Preheat: `0x0025` bit 1 in the head against the cloud's DP 172 bit 1, whenever both are
+         known: repair **`head_preheat_drift`**.
+       - **Zero optimistic state**: an `unreadable` entry, or one missing what the comparison
+         needs, neither raises nor clears: the issue from the last real read stands. A real read
+         that matches deletes it. A head gone from the payload loses its issues. Issue texts carry
+         the head's name, the read time and the setpoints, never an id.
+     - Shipped in the vendored `api/` first; the `danfoss2mqtt` add-on runs the
+       `pydanfoss-cloud` release, which must carry it (and install the `local` extra) before the
+       topic appears on a live install. An older bridge never publishes it: no verdict, no issue.
    - `danfoss2mqtt/bridge/request/<action>` → `danfoss2mqtt/bridge/response/<action>` and
      `danfoss2mqtt/bridge/jobs/<job_id>` for room/schedule/vacation operations.
 2. **Companion-managed rooms (for `zigbee2mqtt` heads + `014G2480` sensors)**:

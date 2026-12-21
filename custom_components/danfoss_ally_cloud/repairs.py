@@ -1,4 +1,4 @@
-"""Home Assistant Repairs issues for offline gateways and active head hardware faults.
+"""Home Assistant Repairs issues: offline gateways, head faults, head <-> cloud divergence.
 
 Issues are non-fixable warnings that are created automatically when a problem is observed in the
 coordinator fleet state and deleted automatically as soon as the device recovers (or the entry is
@@ -8,12 +8,21 @@ unloaded). No secret is ever included in issue placeholders.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from typing import Any
 
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
 
 from .api import DanfossDevice
+from .api.decode import holiday_temperature
+from .api.head_schedule import (
+    VERDICT_DIFFERS,
+    VERDICT_HOLIDAY_NOT_APPLIED,
+    VERDICT_UNKNOWN,
+    compare_entry,
+    summarize_days,
+)
 from .const import CONF_CONNECTION_MODE, CONNECTION_MODE_MQTT_COMPANION, DOMAIN
 
 # Tracks issue_ids currently raised per config entry so cleared/removed devices are deleted cleanly.
@@ -24,6 +33,10 @@ _ACTIVE_ISSUES: dict[str, set[str]] = {}
 # than from the coordinator fleet, so ``sync_repairs`` (fleet) and ``sync_provider_conflict`` never
 # clobber each other's ``_ACTIVE_*`` accounting.
 _ACTIVE_PROVIDER_ISSUES: dict[str, set[str]] = {}
+
+# Head <-> cloud divergence issues (``bridge/head_schedules``), tracked apart again: they are
+# recomputed from the audit entries, not from the fleet.
+_ACTIVE_DRIFT_ISSUES: dict[str, set[str]] = {}
 
 
 def _gateway_issue_id(entry_id: str, dev_id: str) -> str:
@@ -149,10 +162,134 @@ def sync_provider_conflict(hass: HomeAssistant, companion_entry: ConfigEntry) ->
         _ACTIVE_PROVIDER_ISSUES.pop(companion_entry.entry_id, None)
 
 
+def _drift_issue_ids(entry_id: str, dev_id: str) -> dict[str, str]:
+    return {
+        "schedule": f"head_schedule_drift_{entry_id}_{dev_id}",
+        "holiday": f"head_holiday_not_applied_{entry_id}_{dev_id}",
+        "preheat": f"head_preheat_drift_{entry_id}_{dev_id}",
+    }
+
+
+def _home_holiday(
+    dev_id: str, holidays: Mapping[str, Any], device_home: Mapping[str, str]
+) -> dict[str, Any] | None:
+    gid = device_home.get(dev_id)
+    record = holidays.get(gid) if gid is not None else None
+    if not isinstance(record, dict):
+        return None
+    return {
+        "active": record.get("active"),
+        "temperature": holiday_temperature(record.get("detail")),
+    }
+
+
+@callback
+def sync_head_schedule_drift(
+    hass: HomeAssistant,
+    entry_id: str,
+    entries: Mapping[str, Any],
+    devices: Mapping[str, DanfossDevice],
+    holidays: Mapping[str, Any] | None = None,
+    device_home: Mapping[str, str] | None = None,
+) -> None:
+    """Raise / clear the head <-> cloud divergence issues from ``bridge/head_schedules``.
+
+    Three issues per head, each raised on its own verdict (``api/head_schedule.compare_entry``):
+    the weekly schedule differs from the cloud's, a holiday the cloud shows is not applied in the
+    head, the preheat bit differs. A verdict that cannot be reached (head not read this time,
+    incomplete data) neither raises nor clears: the issue from the last real read stands, so a
+    divergence is never falsely resolved while the head cannot be read. A real read that matches
+    deletes the issue explicitly (also reaping an issue kept across a restart). Placeholders carry
+    the head's name, days and setpoints only, never an id.
+    """
+    holidays = holidays or {}
+    device_home = device_home or {}
+    previous = _ACTIVE_DRIFT_ISSUES.get(entry_id, set())
+    current: set[str] = set()
+
+    for dev_id, entry in entries.items():
+        ids = _drift_issue_ids(entry_id, dev_id)
+        verdict = compare_entry(entry, _home_holiday(dev_id, holidays, device_home))
+        dev = devices.get(dev_id)
+        name = (dev.name if dev is not None else None) or str(entry.get("name") or "?")
+        read_at = str(entry.get("read_at") or "?")
+
+        if verdict.status == VERDICT_UNKNOWN:
+            current.update(i for i in (ids["schedule"], ids["holiday"]) if i in previous)
+        elif verdict.status == VERDICT_DIFFERS:
+            current.add(ids["schedule"])
+            ir.async_create_issue(
+                hass,
+                DOMAIN,
+                ids["schedule"],
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key="head_schedule_drift",
+                translation_placeholders={
+                    "name": name,
+                    "days": ", ".join(verdict.days),
+                    "read_at": read_at,
+                    "head": summarize_days(verdict.head),
+                    "cloud": summarize_days(verdict.cloud),
+                },
+            )
+            ir.async_delete_issue(hass, DOMAIN, ids["holiday"])
+        elif verdict.status == VERDICT_HOLIDAY_NOT_APPLIED:
+            current.add(ids["holiday"])
+            ir.async_create_issue(
+                hass,
+                DOMAIN,
+                ids["holiday"],
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key="head_holiday_not_applied",
+                translation_placeholders={
+                    "name": name,
+                    "holiday": verdict.reason,
+                    "read_at": read_at,
+                    "head": summarize_days(verdict.head),
+                },
+            )
+            ir.async_delete_issue(hass, DOMAIN, ids["schedule"])
+        else:  # match, holiday kept, skipped: nothing to report on the schedule
+            ir.async_delete_issue(hass, DOMAIN, ids["schedule"])
+            ir.async_delete_issue(hass, DOMAIN, ids["holiday"])
+
+        if verdict.preheat_differs is True:
+            current.add(ids["preheat"])
+            ir.async_create_issue(
+                hass,
+                DOMAIN,
+                ids["preheat"],
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key="head_preheat_drift",
+                translation_placeholders={
+                    "name": name,
+                    "head": "on" if verdict.head_preheat else "off",
+                    "cloud": "on" if verdict.cloud_preheat else "off",
+                    "read_at": read_at,
+                },
+            )
+        elif verdict.preheat_differs is False:
+            ir.async_delete_issue(hass, DOMAIN, ids["preheat"])
+        elif ids["preheat"] in previous:
+            current.add(ids["preheat"])
+
+    for stale_id in previous - current:
+        ir.async_delete_issue(hass, DOMAIN, stale_id)
+    if current:
+        _ACTIVE_DRIFT_ISSUES[entry_id] = current
+    else:
+        _ACTIVE_DRIFT_ISSUES.pop(entry_id, None)
+
+
 @callback
 def clear_repairs(hass: HomeAssistant, entry_id: str) -> None:
     """Remove all Repairs issues owned by ``entry_id`` (called on unload)."""
     for issue_id in _ACTIVE_ISSUES.pop(entry_id, ()):
         ir.async_delete_issue(hass, DOMAIN, issue_id)
     for issue_id in _ACTIVE_PROVIDER_ISSUES.pop(entry_id, ()):
+        ir.async_delete_issue(hass, DOMAIN, issue_id)
+    for issue_id in _ACTIVE_DRIFT_ISSUES.pop(entry_id, ()):
         ir.async_delete_issue(hass, DOMAIN, issue_id)
