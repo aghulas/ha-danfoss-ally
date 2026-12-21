@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.4.2 — Boiler relay sensor named for what it counts
 
 **Fixed**
 
