@@ -6,6 +6,9 @@ pytest-cov
 # Python 3.12 -> the newest HA that still supports it (2025.1.x), the floor checked in CI.
 pytest-homeassistant-custom-component==0.13.375; python_version >= "3.14"  # = HA 2026.10.4
 pytest-homeassistant-custom-component; python_version < "3.14"
+# habluetooth 10 (2026-12-20) dropped util.recover_adapter, which the harness patches at test setup:
+# keep 9.x until the pinned harness catches up.
+habluetooth<10; python_version >= "3.14"
 pip-audit
 # Dépendances d'exécution de l'intégration (cf. manifest.json / requirements.txt).
 pycryptodome
