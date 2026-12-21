@@ -90,7 +90,7 @@ id space as the relay rooms on `bridge/relays` (§3). It is read only, and used 
 `danfoss-room-coordinator` add-on's boiler relay shadow mode (`bridge/relay_shadow`) so that isolated heads (in no schedule group) count
 for their room; the Companion does not read it.
 
-**Firmware (`software_build_id`, `date_code`).** From the next `pydanfoss-cloud` release (firmware
+**Firmware (`software_build_id`, `date_code`).** Since `pydanfoss-cloud` 0.13.0 (firmware
 tracking on, its default), each head, sensor and relay entry of `danfoss2mqtt/bridge/devices`
 carries Zigbee2MQTT's own top-level fields: `software_build_id` = the device's ZigBee firmware
 version as the cloud lists it (`moduleMap.zigbee.verSw` of `smartlife.m.device.sub.list`, e.g.
@@ -409,7 +409,7 @@ While `zigbee2mqtt` manages individual Zigbee devices, a Danfoss heating system 
        read (a failed check keeps the last value). `last_change` is that gateway's own latest
        module change (`null` until one is seen; sub-device changes are only events). `read_at`
        is the last successful read. Every value is `null` until read, never a guess. Republished
-       only when it changes.
+       only when it changes (a publish that failed is retried at the next poll cycle).
      - *`danfoss2mqtt/bridge/event`* (**not** retained), one message per change:
        `{"type": "firmware_changed", "device": "<device id>", "name": "Gateway 1",
        "module": "main" | "zigbee" | "<other module slug>", "from": "5.28.7", "to": "5.28.10",
@@ -424,8 +424,9 @@ While `zigbee2mqtt` manages individual Zigbee devices, a Danfoss heating system 
        from `bridge/gateways`, a read-only `update` entity (no install), the
        `danfoss_ally_cloud_firmware_changed` event and the Repairs issue from `firmware_changed`.
        An older bridge publishes none of this: no gateway device, no event.
-     - Runtime path: `danfoss2mqtt` from `pydanfoss-cloud` (`firmware.async_run_firmware`,
-       aghulas/pydanfoss-cloud#38). Not yet run against the real account through the bridge: the
+     - Runtime path: `danfoss2mqtt` from `pydanfoss-cloud` 0.13.0 (`firmware.async_run_firmware`,
+       aghulas/pydanfoss-cloud#38). A failing publish or state save is logged and the task
+       carries on. Not yet run against the real account through the bridge: the
        routes are those of the MCP connector (validated 2026-11-15 and 2026-12-21). That an
        upgrade message's `msgSrcId` is the gateway's devId is assumed (checked on alerts only);
        without a match, `at` is the poll time.
