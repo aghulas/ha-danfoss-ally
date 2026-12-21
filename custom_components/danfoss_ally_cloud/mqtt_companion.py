@@ -110,6 +110,9 @@ class MqttCompanionCoordinator:
         self._rooms_by_prefix: dict[str, dict[str, dict[str, Any]]] = {}
         self._holidays_by_prefix: dict[str, dict[str, Any]] = {}
         self._heat_demand_by_prefix: dict[str, dict[str, Any]] = {}
+        # Head <-> cloud weekly-schedule audit (``bridge/head_schedules``): head id -> last entry
+        # (head week read through the tunnel + the cloud's week for the same target). Read-only.
+        self._head_schedules_by_prefix: dict[str, dict[str, dict[str, Any]]] = {}
         # Boiler relays' room linkage (``bridge/relays``): relay id -> [{room_id, name, linked}].
         self._relays_by_prefix: dict[str, dict[str, list[dict[str, Any]]]] = {}
         # Cloud room sensors' Tuya room (``bridge/sensor_rooms``): sensor id ->
@@ -182,6 +185,17 @@ class MqttCompanionCoordinator:
         merged: dict[str, dict[str, Any]] = {}
         for holidays in self._holidays_by_prefix.values():
             merged.update(holidays)
+        return merged
+
+    @property
+    def head_schedules(self) -> dict[str, dict[str, Any]]:
+        """All bridges' head-schedule audit entries merged (``bridge/head_schedules``).
+
+        Empty until a bridge publishes the topic (an older bridge never does): no verdict then.
+        """
+        merged: dict[str, dict[str, Any]] = {}
+        for entries in self._head_schedules_by_prefix.values():
+            merged.update(entries)
         return merged
 
     @property
@@ -261,6 +275,7 @@ class MqttCompanionCoordinator:
                 f"{prefix}/bridge/relays",
                 f"{prefix}/bridge/sensor_rooms",
                 f"{prefix}/bridge/heat_demand",
+                f"{prefix}/bridge/head_schedules",
                 f"{prefix}/bridge/response/#",
                 f"{prefix}/+",
                 f"{prefix}/+/availability",
@@ -325,6 +340,10 @@ class MqttCompanionCoordinator:
 
         if suffix == "bridge/heat_demand":
             self._ingest_bridge_heat_demand(matched_prefix, raw_payload)
+            return
+
+        if suffix == "bridge/head_schedules":
+            self._ingest_bridge_head_schedules(matched_prefix, raw_payload)
             return
 
         if suffix.startswith("bridge/response/"):
@@ -543,6 +562,23 @@ class MqttCompanionCoordinator:
         except (ValueError, UnicodeDecodeError):
             return
         self._heat_demand_by_prefix[prefix] = hd
+        self._notify_listeners()
+
+    def _ingest_bridge_head_schedules(self, prefix: str, raw_payload: str | bytes) -> None:
+        """Ingest ``bridge/head_schedules``: ``{head_id: {status, read_at, head, cloud}}``.
+
+        A malformed payload is ignored (the previous one stands); a non-object entry is dropped.
+        """
+        try:
+            text = raw_payload.decode("utf-8") if isinstance(raw_payload, bytes) else raw_payload
+            entries = json.loads(text)
+            if not isinstance(entries, dict):
+                return
+        except (ValueError, UnicodeDecodeError):
+            return
+        self._head_schedules_by_prefix[prefix] = {
+            str(dev_id): entry for dev_id, entry in entries.items() if isinstance(entry, dict)
+        }
         self._notify_listeners()
 
     async def async_send_device_set(self, dev_id: str, **kwargs: Any) -> dict[str, Any]:

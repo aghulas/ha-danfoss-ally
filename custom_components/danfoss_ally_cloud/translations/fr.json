@@ -1047,6 +1047,18 @@
   "duplicate_cloud_provider": {
    "title": "Danfoss Ally : fournisseur en double actif",
    "description": "Le **Companion** Danfoss Ally (zigbee2mqtt / danfoss2mqtt) tourne, mais une autre entrée Danfoss Ally en **cloud direct** est encore active. Les deux exposent les mêmes têtes : chaque tête se retrouve avec des entités en double (les suffixes `_2` / `_3` dans l'entity-id). Faites du Companion le seul fournisseur : désactivez ou supprimez l'ancienne entrée cloud direct, et arrêtez tout pont MQTT-discovery qui publie encore les mêmes têtes. Guide pas à pas : `docs/v2-cutover.md`. Cet avertissement disparaît tout seul une fois l'ancienne entrée retirée."
+  },
+  "head_schedule_drift": {
+   "title": "Danfoss Ally : {name} ne suit pas le programme du cloud",
+   "description": "Le programme hebdomadaire enregistré dans la tête **{name}** (lu par le tunnel local le {read_at}) ne correspond pas à celui que le cloud Danfoss garde pour elle, le **{days}** ({reason}).\n\nDans la tête : {head}\n\nDans le cloud : {cloud}\n\nLa tête chauffe selon ce qu'elle contient, pas selon ce qu'affiche l'application. Rien n'a été écrit : vérifiez la tête (par exemple par une lecture au tunnel) avant de réécrire son programme. Cet avertissement disparaît de lui-même dès qu'une lecture suivante de la tête correspond au cloud."
+  },
+  "head_holiday_not_applied": {
+   "title": "Danfoss Ally : {name} ignore les vacances",
+   "description": "Le cloud Danfoss montre la tête **{name}** en vacances ({holiday}), mais la tête (lue par le tunnel local le {read_at}) ne tient pas la consigne de vacances et ne reste pas en dessous : elle continue de chauffer selon sa propre semaine.\n\nDans la tête : {head}\n\nRien n'a été écrit. Cet avertissement disparaît de lui-même dès qu'une lecture suivante montre la tête en vacances, ou à la fin des vacances."
+  },
+  "head_preheat_drift": {
+   "title": "Danfoss Ally : le préchauffage de {name} diffère du cloud",
+   "description": "Le préchauffage est **{head}** dans la tête **{name}** (attribut Zigbee 0x0025, lu par le tunnel local le {read_at}) mais **{cloud}** dans le réglage que garde le cloud Danfoss (DP 1), auquel la tête revient la nuit. La tête suit sa propre valeur. Rien n'a été écrit. Cet avertissement disparaît de lui-même dès que les deux concordent."
   }
  }
 }

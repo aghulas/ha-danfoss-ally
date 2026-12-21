@@ -68,10 +68,15 @@ Ordered by what blocks what. No version number is attached until the work is sco
    0.2.2, programming mode 3. Then one supervised write with the app's shape (`gwId` = the head,
    `create` only) on an isolated head that works, read back in the head, before changing
    `_resolve_target`. Guards 3 to 5 of `docs/isolated-head-schedule-writes.md` follow from it.
-2. **Head ↔ cloud divergence, read-only.** A Home Assistant repair when the schedule stored in a head
-   does not match the cloud's, and the same display for preheat (former "Preheat that lasts",
-   step 1). The Companion only reads the broker, so the head-side read goes through
-   `danfoss2mqtt` first (tunnel), then to the Companion.
+2. **Head ↔ cloud divergence, read-only — built in this repository (Unreleased).** Three Home
+   Assistant repairs: the schedule stored in a head does not match the cloud's
+   (`head_schedule_drift`), the cloud shows a holiday the head does not keep
+   (`head_holiday_not_applied`), the preheat bit differs (`head_preheat_drift`). The bridge reads
+   one head per 15 min through the tunnel (option `head_schedule_audit`, off by default) and
+   publishes `bridge/head_schedules`; the Companion compares (`docs/companion-contract.md` §3).
+   Left to do: release the bridge side (aghulas/pydanfoss-cloud#36), add the `local` extra and
+   the options to the `danfoss2mqtt` add-on, then turn it on and check the first verdicts against
+   the heads already known to differ — and use it for the holiday exit on 2027-01-03.
 3. **Boiler relay, stage B** (`docs/relay-zigbee.md`):
    - review the default state (§5.2) and the hysteresis (§4.3) against the owner's answers below
      (§5) and the observed rule;

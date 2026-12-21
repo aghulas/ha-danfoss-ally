@@ -100,7 +100,12 @@ from .frontend import async_register_frontend, async_unregister_frontend
 from .local_write import LOCAL_TRIAL_SETTINGS
 from .mqtt_coverage import CoverageStats
 from .mqtt_publisher import MqttPublisher
-from .repairs import clear_repairs, sync_provider_conflict, sync_repairs
+from .repairs import (
+    clear_repairs,
+    sync_head_schedule_drift,
+    sync_provider_conflict,
+    sync_repairs,
+)
 from .services import async_register_services
 from .websocket_api import async_register as async_register_ws
 from .writejob import JobManager
@@ -232,6 +237,14 @@ async def _async_setup_companion_entry(hass: HomeAssistant, entry: ConfigEntry) 
     def _on_companion_update() -> None:
         sync_repairs(hass, entry.entry_id, companion.data)
         sync_provider_conflict(hass, entry)
+        sync_head_schedule_drift(
+            hass,
+            entry.entry_id,
+            companion.head_schedules,
+            companion.data,
+            companion.holidays,
+            companion.device_home,
+        )
 
     async def _periodic_telemetry(_now: object = None) -> None:
         await room_manager.async_sync_telemetry()
