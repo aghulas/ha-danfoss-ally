@@ -7,11 +7,11 @@ identifies how the gateway synchronises DP 1 with the cloud.
 ## Setup
 
 - **Site**: École Sainte-Marie, Fontainebleau.
-- **Gateway**: `C-1 Gateway #1` (`bf58f3be913650dc5fgu6o`, firmware protocol 2.3).
+- **Gateway**: `C-1 Gateway #1` (firmware protocol 2.3).
 - **Target heads**: two isolated heads sharing the same schedule (Monday–Friday except Wednesday
   08:30–17:30 comfort 18 °C / setback 7 °C, Wednesday flat setback 7 °C):
-  - **Témoin (Control)**: `C-0 Sanitaires Filles` (`bfdd28b7d83983e2e40e8t`, node `842712fffe86915b`).
-  - **Alignée**: `C-0 Sanitaire Garçons` (`bf2e70a50d90f5b14b0pwm`, node `842712fffe86cbac`).
+  - **Témoin (Control)**: `C-0 Sanitaires Filles`.
+  - **Alignée**: `C-0 Sanitaire Garçons`.
 - **Concurrent telemetry**: Sonde Cloud MQTT 24h listening passively on `m1.tuyaeu.com:8883`
   (PID 66939, recording every inbound frame across the 10 gateways).
 
@@ -37,12 +37,12 @@ identifies how the gateway synchronises DP 1 with the cloud.
 ## Upstream frame observation (2026-11-24 19:57:26)
 
 At 19:57:26 UTC (18:57:26Z), exactly 6 seconds after the tunnel write on `C-0 Sanitaires Filles`,
-the 24h passive probe recorded the following inbound frame on `smart/mb/in/bf58f3be913650dc5fgu6o`:
+the 24h passive probe recorded the following inbound frame on `smart/mb/in/<gateway devId>`:
 
 ```json
 {
-  "devId": "bfdd28b7d83983e2e40e8t",
-  "cid": "842712fffe86915b",
+  "devId": "<devId of the control head>",
+  "cid": "<node id of the control head>",
   "dps": {"1": false}
 }
 ```
