@@ -1,6 +1,6 @@
 # Firmware tracking — what happened on 2026-12-16, why nobody saw it, what to build
 
-**Status: proposal.** Step 2 (bridge, B1–B6) implemented in aghulas/pydanfoss-cloud#38, topics in
+**Status: proposal.** Step 2 (bridge, B1–B6) implemented in aghulas/pydanfoss-cloud#38 (`pydanfoss-cloud` 0.13.0), topics in
 [`companion-contract.md`](companion-contract.md) §2.1 and §3; the other steps are tracked on their own. Written 2026-12-21 after the owner
 noticed in the Danfoss Ally app that the gateways had been updated on 16–17 December 2026, while none
 of our tools had seen it. Every read behind this note was **read-only**, through the cloud (path 1a).
