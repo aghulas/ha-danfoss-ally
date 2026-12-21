@@ -17,6 +17,7 @@ bridge prefix (``<prefix>/<friendly_name>/set``).
 from __future__ import annotations
 
 import asyncio
+import copy
 import json
 import logging
 import uuid
@@ -83,6 +84,16 @@ def _parse_online_payload(raw: str | bytes) -> bool | None:
     return None
 
 
+# ``bridge/heat_demand`` carries a ``ts`` stamped at each publication: with the content unchanged,
+# the entities are refreshed for it at most this often (s). Well under the 900 s validity the
+# coordinator publishes, so the heat-demand sensor's availability stays right.
+HEAT_DEMAND_TS_REFRESH_S = 60
+
+
+def _without_ts(heat_demand: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in heat_demand.items() if k != "ts"}
+
+
 class MqttCompanionCoordinator:
     """Unified MQTT Companion state across ``zigbee2mqtt`` and ``danfoss2mqtt``."""
 
@@ -110,6 +121,8 @@ class MqttCompanionCoordinator:
         self._rooms_by_prefix: dict[str, dict[str, dict[str, Any]]] = {}
         self._holidays_by_prefix: dict[str, dict[str, Any]] = {}
         self._heat_demand_by_prefix: dict[str, dict[str, Any]] = {}
+        # ``ts`` of the heat demand the entities were last refreshed with, per prefix.
+        self._heat_demand_shown_ts: dict[str, float] = {}
         # Head <-> cloud weekly-schedule audit (``bridge/head_schedules``): head id -> last entry
         # (head week read through the tunnel + the cloud's week for the same target). Read-only.
         self._head_schedules_by_prefix: dict[str, dict[str, dict[str, Any]]] = {}
@@ -134,6 +147,13 @@ class MqttCompanionCoordinator:
         # when it changes, so a dropped one would leave the entity unknown until the next change.
         self._early_states: dict[tuple[str, str], str | bytes] = {}
         self._early_availability: dict[tuple[str, str], bool] = {}
+        # Last payload processed per topic. A bridge (the room coordinator above all) may
+        # republish a retained topic many times a minute with the same content; each one used to
+        # be decoded and to refresh every Companion entity on the event loop, enough to make the
+        # HA MQTT client miss its keepalive (2026-12-21). An identical payload on the same topic
+        # is dropped before any decoding. Emptied on (un)subscribe so the first message after a
+        # subscription is always processed.
+        self._last_payloads: dict[str, str | bytes] = {}
 
         self._unsubs: list[CALLBACK_TYPE] = []
         self._listeners: list[Callable[[], None]] = []
@@ -267,6 +287,9 @@ class MqttCompanionCoordinator:
             return
 
         for prefix in self.prefixes:
+            # Drop what a previous subscription saw, before the broker replays the retained
+            # messages of this one.
+            self._forget_payloads(prefix)
             for pattern in (
                 f"{prefix}/bridge/state",
                 f"{prefix}/bridge/devices",
@@ -288,6 +311,7 @@ class MqttCompanionCoordinator:
         while self._unsubs:
             unsub = self._unsubs.pop()
             unsub()
+        self._last_payloads.clear()
         for fut in list(self._pending_requests.values()):
             if not fut.done():
                 fut.set_exception(
@@ -311,9 +335,11 @@ class MqttCompanionCoordinator:
             return
 
         suffix = topic[len(matched_prefix) + 1 :]
+        if self._is_repeat(topic, suffix, raw_payload):
+            return
         if suffix == "bridge/state":
             online = _parse_online_payload(raw_payload)
-            if online is not None:
+            if online is not None and self.bridge_online.get(matched_prefix) != online:
                 self.bridge_online[matched_prefix] = online
                 self._notify_listeners()
             return
@@ -362,14 +388,48 @@ class MqttCompanionCoordinator:
             if online is None:
                 return
             if dev_id is not None and dev_id in self.data:
-                self.data[dev_id].online = online
-                self._notify_listeners()
+                dev = self.data[dev_id]
+                if dev.online != online:
+                    dev.online = online
+                    self._notify_listeners()
             else:
                 self._early_availability[(matched_prefix, friendly)] = online
             return
 
         if "/" not in suffix:
             self._ingest_device_state(matched_prefix, suffix, raw_payload)
+
+    def _is_repeat(self, topic: str, suffix: str, raw_payload: str | bytes) -> bool:
+        """True when ``raw_payload`` is the one last processed on ``topic`` (and record it).
+
+        RPC responses are never filtered: each one settles its own transaction.
+        """
+        if suffix.startswith("bridge/response/"):
+            return False
+        if self._last_payloads.get(topic) == raw_payload:
+            return True
+        self._last_payloads[topic] = raw_payload
+        return False
+
+    def _forget_payloads(self, prefix: str, *, devices_only: bool = False) -> None:
+        """Forget the last payloads seen under ``prefix`` (only per-device topics if asked)."""
+        start = f"{prefix}/"
+        bridge = f"{prefix}/bridge/"
+        for topic in [t for t in self._last_payloads if t.startswith(start)]:
+            if devices_only and topic.startswith(bridge):
+                continue
+            del self._last_payloads[topic]
+
+    def _store_bridge_view(self, table: dict[str, Any], prefix: str, value: Any) -> None:
+        """Store a bridge view for ``prefix``; refresh the entities only if it changed.
+
+        A republish that decodes to the same content (other key order or spacing, …) refreshes
+        nothing. The first view seen for a prefix always does.
+        """
+        if prefix in table and table[prefix] == value:
+            return
+        table[prefix] = value
+        self._notify_listeners()
 
     def _ingest_bridge_devices(self, prefix: str, raw_payload: str | bytes) -> None:
         try:
@@ -432,6 +492,10 @@ class MqttCompanionCoordinator:
             self.head_room_sensor.pop(dev_id, None)
             self.data.pop(dev_id, None)
 
+        # A device list that changed may have dropped or (re)created devices: a re-created one
+        # starts from its descriptor, so its next state / availability must be applied even if it
+        # repeats the last one seen on its topic.
+        self._forget_payloads(prefix, devices_only=True)
         self._apply_early_messages(prefix)
         self._notify_listeners()
 
@@ -451,7 +515,10 @@ class MqttCompanionCoordinator:
         if dev_id is None or dev_id not in self.data:
             self._early_states[(prefix, friendly)] = raw_payload
             return
-        if self._decode_state(dev_id, raw_payload):
+        # Refresh the entities only when the reading changed what they show: a bridge state also
+        # carries fields the Companion does not keep (linkquality, last_seen, …).
+        before = copy.deepcopy(self.data[dev_id])
+        if self._decode_state(dev_id, raw_payload) and self.data[dev_id] != before:
             self._notify_listeners()
 
     def _decode_state(self, dev_id: str, raw_payload: str | bytes) -> bool:
@@ -477,12 +544,15 @@ class MqttCompanionCoordinator:
             return
 
         # Replace THIS prefix's rooms only; other bridges' rooms are untouched.
-        self._rooms_by_prefix[prefix] = {
-            str(r["group_id"]): r
-            for r in rooms
-            if isinstance(r, dict) and r.get("group_id") is not None
-        }
-        self._notify_listeners()
+        self._store_bridge_view(
+            self._rooms_by_prefix,
+            prefix,
+            {
+                str(r["group_id"]): r
+                for r in rooms
+                if isinstance(r, dict) and r.get("group_id") is not None
+            },
+        )
 
     def _ingest_bridge_holidays(self, prefix: str, raw_payload: str | bytes) -> None:
         try:
@@ -492,8 +562,7 @@ class MqttCompanionCoordinator:
                 return
         except (ValueError, UnicodeDecodeError):
             return
-        self._holidays_by_prefix[prefix] = holidays
-        self._notify_listeners()
+        self._store_bridge_view(self._holidays_by_prefix, prefix, holidays)
 
     def _ingest_bridge_relays(self, prefix: str, raw_payload: str | bytes) -> None:
         """Ingest ``bridge/relays``: ``{relay_id: [{"room_id", "name", "linked"}]}``.
@@ -520,8 +589,7 @@ class MqttCompanionCoordinator:
                 for r in rooms
                 if isinstance(r, dict) and r.get("room_id") is not None
             ]
-        self._relays_by_prefix[prefix] = clean
-        self._notify_listeners()
+        self._store_bridge_view(self._relays_by_prefix, prefix, clean)
 
     def _ingest_bridge_sensor_rooms(self, prefix: str, raw_payload: str | bytes) -> None:
         """Ingest ``bridge/sensor_rooms``: ``{sensor_id: {"home_id", "room_id", "rooms"}}``.
@@ -550,8 +618,7 @@ class MqttCompanionCoordinator:
                     if isinstance(r, dict) and r.get("room_id") is not None
                 ],
             }
-        self._sensor_rooms_by_prefix[prefix] = clean
-        self._notify_listeners()
+        self._store_bridge_view(self._sensor_rooms_by_prefix, prefix, clean)
 
     def _ingest_bridge_heat_demand(self, prefix: str, raw_payload: str | bytes) -> None:
         try:
@@ -561,7 +628,23 @@ class MqttCompanionCoordinator:
                 return
         except (ValueError, UnicodeDecodeError):
             return
+        previous = self._heat_demand_by_prefix.get(prefix)
         self._heat_demand_by_prefix[prefix] = hd
+        # ``ts`` moves with every publication (the coordinator stamps it to the second): refresh
+        # on a change of content, and for ``ts`` alone only every HEAT_DEMAND_TS_REFRESH_S, so the
+        # freshness the sensor shows (attribute ``ts``, availability) never lags far.
+        new_ts = hd.get("ts")
+        shown_ts = self._heat_demand_shown_ts.get(prefix)
+        if (
+            previous is not None
+            and _without_ts(previous) == _without_ts(hd)
+            and isinstance(new_ts, int | float)
+            and shown_ts is not None
+            and 0 <= new_ts - shown_ts < HEAT_DEMAND_TS_REFRESH_S
+        ):
+            return
+        if isinstance(new_ts, int | float):
+            self._heat_demand_shown_ts[prefix] = float(new_ts)
         self._notify_listeners()
 
     def _ingest_bridge_head_schedules(self, prefix: str, raw_payload: str | bytes) -> None:
@@ -576,10 +659,11 @@ class MqttCompanionCoordinator:
                 return
         except (ValueError, UnicodeDecodeError):
             return
-        self._head_schedules_by_prefix[prefix] = {
-            str(dev_id): entry for dev_id, entry in entries.items() if isinstance(entry, dict)
-        }
-        self._notify_listeners()
+        self._store_bridge_view(
+            self._head_schedules_by_prefix,
+            prefix,
+            {str(dev_id): entry for dev_id, entry in entries.items() if isinstance(entry, dict)},
+        )
 
     async def async_send_device_set(self, dev_id: str, **kwargs: Any) -> dict[str, Any]:
         """Publish a normalized command to ``<prefix>/<friendly_name>/set`` for ``dev_id``."""
