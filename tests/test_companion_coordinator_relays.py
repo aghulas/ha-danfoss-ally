@@ -40,7 +40,10 @@ from custom_components.danfoss_ally_cloud.const import (
     DOMAIN,
 )
 from custom_components.danfoss_ally_cloud.mqtt_companion import MqttCompanionCoordinator
-from custom_components.danfoss_ally_cloud.repairs import sync_coordinator_relays
+from custom_components.danfoss_ally_cloud.repairs import (
+    RELAY_STATUS_LOST_GRACE_S,
+    sync_coordinator_relays,
+)
 
 COORD = "danfoss_rooms"
 RELAY_KEY = "0x00000000000000aa"  # synthetic IEEE-style device key
@@ -282,21 +285,48 @@ async def test_stale_armed_status_raises_status_lost_and_keeps_alarm(
     sync_coordinator_relays(hass, "e1", comp)
     assert set(_relay_issues(hass)) == {"coordinator_relay_alarm"}
 
-    # Coordinator silent: the alarm neither clears nor is re-decided; the lost status is raised.
+    # Coordinator silent: the alarm neither clears nor is re-decided; the lost status waits for
+    # its grace, then is raised.
     later = time.time() + 1000
     sync_coordinator_relays(hass, "e1", comp, now=later)
+    assert set(_relay_issues(hass)) == {"coordinator_relay_alarm"}
+    sync_coordinator_relays(hass, "e1", comp, now=later + RELAY_STATUS_LOST_GRACE_S)
     assert set(_relay_issues(hass)) == {"coordinator_relay_alarm", "coordinator_relay_status_lost"}
 
-    # Its last will has the same effect.
-    comp.process_mqtt_message(f"{COORD}/bridge/state", "offline")
-    sync_coordinator_relays(hass, "e1", comp)
-    assert "coordinator_relay_status_lost" in _relay_issues(hass)
-
     # Back with a calm, fresh status: both clear.
-    comp.process_mqtt_message(f"{COORD}/bridge/state", "online")
+    now = time.time()
     calm = _drive(armed=True, writes="relay", commanded="ON", alarms=[])
-    comp.process_mqtt_message(f"{COORD}/bridge/relays", json.dumps(_status(drive=calm)))
-    sync_coordinator_relays(hass, "e1", comp)
+    comp.process_mqtt_message(f"{COORD}/bridge/relays", json.dumps(_status(ts=now, drive=calm)))
+    sync_coordinator_relays(hass, "e1", comp, now=now)
+    assert _relay_issues(hass) == {}
+
+    # Its last will, held past the grace, has the same effect.
+    comp.process_mqtt_message(f"{COORD}/bridge/state", "offline")
+    sync_coordinator_relays(hass, "e1", comp, now=now)
+    assert _relay_issues(hass) == {}
+    sync_coordinator_relays(hass, "e1", comp, now=now + RELAY_STATUS_LOST_GRACE_S)
+    assert set(_relay_issues(hass)) == {"coordinator_relay_status_lost"}
+
+
+async def test_coordinator_restart_within_grace_raises_nothing(hass: HomeAssistant) -> None:
+    """Arming / disarming restarts the add-on: offline for seconds, then a fresh status."""
+    comp = _comp(hass)
+    now = time.time()
+    armed = _drive(armed=True, writes="relay", commanded="ON", alarms=[])
+    comp.process_mqtt_message(f"{COORD}/bridge/relays", json.dumps(_status(ts=now, drive=armed)))
+    sync_coordinator_relays(hass, "e1", comp, now=now)
+    comp.process_mqtt_message(f"{COORD}/bridge/state", "offline")
+    sync_coordinator_relays(hass, "e1", comp, now=now + 10)
+    comp.process_mqtt_message(f"{COORD}/bridge/state", "online")
+    comp.process_mqtt_message(
+        f"{COORD}/bridge/relays", json.dumps(_status(ts=now + 15, drive=armed))
+    )
+    sync_coordinator_relays(hass, "e1", comp, now=now + 15)
+    assert _relay_issues(hass) == {}
+    # The grace restarts from zero after a fresh status.
+    comp.process_mqtt_message(f"{COORD}/bridge/state", "offline")
+    sync_coordinator_relays(hass, "e1", comp, now=now + 100)
+    sync_coordinator_relays(hass, "e1", comp, now=now + 200)
     assert _relay_issues(hass) == {}
 
 
@@ -410,10 +440,14 @@ async def test_entities_go_unavailable_when_the_coordinator_falls_silent(
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
     await hass.async_block_till_done()
     assert all(hass.states.get(e).state == STATE_UNAVAILABLE for e in eids)  # type: ignore[union-attr]
+    assert _relay_issues(hass) == {}  # still within the grace
+    monkeypatch.setattr(companion_relays, "_wall_now", lambda: real + 1200)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=122))
+    await hass.async_block_till_done()
     assert "coordinator_relay_status_lost" in _relay_issues(hass)
 
     # A fresh status brings them back and clears the Repair.
-    fresh = copy.deepcopy(_status(ts=real + 1000, drive=armed))
+    fresh = copy.deepcopy(_status(ts=real + 1200, drive=armed))
     comp.process_mqtt_message(f"{COORD}/bridge/relays", json.dumps(fresh))
     await hass.async_block_till_done()
     assert all(hass.states.get(e).state != STATE_UNAVAILABLE for e in eids)  # type: ignore[union-attr]

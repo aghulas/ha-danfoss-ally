@@ -471,14 +471,15 @@ While `zigbee2mqtt` manages individual Zigbee devices, a Danfoss heating system 
      `not_following`, `decision_unknown`, `external_change`, `relay_unavailable`,
      `relay_state_unknown`, `source_offline`, `cannot_send`, `off_with_demand` (severity error
      for `not_following`, `off_with_demand`, `relay_unavailable`, `cannot_send`);
-     `coordinator_relay_status_lost` when the last status says armed but is no longer fresh. In
+     `coordinator_relay_status_lost` when the last status says armed but has not been fresh for
+     120 s (a coordinator restart raises nothing). In
      shadow mode no Repair (`off_with_demand` is then expected). A status that is not fresh
      neither raises nor clears an alarm issue.
    - Dedup: the same-topic filter of 2.4.5 applies; on top, a publication that differs only by
      `ts` or volatile counters (`stats`, `pending.age_s`, `unknown_for_s`) refreshes the entities
      at most once a minute.
    - **Never a command**: nothing in the Companion publishes to a relay of this topic.
-   - The coordinator's prefix (`danfoss_rooms` on the school install) must be among the
+   - The coordinator's prefix (`danfoss_rooms` on the reference install) must be among the
      Companion's subscribed prefixes.
 
 ---
