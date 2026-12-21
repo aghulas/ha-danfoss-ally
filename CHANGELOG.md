@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.4.3 — ZHA heads in the room card; boiler relay code number
 
 **Added**
 
