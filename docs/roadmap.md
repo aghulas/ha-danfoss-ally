@@ -74,8 +74,8 @@ Ordered by what blocks what. No version number is attached until the work is sco
    (`head_holiday_not_applied`), the preheat bit differs (`head_preheat_drift`). The bridge reads
    one head per 15 min through the tunnel (option `head_schedule_audit`, off by default) and
    publishes `bridge/head_schedules`; the Companion compares (`docs/companion-contract.md` §3).
-   Left to do: carry the bridge side to `pydanfoss-cloud`, release it, add the `local` extra and
-   the option to the `danfoss2mqtt` add-on, then turn it on and check the first verdicts against
+   Left to do: release the bridge side (aghulas/pydanfoss-cloud#36), add the `local` extra and
+   the options to the `danfoss2mqtt` add-on, then turn it on and check the first verdicts against
    the heads already known to differ — and use it for the holiday exit on 2027-01-03.
 3. **Boiler relay, stage B** (`docs/relay-zigbee.md`):
    - review the default state (§5.2) and the hysteresis (§4.3) against the owner's answers below

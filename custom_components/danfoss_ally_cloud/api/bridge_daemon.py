@@ -37,8 +37,6 @@ from .const import (
     WRITE_VERIFIED_PRODUCTS,
 )
 from .decode import DanfossDevice
-from .head_schedule import DEFAULT_AUDIT_INTERVAL, MIN_AUDIT_INTERVAL, HeadScheduleAudit
-from .keys import async_fetch_gateway_keys
 from .mqtt_client import _new_paho_client
 from .rooms import RoomState
 from .writes import encode_setpoint
@@ -79,11 +77,6 @@ class BridgeConfig:
     device_id: str | None = None
     ch_key: str | None = None
     poll_interval: int = DEFAULT_POLL_INTERVAL
-    # Head <-> cloud schedule audit (``bridge/head_schedules``): read ONE head's weekly schedule
-    # through the local tunnel every ``head_schedule_interval`` seconds, read-only. OFF by default:
-    # it adds tunnel traffic on the user's gateways and needs the ``local`` extra (tinytuya).
-    head_schedule_audit: bool = False
-    head_schedule_interval: int = DEFAULT_AUDIT_INTERVAL
 
     @property
     def has_cloud_credentials(self) -> bool:
@@ -365,12 +358,6 @@ class StandaloneDanfoss2MqttDaemon:
             return
         self._on_device_set(dev, payload)
 
-    def publish_head_schedules(self, entries: dict[str, dict[str, Any]]) -> None:
-        """Publish ``bridge/head_schedules`` (retained): the last audit entry per head."""
-        self._transport.publish(
-            f"{self._base}/bridge/head_schedules", json.dumps(entries), retain=True
-        )
-
     def publish_bridge_response(
         self, action: str, reply: dict[str, Any], *, transaction: Any = None
     ) -> None:
@@ -632,18 +619,10 @@ async def async_run_bridge(
     )
     daemon.start()
 
-    fleet: list[DanfossDevice] = []
-    audit_task: asyncio.Task[None] | None = None
-    if config.head_schedule_audit:
-        audit_task = asyncio.create_task(
-            _run_head_schedule_audit(config, client, daemon, fleet, stop)
-        )
-
     try:
         while not stop.is_set():
             try:
                 devices = await client.async_list_devices()
-                fleet[:] = devices
                 daemon.publish_fleet(devices)
             except Exception:  # noqa: BLE001
                 _LOGGER.exception("danfoss2mqtt: poll cycle failed")
@@ -661,62 +640,11 @@ async def async_run_bridge(
             for task in done:
                 task.result()
     finally:
-        if audit_task is not None:
-            audit_task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await audit_task
         daemon.stop()
         if own_client:
             await client.async_close()
         if own_transport and isinstance(transport, PahoMqttTransport):
             transport.disconnect()
-
-
-async def _run_head_schedule_audit(
-    config: BridgeConfig,
-    client: CloudClient,
-    daemon: StandaloneDanfoss2MqttDaemon,
-    fleet: list[DanfossDevice],
-    stop: asyncio.Event,
-    *,
-    open_link: Callable[[Any], Any] | None = None,
-) -> None:
-    """Read one head per period through the tunnel and publish ``bridge/head_schedules``.
-
-    Read-only. The gateway keys are fetched once at start; without any (or without tinytuya on the
-    first read) the audit logs it and every head comes out ``unreadable``: the Companion then
-    raises nothing. A failure never reaches the poll loop.
-    """
-    interval = max(MIN_AUDIT_INTERVAL, int(config.head_schedule_interval))
-    try:
-        gateways = await async_fetch_gateway_keys(client)
-    except Exception:  # noqa: BLE001
-        _LOGGER.warning("danfoss2mqtt: head schedule audit disabled (gateway keys unreadable)")
-        return
-    if not gateways:
-        _LOGGER.warning("danfoss2mqtt: head schedule audit disabled (no gateway key)")
-        return
-    audit = (
-        HeadScheduleAudit(gateways, open_link=open_link)
-        if open_link is not None
-        else HeadScheduleAudit(gateways)
-    )
-    _LOGGER.info(
-        "danfoss2mqtt: head schedule audit on, one head every %d s (%d gateway(s))",
-        interval,
-        len(gateways),
-    )
-    while not stop.is_set():
-        with contextlib.suppress(asyncio.TimeoutError):
-            await asyncio.wait_for(stop.wait(), timeout=interval)
-        if stop.is_set():
-            return
-        try:
-            entry = await audit.step(client, list(fleet))
-            if entry is not None:
-                daemon.publish_head_schedules(audit.entries)
-        except Exception:  # noqa: BLE001
-            _LOGGER.exception("danfoss2mqtt: head schedule audit step failed")
 
 
 def load_bridge_config(
@@ -778,26 +706,7 @@ def load_bridge_config(
         poll_interval=int(
             _pick("poll_interval", "poll_interval", "DANFOSS_POLL_INTERVAL", DEFAULT_POLL_INTERVAL)
         ),
-        head_schedule_audit=_truthy(
-            _pick(
-                "head_schedule_audit", "head_schedule_audit", "DANFOSS_HEAD_SCHEDULE_AUDIT", False
-            )
-        ),
-        head_schedule_interval=int(
-            _pick(
-                "head_schedule_interval",
-                "head_schedule_interval",
-                "DANFOSS_HEAD_SCHEDULE_INTERVAL",
-                DEFAULT_AUDIT_INTERVAL,
-            )
-        ),
     )
-
-
-def _truthy(value: Any) -> bool:
-    if isinstance(value, str):
-        return value.strip().lower() in ("1", "true", "yes", "on")
-    return bool(value)
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
@@ -823,18 +732,6 @@ def build_arg_parser() -> argparse.ArgumentParser:
         type=int,
         default=None,
         help="Cloud poll interval in seconds (default: 60)",
-    )
-    parser.add_argument(
-        "--head-schedule-audit",
-        action="store_true",
-        default=None,
-        help="Read one head's weekly schedule through the local tunnel per period (read-only)",
-    )
-    parser.add_argument(
-        "--head-schedule-interval",
-        type=int,
-        default=None,
-        help=f"Seconds between two head reads (default: {DEFAULT_AUDIT_INTERVAL}, min 60)",
     )
     parser.add_argument(
         "--dry-run",

@@ -15,16 +15,7 @@ import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 
-from custom_components.danfoss_ally_cloud.api import bridge_daemon
 from custom_components.danfoss_ally_cloud.api import head_schedule as hs
-from custom_components.danfoss_ally_cloud.api.bridge_daemon import (
-    BridgeConfig,
-    StandaloneDanfoss2MqttDaemon,
-    _run_head_schedule_audit,
-    async_run_bridge,
-    build_arg_parser,
-    load_bridge_config,
-)
 from custom_components.danfoss_ally_cloud.api.decode import DanfossDevice
 from custom_components.danfoss_ally_cloud.api.keys import GatewayKey
 from custom_components.danfoss_ally_cloud.const import DOMAIN
@@ -161,6 +152,18 @@ def test_home_holiday_kept_or_room_outside_it() -> None:
     # A room the home holiday may not cover runs its week: compared with it as usual.
     assert hs.compare_entry(_entry(), home).status == hs.VERDICT_MATCH
     assert hs.compare_entry(_entry(), {"active": False}).status == hs.VERDICT_MATCH
+
+
+def test_holiday_lifecycle_as_seen_on_real_heads() -> None:
+    """Holiday start: real week + override at 5 °C; an hour later the gateway's flat 5 °C week;
+    after the exit the cloud is back at_home and a flat week left in a head is a drift."""
+    start = _entry(mode="holiday", source=hs.SOURCE_EXTERNAL, current=5.0)
+    assert hs.compare_entry(start).status == hs.VERDICT_HOLIDAY
+    flat = _entry(_flat(5.0), mode="holiday", source=1, current=5.0)
+    assert hs.compare_entry(flat).status == hs.VERDICT_HOLIDAY
+    after = _entry(_flat(5.0), source=1, current=5.0)
+    assert hs.compare_entry(after, {"active": False}).status == hs.VERDICT_DIFFERS
+    assert hs.compare_entry(_entry(_flat(21.0), source=1)).status == hs.VERDICT_DIFFERS
 
 
 def test_skipped_and_unknown() -> None:
@@ -311,67 +314,62 @@ async def test_audit_failures_are_unreadable(monkeypatch: pytest.MonkeyPatch) ->
     assert entry["error"] == "cloud: RuntimeError" and "head" not in entry
 
 
-# --- bridge daemon -------------------------------------------------------------------------------
+# --- bridge loop --------------------------------------------------------------------------------
 
 
-class _MemTransport:
-    def __init__(self) -> None:
-        self.published: list[tuple[str, str, bool]] = []
-
-    def publish(self, topic: str, payload: str, *, retain: bool = False) -> None:
-        self.published.append((topic, payload, retain))
-
-    def subscribe(self, topic: str, callback: Any) -> None:
-        return None
-
-
-async def test_daemon_audit_publishes_retained(monkeypatch: pytest.MonkeyPatch) -> None:
-    transport = _MemTransport()
-    daemon = StandaloneDanfoss2MqttDaemon(transport)
-    monkeypatch.setattr(bridge_daemon, "MIN_AUDIT_INTERVAL", 0)
-    monkeypatch.setattr(
-        bridge_daemon,
-        "async_fetch_gateway_keys",
-        AsyncMock(return_value={"gw-1": GatewayKey("gw-1", None, "k", "192.0.2.1")}),
+def _keys(monkeypatch: pytest.MonkeyPatch, value: Any) -> None:
+    mock = (
+        AsyncMock(side_effect=value)
+        if isinstance(value, Exception)
+        else AsyncMock(return_value=value)
     )
-    monkeypatch.setattr(hs, "read_head_week", lambda *a: {"days": _head_week()})
-    stop = asyncio.Event()
-    cfg = BridgeConfig(head_schedule_audit=True, head_schedule_interval=0)
-    task = asyncio.create_task(
-        _run_head_schedule_audit(
-            cfg, _client(), daemon, [_dev("head-1")], stop, open_link=lambda gw: _Link()
-        )
-    )
-    for _ in range(50):
+    monkeypatch.setattr(hs, "async_fetch_gateway_keys", mock)
+
+
+async def _run_until(stop: asyncio.Event, task: asyncio.Task[None], done: Any) -> None:
+    for _ in range(100):
         await asyncio.sleep(0.01)
-        if transport.published:
+        if done():
             break
     stop.set()
     await task
-    topic, payload, retain = transport.published[0]
-    assert topic == "danfoss2mqtt/bridge/head_schedules" and retain is True
-    assert json.loads(payload)["head-1"]["status"] == "ok"
 
 
-async def test_daemon_audit_disabled_without_keys(monkeypatch: pytest.MonkeyPatch) -> None:
-    daemon = StandaloneDanfoss2MqttDaemon(_MemTransport())
-    cfg = BridgeConfig(head_schedule_audit=True)
-    monkeypatch.setattr(bridge_daemon, "async_fetch_gateway_keys", AsyncMock(return_value={}))
-    await _run_head_schedule_audit(cfg, _client(), daemon, [], asyncio.Event())
-    monkeypatch.setattr(
-        bridge_daemon, "async_fetch_gateway_keys", AsyncMock(side_effect=RuntimeError("x"))
+async def test_run_audit_publishes_entries(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(hs, "MIN_AUDIT_INTERVAL", 0)
+    _keys(monkeypatch, {"gw-1": GatewayKey("gw-1", None, "k", "192.0.2.1")})
+    monkeypatch.setattr(hs, "read_head_week", lambda *a: {"days": _head_week()})
+    published: list[dict[str, Any]] = []
+    stop = asyncio.Event()
+    task = asyncio.create_task(
+        hs.async_run_audit(
+            _client(), [_dev("head-1")], published.append, stop, 0, open_link=lambda gw: _Link()
+        )
     )
-    await _run_head_schedule_audit(cfg, _client(), daemon, [], asyncio.Event())
+    await _run_until(stop, task, lambda: published)
+    assert published[0]["head-1"]["status"] == "ok"
+    json.dumps(published[0])  # the payload is plain JSON
 
 
-async def test_daemon_audit_step_failure_and_stop(monkeypatch: pytest.MonkeyPatch) -> None:
-    daemon = StandaloneDanfoss2MqttDaemon(_MemTransport())
-    monkeypatch.setattr(bridge_daemon, "MIN_AUDIT_INTERVAL", 0)
-    monkeypatch.setattr(
-        bridge_daemon,
-        "async_fetch_gateway_keys",
-        AsyncMock(return_value={"gw-1": GatewayKey("gw-1", None, "k")}),
-    )
+async def test_run_audit_off_without_tinytuya_or_keys(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    published: list[Any] = []
+    monkeypatch.setattr(hs, "tinytuya_available", lambda: False)
+    await hs.async_run_audit(_client(), [], published.append, asyncio.Event())
+    assert "tinytuya" in caplog.text and not any(r.levelname == "ERROR" for r in caplog.records)
+    _keys(monkeypatch, {})
+    await hs.async_run_audit(_client(), [], published.append, asyncio.Event(), open_link=_Link)
+    _keys(monkeypatch, RuntimeError("x"))
+    await hs.async_run_audit(_client(), [], published.append, asyncio.Event(), open_link=_Link)
+    assert published == []
+    assert isinstance(hs.tinytuya_available(), bool)
+
+
+async def test_run_audit_step_failure_keeps_looping(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(hs, "MIN_AUDIT_INTERVAL", 0)
+    monkeypatch.setattr(hs, "tinytuya_available", lambda: True)
+    _keys(monkeypatch, {"gw-1": GatewayKey("gw-1", None, "k")})
     steps = 0
 
     async def failing_step(self: Any, client: Any, devices: Any) -> None:
@@ -381,50 +379,9 @@ async def test_daemon_audit_step_failure_and_stop(monkeypatch: pytest.MonkeyPatc
 
     monkeypatch.setattr(hs.HeadScheduleAudit, "step", failing_step)
     stop = asyncio.Event()
-    cfg = BridgeConfig(head_schedule_audit=True, head_schedule_interval=0)
-    task = asyncio.create_task(_run_head_schedule_audit(cfg, _client(), daemon, [], stop))
-    for _ in range(50):
-        await asyncio.sleep(0.01)
-        if steps:
-            break
-    stop.set()
-    await task
-    assert steps >= 1
-
-
-async def test_run_bridge_starts_and_cancels_audit(monkeypatch: pytest.MonkeyPatch) -> None:
-    started = asyncio.Event()
-
-    async def fake_audit(*args: Any, **kwargs: Any) -> None:
-        started.set()
-        await asyncio.Event().wait()
-
-    monkeypatch.setattr(bridge_daemon, "_run_head_schedule_audit", fake_audit)
-    client = SimpleNamespace(async_list_devices=AsyncMock(return_value=[]), async_close=AsyncMock())
-    stop = asyncio.Event()
-    task = asyncio.create_task(
-        async_run_bridge(
-            BridgeConfig(head_schedule_audit=True),
-            transport=_MemTransport(),
-            client=client,  # type: ignore[arg-type]
-            stop_event=stop,
-        )
-    )
-    await asyncio.wait_for(started.wait(), 1)
-    stop.set()
-    await task
-
-
-def test_load_bridge_config_head_schedule_options(monkeypatch: pytest.MonkeyPatch) -> None:
-    assert load_bridge_config(build_arg_parser().parse_args([])).head_schedule_audit is False
-    cfg = load_bridge_config(
-        build_arg_parser().parse_args(["--head-schedule-audit", "--head-schedule-interval", "1200"])
-    )
-    assert cfg.head_schedule_audit is True and cfg.head_schedule_interval == 1200
-    monkeypatch.setenv("DANFOSS_HEAD_SCHEDULE_AUDIT", "true")
-    assert load_bridge_config(build_arg_parser().parse_args([])).head_schedule_audit is True
-    monkeypatch.setenv("DANFOSS_HEAD_SCHEDULE_AUDIT", "no")
-    assert load_bridge_config(build_arg_parser().parse_args([])).head_schedule_audit is False
+    task = asyncio.create_task(hs.async_run_audit(_client(), [], lambda e: None, stop, 0))
+    await _run_until(stop, task, lambda: steps >= 2)
+    assert steps >= 2
 
 
 # --- Companion + repairs -------------------------------------------------------------------------

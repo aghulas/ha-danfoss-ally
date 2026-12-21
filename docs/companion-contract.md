@@ -343,9 +343,10 @@ While `zigbee2mqtt` manages individual Zigbee devices, a Danfoss heating system 
          needs, neither raises nor clears: the issue from the last real read stands. A real read
          that matches deletes it. A head gone from the payload loses its issues. Issue texts carry
          the head's name, the read time and the setpoints, never an id.
-     - Shipped in the vendored `api/` first; the `danfoss2mqtt` add-on runs the
-       `pydanfoss-cloud` release, which must carry it (and install the `local` extra) before the
-       topic appears on a live install. An older bridge never publishes it: no verdict, no issue.
+     - Runtime path: `danfoss2mqtt` from `pydanfoss-cloud` (`head_schedule.async_run_audit`,
+       aghulas/pydanfoss-cloud#36); the add-on must install the `local` extra. The vendored
+       `api/head_schedule.py` here is the same module, for the Companion's comparison. An older
+       bridge never publishes the topic: no verdict, no issue.
    - `danfoss2mqtt/bridge/request/<action>` → `danfoss2mqtt/bridge/response/<action>` and
      `danfoss2mqtt/bridge/jobs/<job_id>` for room/schedule/vacation operations.
 2. **Companion-managed rooms (for `zigbee2mqtt` heads + `014G2480` sensors)**:

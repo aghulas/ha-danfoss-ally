@@ -14,13 +14,13 @@
   not be read neither raises nor clears anything. A flat week at the holiday setpoint, or an
   override at it, counts as the holiday kept. Source: the new retained topic
   `bridge/head_schedules` (`docs/companion-contract.md` §3).
-- `api/head_schedule.py` (`pydanfoss-cloud`): the comparison and `HeadScheduleAudit`, which reads
+- `api/head_schedule.py`: the comparison, and `HeadScheduleAudit` / `async_run_audit`, which read
   one head per period through the local tunnel (eight read frames, nothing written) together with
-  the cloud schedule of the same target. The vendored `danfoss2mqtt` daemon runs it behind the
-  options `head_schedule_audit` (off by default) and `head_schedule_interval` (900 s). **To carry
-  to `aghulas/pydanfoss-cloud`**, whose daemon is the one the add-on runs; the add-on also needs
-  the `local` extra. Until then no live bridge publishes the topic and no issue is raised. Not yet
-  run on real hardware.
+  the cloud schedule of the same target. The bridge that runs it is `danfoss2mqtt` from
+  `pydanfoss-cloud` (aghulas/pydanfoss-cloud#36, options `head_schedule_audit`, off by default,
+  and `head_schedule_interval`, 900 s); the vendored `api/bridge_daemon.py` is not changed. Until
+  that release reaches the add-on (with the `local` extra) no bridge publishes the topic and no
+  issue is raised. Not yet run on real hardware.
 
 ## 2.4.3 — ZHA heads in the room card; boiler relay code number
 

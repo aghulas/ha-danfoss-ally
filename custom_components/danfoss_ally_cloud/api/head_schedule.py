@@ -21,13 +21,19 @@ rule needs no bridge release. Nothing here writes to a head, a gateway or the cl
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import importlib.util
+import logging
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
+from .keys import async_fetch_gateway_keys
 from .local import tunnel
+
+_LOGGER = logging.getLogger(__name__)
 
 # Contract day keys (``schedule.DAYS``) <-> the tunnel's full day names.
 DAYS: tuple[str, ...] = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
@@ -421,3 +427,53 @@ class HeadScheduleAudit:
             "preheat": dev.preheat,
             "preheat_setting": _bool_dp((dev.dps or {}).get("1")),
         }
+
+
+def tinytuya_available() -> bool:
+    """True when the ``local`` extra (tinytuya) is installed: the tunnel needs it."""
+    return importlib.util.find_spec("tinytuya") is not None
+
+
+async def async_run_audit(
+    client: Any,
+    fleet: list[Any],
+    publish: Callable[[dict[str, dict[str, Any]]], None],
+    stop: asyncio.Event,
+    interval: int = DEFAULT_AUDIT_INTERVAL,
+    *,
+    open_link: Callable[[Any], Any] | None = None,
+) -> None:
+    """The bridge's audit loop: one head per ``interval`` seconds until ``stop`` is set.
+
+    ``fleet`` is the bridge's live device list (read at each step); ``publish`` receives the whole
+    ``entries`` mapping (the retained ``bridge/head_schedules`` payload) after each read. Without
+    the ``local`` extra, or without any gateway key, it logs one warning and returns: nothing is
+    published, so the Companion raises nothing. A failed step is logged and the loop goes on; it
+    never reaches the caller.
+    """
+    if open_link is None and not tinytuya_available():
+        _LOGGER.warning("head schedule audit off: the 'local' extra (tinytuya) is not installed")
+        return
+    try:
+        gateways = await async_fetch_gateway_keys(client)
+    except Exception:  # noqa: BLE001
+        _LOGGER.warning("head schedule audit off: gateway keys unreadable")
+        return
+    if not gateways:
+        _LOGGER.warning("head schedule audit off: no gateway key")
+        return
+    audit = HeadScheduleAudit(gateways, open_link=open_link or tunnel.LocalLink)
+    period = max(MIN_AUDIT_INTERVAL, int(interval))
+    _LOGGER.info(
+        "head schedule audit on: one head every %d s (%d gateway(s))", period, len(gateways)
+    )
+    while not stop.is_set():
+        with contextlib.suppress(asyncio.TimeoutError):
+            await asyncio.wait_for(stop.wait(), timeout=period)
+        if stop.is_set():
+            return
+        try:
+            if await audit.step(client, list(fleet)) is not None:
+                publish(dict(audit.entries))
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("head schedule audit step failed")
