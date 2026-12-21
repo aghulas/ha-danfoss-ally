@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.4.5 — Companion ignores repeated MQTT messages
+
+**Fixed**
+
+- Home Assistant lost its connection to Mosquitto every 3–5 minutes while the room coordinator
+  republished its retained topics in a loop (~95 times a minute for each of `bridge/rooms`,
+  `bridge/holidays` and `bridge/heat_demand`, 2026-12-21). Each message was decoded and refreshed
+  every Companion entity on the event loop; the HA MQTT client fell behind and missed its
+  keepalive. The main fix belongs to the coordinator (`pydanfoss-cloud`: publish only on change);
+  this release makes the integration robust to such a bridge:
+  - a payload identical to the last one received on the same topic is dropped before any
+    decoding (bridge RPC responses excepted). The first message after a (re)subscription is
+    always processed, and a device re-declared in `bridge/devices` takes its next state and
+    availability even when they repeat;
+  - entities are refreshed only when something they show changed: a bridge view (`rooms`,
+    `holidays`, `relays`, `sensor_rooms`, `head_schedules`) that decodes to the same content, a
+    head or sensor state that only moves fields the Companion does not keep (link quality,
+    last seen…), or an availability / bridge state that repeats, refreshes nothing;
+  - `bridge/heat_demand` is stamped with a new `ts` at every publication: with its content
+    unchanged it refreshes the entities at most once a minute (well within its 900 s validity).
+  Covered by the test suite only; not yet validated on the reference install.
+
 ## 2.4.4 — Repairs for head ↔ cloud schedule, holiday and preheat drift
 
 **Added**
