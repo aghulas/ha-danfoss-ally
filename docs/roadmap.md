@@ -128,7 +128,11 @@ Ordered by what blocks what. No version number is attached until the work is sco
      sent at login); the MCP connector and the direct-cloud line still log in without a name;
    - an install guide for the 2.x stack on a fresh install (broker, Zigbee2MQTT, the two add-ons);
    - an issue template asking for firmware, product id and gateway model.
-3. **Decommission the live install's LAN liveness bridge** (outside this repository): it has no
+3. **Firmware tracking** (`docs/firmware-tracking.md`): the gateways moved to Main Module 5.28.10
+   on 2026-12-16 unnoticed. Inventory and history in the MCP connector first, then versions in
+   `bridge/devices`, read-only `update` entities and a Repairs notice in the Companion. Never
+   trigger an update.
+4. **Decommission the live install's LAN liveness bridge** (outside this repository): it has no
    consumer left, and its liveness signal reports removed heads as online.
 
 ### 5. Zigbee2MQTT heads: parity with the cloud's room functions
