@@ -8,7 +8,7 @@
 | Zigbee tunnel DP 198/199, pure frames | `~/dev/danfoss-ally-mcp` → `danfoss_ally_mcp/local.py` (`trame_*`, `decoder_*`, `Lien`, `releve`) |
 | Fault-code decoding E1..E15 | `~/dev/danfoss-ally-mcp` → `danfoss_ally_mcp/modeles.py` (`decoder_defaut`, `DEFAUTS_BITS`) |
 | Official DP names | `~/dev/danfoss-app-capture/dp_schema_officiel.md` |
-| Decoding the Zigbee frames pushed in DP 199 over Tuya cloud MQTT | this repo → `api/local/tunnel.py` (`decode_frame`, `decode_attributes`): same layout as the LAN tunnel (`docs/cloud-mqtt-channel.md` §7) |
+| Decoding the Zigbee frames pushed in DP 199 over Tuya cloud MQTT | `pydanfoss_cloud` → `local/tunnel.py` (`decode_frame`, `decode_attributes`): same layout as the LAN tunnel (`docs/cloud-mqtt-channel.md` §7) |
 | Listen-only capture of the Tuya cloud MQTT push | `~/dev/danfoss-ally-mcp` → `danfoss_ally_mcp/tuya/mqtt_cloud.py` (`ecoute_lancer`, `resumer`) |
 | Write guard-rails (model) | `~/dev/danfoss-ally-mcp` → `ecritures.py` (value validation) |
 
@@ -16,19 +16,13 @@ Note: the MCP connector keeps its prepare→confirm logic (specific to the MCP).
 integration, write safety comes from value validation and diagnostics redaction, not from a
 confirmation token.
 
-## Extraction into a library (v0.6)
+## The library
 
-The `custom_components/danfoss_ally_cloud/api/` layer is now **free of any Home Assistant
-dependency** and packaged under the name **`pydanfoss-cloud`** by the repo's `pyproject.toml`
-(`package-dir` pointing at this folder, single source, without moving files). See
-`custom_components/danfoss_ally_cloud/api/README.md`.
-
-- The integration keeps "vendoring" this code (relative import) → self-contained HACS install.
-- The library is **published to PyPI** (`docs/publishing-pydanfoss-cloud.md`); the MCP connector
-  depends on it for the fault decoding and the cloud-MQTT codec and link (extra `mqtt`), and can
-  progressively replace the rest of its copy (`tuya/`, `local.py`).
-- The integration may later reference the version in `manifest.json -> requirements` instead of
-  vendoring.
+The Home-Assistant-free layer is the PyPI library **`pydanfoss-cloud`**, released from
+`aghulas/pydanfoss-cloud` (`docs/publishing-pydanfoss-cloud.md`). Since 2.5.0 the integration
+depends on it through `manifest.json` and no longer vendors a copy (`api/`). The MCP connector
+depends on it too, for the fault decoding and the cloud-MQTT codec and link (extra `mqtt`), and can
+progressively replace the rest of its copy (`tuya/`, `local.py`).
 
 ## Official Danfoss path (OAuth2): outside the lib, outside the integration
 

@@ -11,15 +11,16 @@ compatibility.
 - **HA domain**: `danfoss_ally_cloud` (distinct from MTrab's `danfoss_ally`, to coexist; its brand
   icons ship in `custom_components/danfoss_ally_cloud/brand/`).
 - **Repo**: `aghulas/ha-danfoss-ally` (**public** on GitHub: every pushed branch and commit is
-  visible; intended for the HACS Marketplace once hardened). Also packages `custom_components/danfoss_ally_cloud/api/` as `pydanfoss-cloud`
-  (`pyproject.toml`, including the standalone `danfoss2mqtt` CLI daemon).
+  visible; intended for the HACS Marketplace once hardened). Its Home-Assistant-free
+  layer is the PyPI library `pydanfoss-cloud` (own repository `aghulas/pydanfoss-cloud`, which also
+  ships the standalone `danfoss2mqtt` CLI daemon), pinned in `manifest.json`.
 - Public release is intended: bring features to the community **and** exercise the code on other
   installs to make the assumptions more reliable.
 
 ## Guiding principle: proven routes only, zero optimistic state
 
 In **v2.x**, Home Assistant connects solely to Mosquitto (`mqtt_companion.py`) and merges
-`zigbee2mqtt` and `danfoss2mqtt` devices under a single model (`api/z2m_contract.py`). In
+`zigbee2mqtt` and `danfoss2mqtt` devices under a single model (`pydanfoss_cloud.z2m_contract`). In
 **1.4.x** (and inside `danfoss2mqtt`), a head is reachable through three channels: **cloud HTTP**
 (path 1a), **Tuya cloud MQTT** (the app's broker; validated on real hardware, opt-in via
 `enable_cloud_mqtt`) and the **local tunnel**. Each operation goes to the channel **proven for it
@@ -27,7 +28,7 @@ on real hardware**; with no proven channel up, the entity is unavailable. Routin
 rules for adding a route: `docs/architecture.md` and `docs/companion-contract.md`.
 
 "MQTT" means three distinct things here: **local Mosquitto Companion** (`mqtt_companion.py`, v2
-integration ↔ `zigbee2mqtt`/`danfoss2mqtt`), **Tuya cloud MQTT** (`api/mqtt_client.py`, channel to
+integration ↔ `zigbee2mqtt`/`danfoss2mqtt`), **Tuya cloud MQTT** (`pydanfoss_cloud.mqtt_client`, channel to
 heads on Danfoss gateways), and legacy **MQTT publishing** (`mqtt_publisher.py`, v1 state export).
 Always say which.
 
@@ -51,16 +52,17 @@ fetched by the integration itself and serve both the local tunnel and the cloud-
 ## Code map
 
 - `custom_components/danfoss_ally_cloud/` — the integration.
-  - `api/` — `pydanfoss-cloud` library (`pyproject.toml`): `client.py` (cloud API), `keys.py`
-    (gateway keys), `local/tunnel.py` (Zigbee DP 198→199), `mqtt_publish.py` + `mqtt_client.py`
-    (Tuya cloud MQTT), `z2m_contract.py` (bidirectional Z2M codec), `bridge_daemon.py`
-    (standalone `danfoss2mqtt` daemon).
+  - `install_material.py`: the app's installation material (`docs/install-material.md`).
   - v2 Companion: `mqtt_companion.py`, `companion_rooms.py`, `companion_adapter.py`.
   - v1 Direct Cloud (frozen): `coordinator.py` (cloud polling + local overlay),
     `mqtt_publisher.py`, `mqtt_write.py`, `local_write.py`.
   - shared platforms & ops: `climate`, `sensor`, `binary_sensor`, `number`, `switch`, `select`,
     `time`, `operations.py`, `ops_rooms.py`, `ops_views.py`, `ops_local.py`, `services.py`,
     `websocket_api.py`, `config_flow.py`, `diagnostics.py`, `const.py`.
+- `pydanfoss_cloud` (PyPI, code in `aghulas/pydanfoss-cloud`; docs that cite `api/<module>.py` mean
+  this package): `client.py` (cloud API), `keys.py` (gateway keys), `local/tunnel.py` (Zigbee DP
+  198→199), `mqtt_publish.py` + `mqtt_client.py` (Tuya cloud MQTT), `z2m_contract.py`
+  (bidirectional Z2M codec), `bridge_daemon.py` (standalone `danfoss2mqtt` daemon).
 - `frontend/` — TypeScript + Lit Lovelace cards and panel (compiled bundle in
   `custom_components/danfoss_ally_cloud/frontend/danfoss-ally-cloud.js`).
 - `docs/` — `architecture.md` (channels, routing), `interface-contract.md` (R1–R7, DPs),

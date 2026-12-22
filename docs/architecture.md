@@ -201,6 +201,10 @@ the head in a room, which is positive by nature.
 
 ## Layers
 
+Since 2.5.0 the `api/` modules below live in the PyPI library `pydanfoss-cloud` (import name
+`pydanfoss_cloud`, repository `aghulas/pydanfoss-cloud`); `api/x.py` in these docs means
+`pydanfoss_cloud/x.py`.
+
 - `api/client.py` — cloud API (path 1a): session, devices, DPs, rooms, schedules.
 - `api/keys.py` — fetching the gateways' localKey (replaces emulator/Frida; verified on real
   hardware).

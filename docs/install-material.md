@@ -2,8 +2,8 @@
 
 The Tuya mobile API behind the Danfoss Ally app requires three values on every request besides the
 session (`sid`/`ecode`): `sign_key`, `deviceId` and `chKey`. Until 2.0.9 the user had to capture
-them once from the app's traffic (mitmproxy / frida). They are now **derived by the library**
-(`api/_tuya/install.py`), so onboarding only asks for **email, password and country**.
+them once from the app's traffic (mitmproxy / frida). They are now **derived by the integration**
+(`install_material.py`), so onboarding only asks for **email, password and country**.
 
 ## What the three values really are
 
@@ -50,7 +50,7 @@ per-installation key came from the `ILLEGAL_CLIENT_ID` refusal of random values.
 
 - The constants belong to **Danfoss Ally for Android 1.4.3** (`APP_VERSION`). Danfoss can rotate
   `s1`/`s2` with a new build and retire the old ones server-side; the symptom would be a refused
-  sign-in with correct credentials. Remedy: update the constants in `api/_tuya/install.py`, or use
+  sign-in with correct credentials. Remedy: update the constants in `install_material.py`, or use
   the manual fallback meanwhile.
 - `s1`/`s2` are Danfoss's application secret, not a user secret. They are embedded on purpose
   (owner decision, 2026-11-27); the user's password, `sid`/`ecode` and gateway keys remain secrets

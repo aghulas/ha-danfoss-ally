@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.5.0 — Depends on the `pydanfoss-cloud` library
+
+**Changed**
+
+- The cloud, tunnel, Tuya cloud MQTT and Zigbee2MQTT-contract code is no longer copied into the
+  integration (`api/`): it comes from the PyPI library `pydanfoss-cloud` (`>=0.15.1,<0.16`), the
+  one the `danfoss2mqtt` bridge runs. Home Assistant installs it at the first start after the
+  update, so **that start needs Internet access**; without it the integration does not load until
+  the package can be installed. Entities, actions and options are unchanged.
+- The library's log records are now under the `pydanfoss_cloud` logger, which the integration
+  declares: "Enable debug logging" covers both. A manual `logger:` filter on
+  `custom_components.danfoss_ally_cloud.api` must be moved to `pydanfoss_cloud`.
+- Internal refactoring without intended behaviour change: actions and WebSocket commands share
+  common wrappers (same admin checks), trial entities and card styles have their own modules.
+
+Covered by the test suite only; not yet validated on the reference install.
+
 ## 2.4.6 — Boiler relay status from the room coordinator (read only)
 
 **Added**
