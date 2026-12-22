@@ -1,7 +1,6 @@
 # Moving heads from Danfoss gateways to Zigbee2MQTT — batch procedure
 
-**Status: proposal, to be validated by the owner (2026-12-21).** Nothing here changes code or
-configuration. It replaces the "one write, one approval" routine used on 2026-12-21 with a
+**Status: validated by the owner on 2026-12-22.** Nothing here changes code or configuration. It replaces the "one write, one approval" routine used on 2026-12-21 with a
 per-room batch. Every real write still needs the owner's explicit approval of a preview, and only
 one session writes at a time.
 
@@ -85,21 +84,27 @@ Settled:
   Thursday), not the head's clock.
 - `mounted_mode_active` keeps its pairing-time value until a `/get`: read it before concluding.
 
-Open (as of the evening of 2026-12-21):
+Settled since (as of 2026-12-22):
 
-- Two rooms still hold a duplicated holiday. Cancelling **one** active duplicate takes the room
-  out of holiday without the other re-applying 5 °C: cancel both and set one with a fixed id, or
-  leave them until the holiday ends.
-- 13 heads still have the factory upper bound (35 °C).
+- Duplicated holidays: resolved. `holiday/list` on 2026-12-22 shows one holiday per room, every
+  room in its holiday's `saved_modes`.
+- Upper bounds at the factory 35 °C: corrected on the evening of 2026-12-21 (read back at 21 °C).
+- A room added to an **active** holiday now joins it on the next reconcile pass
+  (pydanfoss-cloud 0.15.0).
+
+Open (as of 2026-12-22):
+
+- Cancelling a holiday while another covers the room: partly fixed (0.15.0). Exit writes only go to
+  the rooms in the cancelled holiday's `saved_modes`, but a room applied by two holidays returns to
+  schedule when one of them is cancelled.
+- Boiler relay: pydanfoss-cloud 0.14.0 and the Companion relay entities (#244) are merged; pairing
+  of the relay on Zigbee2MQTT is planned for 2026-12-23. Until then, migrated rooms do not drive it.
 - One head has no exercise time (`trigger_time` empty); one room's child lock is off.
 - 16 heads' exercise settings were read from the state published after the write, not by `/get`.
 - `viewing_direction`: not retained by one head (read back `normal` by `/get` after an accepted
   write); read "OK" without `/get` on two others, so unproven. Not a general defect yet.
 - Adaptation is `none` on every wiped head; it should redo itself when heating resumes.
-- Migrated rooms no longer drive the boiler relay (work in progress in pydanfoss-cloud).
 - The coordinator's exit from an active holiday has not been seen on real hardware yet.
-- Known coordinator defects: a room added to an **active** holiday is not put on holiday;
-  cancelling a holiday returns its rooms to schedule even if another active holiday covers them.
 
 ## 2. Batch procedure
 
@@ -145,11 +150,10 @@ How to fill it (read-only tools):
 - Choose the `room_id` and Zigbee2MQTT names now (`<Room>-1…N`; `#` is refused by the rename
   tool). Check the Zigbee2MQTT configuration for stale names of the same devices.
 
-**Arming ahead (optional, to be confirmed in code first):** add all the day's `room_id`s to
-`armed_rooms` in **one** change before the first unpairing, so the coordinator restarts once,
-while the bus is quiet. A room is only written once it exists and has a desired state; confirm
-that an armed but absent `room_id` is accepted by the add-on before relying on this. Otherwise,
-arm all rooms of the day in one change after their `room/create` (phase 3).
+**Arming:** nothing to do in phase 0. With pydanfoss-cloud 0.15.0 and coordinator add-on 0.2.7
+(option `allow_runtime_arming`, off by default), rooms are armed at runtime after their
+`room/create` (phase 3), without a restart; "arming ahead" in `armed_rooms` is no longer needed.
+Check that `allow_runtime_arming` is on before the day.
 
 ### Phase 1 — Unpair and pair (on site, room by room)
 
@@ -183,9 +187,11 @@ Rules:
 
 - Every request carries a unique, stable `transaction` (e.g. `<room_id>-<step>-1`): a resend
   of the same transaction replays the reply instead of acting twice.
-- Order matters: schedule before holiday; one holiday **per room** with a fixed id (a room added to
-  an already active holiday is not put on holiday).
-- Arming: either done ahead (phase 0) or once for all rooms of the batch after step 1.
+- Order matters: schedule before holiday; one holiday **per room** with a fixed id (since 0.15.0 a
+  room added to an active holiday joins it, but one holiday per room keeps cancellation simple).
+- Arming is **not** part of this lot: it is its own step (phase 3), with its own preview, between
+  the batch's `room/create` requests and the rest of the room lots. The coordinator refuses
+  `set-schedule` and `set-settings` for a room that is not armed.
 - Execution: the writing session sends the steps in order, reads after each request
   (`bridge/response` or the room/holiday view), and **stops at the first failure or mismatch**.
   A 500 means nothing was sent: wait 15–30 s, read, and only then resend the same step with the
@@ -193,10 +199,22 @@ Rules:
 - Several rooms can share one preview (one table per room) when the owner prefers; execution is
   still room after room.
 
-### Phase 3 — Grouped arming (if not done ahead)
+### Phase 3 — Grouped arming
 
-One `armed_rooms` change for every room created in the batch, read `armed_rooms` just before,
-one restart, then `danfoss_rooms/bridge/state` = `online` before continuing.
+Right after the `room/create` requests of the batch: one `room/arm` request for every room of the
+batch, with its own preview and approval, never inside a room's write set:
+
+```json
+{"room_ids": ["<room_id>", "<room_id>"], "transaction": "<batch>-arm"}
+```
+
+No restart. Read back `danfoss_rooms/bridge/rooms`: each room shows `armed: true` and
+`armed_source: "runtime"`. The reply lists the active holidays each room joins
+(`joins_active_holidays`).
+
+Fallback: if the reply is `status: "closed"` (runtime arming off), one `armed_rooms` change for the
+whole batch, read `armed_rooms` just before, one restart, then `danfoss_rooms/bridge/state` =
+`online` before continuing.
 
 ### Phase 4 — Final read-back
 
@@ -208,7 +226,9 @@ compared with the plans:
 | `<room_id>` | `<Room>-1` | 5 | setpoint | lock | 5–21 | sat 10:00 | horizontal | normal | false | `vacances-<room_id>` active | conform |
 
 Deviations are listed with the proposed correction and go back through phase 2 (one preview).
-Also check: exactly one holiday per room, no room missing from `armed_rooms`.
+Also check: exactly one holiday per room, each room `armed: true` in `danfoss_rooms/bridge/rooms`
+(`armed` / `armed_source`), and each room in its holiday's `applied_rooms` in
+`danfoss_rooms/bridge/holidays`.
 
 ### Phase 5 — Close
 
@@ -218,29 +238,29 @@ go to a dated follow-up list.
 
 ### Approvals per room, before and after
 
-| | 2026-12-21 | Proposed |
+| | 2026-12-21 | Validated |
 |---|---|---|
 | Unpair | 1 per head | 1 per room |
 | Pairing + renames | 1 per window + 1 per rename | 1 per room (2 windows for 6–7 heads) |
 | Coordinator writes + direct `/set` | 5–8 + 1–3 per head | 1 per room (or per batch) |
-| Arming | 1 per room (1 restart each) | 1 per batch |
+| Arming | 1 per room (1 restart each) | 1 `room/arm` per batch, no restart |
 | Read-back | ad hoc | 1 table per batch |
 
-## 3. Tooling changes (proposed, not implemented)
+## 3. Tooling changes
 
 Estimates are rough working days, including tests; real-hardware validation follows
-`first-write-procedure.md`.
+`first-write-procedure.md`. State as of 2026-12-22.
 
-| Prio | Change | Repository | Effort | Gain |
-|---|---|---|---|---|
-| 1 | **Multi-step lot in the admin connector**: one preview, one token, N `mqtt.publish` calls in order, stop on first failure, read-back step. The lot executor already runs a list of steps. | `homeassistant-admin-mcp` | 0.5–1 d | One approval per room with no coordinator change. |
-| 2 | **Direct broker writes** in the mqtt connector: publish (batch) with a whitelist limited to `danfoss_rooms/bridge/request/#`, `zigbee2mqtt/+/set`, `zigbee2mqtt/+/get`, `zigbee2mqtt/bridge/request/permit_join`, `…/device/rename`. Removes the dependency on Home Assistant's MQTT client (all 500s came from it). | `mqtt-mcp` | 1–1.5 d | No lost writes when HA reconnects. |
-| 3 | **Room plan + read-back tool**: `z2m_piece_preparer(plan)` renders the phase 2 table from a plan file and live state; `z2m_piece_relire(plan)` does the `/get`s and returns the conform/deviation table. | `mqtt-mcp` | 1.5–2 d | Read-back in one call; same table every time. |
-| 4 | **Cloud survey to plan file**: room, members, nodeId → IEEE, schedule, comfort/setback, bounds, settings, orientation, sensor link; flags differences from the site default. | `danfoss-ally-mcp` | 1–1.5 d | Phase 0 in minutes, no transcription errors. |
-| 5 | **Arming without restart**: runtime `room/arm` / `room/disarm` requests (persisted, audited), `armed_rooms` option kept as the initial set. | `pydanfoss-cloud` (+ add-on bump in `danfoss2mqtt`) | 1–2 d | No restart storm; arming becomes part of the room lot. |
-| 6 | **Idempotent `room/apply-plan`**: one request carrying members, sensor, schedule, settings and per-head extras (exercise, orientation, display); computes the diff with the current state, writes only what differs, answers per step. Needs `ROOM_SETTING_KEYS` extended (exercise day/time, orientation, display) and value validation for them. | `pydanfoss-cloud` (+ add-on in `danfoss2mqtt`) | 3–4 d | One request per room; re-runnable to fix deviations. |
-| 7 | **Site default settings template**: default bounds, lock, window detection, exercise, preheat applied by `room/create` unless overridden; the plan only lists differences. | `pydanfoss-cloud` (option in `danfoss2mqtt`) | 0.5–1 d | No forgotten upper bound. |
-| 8 | **Holiday fixes**: put a room added to an active holiday on holiday; on cancel, keep rooms covered by another active holiday. | `pydanfoss-cloud` | 1 d | Removes the two traps that made duplicates dangerous. |
+| Prio | Change | Repository | Effort | Gain | State |
+|---|---|---|---|---|---|
+| 1 | **Multi-step lot in the admin connector**: one preview, one token, N `mqtt.publish` calls in order, stop on first failure, read-back step. The lot executor already runs a list of steps. | `homeassistant-admin-mcp` | 0.5–1 d | One approval per room with no coordinator change. | Draft PR homeassistant-admin-mcp#24 |
+| 2 | **Direct broker writes** in the mqtt connector: publish (batch) with a whitelist limited to `danfoss_rooms/bridge/request/#`, `zigbee2mqtt/+/set`, `zigbee2mqtt/+/get`, `zigbee2mqtt/bridge/request/permit_join`, `…/device/rename`. Removes the dependency on Home Assistant's MQTT client (all 500s came from it). | `mqtt-mcp` | 1–1.5 d | No lost writes when HA reconnects. | Draft PR mqtt-mcp#6 |
+| 3 | **Room plan + read-back tool**: `z2m_piece_preparer(plan)` renders the phase 2 table from a plan file and live state; `z2m_piece_relire(plan)` does the `/get`s and returns the conform/deviation table. | `mqtt-mcp` | 1.5–2 d | Read-back in one call; same table every time. | Draft PR mqtt-mcp#7 |
+| 4 | **Cloud survey to plan file**: room, members, nodeId → IEEE, schedule, comfort/setback, bounds, settings, orientation, sensor link; flags differences from the site default. | `danfoss-ally-mcp` | 1–1.5 d | Phase 0 in minutes, no transcription errors. | Draft PR danfoss-ally-mcp#32 |
+| 5 | **Arming without restart**: runtime `room/arm` / `room/disarm` requests (persisted, audited), `armed_rooms` option kept as the initial set. | `pydanfoss-cloud` (+ add-on bump in `danfoss2mqtt`) | 1–2 d | No restart storm; one `room/arm` per batch, outside the room lot. | Done (pydanfoss-cloud 0.15.0, add-on 0.2.7) |
+| 6 | **Idempotent `room/apply-plan`**: one request carrying members, sensor, schedule, settings and per-head extras (exercise, orientation, display); computes the diff with the current state, writes only what differs, answers per step. Needs `ROOM_SETTING_KEYS` extended (exercise day/time, orientation, display) and value validation for them. | `pydanfoss-cloud` (+ add-on in `danfoss2mqtt`) | 3–4 d | One request per room; re-runnable to fix deviations. | Postponed |
+| 7 | **Site default settings template**: default bounds, lock, window detection, exercise, preheat applied by `room/create` unless overridden; the plan only lists differences. | `pydanfoss-cloud` (option in `danfoss2mqtt`) | 0.5–1 d | No forgotten upper bound. | Postponed |
+| 8 | **Holiday fixes**: put a room added to an active holiday on holiday; on cancel, keep rooms covered by another active holiday. | `pydanfoss-cloud` | 1 d | Removes the two traps that made duplicates dangerous. | Partial (0.15.0: a room joins an active holiday; cancel still exits a room covered twice) |
 
 Suggested order: 1 and 2 before the next on-site day (they alone give "one approval per room"),
 then 4 and 3, then 5, 7, 8; 6 last, once the manual batch has been run a few times and the plan
