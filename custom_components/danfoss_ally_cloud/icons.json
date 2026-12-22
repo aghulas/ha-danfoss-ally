@@ -48,6 +48,29 @@
       },
       "descale_time": {
         "default": "mdi:clock-outline"
+      },
+      "coordinator_relay_target": {
+        "default": "mdi:fire-off",
+        "state": {
+          "on": "mdi:fire"
+        }
+      },
+      "coordinator_relay_reason": {
+        "default": "mdi:help-circle-outline",
+        "state": {
+          "demand": "mdi:radiator",
+          "fail_safe": "mdi:shield-alert-outline",
+          "anti_flap": "mdi:timer-sand",
+          "rate_limited": "mdi:speedometer-slow",
+          "hold_unknown": "mdi:pause-circle-outline",
+          "waiting": "mdi:timer-sand-empty"
+        }
+      },
+      "coordinator_relay_mode": {
+        "default": "mdi:eye-outline",
+        "state": {
+          "drive": "mdi:electric-switch"
+        }
       }
     },
     "binary_sensor": {
@@ -94,6 +117,18 @@
         "default": "mdi:radiator-off",
         "state": {
           "on": "mdi:radiator"
+        }
+      },
+      "coordinator_relay_reported": {
+        "default": "mdi:fire-off",
+        "state": {
+          "on": "mdi:fire"
+        }
+      },
+      "coordinator_relay_problem": {
+        "default": "mdi:check-circle-outline",
+        "state": {
+          "on": "mdi:alert-circle"
         }
       }
     },

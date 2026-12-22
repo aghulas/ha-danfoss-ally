@@ -30,6 +30,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .api import DanfossDevice, holiday_temperature
 from .api.local.tunnel import DESCALE_DAYS
+from .companion_relays import SENSOR_CLASSES, async_track_relay_entities
 from .const import DATA_COORDINATOR, DATA_LOCAL, DATA_MESSAGES, DOMAIN, MESSAGES_RECENT
 from .coordinator import DanfossCoordinator, DanfossLocalCoordinator, DanfossMessageCoordinator
 from .entity import DanfossEntity, DanfossHomeEntity, DanfossLocalEntity
@@ -272,6 +273,13 @@ async def async_setup_entry(
                 async_add_entities(added)
 
         entry.async_on_unload(companion.async_add_listener(_sync_heat_demand))
+        # Boiler relays a room coordinator shadows or drives (``<prefix>/bridge/relays``): the
+        # drive's target, its reason and the mode, read only (companion_relays).
+        entry.async_on_unload(
+            async_track_relay_entities(
+                entry.entry_id, companion, SENSOR_CLASSES, async_add_entities
+            )
+        )
 
         # The Companion fleet arrives over MQTT AFTER the platforms are set up: at setup time
         # ``coordinator.data`` is usually empty, so the room sensors and boiler relays listed

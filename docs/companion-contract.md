@@ -443,6 +443,44 @@ While `zigbee2mqtt` manages individual Zigbee devices, a Danfoss heating system 
        hardware), computes and pushes `load_room_mean` from the member heads' `load_estimate`,
        only if every member reports `load_balancing_enable` on;
      - fans out room setpoint and weekly schedule changes to `<prefix>/<head_name>/set`.
+3. **Boiler relays of a room coordinator (`<coordinator prefix>/bridge/relays`, read only)**:
+   - Published by the `danfoss-room-coordinator` add-on from `pydanfoss-cloud` 0.14.0 for the
+     relays it shadows or drives on Zigbee2MQTT (`relays_z2m`; payload in
+     `pydanfoss-cloud` `docs/relay-zigbee2mqtt.md`, "Payload"). Same topic name as the
+     `danfoss2mqtt` linkage (item 1), another shape: an object with `mode`, `ts`, `valid_for_s`
+     and `relays: {"<device>": {"name", "reported", "rooms", "drive": {...}}}`. The Companion
+     tells them apart by shape (`companion_relays.is_relay_status_payload`) and keeps the status
+     apart, so the linkage of `overview` / `get_relays` never changes because of it.
+   - Entities, one HA device per relay (named after `name`, the Zigbee2MQTT friendly name; the
+     device key, possibly an IEEE address, only in hashed unique ids): `binary_sensor` *Relay
+     state (reported)* = the relay's own `reported` (`null` or anything but `ON`/`OFF` is
+     **unknown**, never off); `sensor` *Relay target* = `drive.target`, with `commanded` (armed)
+     or `would_command` (shadow) as an attribute, never as the relay's state; `sensor` *Relay
+     target reason* = `drive.reason` (an unlisted value reads `other`, raw kept); `sensor` *Relay
+     drive mode* = `drive` while the relay is armed, else `shadow`; `binary_sensor` *Relay alarms*
+     (problem) = on while `drive.alarms` is not empty, the list and one boolean per alarm
+     (`not_following`, `decision_unknown`, `external_change`, `relay_unavailable`,
+     `relay_state_unknown`, `rate_limited`, `source_offline`, `cannot_send`, `off_with_demand`,
+     `on_without_demand`) as attributes.
+   - **Unavailable rather than stale**: every entity is unavailable while the coordinator's
+     `bridge/state` is not `online`, the payload lacks `ts` or `valid_for_s`, is older than
+     `valid_for_s` (900 s), or no longer lists the relay. The entities re-check every 30 s, so a
+     coordinator that falls silent turns them unavailable without a new message. A retained
+     status replayed after a Home Assistant restart starts unavailable if it is old.
+   - **Repairs**: only while the relay is **armed**: `coordinator_relay_alarm` for
+     `not_following`, `decision_unknown`, `external_change`, `relay_unavailable`,
+     `relay_state_unknown`, `source_offline`, `cannot_send`, `off_with_demand` (severity error
+     for `not_following`, `off_with_demand`, `relay_unavailable`, `cannot_send`);
+     `coordinator_relay_status_lost` when the last status says armed but has not been fresh for
+     120 s (a coordinator restart raises nothing). In
+     shadow mode no Repair (`off_with_demand` is then expected). A status that is not fresh
+     neither raises nor clears an alarm issue.
+   - Dedup: the same-topic filter of 2.4.5 applies; on top, a publication that differs only by
+     `ts` or volatile counters (`stats`, `pending.age_s`, `unknown_for_s`) refreshes the entities
+     at most once a minute.
+   - **Never a command**: nothing in the Companion publishes to a relay of this topic.
+   - The coordinator's prefix (`danfoss_rooms` on the reference install) must be among the
+     Companion's subscribed prefixes.
 
 ---
 
