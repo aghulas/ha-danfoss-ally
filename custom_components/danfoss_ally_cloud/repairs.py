@@ -15,11 +15,9 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
-
-from . import companion_relays
-from .api import DanfossDevice
-from .api.decode import holiday_temperature
-from .api.head_schedule import (
+from pydanfoss_cloud import DanfossDevice
+from pydanfoss_cloud.decode import holiday_temperature
+from pydanfoss_cloud.head_schedule import (
     VERDICT_DIFFERS,
     VERDICT_HOLIDAY_NOT_APPLIED,
     VERDICT_UNKNOWN,
@@ -27,6 +25,8 @@ from .api.head_schedule import (
     holiday_end,
     summarize_days,
 )
+
+from . import companion_relays
 from .companion_relays import (
     RELAY_CRITICAL_ALARMS,
     RELAY_REPAIR_ALARMS,

@@ -6,11 +6,9 @@ from unittest.mock import AsyncMock, patch
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_capture_events
-
-from custom_components.danfoss_ally_cloud.api import CloudClient, CloudError
-from custom_components.danfoss_ally_cloud.api._tuya.http import TuyaApiError
-from custom_components.danfoss_ally_cloud.api.messages import (
+from pydanfoss_cloud import CloudClient, CloudError
+from pydanfoss_cloud._tuya.http import TuyaApiError
+from pydanfoss_cloud.messages import (
     CATEGORY_ALERT,
     CATEGORY_HOME,
     CATEGORY_OTHER,
@@ -22,6 +20,8 @@ from custom_components.danfoss_ally_cloud.api.messages import (
     parse_message,
     parse_messages,
 )
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_capture_events
+
 from custom_components.danfoss_ally_cloud.const import (
     DATA_COORDINATOR,
     DATA_MESSAGES,

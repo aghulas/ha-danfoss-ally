@@ -14,9 +14,9 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
+from pydanfoss_cloud import DanfossDevice, mqtt_dp_open, write_allowed
+from pydanfoss_cloud.mqtt_client import CloudMqttLink
 
-from .api import DanfossDevice, mqtt_dp_open, write_allowed
-from .api.mqtt_client import CloudMqttLink
 from .const import DOMAIN
 from .coordinator import DanfossCoordinator, DanfossLocalCoordinator
 from .local_write import (

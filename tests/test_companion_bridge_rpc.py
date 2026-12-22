@@ -20,18 +20,18 @@ from unittest.mock import AsyncMock
 import pytest
 from homeassistant.components import mqtt as mqtt_mod
 from homeassistant.core import HomeAssistant
-
-from custom_components.danfoss_ally_cloud import operations as ops
-from custom_components.danfoss_ally_cloud.api.bridge_daemon import (
+from pydanfoss_cloud.bridge_daemon import (
     BridgeConfig,
     _topic_matches,
     async_run_bridge,
 )
-from custom_components.danfoss_ally_cloud.api.client import (
+from pydanfoss_cloud.client import (
     CloudError,
     ScheduleValidationError,
     UnknownTargetError,
 )
+
+from custom_components.danfoss_ally_cloud import operations as ops
 from custom_components.danfoss_ally_cloud.companion_adapter import build_companion_store
 from custom_components.danfoss_ally_cloud.companion_rooms import CompanionRoomManager
 from custom_components.danfoss_ally_cloud.mqtt_companion import (
@@ -119,8 +119,22 @@ async def test_companion_to_danfoss2mqtt_schedule_rpc_roundtrip(
         "source": "cloud",
         "read_at": "2026-11-24T12:00:00+01:00",
     }
+    from pydanfoss_cloud.rooms import Room
+
     fake_client = AsyncMock()
     fake_client.async_list_devices = AsyncMock(return_value=[])
+    fake_client.async_list_room_groups = AsyncMock(
+        return_value=[
+            Room(
+                group_id=GROUP_ID,
+                name="Salle des professeurs",
+                pid="03wvrwpv",
+                home_gid="home-1",
+                members=["bf_h1"],
+            )
+        ]
+    )
+    fake_client.async_list_holidays = AsyncMock(return_value=[])
     fake_client.async_get_schedule = AsyncMock(return_value=cloud_schedule)
     fake_client.async_set_schedule_days = AsyncMock(return_value=None)
     fake_client.async_restore_schedule = AsyncMock(return_value=None)

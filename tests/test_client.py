@@ -1,7 +1,7 @@
 """Cloud client tests (pure logic, no network)."""
 
-from custom_components.danfoss_ally_cloud.api import client
-from custom_components.danfoss_ally_cloud.api._tuya.http import TuyaApiError
+from pydanfoss_cloud import client
+from pydanfoss_cloud._tuya.http import TuyaApiError
 
 
 def test_is_session_error_par_code():

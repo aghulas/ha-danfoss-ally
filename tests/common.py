@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from custom_components.danfoss_ally_cloud.api import DanfossDevice
+from pydanfoss_cloud import DanfossDevice
+
 from custom_components.danfoss_ally_cloud.const import (
     CONF_CH_KEY,
     CONF_COUNTRY_CODE,
@@ -112,7 +113,7 @@ class FakeCloudClient:
         return [{"gid": 1, "name": "Maison"}]
 
     async def async_list_messages(self):
-        from custom_components.danfoss_ally_cloud.api.messages import parse_messages
+        from pydanfoss_cloud.messages import parse_messages
 
         self.messages_calls += 1
         if self.messages_exc is not None:

@@ -1,9 +1,9 @@
 """Single-head rooms (contract §3.6): head -> home and per-home room map caches. Synthetic data."""
 
 from homeassistant.core import HomeAssistant
+from pydanfoss_cloud.client import CloudError
 
 from custom_components.danfoss_ally_cloud import operations as ops
-from custom_components.danfoss_ally_cloud.api.client import CloudError
 from custom_components.danfoss_ally_cloud.const import DATA_COORDINATOR
 from custom_components.danfoss_ally_cloud.coordinator import DanfossCoordinator
 

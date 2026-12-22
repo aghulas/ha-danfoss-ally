@@ -14,9 +14,9 @@ from collections.abc import Callable
 from typing import Any
 
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant
+from pydanfoss_cloud import DanfossDevice
+from pydanfoss_cloud.rooms import RoomState
 
-from .api import DanfossDevice
-from .api.rooms import RoomState
 from .companion_rooms import CompanionRoomManager
 from .const import DATA_COORDINATOR, DATA_JOBS, DATA_SCHEDULES
 from .mqtt_companion import MqttCompanionCoordinator

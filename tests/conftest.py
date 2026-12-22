@@ -16,9 +16,10 @@ def setpoints_as_candidates(monkeypatch):
     rules of its own, so the generic supervised-trial mechanics (closed by default, opened on the
     designated head only, trial marker) are exercised by making these candidates again for the
     duration of a test."""
+    from pydanfoss_cloud import writes
+
     import custom_components.danfoss_ally_cloud as integration
     from custom_components.danfoss_ally_cloud import config_flow, number, switch
-    from custom_components.danfoss_ally_cloud.api import writes
 
     demoted = frozenset({118, 16, 119})
     monkeypatch.setattr(writes, "MQTT_WRITE_DPS", writes.MQTT_WRITE_DPS - demoted)

@@ -4,9 +4,9 @@ from types import SimpleNamespace
 
 import pytest
 from homeassistant.exceptions import HomeAssistantError
+from pydanfoss_cloud.rooms import RoomState
 
 from custom_components.danfoss_ally_cloud import number
-from custom_components.danfoss_ally_cloud.api.rooms import RoomState
 from custom_components.danfoss_ally_cloud.const import DATA_COORDINATOR, DOMAIN
 from custom_components.danfoss_ally_cloud.number import SETPOINTS, DanfossRoomSetpoint
 
@@ -135,7 +135,7 @@ async def test_ecrit_les_bons_dp_et_rafraichit(key, dps):
 
 
 async def test_ecriture_refusee_ne_marque_pas_r3():
-    from custom_components.danfoss_ally_cloud.api.client import CloudError
+    from pydanfoss_cloud.client import CloudError
 
     ent, coord = _num("comfort_setpoint", client=_FakeClient(exc=CloudError("refused")))
     with pytest.raises(HomeAssistantError):

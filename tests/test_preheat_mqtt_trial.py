@@ -12,15 +12,15 @@ import paho.mqtt.client as paho
 import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-
-from custom_components.danfoss_ally_cloud import mqtt_write
-from custom_components.danfoss_ally_cloud.api import (
+from pydanfoss_cloud import (
     CloudError,
     CloudWriteError,
     GatewayKey,
     writes,
 )
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.danfoss_ally_cloud import mqtt_write
 from custom_components.danfoss_ally_cloud.const import (
     CONF_CLOUD_MQTT_SUPERVISED_DPS,
     CONF_CLOUD_MQTT_SUPERVISED_HEAD,

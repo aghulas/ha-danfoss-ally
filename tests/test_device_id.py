@@ -7,8 +7,8 @@ without logging each other out. See docs/architecture.md. Synthetic values only 
 
 from __future__ import annotations
 
-from custom_components.danfoss_ally_cloud.api import derive_distinct_device_id
-from custom_components.danfoss_ally_cloud.api.client import CloudClient
+from pydanfoss_cloud import derive_distinct_device_id
+from pydanfoss_cloud.client import CloudClient
 
 _CAPTURED = "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2"  # synthetic, 44 chars
 

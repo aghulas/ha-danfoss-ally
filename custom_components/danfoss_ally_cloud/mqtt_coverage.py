@@ -23,8 +23,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
-from .api import DanfossDevice
-from .api import mqtt_publish as mp
+from pydanfoss_cloud import DanfossDevice
+from pydanfoss_cloud import mqtt_publish as mp
 
 # Intervals kept per series for the median (the most recent ones). Bounds the memory of a long run:
 # a fleet of 100 heads reporting 20 DPs each stays under a few megabytes.

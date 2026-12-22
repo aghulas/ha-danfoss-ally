@@ -4,9 +4,8 @@ import base64
 import sys
 
 import pytest
-
-from custom_components.danfoss_ally_cloud.api.keys import GatewayKey
-from custom_components.danfoss_ally_cloud.api.local import tunnel
+from pydanfoss_cloud.keys import GatewayKey
+from pydanfoss_cloud.local import tunnel
 
 # --- trames : branches manufacturer et programme -------------------------------------------------
 

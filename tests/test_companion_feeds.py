@@ -13,10 +13,10 @@ import pytest
 from homeassistant.components import mqtt as mqtt_mod
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from pydanfoss_cloud import DanfossDevice
+from pydanfoss_cloud.z2m_contract import decode_z2m_state
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.danfoss_ally_cloud.api import DanfossDevice
-from custom_components.danfoss_ally_cloud.api.z2m_contract import decode_z2m_state
 from custom_components.danfoss_ally_cloud.companion_rooms import (
     EXTERNAL_SENSOR_DEADLINE_SECONDS,
     EXTERNAL_SENSOR_MIN_INTERVAL_SECONDS,

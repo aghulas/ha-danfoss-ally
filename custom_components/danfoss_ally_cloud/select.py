@@ -35,9 +35,9 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
+from pydanfoss_cloud.local import tunnel
+from pydanfoss_cloud.mqtt_client import CloudMqttLink
 
-from .api.local import tunnel
-from .api.mqtt_client import CloudMqttLink
 from .const import (
     DATA_COORDINATOR,
     DATA_LOCAL,

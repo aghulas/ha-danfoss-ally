@@ -1,6 +1,6 @@
 """Tests of the "contract" layer of schedule.py (English days, R1, model) - synthetic."""
 
-from custom_components.danfoss_ally_cloud.api import schedule as sch
+from pydanfoss_cloud import schedule as sch
 
 
 def _r(start, end):

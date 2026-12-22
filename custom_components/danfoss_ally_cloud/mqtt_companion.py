@@ -26,13 +26,13 @@ from typing import Any
 
 from homeassistant.components import mqtt
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
-
-from .api import (
+from pydanfoss_cloud import (
     DanfossDevice,
     decode_z2m_descriptor,
     decode_z2m_state,
     encode_z2m_set_command,
 )
+
 from .companion_relays import (
     RELAY_STATUS_TS_REFRESH_S,
     is_relay_status_payload,

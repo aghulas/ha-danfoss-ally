@@ -121,7 +121,7 @@ async def test_survey_error_raises_updatefailed(hass: HomeAssistant):
 async def test_refresh_head_updates_only_that_head(hass: HomeAssistant):
     # Regression (real hardware 2026-11-19): after a preheat write the state followed only at the
     # next full survey (~13 min). The head is now read back alone, other heads untouched.
-    from custom_components.danfoss_ally_cloud.api.local.manager import Head
+    from pydanfoss_cloud.local.manager import Head
 
     cloud = _cloud(hass, {})
     local = DanfossLocalCoordinator(hass, FakeManager(survey={"dev-1": False}), cloud, 900)
@@ -134,7 +134,7 @@ async def test_refresh_head_updates_only_that_head(hass: HomeAssistant):
 
 
 async def test_refresh_head_failure_is_unknown_not_assumed(hass: HomeAssistant):
-    from custom_components.danfoss_ally_cloud.api.local.manager import Head
+    from pydanfoss_cloud.local.manager import Head
 
     cloud = _cloud(hass, {})
     local = DanfossLocalCoordinator(
@@ -255,7 +255,7 @@ async def test_only_one_survey_at_a_time(hass: HomeAssistant):
 async def test_read_back_during_survey_is_not_overwritten(hass: HomeAssistant):
     """A head written then read back while the survey runs keeps its read-back value: the survey
     read it BEFORE the write and must not put the old state back at the end."""
-    from custom_components.danfoss_ally_cloud.api.local.manager import Head
+    from pydanfoss_cloud.local.manager import Head
 
     manager = GatedManager(survey={"dev-1": True, "dev-2": True})
     local = DanfossLocalCoordinator(hass, manager, _two_heads(hass), 900)

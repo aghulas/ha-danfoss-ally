@@ -1,6 +1,6 @@
 """Tests of fetching the gateways' localKey (simulated client, synthetic keys)."""
 
-from custom_components.danfoss_ally_cloud.api import async_fetch_gateway_keys
+from pydanfoss_cloud import async_fetch_gateway_keys
 
 
 class _FakeClient:

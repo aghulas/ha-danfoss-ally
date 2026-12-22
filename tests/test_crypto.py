@@ -3,7 +3,7 @@
 Does NOT validate the real protocol (done on real hardware elsewhere): checks the integrity of the
 pure functions (AES-GCM round-trip, canonical shape, signature presence)."""
 
-from custom_components.danfoss_ally_cloud.api._tuya import postdata, sign
+from pydanfoss_cloud._tuya import postdata, sign
 
 _SIGN_KEY = "com.danfoss.ally_11:22:33:44_" + "a" * 32 + "_" + "b" * 32
 _ECODE = "0123456789abcdef"

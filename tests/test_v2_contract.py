@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import pytest
-
-from custom_components.danfoss_ally_cloud.api import (
+from pydanfoss_cloud import (
     DanfossDevice,
     classify_z2m_descriptor,
     decode_z2m_descriptor,

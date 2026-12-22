@@ -1,6 +1,6 @@
 """DP decoding tests (synthetic data only - no real data or key)."""
 
-from custom_components.danfoss_ally_cloud.api import decode
+from pydanfoss_cloud import decode
 
 
 def _head(dps, online=True, **kw):

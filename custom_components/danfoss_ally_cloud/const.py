@@ -8,7 +8,7 @@ keys, config options).
 
 from __future__ import annotations
 
-from .api.const import (  # noqa: F401 - re-export for the integration (device/protocol)
+from pydanfoss_cloud.const import (  # noqa: F401 - re-export for the integration (device/protocol)
     DP_AT_HOME_SETPOINT,
     DP_CHILD_LOCK,
     DP_COMFORT_SETPOINT,

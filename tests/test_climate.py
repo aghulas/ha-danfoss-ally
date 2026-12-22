@@ -9,9 +9,9 @@ import pytest
 from homeassistant.components.climate import ClimateEntityFeature, HVACAction
 from homeassistant.const import ATTR_TEMPERATURE
 from homeassistant.exceptions import HomeAssistantError
+from pydanfoss_cloud.client import CloudWriteError
+from pydanfoss_cloud.rooms import RoomState
 
-from custom_components.danfoss_ally_cloud.api.client import CloudWriteError
-from custom_components.danfoss_ally_cloud.api.rooms import RoomState
 from custom_components.danfoss_ally_cloud.climate import DanfossHeadClimate, DanfossRoomClimate
 
 from .common import head
@@ -297,7 +297,7 @@ async def test_head_climate_mqtt_refuses_outside_schedule_modes(mode):
 
 
 async def test_head_climate_mqtt_refuses_out_of_bounds_and_block_error():
-    from custom_components.danfoss_ally_cloud.api import CloudError
+    from pydanfoss_cloud import CloudError
 
     from .test_switch import _FakeClient as _MqttFakeClient
     from .test_switch import _FakeMqttLink

@@ -6,9 +6,9 @@ harness and are covered elsewhere; here we test the state logic and the guarded 
 
 import pytest
 from homeassistant.exceptions import HomeAssistantError
+from pydanfoss_cloud.local import tunnel
 
 from custom_components.danfoss_ally_cloud import switch as switch_mod
-from custom_components.danfoss_ally_cloud.api.local import tunnel
 from custom_components.danfoss_ally_cloud.switch import (
     SWITCHES,
     DanfossPreheat,
@@ -175,8 +175,7 @@ async def test_grouped_head_window_writes_through_room_even_with_local():
 
 async def test_grouped_head_publish_error_raises():
     from homeassistant.exceptions import HomeAssistantError
-
-    from custom_components.danfoss_ally_cloud.api import CloudError
+    from pydanfoss_cloud import CloudError
 
     class _Boom(_FakeClient):
         async def async_group_publish(self, group_id, dps):
@@ -251,8 +250,7 @@ async def test_isolated_head_window_writes_through_local_tunnel():
 
 async def test_isolated_head_window_local_failure_raises():
     from homeassistant.exceptions import HomeAssistantError
-
-    from custom_components.danfoss_ally_cloud.api.local import tunnel
+    from pydanfoss_cloud.local import tunnel
 
     dev = head()
     mgr = _FakeManager(fail=tunnel.LocalError("no ack"))
@@ -426,8 +424,9 @@ def dp116_as_candidate(monkeypatch):
     """Put DP 116 back among the candidates. Both switch DPs (30, 116) are proven on cloud MQTT
     since 2026-11-19, so the generic supervised-trial routing of a switch is exercised by making
     one of them a candidate again for the duration of a test."""
+    from pydanfoss_cloud import writes
+
     from custom_components.danfoss_ally_cloud import switch as switch_mod
-    from custom_components.danfoss_ally_cloud.api import writes
 
     monkeypatch.setattr(writes, "MQTT_WRITE_DPS", writes.MQTT_WRITE_DPS - {116})
     candidates = writes.MQTT_CANDIDATE_DPS | {116}
@@ -550,7 +549,7 @@ async def test_cloud_mqtt_write_without_echo_is_confirmed_by_the_per_device_read
 
 
 async def test_cloud_mqtt_write_without_echo_and_unreadable_head_raises():
-    from custom_components.danfoss_ally_cloud.api import CloudError
+    from pydanfoss_cloud import CloudError
 
     dev = head(child_lock=False)
     client = _FakeClient()

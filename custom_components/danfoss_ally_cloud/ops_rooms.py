@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from homeassistant.core import HomeAssistant
+from pydanfoss_cloud import write_allowed
 
-from .api import write_allowed
 from .const import DATA_COORDINATOR, DATA_HEAD_UNBIND
 from .ops_common import (
     OperationError,

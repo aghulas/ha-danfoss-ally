@@ -102,7 +102,7 @@ async def test_a_frame_with_a_closed_dp_is_refused_whole(monkeypatch):
     """Should a DP of the frame be closed on the channel, nothing is sent at all (here DP 120 put
     back among the candidates: the lower bound that needs it is refused, DP 27 does not go out
     alone)."""
-    from custom_components.danfoss_ally_cloud.api import writes
+    from pydanfoss_cloud import writes
 
     monkeypatch.setattr(writes, "MQTT_WRITE_DPS", writes.MQTT_WRITE_DPS - {120})
     monkeypatch.setattr(writes, "MQTT_CANDIDATE_DPS", writes.MQTT_CANDIDATE_DPS | {120})

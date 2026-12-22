@@ -1,6 +1,6 @@
 """Room aggregation tests (pure, no network or Home Assistant)."""
 
-from custom_components.danfoss_ally_cloud.api.rooms import Room, aggregate_room
+from pydanfoss_cloud.rooms import Room, aggregate_room
 
 from .common import head
 

@@ -16,10 +16,10 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from pydanfoss_cloud._tuya.http import TuyaApiError
+from pydanfoss_cloud.client import CloudClient
+from pydanfoss_cloud.mqtt_client import build_credentials
 
-from custom_components.danfoss_ally_cloud.api._tuya.http import TuyaApiError
-from custom_components.danfoss_ally_cloud.api.client import CloudClient
-from custom_components.danfoss_ally_cloud.api.mqtt_client import build_credentials
 from custom_components.danfoss_ally_cloud.coordinator import DanfossCoordinator
 
 from .test_client_async import _HTTP, _LOGIN, FakeHttp, _head_raw

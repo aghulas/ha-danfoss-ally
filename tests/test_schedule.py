@@ -1,6 +1,6 @@
 """Schedule-helper tests (pure, no network): decoding and re-sending a day."""
 
-from custom_components.danfoss_ally_cloud.api import schedule
+from pydanfoss_cloud import schedule
 
 
 def test_hhmm():

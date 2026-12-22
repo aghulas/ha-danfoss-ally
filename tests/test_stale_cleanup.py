@@ -8,10 +8,10 @@ from unittest.mock import AsyncMock, patch
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from pydanfoss_cloud import GatewayKey
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.danfoss_ally_cloud import async_remove_config_entry_device
-from custom_components.danfoss_ally_cloud.api import GatewayKey
 from custom_components.danfoss_ally_cloud.const import (
     CONF_ENABLE_CLOUD_MQTT,
     CONF_ENABLE_LOCAL,
@@ -96,7 +96,7 @@ async def test_device_of_a_head_gone_from_the_account_is_removed_with_its_entiti
 async def test_room_and_home_devices_are_never_removed_automatically(hass: HomeAssistant):
     """Their presence depends on best-effort reads: a failed topology read at start-up must not
     cost the user their room devices."""
-    from custom_components.danfoss_ally_cloud.api.client import CloudError
+    from pydanfoss_cloud.client import CloudError
 
     entry = _entry(hass)
     room = _device(hass, entry, "group_77", "Salle")

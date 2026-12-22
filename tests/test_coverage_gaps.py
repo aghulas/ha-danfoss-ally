@@ -10,14 +10,14 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
-
-from custom_components.danfoss_ally_cloud import frontend, services, websocket_api
-from custom_components.danfoss_ally_cloud import operations as ops
-from custom_components.danfoss_ally_cloud.api import (
+from pydanfoss_cloud import (
     CloudError,
     ScheduleValidationError,
     UnknownTargetError,
 )
+
+from custom_components.danfoss_ally_cloud import frontend, services, websocket_api
+from custom_components.danfoss_ally_cloud import operations as ops
 from custom_components.danfoss_ally_cloud.const import (
     DATA_COORDINATOR,
     DATA_JOBS,

@@ -4,8 +4,8 @@ import json
 from unittest.mock import AsyncMock, MagicMock
 
 import homeassistant.components.mqtt as mqtt_mod
+from pydanfoss_cloud import DanfossDevice
 
-from custom_components.danfoss_ally_cloud.api import DanfossDevice
 from custom_components.danfoss_ally_cloud.mqtt_publisher import (
     MqttPublisher,
     name_z2m,

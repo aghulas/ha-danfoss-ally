@@ -27,9 +27,9 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from pydanfoss_cloud import DanfossDevice, holiday_temperature
+from pydanfoss_cloud.local.tunnel import DESCALE_DAYS
 
-from .api import DanfossDevice, holiday_temperature
-from .api.local.tunnel import DESCALE_DAYS
 from .companion_relays import SENSOR_CLASSES, async_track_relay_entities
 from .const import DATA_COORDINATOR, DATA_LOCAL, DATA_MESSAGES, DOMAIN, MESSAGES_RECENT
 from .coordinator import DanfossCoordinator, DanfossLocalCoordinator, DanfossMessageCoordinator

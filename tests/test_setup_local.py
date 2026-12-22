@@ -12,10 +12,10 @@ import homeassistant.components.mqtt as mqtt_mod
 import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
+from pydanfoss_cloud import GatewayKey
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 import custom_components.danfoss_ally_cloud as integration
-from custom_components.danfoss_ally_cloud.api import GatewayKey
 from custom_components.danfoss_ally_cloud.const import (
     CONF_ENABLE_LOCAL,
     CONF_MQTT_MODE,

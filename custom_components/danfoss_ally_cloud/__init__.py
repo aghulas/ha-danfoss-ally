@@ -19,15 +19,15 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_call_later, async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
-
-from .api import MQTT_CANDIDATE_DPS, CloudClient, GatewayKey, async_fetch_gateway_keys
-from .api.local.manager import LocalTunnelManager
-from .api.mqtt_client import (
+from pydanfoss_cloud import MQTT_CANDIDATE_DPS, CloudClient, GatewayKey, async_fetch_gateway_keys
+from pydanfoss_cloud.local.manager import LocalTunnelManager
+from pydanfoss_cloud.mqtt_client import (
     CloudMqttLink,
     GatewayRef,
     MqttCredentials,
     build_credentials,
 )
+
 from .companion_relays import RELAY_STATUS_RECHECK_S
 from .const import (
     CLOUD_MQTT_PROBE_MAX_SECONDS,

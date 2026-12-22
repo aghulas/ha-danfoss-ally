@@ -1,9 +1,8 @@
 """CloudMqttLink pure-logic tests (no network, synthetic data)."""
 
 import pytest
-
-from custom_components.danfoss_ally_cloud.api import mqtt_client as mc
-from custom_components.danfoss_ally_cloud.api import mqtt_publish as mp
+from pydanfoss_cloud import mqtt_client as mc
+from pydanfoss_cloud import mqtt_publish as mp
 
 KEY = "0123456789abcdef"  # synthetic 16-char localKey
 GW = "bfsyngatewaydevid000x"
@@ -26,7 +25,7 @@ def test_region_host():
 
 
 def test_build_credentials_matches_mqtt_publish_and_uses_dedicated_device_id():
-    from custom_components.danfoss_ally_cloud.api.client import derive_distinct_device_id
+    from pydanfoss_cloud.client import derive_distinct_device_id
 
     sk = "com.danfoss.ally_" + "aa:" * 15 + "aa_" + "b" * 32 + "_" + "c" * 32
     creds = mc.build_credentials(

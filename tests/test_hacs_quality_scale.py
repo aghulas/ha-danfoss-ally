@@ -15,10 +15,10 @@ from homeassistant.config_entries import SOURCE_RECONFIGURE
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import issue_registry as ir
+from pydanfoss_cloud import CloudAuthError, CloudError, DanfossDevice
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.danfoss_ally_cloud import DanfossRuntimeData
-from custom_components.danfoss_ally_cloud.api import CloudAuthError, CloudError, DanfossDevice
 from custom_components.danfoss_ally_cloud.const import (
     CONF_CH_KEY,
     CONF_COUNTRY_CODE,

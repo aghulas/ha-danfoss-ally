@@ -3,13 +3,13 @@
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-
-from custom_components.danfoss_ally_cloud.api import (
+from pydanfoss_cloud import (
     CloudWriteError,
     DanfossDevice,
     encode_setpoint,
     write_allowed,
 )
+
 from custom_components.danfoss_ally_cloud.switch import SWITCHES, DanfossSwitch
 
 
@@ -86,7 +86,7 @@ async def test_switch_verrou_enfant_tete_isolee_sans_ecriture():
 
 
 def test_mqtt_dp_open_only_for_proven_or_supervised_candidates():
-    from custom_components.danfoss_ally_cloud.api import writes
+    from pydanfoss_cloud import writes
 
     assert writes.MQTT_WRITE_DPS.isdisjoint(writes.MQTT_CANDIDATE_DPS)
     for dp in writes.MQTT_WRITE_DPS:
@@ -100,8 +100,7 @@ def test_mqtt_dp_open_only_for_proven_or_supervised_candidates():
 
 def test_mqtt_write_value_messages_and_types():
     import pytest
-
-    from custom_components.danfoss_ally_cloud.api import CloudWriteError, writes
+    from pydanfoss_cloud import CloudWriteError, writes
 
     assert writes.mqtt_write_value(30, True) is True
     assert writes.mqtt_write_value(116, False) is False  # proven since 2026-11-19
@@ -117,7 +116,7 @@ def test_mqtt_write_value_messages_and_types():
 def test_mqtt_proven_and_candidate_sets():
     """The sets as established on real hardware: a DP moves from candidate to proven only after
     its own supervised write (docs/first-write-procedure.md)."""
-    from custom_components.danfoss_ally_cloud.api import writes
+    from pydanfoss_cloud import writes
 
     assert sorted(writes.MQTT_WRITE_DPS) == [16, 18, 27, 30, 116, 118, 119, 120]
     assert sorted(writes.MQTT_CANDIDATE_DPS) == [1, 101, 133]
@@ -125,8 +124,7 @@ def test_mqtt_proven_and_candidate_sets():
 
 def test_mqtt_write_value_tenths_range_and_step():
     import pytest
-
-    from custom_components.danfoss_ally_cloud.api import CloudWriteError, writes
+    from pydanfoss_cloud import CloudWriteError, writes
 
     # Bounds and setpoints are proven: no trial needed.
     assert writes.mqtt_write_value(18, 345) == 345
