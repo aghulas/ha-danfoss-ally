@@ -1,8 +1,9 @@
 # Moving heads from Danfoss gateways to Zigbee2MQTT — batch procedure
 
-**Status: validated by the owner on 2026-12-22.** Nothing here changes code or configuration. It replaces the "one write, one approval" routine used on 2026-12-21 with a
-per-room batch. Every real write still needs the owner's explicit approval of a preview, and only
-one session writes at a time.
+**Status: validated by the owner on 2026-12-22.** Nothing here changes code or configuration.
+It replaces the "one write, one approval" routine used on 2026-12-21 with a per-room batch. Every
+real write still needs the owner's explicit approval of a preview, and only one session writes at
+a time.
 
 Scope: Danfoss Ally heads (`014G2461`) and room sensors (`014G2480`) leaving a Danfoss/Tuya gateway
 for Zigbee2MQTT, then driven by the room coordinator (`pydanfoss_cloud.room_coordinator`, add-on
@@ -150,10 +151,12 @@ How to fill it (read-only tools):
 - Choose the `room_id` and Zigbee2MQTT names now (`<Room>-1…N`; `#` is refused by the rename
   tool). Check the Zigbee2MQTT configuration for stale names of the same devices.
 
-**Arming:** nothing to do in phase 0. With pydanfoss-cloud 0.15.0 and coordinator add-on 0.2.7
-(option `allow_runtime_arming`, off by default), rooms are armed at runtime after their
-`room/create` (phase 3), without a restart; "arming ahead" in `armed_rooms` is no longer needed.
-Check that `allow_runtime_arming` is on before the day.
+**Arming — prerequisite, once, before the first batch:** coordinator add-on 0.2.7 installed on
+the Pi (not yet the case on 2026-12-22) and its option `allow_runtime_arming` (off by default)
+turned on. That is one add-on update and one option change, each with its own preview, and a
+single restart, outside any room lot. Check that the option is still on before each on-site day.
+Rooms are then armed at runtime after their `room/create` (phase 3), without a restart; "arming
+ahead" in `armed_rooms` is no longer needed.
 
 ### Phase 1 — Unpair and pair (on site, room by room)
 
