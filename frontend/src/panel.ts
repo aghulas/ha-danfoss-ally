@@ -39,12 +39,12 @@
  * registres du frontend. Lecture seule, comme le reste du panneau.
  */
 import { LitElement, type TemplateResult, html, nothing } from "lit";
+import { climateLine, headNameHint, isSingleHead } from "./fleet";
+import { renderHome, renderOtherAreas, renderRoomFlags, renderStat } from "./panel-fleet";
 import { panelStyles } from "./panel-styles";
 import { property, state } from "lit/decorators.js";
 import { customElement } from "./define";
 
-import { type AreaClimates, areaClimateLine, areaSummary, areasWithClimates } from "./area";
-import { climateLine, headNameHint, isHealthy, isSingleHead, namedAfterHead } from "./fleet";
 import {
   ENTITY_GROUPS,
   type EntityRow,
@@ -57,7 +57,6 @@ import {
   roomHeads,
   roundedReading,
   roomSensors,
-  unplacedSensors,
 } from "./element";
 import { modeLabel, t } from "./localize";
 import {
@@ -254,126 +253,24 @@ export class DanfossAllyPanel extends LitElement {
     const tot = overview.totals;
     return html`
       <section class="totals">
-        ${this._stat(tot.rooms, t(this.hass, "fleet_rooms"), "")}
-        ${this._stat(tot.heads, t(this.hass, "fleet_heads"), "")}
-        ${this._stat(tot.gateways, t(this.hass, "fleet_gateways"), "")}
-        ${this._stat(tot.offline, t(this.hass, "fleet_offline"), tot.offline ? "warn" : "")}
-        ${this._stat(tot.low_battery, t(this.hass, "fleet_low_battery"), tot.low_battery ? "warn" : "")}
-        ${this._stat(tot.heating, t(this.hass, "fleet_heating"), tot.heating ? "hot" : "")}
-        ${this._stat(tot.faults, t(this.hass, "fleet_faults"), tot.faults ? "bad" : "")}
-        ${this._stat(tot.relays_on, t(this.hass, "fleet_relays_on"), "")}
+        ${renderStat(tot.rooms, t(this.hass, "fleet_rooms"), "")}
+        ${renderStat(tot.heads, t(this.hass, "fleet_heads"), "")}
+        ${renderStat(tot.gateways, t(this.hass, "fleet_gateways"), "")}
+        ${renderStat(tot.offline, t(this.hass, "fleet_offline"), tot.offline ? "warn" : "")}
+        ${renderStat(tot.low_battery, t(this.hass, "fleet_low_battery"), tot.low_battery ? "warn" : "")}
+        ${renderStat(tot.heating, t(this.hass, "fleet_heating"), tot.heating ? "hot" : "")}
+        ${renderStat(tot.faults, t(this.hass, "fleet_faults"), tot.faults ? "bad" : "")}
+        ${renderStat(tot.relays_on, t(this.hass, "fleet_relays_on"), "")}
       </section>
-      ${overview.homes.map((home) => this._renderHome(home))}
+      ${overview.homes.map((home) => renderHome(this.hass, this._nav(), home))}
     `;
   }
 
-  private _stat(value: number, label: string, kind: string): TemplateResult {
-    return html`
-      <div class="stat ${kind}">
-        <span class="stat-value">${value}</span>
-        <span class="stat-label">${label}</span>
-      </div>
-    `;
-  }
-
-  private _renderHome(home: FleetHome): TemplateResult {
-    const onlineGw = home.gateways.filter((g) => g.online).length;
-    return html`
-      <section class="home">
-        <div class="home-head">
-          <h2>${home.name}</h2>
-          <span class="tags">
-            ${home.holiday_active
-              ? html`<span class="tag holiday">${t(this.hass, "holiday_active")}</span>`
-              : nothing}
-            ${home.gateways.length > 0
-              ? html`<span class="tag ${onlineGw === home.gateways.length ? "" : "warn"}">
-                  ${t(this.hass, "gateway_online", {
-                    n: `${onlineGw}/${home.gateways.length}`,
-                  })}
-                </span>`
-              : nothing}
-          </span>
-        </div>
-        <div class="rooms">${home.rooms.map((room) => this._renderRoom(room))}</div>
-        ${home.relays.length > 0
-          ? html`<div class="relays">${home.relays.map((relay) => this._renderRelay(relay))}</div>`
-          : nothing}
-        ${home.gateways.length > 0
-          ? html`<div class="relays">
-              ${home.gateways.map((gw) =>
-                this._renderChip(
-                  gw.device_id,
-                  gw.online ? "on-ok" : "offline",
-                  gw.name,
-                  t(this.hass, gw.online ? "head_online" : "head_offline"),
-                  !gw.online,
-                ),
-              )}
-            </div>`
-          : nothing}
-        ${unplacedSensors(home).length > 0
-          ? html`<div class="relays">
-              ${unplacedSensors(home).map((sensor) =>
-                this._renderChip(
-                  sensor.device_id,
-                  sensor.online ? "on-ok" : "offline",
-                  sensor.name,
-                  sensor.online && sensor.temperature !== null
-                    ? t(this.hass, "el_temperature", { value: roundedReading(sensor.temperature) })
-                    : t(this.hass, sensor.online ? "head_online" : "head_offline"),
-                  !sensor.online,
-                  t(this.hass, "el_kind_sensor"),
-                ),
-              )}
-            </div>`
-          : nothing}
-      </section>
-    `;
-  }
-
-  private _renderRoom(room: FleetRoom): TemplateResult {
-    const healthy = isHealthy(room);
-    const single = isSingleHead(room);
-    const hint = headNameHint(room);
-    const climate = climateLine(room);
-    const title = hint ? `${room.name} — ${hint}` : room.name;
-    const path = roomPath(room.id);
-    return html`
-      <a
-        class="room link ${healthy ? "ok" : "attn"} ${single ? "single" : ""}"
-        href=${this._href(path)}
-        @click=${(ev: Event) => this._navigate(path, ev)}
-      >
-        <div class="room-top">
-          <span class="room-name" title=${title}>${room.name}</span>
-          <span class="heads-count">${room.head_count}×</span>
-        </div>
-        ${hint ? html`<div class="room-sub" title=${hint}>${hint}</div>` : nothing}
-        ${single
-          ? html`<div class="room-sub kind">
-              ${namedAfterHead(room)
-                ? t(this.hass, "room_named_after_head")
-                : t(this.hass, "room_single_head")}
-            </div>`
-          : nothing}
-        ${climate ? html`<div class="room-climate">${climate}</div>` : nothing}
-        ${this._renderFlags(room)}
-      </a>
-    `;
-  }
-
-  private _renderFlags(room: FleetRoom): TemplateResult {
-    return html`
-      <div class="flags">
-        ${room.heating ? html`<span class="flag hot">${t(this.hass, "room_calling")}</span>` : nothing}
-        ${room.window_open ? html`<span class="flag warn">${t(this.hass, "room_window")}</span>` : nothing}
-        ${room.offline ? html`<span class="flag warn">${t(this.hass, "room_offline_n", { n: room.offline })}</span>` : nothing}
-        ${room.low_battery ? html`<span class="flag warn">${t(this.hass, "room_low_battery_n", { n: room.low_battery })}</span>` : nothing}
-        ${room.faults ? html`<span class="flag bad">${t(this.hass, "room_faults_n", { n: room.faults })}</span>` : nothing}
-        ${isHealthy(room) ? html`<span class="flag ok">${t(this.hass, "room_ok")}</span>` : nothing}
-      </div>
-    `;
+  private _nav() {
+    return {
+      href: (path: string) => this._href(path),
+      navigate: (path: string, ev?: Event) => this._navigate(path, ev),
+    };
   }
 
   /** Fil d'Ariane : bâtiment (lien) › maison › pièce. */
@@ -427,7 +324,7 @@ export class DanfossAllyPanel extends LitElement {
         </div>
         ${hint ? html`<div class="room-sub">${hint}</div>` : nothing}
         ${climate ? html`<div class="room-climate">${climate}</div>` : nothing}
-        ${this._renderFlags(room)}
+        ${renderRoomFlags(this.hass, room)}
         ${single
           ? html`<div class="room-sub wrap note">${t(this.hass, "nav_single_head_note")}</div>`
           : nothing}
@@ -959,30 +856,6 @@ export class DanfossAllyPanel extends LitElement {
     );
   }
 
-  /** Pastille d'un relais ou d'une passerelle : lien vers sa page. */
-  private _renderChip(
-    deviceId: string,
-    dot: string,
-    name: string,
-    stateLabel: string,
-    offline: boolean,
-    extra: string | null = null,
-  ): TemplateResult {
-    const path = elementPath(deviceId);
-    return html`
-      <a
-        class="relay chip ${offline ? "relay-offline" : ""}"
-        href=${this._href(path)}
-        @click=${(ev: Event) => this._navigate(path, ev)}
-      >
-        <span class="relay-dot ${dot}"></span>
-        <span class="relay-name">${name}</span>
-        <span class="relay-state">${stateLabel}</span>
-        ${extra ? html`<span class="relay-rooms">${extra}</span>` : nothing}
-      </a>
-    `;
-  }
-
   /**
    * Carte pièce de la page : une seule instance par pièce affichée (créée à la main car
    * sa configuration passe par `setConfig`), à qui `hass` est repassé à chaque rendu.
@@ -1001,60 +874,8 @@ export class DanfossAllyPanel extends LitElement {
     return this._roomCard;
   }
 
-  /** Zones qui contiennent des climates d'autres intégrations (lecture seule). */
   private _renderOtherAreas(): TemplateResult {
-    const areas = this.hass ? areasWithClimates(this.hass, true) : [];
-    return html`
-      <section class="home other-areas">
-        <div class="home-head">
-          <h2>${t(this.hass, "panel_other_areas")}</h2>
-        </div>
-        <div class="room-sub wrap">${t(this.hass, "panel_other_areas_hint")}</div>
-        ${areas.length === 0
-          ? html`<div class="unavailable">${t(this.hass, "panel_no_other_areas")}</div>`
-          : html`<div class="rooms">${areas.map((area) => this._renderArea(area))}</div>`}
-      </section>
-    `;
-  }
-
-  private _renderArea(area: AreaClimates): TemplateResult {
-    const sum = areaSummary(this.hass as HassLike, area.entity_ids);
-    const line = areaClimateLine(sum);
-    const healthy = sum.offline === 0 && sum.low_battery === 0 && sum.window_open === 0;
-    return html`
-      <div class="room ${healthy ? "ok" : "attn"}">
-        <div class="room-top">
-          <span class="room-name" title=${area.name}>${area.name}</span>
-          <span class="heads-count">${sum.count}×</span>
-        </div>
-        ${line ? html`<div class="room-climate">${line}</div>` : nothing}
-        <div class="flags">
-          ${sum.heating
-            ? html`<span class="flag hot">${t(this.hass, "area_heating_n", { n: sum.heating })}</span>`
-            : nothing}
-          ${sum.window_open ? html`<span class="flag warn">${t(this.hass, "room_window")}</span>` : nothing}
-          ${sum.offline ? html`<span class="flag warn">${t(this.hass, "room_offline_n", { n: sum.offline })}</span>` : nothing}
-          ${sum.low_battery ? html`<span class="flag warn">${t(this.hass, "room_low_battery_n", { n: sum.low_battery })}</span>` : nothing}
-          ${healthy ? html`<span class="flag ok">${t(this.hass, "room_ok")}</span>` : nothing}
-        </div>
-      </div>
-    `;
-  }
-
-  private _renderRelay(relay: FleetRelay): TemplateResult {
-    // An offline relay's on/off is its last known (stale) state: show it as offline, not "On".
-    const offline = relay.online === false;
-    const on = !offline && relay.on === true;
-    const state = offline ? "offline" : on ? "on" : "off";
-    const label = offline ? "relay_offline" : on ? "relay_on" : "relay_off";
-    return this._renderChip(
-      relay.device_id,
-      state,
-      relay.name,
-      t(this.hass, label),
-      offline,
-      t(this.hass, "rooms_linked", { n: relay.linked_rooms }),
-    );
+    return renderOtherAreas(this.hass);
   }
 
   static styles = panelStyles;

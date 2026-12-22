@@ -4194,6 +4194,329 @@ __decorateClass$1([
 DanfossAllyRoomCard = __decorateClass$1([
   customElement("danfoss-ally-room-card")
 ], DanfossAllyRoomCard);
+function isSingleHead(room) {
+  return room.kind === "single_head";
+}
+function isHealthy(room) {
+  return room.offline === 0 && room.low_battery === 0 && room.faults === 0 && !room.window_open;
+}
+function norm(name) {
+  return (name ?? "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+}
+function headNameHint(room) {
+  if (!isSingleHead(room) || room.name_source === "head" || !room.head_name) {
+    return null;
+  }
+  return norm(room.head_name) === norm(room.name) ? null : room.head_name;
+}
+function namedAfterHead(room) {
+  return isSingleHead(room) && room.name_source === "head";
+}
+function degrees(value) {
+  return `${Number.isInteger(value) ? value : value.toFixed(1)} °C`;
+}
+function climateLine(room) {
+  const temp = room.temperature ?? null;
+  const setpoint = room.setpoint ?? null;
+  if (temp === null && setpoint === null) {
+    return null;
+  }
+  const left = temp === null ? "–" : degrees(temp);
+  return setpoint === null ? left : `${left} → ${degrees(setpoint)}`;
+}
+function roomHeads(room, rooms) {
+  if (room.kind === "single_head") {
+    const id = room.head_id ?? room.id;
+    return [{ id, name: room.head_name ?? room.name, online: room.online !== false, head: null }];
+  }
+  const full = rooms.find((r2) => r2.id === room.id);
+  return (full?.heads ?? []).map((head) => ({
+    id: head.device_id,
+    name: head.name,
+    online: head.online,
+    head
+  }));
+}
+function roomSensors(home, roomId) {
+  return (home.sensors ?? []).filter((s2) => s2.room_id === roomId);
+}
+function unplacedSensors(home) {
+  return (home.sensors ?? []).filter(
+    (s2) => s2.room_id === null || !home.rooms.some((r2) => r2.id === s2.room_id)
+  );
+}
+function findElement(overview, rooms, deviceId) {
+  for (const home of overview?.homes ?? []) {
+    for (const room of home.rooms) {
+      const hit = roomHeads(room, rooms).find((h2) => h2.id === deviceId);
+      if (hit) {
+        return { kind: "head", id: hit.id, name: hit.name, online: hit.online, home, room, head: hit.head };
+      }
+    }
+    const sensor = (home.sensors ?? []).find((s2) => s2.device_id === deviceId);
+    if (sensor) {
+      const room = home.rooms.find((r2) => r2.id === sensor.room_id) ?? null;
+      return { kind: "sensor", id: deviceId, name: sensor.name, online: sensor.online, home, room, sensor };
+    }
+    const relay = home.relays.find((r2) => r2.device_id === deviceId);
+    if (relay) {
+      return { kind: "relay", id: deviceId, name: relay.name, online: relay.online !== false, home, relay };
+    }
+    const gateway = home.gateways.find((g2) => g2.device_id === deviceId);
+    if (gateway) {
+      return { kind: "gateway", id: deviceId, name: gateway.name, online: gateway.online, home, gateway };
+    }
+  }
+  return null;
+}
+function roomDeviceIdent(groupId) {
+  return `group_${groupId}`;
+}
+function haDeviceId(hass, ident) {
+  for (const device of Object.values(hass?.devices ?? {})) {
+    if ((device.identifiers ?? []).some(([domain, id]) => domain === ALLY_PLATFORM && id === ident)) {
+      return device.id;
+    }
+  }
+  return null;
+}
+function roundedReading(value, digits = 1) {
+  const factor = 10 ** digits;
+  return String(Math.round(value * factor) / factor);
+}
+const ENTITY_GROUPS = ["controls", "config", "diagnostic"];
+const UNAVAILABLE = /* @__PURE__ */ new Set(["unavailable", "unknown", ""]);
+function shortName(friendly, deviceName) {
+  if (deviceName && friendly.toLowerCase().startsWith(`${deviceName.toLowerCase()} `)) {
+    const rest = friendly.slice(deviceName.length + 1).trim();
+    if (rest) {
+      return rest.charAt(0).toUpperCase() + rest.slice(1);
+    }
+  }
+  return friendly;
+}
+function deviceEntities(hass, deviceId) {
+  const out = { controls: [], config: [], diagnostic: [] };
+  const device = hass?.devices?.[deviceId];
+  const deviceName = device?.name_by_user || device?.name || null;
+  for (const entry of Object.values(hass?.entities ?? {})) {
+    if (entry.device_id !== deviceId || entry.hidden) {
+      continue;
+    }
+    const st = hass?.states?.[entry.entity_id];
+    if (!st) {
+      continue;
+    }
+    const friendly = st.attributes.friendly_name;
+    const unit = st.attributes.unit_of_measurement;
+    const group = entry.entity_category === "config" ? "config" : entry.entity_category === "diagnostic" ? "diagnostic" : "controls";
+    out[group].push({
+      entity_id: entry.entity_id,
+      name: shortName(
+        typeof friendly === "string" && friendly ? friendly : entry.name || entry.entity_id,
+        deviceName
+      ),
+      state: st.state,
+      unit: typeof unit === "string" && unit ? unit : null,
+      available: !UNAVAILABLE.has(st.state)
+    });
+  }
+  for (const group of ENTITY_GROUPS) {
+    out[group].sort((a2, b2) => a2.name.localeCompare(b2.name) || a2.entity_id.localeCompare(b2.entity_id));
+  }
+  return out;
+}
+function entityCount(groups) {
+  return ENTITY_GROUPS.reduce((n3, g2) => n3 + groups[g2].length, 0);
+}
+function parsePath(path) {
+  const parts = (path ?? "").split("/").filter((p2) => p2 !== "");
+  try {
+    const ids = parts.map((p2, i2) => i2 % 2 === 1 ? decodeURIComponent(p2) : p2);
+    if (ids.length === 2 && ids[0] === "room" && ids[1]) {
+      return { view: "room", roomId: ids[1] };
+    }
+    if (ids.length === 2 && ids[0] === "device" && ids[1]) {
+      return { view: "element", deviceId: ids[1] };
+    }
+    if (ids.length === 4 && ids[0] === "room" && ids[2] === "device" && ids[1] && ids[3]) {
+      return { view: "element", roomId: ids[1], deviceId: ids[3] };
+    }
+  } catch {
+  }
+  return { view: "fleet" };
+}
+const FLEET_PATH = "";
+function roomPath(roomId) {
+  return `/room/${encodeURIComponent(roomId)}`;
+}
+function elementPath(deviceId, roomId) {
+  const tail = `/device/${encodeURIComponent(deviceId)}`;
+  return roomId ? `${roomPath(roomId)}${tail}` : tail;
+}
+function findRoom(overview, roomId) {
+  for (const home of overview?.homes ?? []) {
+    const room = home.rooms.find((r2) => r2.id === roomId);
+    if (room) {
+      return { home, room };
+    }
+  }
+  return null;
+}
+function renderStat(value, label, kind) {
+  return b`
+    <div class="stat ${kind}">
+      <span class="stat-value">${value}</span>
+      <span class="stat-label">${label}</span>
+    </div>
+  `;
+}
+function renderHome(hass, nav, home) {
+  const onlineGw = home.gateways.filter((g2) => g2.online).length;
+  return b`
+    <section class="home">
+      <div class="home-head">
+        <h2>${home.name}</h2>
+        <span class="tags">
+          ${home.holiday_active ? b`<span class="tag holiday">${t(hass, "holiday_active")}</span>` : A}
+          ${home.gateways.length > 0 ? b`<span class="tag ${onlineGw === home.gateways.length ? "" : "warn"}">
+                ${t(hass, "gateway_online", {
+    n: `${onlineGw}/${home.gateways.length}`
+  })}
+              </span>` : A}
+        </span>
+      </div>
+      <div class="rooms">${home.rooms.map((room) => renderRoomTile(hass, nav, room))}</div>
+      ${home.relays.length > 0 ? b`<div class="relays">${home.relays.map((relay) => renderRelayTile(hass, nav, relay))}</div>` : A}
+      ${home.gateways.length > 0 ? b`<div class="relays">
+            ${home.gateways.map(
+    (gw) => renderChip(
+      nav,
+      gw.device_id,
+      gw.online ? "on-ok" : "offline",
+      gw.name,
+      t(hass, gw.online ? "head_online" : "head_offline"),
+      !gw.online
+    )
+  )}
+          </div>` : A}
+      ${unplacedSensors(home).length > 0 ? b`<div class="relays">
+            ${unplacedSensors(home).map(
+    (sensor) => renderChip(
+      nav,
+      sensor.device_id,
+      sensor.online ? "on-ok" : "offline",
+      sensor.name,
+      sensor.online && sensor.temperature !== null ? t(hass, "el_temperature", { value: roundedReading(sensor.temperature) }) : t(hass, sensor.online ? "head_online" : "head_offline"),
+      !sensor.online,
+      t(hass, "el_kind_sensor")
+    )
+  )}
+          </div>` : A}
+    </section>
+  `;
+}
+function renderRoomTile(hass, nav, room) {
+  const healthy = isHealthy(room);
+  const single = isSingleHead(room);
+  const hint = headNameHint(room);
+  const climate = climateLine(room);
+  const title = hint ? `${room.name} — ${hint}` : room.name;
+  const path = roomPath(room.id);
+  return b`
+    <a
+      class="room link ${healthy ? "ok" : "attn"} ${single ? "single" : ""}"
+      href=${nav.href(path)}
+      @click=${(ev) => nav.navigate(path, ev)}
+    >
+      <div class="room-top">
+        <span class="room-name" title=${title}>${room.name}</span>
+        <span class="heads-count">${room.head_count}×</span>
+      </div>
+      ${hint ? b`<div class="room-sub" title=${hint}>${hint}</div>` : A}
+      ${single ? b`<div class="room-sub kind">
+            ${namedAfterHead(room) ? t(hass, "room_named_after_head") : t(hass, "room_single_head")}
+          </div>` : A}
+      ${climate ? b`<div class="room-climate">${climate}</div>` : A}
+      ${renderRoomFlags(hass, room)}
+    </a>
+  `;
+}
+function renderRoomFlags(hass, room) {
+  return b`
+    <div class="flags">
+      ${room.heating ? b`<span class="flag hot">${t(hass, "room_calling")}</span>` : A}
+      ${room.window_open ? b`<span class="flag warn">${t(hass, "room_window")}</span>` : A}
+      ${room.offline ? b`<span class="flag warn">${t(hass, "room_offline_n", { n: room.offline })}</span>` : A}
+      ${room.low_battery ? b`<span class="flag warn">${t(hass, "room_low_battery_n", { n: room.low_battery })}</span>` : A}
+      ${room.faults ? b`<span class="flag bad">${t(hass, "room_faults_n", { n: room.faults })}</span>` : A}
+      ${isHealthy(room) ? b`<span class="flag ok">${t(hass, "room_ok")}</span>` : A}
+    </div>
+  `;
+}
+function renderChip(nav, deviceId, dot, name, stateLabel, offline, extra = null) {
+  const path = elementPath(deviceId);
+  return b`
+    <a
+      class="relay chip ${offline ? "relay-offline" : ""}"
+      href=${nav.href(path)}
+      @click=${(ev) => nav.navigate(path, ev)}
+    >
+      <span class="relay-dot ${dot}"></span>
+      <span class="relay-name">${name}</span>
+      <span class="relay-state">${stateLabel}</span>
+      ${extra ? b`<span class="relay-rooms">${extra}</span>` : A}
+    </a>
+  `;
+}
+function renderOtherAreas(hass) {
+  const areas = hass ? areasWithClimates(hass, true) : [];
+  return b`
+    <section class="home other-areas">
+      <div class="home-head">
+        <h2>${t(hass, "panel_other_areas")}</h2>
+      </div>
+      <div class="room-sub wrap">${t(hass, "panel_other_areas_hint")}</div>
+      ${areas.length === 0 ? b`<div class="unavailable">${t(hass, "panel_no_other_areas")}</div>` : b`<div class="rooms">${areas.map((area) => renderArea(hass, area))}</div>`}
+    </section>
+  `;
+}
+function renderArea(hass, area) {
+  const sum = areaSummary(hass, area.entity_ids);
+  const line = areaClimateLine(sum);
+  const healthy = sum.offline === 0 && sum.low_battery === 0 && sum.window_open === 0;
+  return b`
+    <div class="room ${healthy ? "ok" : "attn"}">
+      <div class="room-top">
+        <span class="room-name" title=${area.name}>${area.name}</span>
+        <span class="heads-count">${sum.count}×</span>
+      </div>
+      ${line ? b`<div class="room-climate">${line}</div>` : A}
+      <div class="flags">
+        ${sum.heating ? b`<span class="flag hot">${t(hass, "area_heating_n", { n: sum.heating })}</span>` : A}
+        ${sum.window_open ? b`<span class="flag warn">${t(hass, "room_window")}</span>` : A}
+        ${sum.offline ? b`<span class="flag warn">${t(hass, "room_offline_n", { n: sum.offline })}</span>` : A}
+        ${sum.low_battery ? b`<span class="flag warn">${t(hass, "room_low_battery_n", { n: sum.low_battery })}</span>` : A}
+        ${healthy ? b`<span class="flag ok">${t(hass, "room_ok")}</span>` : A}
+      </div>
+    </div>
+  `;
+}
+function renderRelayTile(hass, nav, relay) {
+  const offline = relay.online === false;
+  const on = !offline && relay.on === true;
+  const state = offline ? "offline" : on ? "on" : "off";
+  const label = offline ? "relay_offline" : on ? "relay_on" : "relay_off";
+  return renderChip(
+    nav,
+    relay.device_id,
+    state,
+    relay.name,
+    t(hass, label),
+    offline,
+    t(hass, "rooms_linked", { n: relay.linked_rooms })
+  );
+}
 const panelStyles = i$3`
   :host {
     display: block;
@@ -4603,175 +4926,6 @@ const panelStyles = i$3`
     margin-top: 12px;
   }
 `;
-function isSingleHead(room) {
-  return room.kind === "single_head";
-}
-function isHealthy(room) {
-  return room.offline === 0 && room.low_battery === 0 && room.faults === 0 && !room.window_open;
-}
-function norm(name) {
-  return (name ?? "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-}
-function headNameHint(room) {
-  if (!isSingleHead(room) || room.name_source === "head" || !room.head_name) {
-    return null;
-  }
-  return norm(room.head_name) === norm(room.name) ? null : room.head_name;
-}
-function namedAfterHead(room) {
-  return isSingleHead(room) && room.name_source === "head";
-}
-function degrees(value) {
-  return `${Number.isInteger(value) ? value : value.toFixed(1)} °C`;
-}
-function climateLine(room) {
-  const temp = room.temperature ?? null;
-  const setpoint = room.setpoint ?? null;
-  if (temp === null && setpoint === null) {
-    return null;
-  }
-  const left = temp === null ? "–" : degrees(temp);
-  return setpoint === null ? left : `${left} → ${degrees(setpoint)}`;
-}
-function roomHeads(room, rooms) {
-  if (room.kind === "single_head") {
-    const id = room.head_id ?? room.id;
-    return [{ id, name: room.head_name ?? room.name, online: room.online !== false, head: null }];
-  }
-  const full = rooms.find((r2) => r2.id === room.id);
-  return (full?.heads ?? []).map((head) => ({
-    id: head.device_id,
-    name: head.name,
-    online: head.online,
-    head
-  }));
-}
-function roomSensors(home, roomId) {
-  return (home.sensors ?? []).filter((s2) => s2.room_id === roomId);
-}
-function unplacedSensors(home) {
-  return (home.sensors ?? []).filter(
-    (s2) => s2.room_id === null || !home.rooms.some((r2) => r2.id === s2.room_id)
-  );
-}
-function findElement(overview, rooms, deviceId) {
-  for (const home of overview?.homes ?? []) {
-    for (const room of home.rooms) {
-      const hit = roomHeads(room, rooms).find((h2) => h2.id === deviceId);
-      if (hit) {
-        return { kind: "head", id: hit.id, name: hit.name, online: hit.online, home, room, head: hit.head };
-      }
-    }
-    const sensor = (home.sensors ?? []).find((s2) => s2.device_id === deviceId);
-    if (sensor) {
-      const room = home.rooms.find((r2) => r2.id === sensor.room_id) ?? null;
-      return { kind: "sensor", id: deviceId, name: sensor.name, online: sensor.online, home, room, sensor };
-    }
-    const relay = home.relays.find((r2) => r2.device_id === deviceId);
-    if (relay) {
-      return { kind: "relay", id: deviceId, name: relay.name, online: relay.online !== false, home, relay };
-    }
-    const gateway = home.gateways.find((g2) => g2.device_id === deviceId);
-    if (gateway) {
-      return { kind: "gateway", id: deviceId, name: gateway.name, online: gateway.online, home, gateway };
-    }
-  }
-  return null;
-}
-function roomDeviceIdent(groupId) {
-  return `group_${groupId}`;
-}
-function haDeviceId(hass, ident) {
-  for (const device of Object.values(hass?.devices ?? {})) {
-    if ((device.identifiers ?? []).some(([domain, id]) => domain === ALLY_PLATFORM && id === ident)) {
-      return device.id;
-    }
-  }
-  return null;
-}
-function roundedReading(value, digits = 1) {
-  const factor = 10 ** digits;
-  return String(Math.round(value * factor) / factor);
-}
-const ENTITY_GROUPS = ["controls", "config", "diagnostic"];
-const UNAVAILABLE = /* @__PURE__ */ new Set(["unavailable", "unknown", ""]);
-function shortName(friendly, deviceName) {
-  if (deviceName && friendly.toLowerCase().startsWith(`${deviceName.toLowerCase()} `)) {
-    const rest = friendly.slice(deviceName.length + 1).trim();
-    if (rest) {
-      return rest.charAt(0).toUpperCase() + rest.slice(1);
-    }
-  }
-  return friendly;
-}
-function deviceEntities(hass, deviceId) {
-  const out = { controls: [], config: [], diagnostic: [] };
-  const device = hass?.devices?.[deviceId];
-  const deviceName = device?.name_by_user || device?.name || null;
-  for (const entry of Object.values(hass?.entities ?? {})) {
-    if (entry.device_id !== deviceId || entry.hidden) {
-      continue;
-    }
-    const st = hass?.states?.[entry.entity_id];
-    if (!st) {
-      continue;
-    }
-    const friendly = st.attributes.friendly_name;
-    const unit = st.attributes.unit_of_measurement;
-    const group = entry.entity_category === "config" ? "config" : entry.entity_category === "diagnostic" ? "diagnostic" : "controls";
-    out[group].push({
-      entity_id: entry.entity_id,
-      name: shortName(
-        typeof friendly === "string" && friendly ? friendly : entry.name || entry.entity_id,
-        deviceName
-      ),
-      state: st.state,
-      unit: typeof unit === "string" && unit ? unit : null,
-      available: !UNAVAILABLE.has(st.state)
-    });
-  }
-  for (const group of ENTITY_GROUPS) {
-    out[group].sort((a2, b2) => a2.name.localeCompare(b2.name) || a2.entity_id.localeCompare(b2.entity_id));
-  }
-  return out;
-}
-function entityCount(groups) {
-  return ENTITY_GROUPS.reduce((n3, g2) => n3 + groups[g2].length, 0);
-}
-function parsePath(path) {
-  const parts = (path ?? "").split("/").filter((p2) => p2 !== "");
-  try {
-    const ids = parts.map((p2, i2) => i2 % 2 === 1 ? decodeURIComponent(p2) : p2);
-    if (ids.length === 2 && ids[0] === "room" && ids[1]) {
-      return { view: "room", roomId: ids[1] };
-    }
-    if (ids.length === 2 && ids[0] === "device" && ids[1]) {
-      return { view: "element", deviceId: ids[1] };
-    }
-    if (ids.length === 4 && ids[0] === "room" && ids[2] === "device" && ids[1] && ids[3]) {
-      return { view: "element", roomId: ids[1], deviceId: ids[3] };
-    }
-  } catch {
-  }
-  return { view: "fleet" };
-}
-const FLEET_PATH = "";
-function roomPath(roomId) {
-  return `/room/${encodeURIComponent(roomId)}`;
-}
-function elementPath(deviceId, roomId) {
-  const tail = `/device/${encodeURIComponent(deviceId)}`;
-  return roomId ? `${roomPath(roomId)}${tail}` : tail;
-}
-function findRoom(overview, roomId) {
-  for (const home of overview?.homes ?? []) {
-    const room = home.rooms.find((r2) => r2.id === roomId);
-    if (room) {
-      return { home, room };
-    }
-  }
-  return null;
-}
 function relayRoomRows(relay, writable, pending) {
   const rooms = relay.rooms ?? [];
   const linkedCount = rooms.filter((r2) => r2.linked).length;
@@ -4968,106 +5122,23 @@ let DanfossAllyPanel = class extends i {
     const tot = overview.totals;
     return b`
       <section class="totals">
-        ${this._stat(tot.rooms, t(this.hass, "fleet_rooms"), "")}
-        ${this._stat(tot.heads, t(this.hass, "fleet_heads"), "")}
-        ${this._stat(tot.gateways, t(this.hass, "fleet_gateways"), "")}
-        ${this._stat(tot.offline, t(this.hass, "fleet_offline"), tot.offline ? "warn" : "")}
-        ${this._stat(tot.low_battery, t(this.hass, "fleet_low_battery"), tot.low_battery ? "warn" : "")}
-        ${this._stat(tot.heating, t(this.hass, "fleet_heating"), tot.heating ? "hot" : "")}
-        ${this._stat(tot.faults, t(this.hass, "fleet_faults"), tot.faults ? "bad" : "")}
-        ${this._stat(tot.relays_on, t(this.hass, "fleet_relays_on"), "")}
+        ${renderStat(tot.rooms, t(this.hass, "fleet_rooms"), "")}
+        ${renderStat(tot.heads, t(this.hass, "fleet_heads"), "")}
+        ${renderStat(tot.gateways, t(this.hass, "fleet_gateways"), "")}
+        ${renderStat(tot.offline, t(this.hass, "fleet_offline"), tot.offline ? "warn" : "")}
+        ${renderStat(tot.low_battery, t(this.hass, "fleet_low_battery"), tot.low_battery ? "warn" : "")}
+        ${renderStat(tot.heating, t(this.hass, "fleet_heating"), tot.heating ? "hot" : "")}
+        ${renderStat(tot.faults, t(this.hass, "fleet_faults"), tot.faults ? "bad" : "")}
+        ${renderStat(tot.relays_on, t(this.hass, "fleet_relays_on"), "")}
       </section>
-      ${overview.homes.map((home) => this._renderHome(home))}
+      ${overview.homes.map((home) => renderHome(this.hass, this._nav(), home))}
     `;
   }
-  _stat(value, label, kind) {
-    return b`
-      <div class="stat ${kind}">
-        <span class="stat-value">${value}</span>
-        <span class="stat-label">${label}</span>
-      </div>
-    `;
-  }
-  _renderHome(home) {
-    const onlineGw = home.gateways.filter((g2) => g2.online).length;
-    return b`
-      <section class="home">
-        <div class="home-head">
-          <h2>${home.name}</h2>
-          <span class="tags">
-            ${home.holiday_active ? b`<span class="tag holiday">${t(this.hass, "holiday_active")}</span>` : A}
-            ${home.gateways.length > 0 ? b`<span class="tag ${onlineGw === home.gateways.length ? "" : "warn"}">
-                  ${t(this.hass, "gateway_online", {
-      n: `${onlineGw}/${home.gateways.length}`
-    })}
-                </span>` : A}
-          </span>
-        </div>
-        <div class="rooms">${home.rooms.map((room) => this._renderRoom(room))}</div>
-        ${home.relays.length > 0 ? b`<div class="relays">${home.relays.map((relay) => this._renderRelay(relay))}</div>` : A}
-        ${home.gateways.length > 0 ? b`<div class="relays">
-              ${home.gateways.map(
-      (gw) => this._renderChip(
-        gw.device_id,
-        gw.online ? "on-ok" : "offline",
-        gw.name,
-        t(this.hass, gw.online ? "head_online" : "head_offline"),
-        !gw.online
-      )
-    )}
-            </div>` : A}
-        ${unplacedSensors(home).length > 0 ? b`<div class="relays">
-              ${unplacedSensors(home).map(
-      (sensor) => this._renderChip(
-        sensor.device_id,
-        sensor.online ? "on-ok" : "offline",
-        sensor.name,
-        sensor.online && sensor.temperature !== null ? t(this.hass, "el_temperature", { value: roundedReading(sensor.temperature) }) : t(this.hass, sensor.online ? "head_online" : "head_offline"),
-        !sensor.online,
-        t(this.hass, "el_kind_sensor")
-      )
-    )}
-            </div>` : A}
-      </section>
-    `;
-  }
-  _renderRoom(room) {
-    const healthy = isHealthy(room);
-    const single = isSingleHead(room);
-    const hint = headNameHint(room);
-    const climate = climateLine(room);
-    const title = hint ? `${room.name} — ${hint}` : room.name;
-    const path = roomPath(room.id);
-    return b`
-      <a
-        class="room link ${healthy ? "ok" : "attn"} ${single ? "single" : ""}"
-        href=${this._href(path)}
-        @click=${(ev) => this._navigate(path, ev)}
-      >
-        <div class="room-top">
-          <span class="room-name" title=${title}>${room.name}</span>
-          <span class="heads-count">${room.head_count}×</span>
-        </div>
-        ${hint ? b`<div class="room-sub" title=${hint}>${hint}</div>` : A}
-        ${single ? b`<div class="room-sub kind">
-              ${namedAfterHead(room) ? t(this.hass, "room_named_after_head") : t(this.hass, "room_single_head")}
-            </div>` : A}
-        ${climate ? b`<div class="room-climate">${climate}</div>` : A}
-        ${this._renderFlags(room)}
-      </a>
-    `;
-  }
-  _renderFlags(room) {
-    return b`
-      <div class="flags">
-        ${room.heating ? b`<span class="flag hot">${t(this.hass, "room_calling")}</span>` : A}
-        ${room.window_open ? b`<span class="flag warn">${t(this.hass, "room_window")}</span>` : A}
-        ${room.offline ? b`<span class="flag warn">${t(this.hass, "room_offline_n", { n: room.offline })}</span>` : A}
-        ${room.low_battery ? b`<span class="flag warn">${t(this.hass, "room_low_battery_n", { n: room.low_battery })}</span>` : A}
-        ${room.faults ? b`<span class="flag bad">${t(this.hass, "room_faults_n", { n: room.faults })}</span>` : A}
-        ${isHealthy(room) ? b`<span class="flag ok">${t(this.hass, "room_ok")}</span>` : A}
-      </div>
-    `;
+  _nav() {
+    return {
+      href: (path) => this._href(path),
+      navigate: (path, ev) => this._navigate(path, ev)
+    };
   }
   /** Fil d'Ariane : bâtiment (lien) › maison › pièce. */
   _renderCrumbs(trail) {
@@ -5117,7 +5188,7 @@ let DanfossAllyPanel = class extends i {
         </div>
         ${hint ? b`<div class="room-sub">${hint}</div>` : A}
         ${climate ? b`<div class="room-climate">${climate}</div>` : A}
-        ${this._renderFlags(room)}
+        ${renderRoomFlags(this.hass, room)}
         ${single ? b`<div class="room-sub wrap note">${t(this.hass, "nav_single_head_note")}</div>` : A}
       </section>
       ${single ? A : b`<div class="room-card-slot">${this._embeddedRoomCard(room.id)}</div>`}
@@ -5553,22 +5624,6 @@ let DanfossAllyPanel = class extends i {
       })
     );
   }
-  /** Pastille d'un relais ou d'une passerelle : lien vers sa page. */
-  _renderChip(deviceId, dot, name, stateLabel, offline, extra = null) {
-    const path = elementPath(deviceId);
-    return b`
-      <a
-        class="relay chip ${offline ? "relay-offline" : ""}"
-        href=${this._href(path)}
-        @click=${(ev) => this._navigate(path, ev)}
-      >
-        <span class="relay-dot ${dot}"></span>
-        <span class="relay-name">${name}</span>
-        <span class="relay-state">${stateLabel}</span>
-        ${extra ? b`<span class="relay-rooms">${extra}</span>` : A}
-      </a>
-    `;
-  }
   /**
    * Carte pièce de la page : une seule instance par pièce affichée (créée à la main car
    * sa configuration passe par `setConfig`), à qui `hass` est repassé à chaque rendu.
@@ -5586,53 +5641,8 @@ let DanfossAllyPanel = class extends i {
     this._roomCard.hass = this.hass;
     return this._roomCard;
   }
-  /** Zones qui contiennent des climates d'autres intégrations (lecture seule). */
   _renderOtherAreas() {
-    const areas = this.hass ? areasWithClimates(this.hass, true) : [];
-    return b`
-      <section class="home other-areas">
-        <div class="home-head">
-          <h2>${t(this.hass, "panel_other_areas")}</h2>
-        </div>
-        <div class="room-sub wrap">${t(this.hass, "panel_other_areas_hint")}</div>
-        ${areas.length === 0 ? b`<div class="unavailable">${t(this.hass, "panel_no_other_areas")}</div>` : b`<div class="rooms">${areas.map((area) => this._renderArea(area))}</div>`}
-      </section>
-    `;
-  }
-  _renderArea(area) {
-    const sum = areaSummary(this.hass, area.entity_ids);
-    const line = areaClimateLine(sum);
-    const healthy = sum.offline === 0 && sum.low_battery === 0 && sum.window_open === 0;
-    return b`
-      <div class="room ${healthy ? "ok" : "attn"}">
-        <div class="room-top">
-          <span class="room-name" title=${area.name}>${area.name}</span>
-          <span class="heads-count">${sum.count}×</span>
-        </div>
-        ${line ? b`<div class="room-climate">${line}</div>` : A}
-        <div class="flags">
-          ${sum.heating ? b`<span class="flag hot">${t(this.hass, "area_heating_n", { n: sum.heating })}</span>` : A}
-          ${sum.window_open ? b`<span class="flag warn">${t(this.hass, "room_window")}</span>` : A}
-          ${sum.offline ? b`<span class="flag warn">${t(this.hass, "room_offline_n", { n: sum.offline })}</span>` : A}
-          ${sum.low_battery ? b`<span class="flag warn">${t(this.hass, "room_low_battery_n", { n: sum.low_battery })}</span>` : A}
-          ${healthy ? b`<span class="flag ok">${t(this.hass, "room_ok")}</span>` : A}
-        </div>
-      </div>
-    `;
-  }
-  _renderRelay(relay) {
-    const offline = relay.online === false;
-    const on = !offline && relay.on === true;
-    const state2 = offline ? "offline" : on ? "on" : "off";
-    const label = offline ? "relay_offline" : on ? "relay_on" : "relay_off";
-    return this._renderChip(
-      relay.device_id,
-      state2,
-      relay.name,
-      t(this.hass, label),
-      offline,
-      t(this.hass, "rooms_linked", { n: relay.linked_rooms })
-    );
+    return renderOtherAreas(this.hass);
   }
 };
 DanfossAllyPanel.styles = panelStyles;
