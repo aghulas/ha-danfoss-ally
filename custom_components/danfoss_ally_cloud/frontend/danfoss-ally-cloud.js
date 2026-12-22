@@ -1573,6 +1573,175 @@ const ICON_WINDOW = w`<svg viewBox="0 0 24 24"><path d="M4 3h16a1 1 0 0 1 1 1v16
 const ICON_FLAME = w`<svg viewBox="0 0 24 24"><path d="M17.66 11.2c-.23-.3-.51-.56-.77-.82-.67-.6-1.43-1.03-2.07-1.66C13.33 7.26 13 4.85 13.95 3c-.95.23-1.78.75-2.49 1.32-2.59 2.08-3.61 5.75-2.39 8.9.04.1.08.2.08.33 0 .22-.15.42-.35.5-.23.1-.47.04-.66-.12a.6.6 0 0 1-.14-.17c-1.13-1.43-1.31-3.48-.55-5.12C5.78 10 4.87 12.3 5 14.47c.06.5.12 1 .29 1.5.14.6.41 1.2.71 1.73 1.08 1.73 2.95 2.97 4.96 3.22 2.14.27 4.43-.12 6.07-1.6 1.83-1.66 2.47-4.32 1.53-6.6l-.13-.26c-.21-.46-.77-1.26-.77-1.26" /></svg>`;
 const ICON_THERMOMETER = w`<svg viewBox="0 0 24 24"><path d="M15 13V5a3 3 0 0 0-6 0v8a5 5 0 1 0 6 0m-3-9a1 1 0 0 1 1 1v3h-2V5a1 1 0 0 1 1-1" /></svg>`;
 const ICON_LOCK = w`<svg viewBox="0 0 24 24"><path d="M12 17a2 2 0 0 0 2-2 2 2 0 0 0-2-2 2 2 0 0 0-2 2 2 2 0 0 0 2 2m6-9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2h1V6a5 5 0 0 1 10 0v2zM12 3a3 3 0 0 0-3 3v2h6V6a3 3 0 0 0-3-3" /></svg>`;
+const scheduleCardStyles = i$3`
+  .setpoints {
+    margin: 12px 0;
+  }
+  .embedded-editor {
+    margin: 8px 0;
+    padding-top: 8px;
+    border-top: 1px solid var(--divider-color, #eee);
+  }
+  .embedded-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+  }
+  .track.editable {
+    height: 22px;
+    overflow: visible;
+  }
+  .bar.edit {
+    display: flex;
+    touch-action: none;
+  }
+  .grip {
+    display: block;
+  }
+  .grip.body {
+    flex: 1 1 auto;
+    cursor: grab;
+  }
+  .grip.start,
+  .grip.end {
+    flex: 0 0 8px;
+    cursor: ew-resize;
+    background: rgba(0, 0, 0, 0.25);
+  }
+  .grip.start {
+    border-radius: 3px 0 0 3px;
+  }
+  .grip.end {
+    border-radius: 0 3px 3px 0;
+  }
+  .eday {
+    padding: 6px 0;
+    border-bottom: 1px solid var(--divider-color, #eee);
+  }
+  .eday.invalid {
+    background: var(--danfoss-invalid-bg, rgba(198, 40, 40, 0.06));
+    border-radius: 6px;
+  }
+  .eday-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .counter {
+    flex: 0 0 auto;
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--secondary-text-color);
+    min-width: 2.4rem;
+    text-align: right;
+  }
+  .counter.invalid {
+    color: var(--error-color, #c62828);
+    font-weight: 600;
+  }
+  .ranges {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 6px 0 0 calc(2.6rem + 8px);
+  }
+  .range {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .field {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .field-label {
+    font-size: 0.7rem;
+    color: var(--secondary-text-color);
+  }
+  input[type="time"] {
+    font: inherit;
+    font-size: 0.85rem;
+    padding: 4px 6px;
+    border-radius: 6px;
+    border: 1px solid var(--divider-color, #ccc);
+    background: var(--card-background-color, #fff);
+    color: var(--primary-text-color, #000);
+    color-scheme: light dark;
+  }
+  .dash {
+    color: var(--secondary-text-color);
+  }
+  .range-tools {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 2px;
+  }
+  .errors {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 6px 0 0 calc(2.6rem + 8px);
+  }
+  .err {
+    font-size: 0.75rem;
+    color: var(--error-color, #c62828);
+  }
+  .note {
+    font-size: 0.72rem;
+    color: var(--secondary-text-color);
+    margin: 6px 0 0 calc(2.6rem + 8px);
+  }
+  .copy-panel {
+    margin: 8px 0 2px calc(2.6rem + 8px);
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--secondary-background-color, #f3f3f3);
+  }
+  .copy-head {
+    font-size: 0.8rem;
+    font-weight: 500;
+    margin-bottom: 6px;
+  }
+  .copy-days {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+  .copy-opt {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.8rem;
+    color: var(--primary-text-color);
+  }
+  .copy-opt.all {
+    font-weight: 500;
+    flex: 0 0 100%;
+  }
+  .copy-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  @media (max-width: 480px) {
+    .range {
+      gap: 6px;
+    }
+    .ranges,
+    .errors,
+    .note,
+    .copy-panel {
+      margin-left: 0;
+    }
+  }
+`;
 async function fetchInfo(hass) {
   try {
     return await hass.callWS({ type: "danfoss_ally_cloud/info" });
@@ -2745,178 +2914,7 @@ let DanfossAllyScheduleCard = class extends i {
     return b`<span class="pill ${m2.kind}" title=${label}>${label}</span>`;
   }
 };
-DanfossAllyScheduleCard.styles = [
-  cardSharedStyles,
-  i$3`
-      .setpoints {
-        margin: 12px 0;
-      }
-      .embedded-editor {
-        margin: 8px 0;
-        padding-top: 8px;
-        border-top: 1px solid var(--divider-color, #eee);
-      }
-      .embedded-bar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        flex-wrap: wrap;
-        margin-bottom: 6px;
-      }
-      .track.editable {
-        height: 22px;
-        overflow: visible;
-      }
-      .bar.edit {
-        display: flex;
-        touch-action: none;
-      }
-      .grip {
-        display: block;
-      }
-      .grip.body {
-        flex: 1 1 auto;
-        cursor: grab;
-      }
-      .grip.start,
-      .grip.end {
-        flex: 0 0 8px;
-        cursor: ew-resize;
-        background: rgba(0, 0, 0, 0.25);
-      }
-      .grip.start {
-        border-radius: 3px 0 0 3px;
-      }
-      .grip.end {
-        border-radius: 0 3px 3px 0;
-      }
-      .eday {
-        padding: 6px 0;
-        border-bottom: 1px solid var(--divider-color, #eee);
-      }
-      .eday.invalid {
-        background: var(--danfoss-invalid-bg, rgba(198, 40, 40, 0.06));
-        border-radius: 6px;
-      }
-      .eday-row {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-      }
-      .counter {
-        flex: 0 0 auto;
-        font-size: 0.75rem;
-        font-variant-numeric: tabular-nums;
-        color: var(--secondary-text-color);
-        min-width: 2.4rem;
-        text-align: right;
-      }
-      .counter.invalid {
-        color: var(--error-color, #c62828);
-        font-weight: 600;
-      }
-      .ranges {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-        margin: 6px 0 0 calc(2.6rem + 8px);
-      }
-      .range {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        flex-wrap: wrap;
-      }
-      .field {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-      }
-      .field-label {
-        font-size: 0.7rem;
-        color: var(--secondary-text-color);
-      }
-      input[type="time"] {
-        font: inherit;
-        font-size: 0.85rem;
-        padding: 4px 6px;
-        border-radius: 6px;
-        border: 1px solid var(--divider-color, #ccc);
-        background: var(--card-background-color, #fff);
-        color: var(--primary-text-color, #000);
-        color-scheme: light dark;
-      }
-      .dash {
-        color: var(--secondary-text-color);
-      }
-      .range-tools {
-        display: flex;
-        gap: 8px;
-        flex-wrap: wrap;
-        margin-top: 2px;
-      }
-      .errors {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-        margin: 6px 0 0 calc(2.6rem + 8px);
-      }
-      .err {
-        font-size: 0.75rem;
-        color: var(--error-color, #c62828);
-      }
-      .note {
-        font-size: 0.72rem;
-        color: var(--secondary-text-color);
-        margin: 6px 0 0 calc(2.6rem + 8px);
-      }
-      .copy-panel {
-        margin: 8px 0 2px calc(2.6rem + 8px);
-        padding: 8px 10px;
-        border-radius: 8px;
-        background: var(--secondary-background-color, #f3f3f3);
-      }
-      .copy-head {
-        font-size: 0.8rem;
-        font-weight: 500;
-        margin-bottom: 6px;
-      }
-      .copy-days {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 4px 12px;
-      }
-      .copy-opt {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        font-size: 0.8rem;
-        color: var(--primary-text-color);
-      }
-      .copy-opt.all {
-        font-weight: 500;
-        flex: 0 0 100%;
-      }
-      .copy-actions {
-        display: flex;
-        justify-content: flex-end;
-        gap: 8px;
-        margin-top: 8px;
-      }
-      @media (max-width: 480px) {
-        .range {
-          gap: 6px;
-        }
-        .ranges,
-        .errors,
-        .note,
-        .copy-panel {
-          margin-left: 0;
-        }
-      }
-    `
-];
+DanfossAllyScheduleCard.styles = [cardSharedStyles, scheduleCardStyles];
 __decorateClass$3([
   n2({ attribute: false })
 ], DanfossAllyScheduleCard.prototype, "hass", 2);
@@ -3270,6 +3268,145 @@ function areaClimateLine(summary) {
   const right = lo === hi ? degrees$1(lo) : `${Number.isInteger(lo) ? lo : lo.toFixed(1)}–${degrees$1(hi)}`;
   return `${left} → ${right}`;
 }
+const roomCardStyles = i$3`
+  .climate {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin: 12px 0 4px;
+  }
+  .metric {
+    display: flex;
+    flex-direction: column;
+  }
+  .big {
+    font-size: 2rem;
+    font-weight: 300;
+    line-height: 1.1;
+    color: var(--primary-text-color);
+  }
+  .big.heating {
+    color: var(--danfoss-comfort-color, var(--primary-color, #ff8a33));
+  }
+  .metric-label {
+    font-size: 0.85rem;
+    color: var(--secondary-text-color);
+  }
+  .setpoint {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .target {
+    font-size: 1.4rem;
+    font-variant-numeric: tabular-nums;
+    min-width: 3.5rem;
+    text-align: center;
+    color: var(--primary-text-color);
+  }
+  .step {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid var(--divider-color, #e0e0e0);
+    background: var(--card-background-color, #fff);
+    color: var(--primary-text-color);
+    cursor: pointer;
+  }
+  .step svg {
+    width: 20px;
+    height: 20px;
+    fill: currentColor;
+  }
+  .step:hover:not(:disabled) {
+    background: var(--secondary-background-color, #f0f0f0);
+  }
+  .step:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .step.small {
+    width: 28px;
+    height: 28px;
+  }
+  .step.small svg {
+    width: 16px;
+    height: 16px;
+  }
+  .climate-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px 0;
+    border-top: 1px solid var(--divider-color, #eee);
+  }
+  .climate-row:first-child {
+    border-top: none;
+  }
+  .row-top,
+  .row-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .row-now {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+  .row-temp {
+    font-size: 1.1rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--primary-text-color);
+  }
+  .row-temp.heating {
+    color: var(--danfoss-comfort-color, var(--primary-color, #ff8a33));
+  }
+  .row-action {
+    font-size: 0.8rem;
+    color: var(--secondary-text-color);
+  }
+  .row-note {
+    font-size: 0.8rem;
+    color: var(--secondary-text-color);
+  }
+  .room-sensor {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+    color: var(--primary-text-color);
+  }
+  .room-sensor svg {
+    width: 18px;
+    height: 18px;
+    fill: var(--secondary-text-color);
+    align-self: center;
+  }
+  .room-sensor-value {
+    font-size: 1.4rem;
+    font-weight: 300;
+    font-variant-numeric: tabular-nums;
+  }
+  .room-sensor-label {
+    font-size: 0.85rem;
+    color: var(--secondary-text-color);
+  }
+  .row-target {
+    font-variant-numeric: tabular-nums;
+    min-width: 3rem;
+    text-align: center;
+    color: var(--primary-text-color);
+  }
+`;
 var __defProp$2 = Object.defineProperty;
 var __getOwnPropDesc$2 = Object.getOwnPropertyDescriptor;
 var __decorateClass$2 = (decorators, target, key, kind) => {
@@ -4014,148 +4151,7 @@ let DanfossAllyRoomCard = class extends i {
     `;
   }
 };
-DanfossAllyRoomCard.styles = [
-  cardSharedStyles,
-  i$3`
-      .climate {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        flex-wrap: wrap;
-        margin: 12px 0 4px;
-      }
-      .metric {
-        display: flex;
-        flex-direction: column;
-      }
-      .big {
-        font-size: 2rem;
-        font-weight: 300;
-        line-height: 1.1;
-        color: var(--primary-text-color);
-      }
-      .big.heating {
-        color: var(--danfoss-comfort-color, var(--primary-color, #ff8a33));
-      }
-      .metric-label {
-        font-size: 0.85rem;
-        color: var(--secondary-text-color);
-      }
-      .setpoint {
-        display: inline-flex;
-        align-items: center;
-        gap: 10px;
-      }
-      .target {
-        font-size: 1.4rem;
-        font-variant-numeric: tabular-nums;
-        min-width: 3.5rem;
-        text-align: center;
-        color: var(--primary-text-color);
-      }
-      .step {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 36px;
-        height: 36px;
-        border-radius: 50%;
-        border: 1px solid var(--divider-color, #e0e0e0);
-        background: var(--card-background-color, #fff);
-        color: var(--primary-text-color);
-        cursor: pointer;
-      }
-      .step svg {
-        width: 20px;
-        height: 20px;
-        fill: currentColor;
-      }
-      .step:hover:not(:disabled) {
-        background: var(--secondary-background-color, #f0f0f0);
-      }
-      .step:disabled {
-        opacity: 0.5;
-        cursor: default;
-      }
-      .step.small {
-        width: 28px;
-        height: 28px;
-      }
-      .step.small svg {
-        width: 16px;
-        height: 16px;
-      }
-      .climate-row {
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-        padding: 6px 0;
-        border-top: 1px solid var(--divider-color, #eee);
-      }
-      .climate-row:first-child {
-        border-top: none;
-      }
-      .row-top,
-      .row-bottom {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        flex-wrap: wrap;
-      }
-      .row-now {
-        display: inline-flex;
-        align-items: baseline;
-        gap: 6px;
-      }
-      .row-temp {
-        font-size: 1.1rem;
-        font-variant-numeric: tabular-nums;
-        color: var(--primary-text-color);
-      }
-      .row-temp.heating {
-        color: var(--danfoss-comfort-color, var(--primary-color, #ff8a33));
-      }
-      .row-action {
-        font-size: 0.8rem;
-        color: var(--secondary-text-color);
-      }
-      .row-note {
-        font-size: 0.8rem;
-        color: var(--secondary-text-color);
-      }
-      .room-sensor {
-        display: flex;
-        align-items: baseline;
-        flex-wrap: wrap;
-        gap: 6px;
-        margin-top: 8px;
-        color: var(--primary-text-color);
-      }
-      .room-sensor svg {
-        width: 18px;
-        height: 18px;
-        fill: var(--secondary-text-color);
-        align-self: center;
-      }
-      .room-sensor-value {
-        font-size: 1.4rem;
-        font-weight: 300;
-        font-variant-numeric: tabular-nums;
-      }
-      .room-sensor-label {
-        font-size: 0.85rem;
-        color: var(--secondary-text-color);
-      }
-      .row-target {
-        font-variant-numeric: tabular-nums;
-        min-width: 3rem;
-        text-align: center;
-        color: var(--primary-text-color);
-      }
-    `
-];
+DanfossAllyRoomCard.styles = [cardSharedStyles, roomCardStyles];
 __decorateClass$1([
   n2({ attribute: false })
 ], DanfossAllyRoomCard.prototype, "hass", 2);
@@ -4367,6 +4363,569 @@ function findRoom(overview, roomId) {
   }
   return null;
 }
+function renderStat(value, label, kind) {
+  return b`
+    <div class="stat ${kind}">
+      <span class="stat-value">${value}</span>
+      <span class="stat-label">${label}</span>
+    </div>
+  `;
+}
+function renderHome(hass, nav, home) {
+  const onlineGw = home.gateways.filter((g2) => g2.online).length;
+  return b`
+    <section class="home">
+      <div class="home-head">
+        <h2>${home.name}</h2>
+        <span class="tags">
+          ${home.holiday_active ? b`<span class="tag holiday">${t(hass, "holiday_active")}</span>` : A}
+          ${home.gateways.length > 0 ? b`<span class="tag ${onlineGw === home.gateways.length ? "" : "warn"}">
+                ${t(hass, "gateway_online", {
+    n: `${onlineGw}/${home.gateways.length}`
+  })}
+              </span>` : A}
+        </span>
+      </div>
+      <div class="rooms">${home.rooms.map((room) => renderRoomTile(hass, nav, room))}</div>
+      ${home.relays.length > 0 ? b`<div class="relays">${home.relays.map((relay) => renderRelayTile(hass, nav, relay))}</div>` : A}
+      ${home.gateways.length > 0 ? b`<div class="relays">
+            ${home.gateways.map(
+    (gw) => renderChip(
+      nav,
+      gw.device_id,
+      gw.online ? "on-ok" : "offline",
+      gw.name,
+      t(hass, gw.online ? "head_online" : "head_offline"),
+      !gw.online
+    )
+  )}
+          </div>` : A}
+      ${unplacedSensors(home).length > 0 ? b`<div class="relays">
+            ${unplacedSensors(home).map(
+    (sensor) => renderChip(
+      nav,
+      sensor.device_id,
+      sensor.online ? "on-ok" : "offline",
+      sensor.name,
+      sensor.online && sensor.temperature !== null ? t(hass, "el_temperature", { value: roundedReading(sensor.temperature) }) : t(hass, sensor.online ? "head_online" : "head_offline"),
+      !sensor.online,
+      t(hass, "el_kind_sensor")
+    )
+  )}
+          </div>` : A}
+    </section>
+  `;
+}
+function renderRoomTile(hass, nav, room) {
+  const healthy = isHealthy(room);
+  const single = isSingleHead(room);
+  const hint = headNameHint(room);
+  const climate = climateLine(room);
+  const title = hint ? `${room.name} — ${hint}` : room.name;
+  const path = roomPath(room.id);
+  return b`
+    <a
+      class="room link ${healthy ? "ok" : "attn"} ${single ? "single" : ""}"
+      href=${nav.href(path)}
+      @click=${(ev) => nav.navigate(path, ev)}
+    >
+      <div class="room-top">
+        <span class="room-name" title=${title}>${room.name}</span>
+        <span class="heads-count">${room.head_count}×</span>
+      </div>
+      ${hint ? b`<div class="room-sub" title=${hint}>${hint}</div>` : A}
+      ${single ? b`<div class="room-sub kind">
+            ${namedAfterHead(room) ? t(hass, "room_named_after_head") : t(hass, "room_single_head")}
+          </div>` : A}
+      ${climate ? b`<div class="room-climate">${climate}</div>` : A}
+      ${renderRoomFlags(hass, room)}
+    </a>
+  `;
+}
+function renderRoomFlags(hass, room) {
+  return b`
+    <div class="flags">
+      ${room.heating ? b`<span class="flag hot">${t(hass, "room_calling")}</span>` : A}
+      ${room.window_open ? b`<span class="flag warn">${t(hass, "room_window")}</span>` : A}
+      ${room.offline ? b`<span class="flag warn">${t(hass, "room_offline_n", { n: room.offline })}</span>` : A}
+      ${room.low_battery ? b`<span class="flag warn">${t(hass, "room_low_battery_n", { n: room.low_battery })}</span>` : A}
+      ${room.faults ? b`<span class="flag bad">${t(hass, "room_faults_n", { n: room.faults })}</span>` : A}
+      ${isHealthy(room) ? b`<span class="flag ok">${t(hass, "room_ok")}</span>` : A}
+    </div>
+  `;
+}
+function renderChip(nav, deviceId, dot, name, stateLabel, offline, extra = null) {
+  const path = elementPath(deviceId);
+  return b`
+    <a
+      class="relay chip ${offline ? "relay-offline" : ""}"
+      href=${nav.href(path)}
+      @click=${(ev) => nav.navigate(path, ev)}
+    >
+      <span class="relay-dot ${dot}"></span>
+      <span class="relay-name">${name}</span>
+      <span class="relay-state">${stateLabel}</span>
+      ${extra ? b`<span class="relay-rooms">${extra}</span>` : A}
+    </a>
+  `;
+}
+function renderOtherAreas(hass) {
+  const areas = hass ? areasWithClimates(hass, true) : [];
+  return b`
+    <section class="home other-areas">
+      <div class="home-head">
+        <h2>${t(hass, "panel_other_areas")}</h2>
+      </div>
+      <div class="room-sub wrap">${t(hass, "panel_other_areas_hint")}</div>
+      ${areas.length === 0 ? b`<div class="unavailable">${t(hass, "panel_no_other_areas")}</div>` : b`<div class="rooms">${areas.map((area) => renderArea(hass, area))}</div>`}
+    </section>
+  `;
+}
+function renderArea(hass, area) {
+  const sum = areaSummary(hass, area.entity_ids);
+  const line = areaClimateLine(sum);
+  const healthy = sum.offline === 0 && sum.low_battery === 0 && sum.window_open === 0;
+  return b`
+    <div class="room ${healthy ? "ok" : "attn"}">
+      <div class="room-top">
+        <span class="room-name" title=${area.name}>${area.name}</span>
+        <span class="heads-count">${sum.count}×</span>
+      </div>
+      ${line ? b`<div class="room-climate">${line}</div>` : A}
+      <div class="flags">
+        ${sum.heating ? b`<span class="flag hot">${t(hass, "area_heating_n", { n: sum.heating })}</span>` : A}
+        ${sum.window_open ? b`<span class="flag warn">${t(hass, "room_window")}</span>` : A}
+        ${sum.offline ? b`<span class="flag warn">${t(hass, "room_offline_n", { n: sum.offline })}</span>` : A}
+        ${sum.low_battery ? b`<span class="flag warn">${t(hass, "room_low_battery_n", { n: sum.low_battery })}</span>` : A}
+        ${healthy ? b`<span class="flag ok">${t(hass, "room_ok")}</span>` : A}
+      </div>
+    </div>
+  `;
+}
+function renderRelayTile(hass, nav, relay) {
+  const offline = relay.online === false;
+  const on = !offline && relay.on === true;
+  const state = offline ? "offline" : on ? "on" : "off";
+  const label = offline ? "relay_offline" : on ? "relay_on" : "relay_off";
+  return renderChip(
+    nav,
+    relay.device_id,
+    state,
+    relay.name,
+    t(hass, label),
+    offline,
+    t(hass, "rooms_linked", { n: relay.linked_rooms })
+  );
+}
+const panelStyles = i$3`
+  :host {
+    display: block;
+    background: var(--primary-background-color, #f2f3f5);
+    min-height: 100%;
+  }
+  .page {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 16px;
+  }
+  .bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  h1 {
+    font-size: 1.4rem;
+    font-weight: 500;
+    color: var(--primary-text-color);
+    margin: 8px 0 16px;
+  }
+  .refresh {
+    cursor: pointer;
+    border: 1px solid var(--divider-color, #e0e0e0);
+    border-radius: 16px;
+    padding: 6px 14px;
+    background: var(--card-background-color, #fff);
+    color: var(--primary-text-color);
+    font: inherit;
+    font-size: 0.85rem;
+  }
+  .bar-actions {
+    display: inline-flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .toggle.on {
+    background: var(--primary-color, #03a9f4);
+    border-color: var(--primary-color, #03a9f4);
+    color: var(--text-primary-color, #fff);
+  }
+  .room-sub.wrap {
+    white-space: normal;
+    margin: -4px 0 10px;
+  }
+  .refresh:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+  .unavailable {
+    color: var(--secondary-text-color);
+    padding: 24px 0;
+  }
+  .totals {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .stat {
+    background: var(--card-background-color, #fff);
+    border-radius: 12px;
+    padding: 12px 14px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .stat-value {
+    font-size: 1.6rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--primary-text-color);
+  }
+  .stat-label {
+    font-size: 0.78rem;
+    color: var(--secondary-text-color);
+  }
+  .stat.warn .stat-value {
+    color: var(--warning-color, #ffa600);
+  }
+  .stat.bad .stat-value {
+    color: var(--error-color, #c62828);
+  }
+  .stat.hot .stat-value {
+    color: var(--danfoss-comfort-color, #ff8a33);
+  }
+  .home {
+    background: var(--card-background-color, #fff);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  }
+  .home-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  h2 {
+    font-size: 1.1rem;
+    font-weight: 500;
+    color: var(--primary-text-color);
+    margin: 0 0 10px;
+  }
+  .tags {
+    display: inline-flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .tag {
+    font-size: 0.72rem;
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: var(--secondary-background-color, #eee);
+    color: var(--primary-text-color);
+  }
+  .tag.holiday {
+    background: var(--info-color, #39739d);
+    color: var(--text-primary-color, #fff);
+  }
+  .tag.warn {
+    background: var(--warning-color, #ffa600);
+    color: var(--text-primary-color, #fff);
+  }
+  .rooms {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 8px;
+  }
+  .room {
+    border: 1px solid var(--divider-color, #e8e8e8);
+    border-radius: 10px;
+    padding: 8px 10px;
+  }
+  .room.attn {
+    border-color: var(--warning-color, #ffa600);
+  }
+  a.room.link {
+    display: block;
+    text-decoration: none;
+    color: inherit;
+    cursor: pointer;
+    transition: box-shadow 0.12s ease;
+  }
+  a.room.link:hover {
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.18);
+  }
+  a.relay.chip {
+    text-decoration: none;
+    border: 1px solid var(--divider-color, #e8e8e8);
+    border-radius: 14px;
+    padding: 3px 10px;
+    cursor: pointer;
+  }
+  a.relay.chip:hover {
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.18);
+  }
+  .relay-dot.on-ok {
+    background: var(--success-color, #2e7d32);
+  }
+  .section-title {
+    margin: 18px 0 6px;
+  }
+  .ent-list {
+    display: flex;
+    flex-direction: column;
+  }
+  .ent-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    padding: 9px 4px;
+    border: 0;
+    border-top: 1px solid var(--divider-color, #eee);
+    background: none;
+    color: var(--primary-text-color);
+    font: inherit;
+    font-size: 0.9rem;
+    text-align: left;
+    cursor: pointer;
+  }
+  .ent-row:first-child {
+    border-top: 0;
+  }
+  .ent-row:hover {
+    background: var(--secondary-background-color, #f5f5f5);
+  }
+  .ent-state {
+    font-variant-numeric: tabular-nums;
+    color: var(--secondary-text-color);
+    text-align: right;
+  }
+  .ent-off .ent-state {
+    color: var(--warning-color, #ffa600);
+    font-style: italic;
+  }
+  a.room.link:focus-visible,
+  a.relay.chip:focus-visible,
+  .ent-row:focus-visible,
+  .crumb-link:focus-visible {
+    outline: 2px solid var(--primary-color, #03a9f4);
+    outline-offset: 2px;
+  }
+  .crumbs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px;
+    margin: 0 0 12px;
+    font-size: 0.9rem;
+    color: var(--secondary-text-color);
+  }
+  .crumb-link {
+    color: var(--primary-color, #03a9f4);
+    text-decoration: none;
+  }
+  .crumb-link:hover {
+    text-decoration: underline;
+  }
+  .crumb[aria-current="page"] {
+    color: var(--primary-text-color);
+    font-weight: 500;
+  }
+  .room-page h2 {
+    margin-bottom: 4px;
+  }
+  .room-sub.note {
+    margin: 10px 0 0;
+  }
+  .room-card-slot {
+    max-width: 520px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    a.room.link {
+      transition: none;
+    }
+  }
+  .room-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .room-name {
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--primary-text-color);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .room.single {
+    border-style: dashed;
+  }
+  .room-sub {
+    font-size: 0.72rem;
+    color: var(--secondary-text-color);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .room-sub.kind {
+    font-style: italic;
+  }
+  .room-climate {
+    font-size: 0.8rem;
+    color: var(--primary-text-color);
+    font-variant-numeric: tabular-nums;
+    margin-top: 2px;
+  }
+  .heads-count {
+    font-size: 0.75rem;
+    color: var(--secondary-text-color);
+    font-variant-numeric: tabular-nums;
+  }
+  .flags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 6px;
+  }
+  .flag {
+    font-size: 0.68rem;
+    padding: 1px 7px;
+    border-radius: 9px;
+    background: var(--secondary-background-color, #eee);
+    color: var(--secondary-text-color);
+  }
+  .flag.ok {
+    color: var(--success-color, #2e7d32);
+  }
+  .flag.warn {
+    background: var(--warning-color, #ffa600);
+    color: var(--text-primary-color, #fff);
+  }
+  .flag.bad {
+    background: var(--error-color, #c62828);
+    color: var(--text-primary-color, #fff);
+  }
+  .flag.hot {
+    background: var(--danfoss-comfort-color, #ff8a33);
+    color: var(--text-primary-color, #fff);
+  }
+  .relays {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--divider-color, #eee);
+  }
+  .relay {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.82rem;
+    color: var(--primary-text-color);
+  }
+  .relay-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+  }
+  .relay-dot.on {
+    background: var(--danfoss-comfort-color, #ff8a33);
+  }
+  .relay-dot.off {
+    background: var(--disabled-text-color, #9e9e9e);
+  }
+  .relay-dot.offline {
+    background: transparent;
+    border: 2px solid var(--warning-color, #ffa600);
+    box-sizing: border-box;
+  }
+  .relay-offline .relay-state {
+    color: var(--warning-color, #ffa600);
+    font-weight: 500;
+  }
+  .relay-warning,
+  .relay-note {
+    margin: 8px 0;
+    padding: 8px 12px;
+    border-radius: 8px;
+    border-left: 4px solid var(--warning-color, #ffa600);
+    background: var(--secondary-background-color, rgba(255, 166, 0, 0.08));
+  }
+  .relay-note {
+    border-left-color: var(--error-color, #db4437);
+  }
+  .relay-room-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .relay-room {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--divider-color, rgba(0, 0, 0, 0.12));
+  }
+  .relay-room-name {
+    flex: 1 1 160px;
+    min-width: 0;
+  }
+  .relay-room-action {
+    font: inherit;
+    padding: 4px 12px;
+    border-radius: 16px;
+    border: 1px solid var(--primary-color, #03a9f4);
+    color: var(--primary-color, #03a9f4);
+    background: transparent;
+    cursor: pointer;
+  }
+  .relay-room-action:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .sensor-room-pick {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-top: 8px;
+  }
+  .sensor-room-pick select {
+    font: inherit;
+    padding: 4px 8px;
+    max-width: 100%;
+  }
+  .relay-rooms {
+    color: var(--secondary-text-color);
+    font-size: 0.78rem;
+  }
+  .foot {
+    color: var(--secondary-text-color);
+    font-size: 0.75rem;
+    text-align: right;
+    margin-top: 12px;
+  }
+`;
 function relayRoomRows(relay, writable, pending) {
   const rooms = relay.rooms ?? [];
   const linkedCount = rooms.filter((r2) => r2.linked).length;
@@ -4563,106 +5122,23 @@ let DanfossAllyPanel = class extends i {
     const tot = overview.totals;
     return b`
       <section class="totals">
-        ${this._stat(tot.rooms, t(this.hass, "fleet_rooms"), "")}
-        ${this._stat(tot.heads, t(this.hass, "fleet_heads"), "")}
-        ${this._stat(tot.gateways, t(this.hass, "fleet_gateways"), "")}
-        ${this._stat(tot.offline, t(this.hass, "fleet_offline"), tot.offline ? "warn" : "")}
-        ${this._stat(tot.low_battery, t(this.hass, "fleet_low_battery"), tot.low_battery ? "warn" : "")}
-        ${this._stat(tot.heating, t(this.hass, "fleet_heating"), tot.heating ? "hot" : "")}
-        ${this._stat(tot.faults, t(this.hass, "fleet_faults"), tot.faults ? "bad" : "")}
-        ${this._stat(tot.relays_on, t(this.hass, "fleet_relays_on"), "")}
+        ${renderStat(tot.rooms, t(this.hass, "fleet_rooms"), "")}
+        ${renderStat(tot.heads, t(this.hass, "fleet_heads"), "")}
+        ${renderStat(tot.gateways, t(this.hass, "fleet_gateways"), "")}
+        ${renderStat(tot.offline, t(this.hass, "fleet_offline"), tot.offline ? "warn" : "")}
+        ${renderStat(tot.low_battery, t(this.hass, "fleet_low_battery"), tot.low_battery ? "warn" : "")}
+        ${renderStat(tot.heating, t(this.hass, "fleet_heating"), tot.heating ? "hot" : "")}
+        ${renderStat(tot.faults, t(this.hass, "fleet_faults"), tot.faults ? "bad" : "")}
+        ${renderStat(tot.relays_on, t(this.hass, "fleet_relays_on"), "")}
       </section>
-      ${overview.homes.map((home) => this._renderHome(home))}
+      ${overview.homes.map((home) => renderHome(this.hass, this._nav(), home))}
     `;
   }
-  _stat(value, label, kind) {
-    return b`
-      <div class="stat ${kind}">
-        <span class="stat-value">${value}</span>
-        <span class="stat-label">${label}</span>
-      </div>
-    `;
-  }
-  _renderHome(home) {
-    const onlineGw = home.gateways.filter((g2) => g2.online).length;
-    return b`
-      <section class="home">
-        <div class="home-head">
-          <h2>${home.name}</h2>
-          <span class="tags">
-            ${home.holiday_active ? b`<span class="tag holiday">${t(this.hass, "holiday_active")}</span>` : A}
-            ${home.gateways.length > 0 ? b`<span class="tag ${onlineGw === home.gateways.length ? "" : "warn"}">
-                  ${t(this.hass, "gateway_online", {
-      n: `${onlineGw}/${home.gateways.length}`
-    })}
-                </span>` : A}
-          </span>
-        </div>
-        <div class="rooms">${home.rooms.map((room) => this._renderRoom(room))}</div>
-        ${home.relays.length > 0 ? b`<div class="relays">${home.relays.map((relay) => this._renderRelay(relay))}</div>` : A}
-        ${home.gateways.length > 0 ? b`<div class="relays">
-              ${home.gateways.map(
-      (gw) => this._renderChip(
-        gw.device_id,
-        gw.online ? "on-ok" : "offline",
-        gw.name,
-        t(this.hass, gw.online ? "head_online" : "head_offline"),
-        !gw.online
-      )
-    )}
-            </div>` : A}
-        ${unplacedSensors(home).length > 0 ? b`<div class="relays">
-              ${unplacedSensors(home).map(
-      (sensor) => this._renderChip(
-        sensor.device_id,
-        sensor.online ? "on-ok" : "offline",
-        sensor.name,
-        sensor.online && sensor.temperature !== null ? t(this.hass, "el_temperature", { value: roundedReading(sensor.temperature) }) : t(this.hass, sensor.online ? "head_online" : "head_offline"),
-        !sensor.online,
-        t(this.hass, "el_kind_sensor")
-      )
-    )}
-            </div>` : A}
-      </section>
-    `;
-  }
-  _renderRoom(room) {
-    const healthy = isHealthy(room);
-    const single = isSingleHead(room);
-    const hint = headNameHint(room);
-    const climate = climateLine(room);
-    const title = hint ? `${room.name} — ${hint}` : room.name;
-    const path = roomPath(room.id);
-    return b`
-      <a
-        class="room link ${healthy ? "ok" : "attn"} ${single ? "single" : ""}"
-        href=${this._href(path)}
-        @click=${(ev) => this._navigate(path, ev)}
-      >
-        <div class="room-top">
-          <span class="room-name" title=${title}>${room.name}</span>
-          <span class="heads-count">${room.head_count}×</span>
-        </div>
-        ${hint ? b`<div class="room-sub" title=${hint}>${hint}</div>` : A}
-        ${single ? b`<div class="room-sub kind">
-              ${namedAfterHead(room) ? t(this.hass, "room_named_after_head") : t(this.hass, "room_single_head")}
-            </div>` : A}
-        ${climate ? b`<div class="room-climate">${climate}</div>` : A}
-        ${this._renderFlags(room)}
-      </a>
-    `;
-  }
-  _renderFlags(room) {
-    return b`
-      <div class="flags">
-        ${room.heating ? b`<span class="flag hot">${t(this.hass, "room_calling")}</span>` : A}
-        ${room.window_open ? b`<span class="flag warn">${t(this.hass, "room_window")}</span>` : A}
-        ${room.offline ? b`<span class="flag warn">${t(this.hass, "room_offline_n", { n: room.offline })}</span>` : A}
-        ${room.low_battery ? b`<span class="flag warn">${t(this.hass, "room_low_battery_n", { n: room.low_battery })}</span>` : A}
-        ${room.faults ? b`<span class="flag bad">${t(this.hass, "room_faults_n", { n: room.faults })}</span>` : A}
-        ${isHealthy(room) ? b`<span class="flag ok">${t(this.hass, "room_ok")}</span>` : A}
-      </div>
-    `;
+  _nav() {
+    return {
+      href: (path) => this._href(path),
+      navigate: (path, ev) => this._navigate(path, ev)
+    };
   }
   /** Fil d'Ariane : bâtiment (lien) › maison › pièce. */
   _renderCrumbs(trail) {
@@ -4712,7 +5188,7 @@ let DanfossAllyPanel = class extends i {
         </div>
         ${hint ? b`<div class="room-sub">${hint}</div>` : A}
         ${climate ? b`<div class="room-climate">${climate}</div>` : A}
-        ${this._renderFlags(room)}
+        ${renderRoomFlags(this.hass, room)}
         ${single ? b`<div class="room-sub wrap note">${t(this.hass, "nav_single_head_note")}</div>` : A}
       </section>
       ${single ? A : b`<div class="room-card-slot">${this._embeddedRoomCard(room.id)}</div>`}
@@ -5148,22 +5624,6 @@ let DanfossAllyPanel = class extends i {
       })
     );
   }
-  /** Pastille d'un relais ou d'une passerelle : lien vers sa page. */
-  _renderChip(deviceId, dot, name, stateLabel, offline, extra = null) {
-    const path = elementPath(deviceId);
-    return b`
-      <a
-        class="relay chip ${offline ? "relay-offline" : ""}"
-        href=${this._href(path)}
-        @click=${(ev) => this._navigate(path, ev)}
-      >
-        <span class="relay-dot ${dot}"></span>
-        <span class="relay-name">${name}</span>
-        <span class="relay-state">${stateLabel}</span>
-        ${extra ? b`<span class="relay-rooms">${extra}</span>` : A}
-      </a>
-    `;
-  }
   /**
    * Carte pièce de la page : une seule instance par pièce affichée (créée à la main car
    * sa configuration passe par `setConfig`), à qui `hass` est repassé à chaque rendu.
@@ -5181,464 +5641,11 @@ let DanfossAllyPanel = class extends i {
     this._roomCard.hass = this.hass;
     return this._roomCard;
   }
-  /** Zones qui contiennent des climates d'autres intégrations (lecture seule). */
   _renderOtherAreas() {
-    const areas = this.hass ? areasWithClimates(this.hass, true) : [];
-    return b`
-      <section class="home other-areas">
-        <div class="home-head">
-          <h2>${t(this.hass, "panel_other_areas")}</h2>
-        </div>
-        <div class="room-sub wrap">${t(this.hass, "panel_other_areas_hint")}</div>
-        ${areas.length === 0 ? b`<div class="unavailable">${t(this.hass, "panel_no_other_areas")}</div>` : b`<div class="rooms">${areas.map((area) => this._renderArea(area))}</div>`}
-      </section>
-    `;
-  }
-  _renderArea(area) {
-    const sum = areaSummary(this.hass, area.entity_ids);
-    const line = areaClimateLine(sum);
-    const healthy = sum.offline === 0 && sum.low_battery === 0 && sum.window_open === 0;
-    return b`
-      <div class="room ${healthy ? "ok" : "attn"}">
-        <div class="room-top">
-          <span class="room-name" title=${area.name}>${area.name}</span>
-          <span class="heads-count">${sum.count}×</span>
-        </div>
-        ${line ? b`<div class="room-climate">${line}</div>` : A}
-        <div class="flags">
-          ${sum.heating ? b`<span class="flag hot">${t(this.hass, "area_heating_n", { n: sum.heating })}</span>` : A}
-          ${sum.window_open ? b`<span class="flag warn">${t(this.hass, "room_window")}</span>` : A}
-          ${sum.offline ? b`<span class="flag warn">${t(this.hass, "room_offline_n", { n: sum.offline })}</span>` : A}
-          ${sum.low_battery ? b`<span class="flag warn">${t(this.hass, "room_low_battery_n", { n: sum.low_battery })}</span>` : A}
-          ${healthy ? b`<span class="flag ok">${t(this.hass, "room_ok")}</span>` : A}
-        </div>
-      </div>
-    `;
-  }
-  _renderRelay(relay) {
-    const offline = relay.online === false;
-    const on = !offline && relay.on === true;
-    const state2 = offline ? "offline" : on ? "on" : "off";
-    const label = offline ? "relay_offline" : on ? "relay_on" : "relay_off";
-    return this._renderChip(
-      relay.device_id,
-      state2,
-      relay.name,
-      t(this.hass, label),
-      offline,
-      t(this.hass, "rooms_linked", { n: relay.linked_rooms })
-    );
+    return renderOtherAreas(this.hass);
   }
 };
-DanfossAllyPanel.styles = i$3`
-    :host {
-      display: block;
-      background: var(--primary-background-color, #f2f3f5);
-      min-height: 100%;
-    }
-    .page {
-      max-width: 1100px;
-      margin: 0 auto;
-      padding: 16px;
-    }
-    .bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-    h1 {
-      font-size: 1.4rem;
-      font-weight: 500;
-      color: var(--primary-text-color);
-      margin: 8px 0 16px;
-    }
-    .refresh {
-      cursor: pointer;
-      border: 1px solid var(--divider-color, #e0e0e0);
-      border-radius: 16px;
-      padding: 6px 14px;
-      background: var(--card-background-color, #fff);
-      color: var(--primary-text-color);
-      font: inherit;
-      font-size: 0.85rem;
-    }
-    .bar-actions {
-      display: inline-flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .toggle.on {
-      background: var(--primary-color, #03a9f4);
-      border-color: var(--primary-color, #03a9f4);
-      color: var(--text-primary-color, #fff);
-    }
-    .room-sub.wrap {
-      white-space: normal;
-      margin: -4px 0 10px;
-    }
-    .refresh:disabled {
-      opacity: 0.6;
-      cursor: default;
-    }
-    .unavailable {
-      color: var(--secondary-text-color);
-      padding: 24px 0;
-    }
-    .totals {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-      gap: 10px;
-      margin-bottom: 20px;
-    }
-    .stat {
-      background: var(--card-background-color, #fff);
-      border-radius: 12px;
-      padding: 12px 14px;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-    .stat-value {
-      font-size: 1.6rem;
-      font-weight: 500;
-      font-variant-numeric: tabular-nums;
-      color: var(--primary-text-color);
-    }
-    .stat-label {
-      font-size: 0.78rem;
-      color: var(--secondary-text-color);
-    }
-    .stat.warn .stat-value {
-      color: var(--warning-color, #ffa600);
-    }
-    .stat.bad .stat-value {
-      color: var(--error-color, #c62828);
-    }
-    .stat.hot .stat-value {
-      color: var(--danfoss-comfort-color, #ff8a33);
-    }
-    .home {
-      background: var(--card-background-color, #fff);
-      border-radius: 12px;
-      padding: 14px 16px;
-      margin-bottom: 16px;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-    }
-    .home-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-    h2 {
-      font-size: 1.1rem;
-      font-weight: 500;
-      color: var(--primary-text-color);
-      margin: 0 0 10px;
-    }
-    .tags {
-      display: inline-flex;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-    .tag {
-      font-size: 0.72rem;
-      padding: 2px 8px;
-      border-radius: 10px;
-      background: var(--secondary-background-color, #eee);
-      color: var(--primary-text-color);
-    }
-    .tag.holiday {
-      background: var(--info-color, #39739d);
-      color: var(--text-primary-color, #fff);
-    }
-    .tag.warn {
-      background: var(--warning-color, #ffa600);
-      color: var(--text-primary-color, #fff);
-    }
-    .rooms {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-      gap: 8px;
-    }
-    .room {
-      border: 1px solid var(--divider-color, #e8e8e8);
-      border-radius: 10px;
-      padding: 8px 10px;
-    }
-    .room.attn {
-      border-color: var(--warning-color, #ffa600);
-    }
-    a.room.link {
-      display: block;
-      text-decoration: none;
-      color: inherit;
-      cursor: pointer;
-      transition: box-shadow 0.12s ease;
-    }
-    a.room.link:hover {
-      box-shadow: 0 1px 6px rgba(0, 0, 0, 0.18);
-    }
-    a.relay.chip {
-      text-decoration: none;
-      border: 1px solid var(--divider-color, #e8e8e8);
-      border-radius: 14px;
-      padding: 3px 10px;
-      cursor: pointer;
-    }
-    a.relay.chip:hover {
-      box-shadow: 0 1px 6px rgba(0, 0, 0, 0.18);
-    }
-    .relay-dot.on-ok {
-      background: var(--success-color, #2e7d32);
-    }
-    .section-title {
-      margin: 18px 0 6px;
-    }
-    .ent-list {
-      display: flex;
-      flex-direction: column;
-    }
-    .ent-row {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 12px;
-      width: 100%;
-      padding: 9px 4px;
-      border: 0;
-      border-top: 1px solid var(--divider-color, #eee);
-      background: none;
-      color: var(--primary-text-color);
-      font: inherit;
-      font-size: 0.9rem;
-      text-align: left;
-      cursor: pointer;
-    }
-    .ent-row:first-child {
-      border-top: 0;
-    }
-    .ent-row:hover {
-      background: var(--secondary-background-color, #f5f5f5);
-    }
-    .ent-state {
-      font-variant-numeric: tabular-nums;
-      color: var(--secondary-text-color);
-      text-align: right;
-    }
-    .ent-off .ent-state {
-      color: var(--warning-color, #ffa600);
-      font-style: italic;
-    }
-    a.room.link:focus-visible,
-    a.relay.chip:focus-visible,
-    .ent-row:focus-visible,
-    .crumb-link:focus-visible {
-      outline: 2px solid var(--primary-color, #03a9f4);
-      outline-offset: 2px;
-    }
-    .crumbs {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      gap: 6px;
-      margin: 0 0 12px;
-      font-size: 0.9rem;
-      color: var(--secondary-text-color);
-    }
-    .crumb-link {
-      color: var(--primary-color, #03a9f4);
-      text-decoration: none;
-    }
-    .crumb-link:hover {
-      text-decoration: underline;
-    }
-    .crumb[aria-current="page"] {
-      color: var(--primary-text-color);
-      font-weight: 500;
-    }
-    .room-page h2 {
-      margin-bottom: 4px;
-    }
-    .room-sub.note {
-      margin: 10px 0 0;
-    }
-    .room-card-slot {
-      max-width: 520px;
-    }
-    @media (prefers-reduced-motion: reduce) {
-      a.room.link {
-        transition: none;
-      }
-    }
-    .room-top {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 8px;
-    }
-    .room-name {
-      font-size: 0.9rem;
-      font-weight: 500;
-      color: var(--primary-text-color);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .room.single {
-      border-style: dashed;
-    }
-    .room-sub {
-      font-size: 0.72rem;
-      color: var(--secondary-text-color);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .room-sub.kind {
-      font-style: italic;
-    }
-    .room-climate {
-      font-size: 0.8rem;
-      color: var(--primary-text-color);
-      font-variant-numeric: tabular-nums;
-      margin-top: 2px;
-    }
-    .heads-count {
-      font-size: 0.75rem;
-      color: var(--secondary-text-color);
-      font-variant-numeric: tabular-nums;
-    }
-    .flags {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px;
-      margin-top: 6px;
-    }
-    .flag {
-      font-size: 0.68rem;
-      padding: 1px 7px;
-      border-radius: 9px;
-      background: var(--secondary-background-color, #eee);
-      color: var(--secondary-text-color);
-    }
-    .flag.ok {
-      color: var(--success-color, #2e7d32);
-    }
-    .flag.warn {
-      background: var(--warning-color, #ffa600);
-      color: var(--text-primary-color, #fff);
-    }
-    .flag.bad {
-      background: var(--error-color, #c62828);
-      color: var(--text-primary-color, #fff);
-    }
-    .flag.hot {
-      background: var(--danfoss-comfort-color, #ff8a33);
-      color: var(--text-primary-color, #fff);
-    }
-    .relays {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-top: 12px;
-      padding-top: 10px;
-      border-top: 1px solid var(--divider-color, #eee);
-    }
-    .relay {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 0.82rem;
-      color: var(--primary-text-color);
-    }
-    .relay-dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-    }
-    .relay-dot.on {
-      background: var(--danfoss-comfort-color, #ff8a33);
-    }
-    .relay-dot.off {
-      background: var(--disabled-text-color, #9e9e9e);
-    }
-    .relay-dot.offline {
-      background: transparent;
-      border: 2px solid var(--warning-color, #ffa600);
-      box-sizing: border-box;
-    }
-    .relay-offline .relay-state {
-      color: var(--warning-color, #ffa600);
-      font-weight: 500;
-    }
-    .relay-warning,
-    .relay-note {
-      margin: 8px 0;
-      padding: 8px 12px;
-      border-radius: 8px;
-      border-left: 4px solid var(--warning-color, #ffa600);
-      background: var(--secondary-background-color, rgba(255, 166, 0, 0.08));
-    }
-    .relay-note {
-      border-left-color: var(--error-color, #db4437);
-    }
-    .relay-room-list {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-    }
-    .relay-room {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-      padding: 6px 0;
-      border-bottom: 1px solid var(--divider-color, rgba(0, 0, 0, 0.12));
-    }
-    .relay-room-name {
-      flex: 1 1 160px;
-      min-width: 0;
-    }
-    .relay-room-action {
-      font: inherit;
-      padding: 4px 12px;
-      border-radius: 16px;
-      border: 1px solid var(--primary-color, #03a9f4);
-      color: var(--primary-color, #03a9f4);
-      background: transparent;
-      cursor: pointer;
-    }
-    .relay-room-action:disabled {
-      opacity: 0.5;
-      cursor: default;
-    }
-    .sensor-room-pick {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-      margin-top: 8px;
-    }
-    .sensor-room-pick select {
-      font: inherit;
-      padding: 4px 8px;
-      max-width: 100%;
-    }
-    .relay-rooms {
-      color: var(--secondary-text-color);
-      font-size: 0.78rem;
-    }
-    .foot {
-      color: var(--secondary-text-color);
-      font-size: 0.75rem;
-      text-align: right;
-      margin-top: 12px;
-    }
-  `;
+DanfossAllyPanel.styles = panelStyles;
 __decorateClass([
   n2({ attribute: false })
 ], DanfossAllyPanel.prototype, "hass", 2);

@@ -7,6 +7,7 @@ and return a `WriteJob`. Contract errors (§5.4) are raised as translated `Servi
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from typing import Any, NoReturn
 
 import voluptuous as vol
@@ -274,90 +275,74 @@ def _raise(err: ops.OperationError) -> NoReturn:
     ) from err
 
 
+def _wrap_op(
+    hass: HomeAssistant,
+    fn: Callable[[dict[str, Any], ServiceCall], Awaitable[dict[str, Any]]],
+    *,
+    admin: bool = False,
+    allow_internal: bool = True,
+) -> Callable[[ServiceCall], Awaitable[dict[str, Any]]]:
+    """Wrap an operation service with store lookup, optional admin check and error translation."""
+
+    async def _handler(call: ServiceCall) -> dict[str, Any]:
+        store = _store(hass, call)
+        try:
+            if admin:
+                await ops.ensure_admin(hass, call.context.user_id, allow_internal=allow_internal)
+            return await fn(store, call)
+        except ops.OperationError as err:
+            _raise(err)
+
+    return _handler
+
+
+def _simple_op(
+    hass: HomeAssistant,
+    op_name: str,
+    keys: tuple[str, ...] = (),
+    *,
+    admin: bool = False,
+    allow_internal: bool = True,
+    pass_hass: bool = True,
+    optional_keys: tuple[str, ...] = (),
+    is_async: bool = True,
+) -> Callable[[ServiceCall], Awaitable[dict[str, Any]]]:
+    """Build a service handler forwarding ``call.data`` fields to ``ops.<op_name>``."""
+
+    async def _call(store: dict[str, Any], call: ServiceCall) -> dict[str, Any]:
+        fn = getattr(ops, op_name)
+        args = [call.data[k] for k in keys] + [call.data.get(k) for k in optional_keys]
+        full_args = (hass, store, *args) if pass_hass else (store, *args)
+        if is_async:
+            return await fn(*full_args)
+        return fn(*full_args)
+
+    return _wrap_op(hass, _call, admin=admin, allow_internal=allow_internal)
+
+
+def _wrap_companion(
+    hass: HomeAssistant,
+    fn: Callable[[str, dict[str, Any], ServiceCall], Awaitable[dict[str, Any]]],
+) -> Callable[[ServiceCall], Awaitable[dict[str, Any]]]:
+    """Wrap a companion service with companion store lookup and admin check."""
+
+    async def _handler(call: ServiceCall) -> dict[str, Any]:
+        entry_id, store = _companion_store(hass, call)
+        try:
+            await ops.ensure_admin(hass, call.context.user_id)
+        except ops.OperationError as err:
+            _raise(err)
+        return await fn(entry_id, store, call)
+
+    return _handler
+
+
 def async_register_services(hass: HomeAssistant) -> None:
     """Register the actions once for the domain (idempotent)."""
     if hass.services.has_service(DOMAIN, "get_rooms"):
         return
 
-    async def get_rooms(call: ServiceCall) -> dict:
-        return ops.rooms_payload(_store(hass, call))
-
-    async def get_room(call: ServiceCall) -> dict:
-        try:
-            return await ops.get_room(_store(hass, call), call.data["target"])
-        except ops.OperationError as err:
-            _raise(err)
-
-    async def get_holiday(call: ServiceCall) -> dict:
-        return ops.holidays_payload(_store(hass, call))
-
-    async def get_relays(call: ServiceCall) -> dict:
-        return ops.relays_payload(_store(hass, call))
-
-    async def get_overview(call: ServiceCall) -> dict:
-        return ops.overview_payload(_store(hass, call))
-
-    async def get_local_survey(call: ServiceCall) -> dict:
-        try:
-            return await ops.local_survey(hass, _store(hass, call))
-        except ops.OperationError as err:
-            _raise(err)
-
-    async def set_descaling(call: ServiceCall) -> dict:
-        store = _store(hass, call)
-        try:
-            await ops.ensure_admin(hass, call.context.user_id)
-            return await ops.set_descaling(
-                hass, store, call.data["target"], call.data["day"], call.data["time"]
-            )
-        except ops.OperationError as err:
-            _raise(err)
-
-    async def set_override(call: ServiceCall) -> dict:
-        store = _store(hass, call)
-        try:
-            await ops.ensure_admin(hass, call.context.user_id)
-            return await ops.set_override(
-                hass, store, call.data["target"], call.data["temperature"]
-            )
-        except ops.OperationError as err:
-            _raise(err)
-
-    async def clear_override(call: ServiceCall) -> dict:
-        store = _store(hass, call)
-        try:
-            await ops.ensure_admin(hass, call.context.user_id)
-            return await ops.clear_override(hass, store, call.data["target"])
-        except ops.OperationError as err:
-            _raise(err)
-
-    async def set_window_detection(call: ServiceCall) -> dict:
-        store = _store(hass, call)
-        try:
-            await ops.ensure_admin(hass, call.context.user_id)
-            return await ops.set_window_detection(
-                hass, store, call.data["target"], call.data["enabled"]
-            )
-        except ops.OperationError as err:
-            _raise(err)
-
-    async def get_schedule(call: ServiceCall) -> dict:
-        try:
-            return await ops.get_schedule(
-                _store(hass, call), call.data["target"], call.data["refresh"]
-            )
-        except ops.OperationError as err:
-            _raise(err)
-
-    async def set_schedule(call: ServiceCall) -> dict:
-        store = _store(hass, call)
-        try:
-            await ops.ensure_admin(hass, call.context.user_id)
-            return await ops.set_schedule(hass, store, call.data["target"], call.data["days"])
-        except ops.OperationError as err:
-            _raise(err)
-
-    async def copy_schedule(call: ServiceCall) -> dict:
+    async def copy_schedule(call: ServiceCall) -> dict[str, Any]:
         store = _store(hass, call)
         try:
             await ops.ensure_admin(hass, call.context.user_id)
@@ -372,195 +357,17 @@ def async_register_services(hass: HomeAssistant) -> None:
         except ops.OperationError as err:
             _raise(err)
 
-    async def restore_schedule(call: ServiceCall) -> dict:
-        store = _store(hass, call)
-        try:
-            await ops.ensure_admin(hass, call.context.user_id)
-            return await ops.restore_schedule(hass, store, call.data["target"])
-        except ops.OperationError as err:
-            _raise(err)
-
-    async def get_write_job(call: ServiceCall) -> dict:
+    async def get_write_job(call: ServiceCall) -> dict[str, Any]:
         job = _store(hass, call)[DATA_JOBS].get(call.data["job_id"])
         if job is None:
             raise ServiceValidationError(f"unknown job: {call.data['job_id']}")
         return job.to_dict()
 
-    async def create_room(call: ServiceCall) -> dict:
-        store = _store(hass, call)
-        try:
-            await ops.ensure_admin(hass, call.context.user_id)
-            return await ops.create_room(
-                hass, store, call.data["name"], call.data["devices"], call.data.get("home")
-            )
-        except ops.OperationError as err:
-            _raise(err)
-
-    async def rename_room(call: ServiceCall) -> dict:
-        store = _store(hass, call)
-        try:
-            await ops.ensure_admin(hass, call.context.user_id)
-            return await ops.rename_room(hass, store, call.data["target"], call.data["name"])
-        except ops.OperationError as err:
-            _raise(err)
-
-    async def delete_room(call: ServiceCall) -> dict:
-        store = _store(hass, call)
-        try:
-            await ops.ensure_admin(hass, call.context.user_id)
-            return await ops.delete_room(hass, store, call.data["target"])
-        except ops.OperationError as err:
-            _raise(err)
-
-    async def set_relay_room(call: ServiceCall) -> dict:
-        store = _store(hass, call)
-        try:
-            await ops.ensure_admin(hass, call.context.user_id)
-            return await ops.set_relay_room(
-                hass, store, call.data["relay"], call.data["target"], call.data["linked"]
-            )
-        except ops.OperationError as err:
-            _raise(err)
-
-    async def attach_heads(call: ServiceCall) -> dict:
-        store = _store(hass, call)
-        try:
-            await ops.ensure_admin(hass, call.context.user_id)
-            return await ops.attach_heads(hass, store, call.data["target"], call.data["devices"])
-        except ops.OperationError as err:
-            _raise(err)
-
-    async def detach_heads(call: ServiceCall) -> dict:
-        store = _store(hass, call)
-        try:
-            await ops.ensure_admin(hass, call.context.user_id)
-            return await ops.detach_heads(hass, store, call.data["target"], call.data["devices"])
-        except ops.OperationError as err:
-            _raise(err)
-
-    async def disconnect_head(call: ServiceCall) -> dict:
-        store = _store(hass, call)
-        try:
-            # Most destructive write: require a real administrator in context, refusing even a
-            # user-less internal/automation call (allow_internal=False).
-            await ops.ensure_admin(hass, call.context.user_id, allow_internal=False)
-            return await ops.disconnect_head(
-                hass,
-                store,
-                call.data["target"],
-                call.data["wipe_data"],
-                call.data["confirm"],
-            )
-        except ops.OperationError as err:
-            _raise(err)
-
-    async def set_vacation(call: ServiceCall) -> dict:
-        store = _store(hass, call)
-        try:
-            await ops.ensure_admin(hass, call.context.user_id)
-            return await ops.set_vacation(
-                hass,
-                store,
-                call.data["home"],
-                call.data["start_date"],
-                call.data["start_time"],
-                call.data["end_date"],
-                call.data["end_time"],
-                call.data["temperature"],
-                call.data.get("rooms"),
-                call.data["time_zone"],
-            )
-        except ops.OperationError as err:
-            _raise(err)
-
-    async def set_vacation_at_home(call: ServiceCall) -> dict:
-        store = _store(hass, call)
-        try:
-            await ops.ensure_admin(hass, call.context.user_id)
-            return await ops.set_vacation_at_home(
-                hass,
-                store,
-                call.data["home"],
-                call.data["start_date"],
-                call.data["end_date"],
-                call.data.get("rooms"),
-                call.data["time_zone"],
-            )
-        except ops.OperationError as err:
-            _raise(err)
-
-    async def cancel_vacation(call: ServiceCall) -> dict:
-        store = _store(hass, call)
-        try:
-            await ops.ensure_admin(hass, call.context.user_id)
-            return await ops.cancel_vacation(hass, store, call.data["home"], call.data["time_zone"])
-        except ops.OperationError as err:
-            _raise(err)
-
-    async def end_vacation(call: ServiceCall) -> dict:
-        store = _store(hass, call)
-        try:
-            await ops.ensure_admin(hass, call.context.user_id)
-            return await ops.end_vacation(
-                hass,
-                store,
-                call.data["home"],
-                call.data["temperature"],
-                call.data.get("rooms"),
-                call.data["time_zone"],
-            )
-        except ops.OperationError as err:
-            _raise(err)
-
-    def reg(
-        domain: str, service: str, handler: Any, schema: Any, response: SupportsResponse
-    ) -> None:
-        # Schemas stay voluptuous (runtime-accepted by every supported HA, incl. 2026.x); HA
-        # 2026 types them as probatio, so they cross into HA as Any at this single point.
-        hass.services.async_register(domain, service, handler, schema, response)
-
-    reg(DOMAIN, "get_rooms", get_rooms, _GET_ROOMS, SupportsResponse.ONLY)
-    reg(DOMAIN, "get_room", get_room, _RESTORE, SupportsResponse.ONLY)
-    reg(DOMAIN, "get_holiday", get_holiday, _GET_ROOMS, SupportsResponse.ONLY)
-    reg(DOMAIN, "get_relays", get_relays, _GET_ROOMS, SupportsResponse.ONLY)
-    reg(DOMAIN, "get_overview", get_overview, _GET_ROOMS, SupportsResponse.ONLY)
-    reg(DOMAIN, "get_local_survey", get_local_survey, _GET_ROOMS, SupportsResponse.ONLY)
-    reg(DOMAIN, "set_descaling", set_descaling, _SET_DESCALING, SupportsResponse.OPTIONAL)
-    reg(DOMAIN, "set_override", set_override, _SET_OVERRIDE, SupportsResponse.OPTIONAL)
-    reg(DOMAIN, "clear_override", clear_override, _RESTORE, SupportsResponse.OPTIONAL)
-    reg(
-        DOMAIN, "set_window_detection", set_window_detection, _SET_WINDOW, SupportsResponse.OPTIONAL
-    )
-    reg(DOMAIN, "get_schedule", get_schedule, _GET_SCHEDULE, SupportsResponse.ONLY)
-    reg(DOMAIN, "set_schedule", set_schedule, _SET_SCHEDULE, SupportsResponse.OPTIONAL)
-    reg(DOMAIN, "copy_schedule", copy_schedule, _COPY_SCHEDULE, SupportsResponse.OPTIONAL)
-    reg(DOMAIN, "restore_schedule", restore_schedule, _RESTORE, SupportsResponse.OPTIONAL)
-    reg(DOMAIN, "get_write_job", get_write_job, _GET_JOB, SupportsResponse.ONLY)
-    reg(DOMAIN, "create_room", create_room, _CREATE_ROOM, SupportsResponse.OPTIONAL)
-    reg(DOMAIN, "rename_room", rename_room, _RENAME_ROOM, SupportsResponse.OPTIONAL)
-    reg(DOMAIN, "delete_room", delete_room, _RESTORE, SupportsResponse.OPTIONAL)
-    reg(DOMAIN, "set_relay_room", set_relay_room, _SET_RELAY_ROOM, SupportsResponse.OPTIONAL)
-    reg(DOMAIN, "attach_heads", attach_heads, _ATTACH, SupportsResponse.OPTIONAL)
-    reg(DOMAIN, "detach_heads", detach_heads, _ATTACH, SupportsResponse.OPTIONAL)
-    reg(DOMAIN, "disconnect_head", disconnect_head, _DISCONNECT_HEAD, SupportsResponse.OPTIONAL)
-    reg(DOMAIN, "set_vacation", set_vacation, _SET_VACATION, SupportsResponse.OPTIONAL)
-    reg(
-        DOMAIN,
-        "set_vacation_at_home",
-        set_vacation_at_home,
-        _SET_VACATION_ATHOME,
-        SupportsResponse.OPTIONAL,
-    )
-    reg(DOMAIN, "cancel_vacation", cancel_vacation, _CANCEL_VACATION, SupportsResponse.OPTIONAL)
-
-    async def companion_set_room(call: ServiceCall) -> dict:
+    async def _companion_set_room(
+        entry_id: str, store: dict[str, Any], call: ServiceCall
+    ) -> dict[str, Any]:
         from .companion_rooms import CompanionRoomConfig
 
-        entry_id, store = _companion_store(hass, call)
-        try:
-            await ops.ensure_admin(hass, call.context.user_id)
-        except ops.OperationError as err:
-            _raise(err)
         mgr = store["room_manager"]
         cfg = CompanionRoomConfig(
             room_id=call.data["room_id"],
@@ -582,12 +389,9 @@ def async_register_services(hass: HomeAssistant) -> None:
             "sensor_id": cfg.sensor_id,
         }
 
-    async def companion_delete_room(call: ServiceCall) -> dict:
-        entry_id, store = _companion_store(hass, call)
-        try:
-            await ops.ensure_admin(hass, call.context.user_id)
-        except ops.OperationError as err:
-            _raise(err)
+    async def _companion_delete_room(
+        entry_id: str, store: dict[str, Any], call: ServiceCall
+    ) -> dict[str, Any]:
         mgr = store["room_manager"]
         removed = call.data["room_id"] in mgr.virtual_rooms
         mgr.remove_virtual_room(call.data["room_id"])
@@ -595,34 +399,15 @@ def async_register_services(hass: HomeAssistant) -> None:
         store["companion"]._notify_listeners()
         return {"room_id": call.data["room_id"], "removed": removed}
 
-    async def companion_sync_rooms(call: ServiceCall) -> dict:
-        _entry_id, store = _companion_store(hass, call)
-        try:
-            await ops.ensure_admin(hass, call.context.user_id)
-        except ops.OperationError as err:
-            _raise(err)
+    async def _companion_sync_rooms(
+        _entry_id: str, store: dict[str, Any], _call: ServiceCall
+    ) -> dict[str, Any]:
         mgr = store["room_manager"]
         await mgr.async_sync_telemetry()
         return {"synced": len(mgr.virtual_rooms)}
 
-    reg(DOMAIN, "end_vacation", end_vacation, _END_VACATION, SupportsResponse.OPTIONAL)
-    reg(
-        DOMAIN,
-        "companion_set_room",
-        companion_set_room,
-        _COMPANION_SET_ROOM,
-        SupportsResponse.OPTIONAL,
-    )
-    reg(
-        DOMAIN,
-        "companion_delete_room",
-        companion_delete_room,
-        _COMPANION_DELETE_ROOM,
-        SupportsResponse.OPTIONAL,
-    )
-
     async def _coordinator_rpc(
-        call: ServiceCall,
+        store: dict[str, Any],
         action: str,
         payload: dict[str, Any],
         *,
@@ -631,11 +416,6 @@ def async_register_services(hass: HomeAssistant) -> None:
     ) -> dict[str, Any]:
         from .mqtt_companion import CompanionBridgeError
 
-        _entry_id, store = _companion_store(hass, call)
-        try:
-            await ops.ensure_admin(hass, call.context.user_id)
-        except ops.OperationError as err:
-            _raise(err)
         comp = store["companion"]
         if room_id is not None:
             if not comp.is_coordinator_room(room_id):
@@ -674,16 +454,20 @@ def async_register_services(hass: HomeAssistant) -> None:
         except CompanionBridgeError as err:
             raise HomeAssistantError(str(err)) from err
 
-    async def companion_set_room_comfort_setback(call: ServiceCall) -> dict[str, Any]:
+    async def _companion_set_room_comfort_setback(
+        _entry_id: str, store: dict[str, Any], call: ServiceCall
+    ) -> dict[str, Any]:
         payload: dict[str, Any] = {"room_id": call.data["room_id"]}
         for k in ("comfort", "setback", "pause"):
             if k in call.data:
                 payload[k] = float(call.data[k])
         return await _coordinator_rpc(
-            call, "room/set-comfort-setback", payload, room_id=call.data["room_id"]
+            store, "room/set-comfort-setback", payload, room_id=call.data["room_id"]
         )
 
-    async def companion_set_room_settings(call: ServiceCall) -> dict[str, Any]:
+    async def _companion_set_room_settings(
+        _entry_id: str, store: dict[str, Any], call: ServiceCall
+    ) -> dict[str, Any]:
         payload: dict[str, Any] = {"room_id": call.data["room_id"]}
         for k in ("preheat", "child_lock", "window_detection"):
             if k in call.data:
@@ -692,16 +476,20 @@ def async_register_services(hass: HomeAssistant) -> None:
             if k in call.data:
                 payload[k] = float(call.data[k])
         return await _coordinator_rpc(
-            call, "room/set-settings", payload, room_id=call.data["room_id"]
+            store, "room/set-settings", payload, room_id=call.data["room_id"]
         )
 
-    async def companion_set_room_mode(call: ServiceCall) -> dict[str, Any]:
+    async def _companion_set_room_mode(
+        _entry_id: str, store: dict[str, Any], call: ServiceCall
+    ) -> dict[str, Any]:
         payload: dict[str, Any] = {"room_id": call.data["room_id"], "mode": call.data["mode"]}
         if "setpoint" in call.data:
             payload["setpoint"] = float(call.data["setpoint"])
-        return await _coordinator_rpc(call, "room/set-mode", payload, room_id=call.data["room_id"])
+        return await _coordinator_rpc(store, "room/set-mode", payload, room_id=call.data["room_id"])
 
-    async def companion_set_holiday(call: ServiceCall) -> dict[str, Any]:
+    async def _companion_set_holiday(
+        _entry_id: str, store: dict[str, Any], call: ServiceCall
+    ) -> dict[str, Any]:
         payload: dict[str, Any] = {
             "start": call.data["start"],
             "end": call.data["end"],
@@ -712,56 +500,239 @@ def async_register_services(hass: HomeAssistant) -> None:
         if "holiday_id" in call.data:
             payload["holiday_id"] = call.data["holiday_id"]
         return await _coordinator_rpc(
-            call, "holiday/set", payload, prefix_arg=call.data.get("prefix")
+            store, "holiday/set", payload, prefix_arg=call.data.get("prefix")
         )
 
-    async def companion_cancel_holiday(call: ServiceCall) -> dict[str, Any]:
+    async def _companion_cancel_holiday(
+        _entry_id: str, store: dict[str, Any], call: ServiceCall
+    ) -> dict[str, Any]:
         return await _coordinator_rpc(
-            call,
+            store,
             "holiday/cancel",
             {"holiday_id": call.data["holiday_id"]},
             prefix_arg=call.data.get("prefix"),
         )
 
-    reg(
-        DOMAIN,
-        "companion_sync_rooms",
-        companion_sync_rooms,
-        _COMPANION_SYNC_ROOMS,
-        SupportsResponse.OPTIONAL,
-    )
-    reg(
-        DOMAIN,
-        "companion_set_room_comfort_setback",
-        companion_set_room_comfort_setback,
-        _COMPANION_SET_COMFORT_SETBACK,
-        SupportsResponse.OPTIONAL,
-    )
-    reg(
-        DOMAIN,
-        "companion_set_room_settings",
-        companion_set_room_settings,
-        _COMPANION_SET_ROOM_SETTINGS,
-        SupportsResponse.OPTIONAL,
-    )
-    reg(
-        DOMAIN,
-        "companion_set_room_mode",
-        companion_set_room_mode,
-        _COMPANION_SET_ROOM_MODE,
-        SupportsResponse.OPTIONAL,
-    )
-    reg(
-        DOMAIN,
-        "companion_set_holiday",
-        companion_set_holiday,
-        _COMPANION_SET_HOLIDAY,
-        SupportsResponse.OPTIONAL,
-    )
-    reg(
-        DOMAIN,
-        "companion_cancel_holiday",
-        companion_cancel_holiday,
-        _COMPANION_CANCEL_HOLIDAY,
-        SupportsResponse.OPTIONAL,
-    )
+    specs: list[tuple[str, Any, Any, SupportsResponse]] = [
+        (
+            "get_rooms",
+            _simple_op(hass, "rooms_payload", pass_hass=False, is_async=False),
+            _GET_ROOMS,
+            SupportsResponse.ONLY,
+        ),
+        (
+            "get_room",
+            _simple_op(hass, "get_room", ("target",), pass_hass=False),
+            _RESTORE,
+            SupportsResponse.ONLY,
+        ),
+        (
+            "get_holiday",
+            _simple_op(hass, "holidays_payload", pass_hass=False, is_async=False),
+            _GET_ROOMS,
+            SupportsResponse.ONLY,
+        ),
+        (
+            "get_relays",
+            _simple_op(hass, "relays_payload", pass_hass=False, is_async=False),
+            _GET_ROOMS,
+            SupportsResponse.ONLY,
+        ),
+        (
+            "get_overview",
+            _simple_op(hass, "overview_payload", pass_hass=False, is_async=False),
+            _GET_ROOMS,
+            SupportsResponse.ONLY,
+        ),
+        ("get_local_survey", _simple_op(hass, "local_survey"), _GET_ROOMS, SupportsResponse.ONLY),
+        (
+            "set_descaling",
+            _simple_op(hass, "set_descaling", ("target", "day", "time"), admin=True),
+            _SET_DESCALING,
+            SupportsResponse.OPTIONAL,
+        ),
+        (
+            "set_override",
+            _simple_op(hass, "set_override", ("target", "temperature"), admin=True),
+            _SET_OVERRIDE,
+            SupportsResponse.OPTIONAL,
+        ),
+        (
+            "clear_override",
+            _simple_op(hass, "clear_override", ("target",), admin=True),
+            _RESTORE,
+            SupportsResponse.OPTIONAL,
+        ),
+        (
+            "set_window_detection",
+            _simple_op(hass, "set_window_detection", ("target", "enabled"), admin=True),
+            _SET_WINDOW,
+            SupportsResponse.OPTIONAL,
+        ),
+        (
+            "get_schedule",
+            _simple_op(hass, "get_schedule", ("target", "refresh"), pass_hass=False),
+            _GET_SCHEDULE,
+            SupportsResponse.ONLY,
+        ),
+        (
+            "set_schedule",
+            _simple_op(hass, "set_schedule", ("target", "days"), admin=True),
+            _SET_SCHEDULE,
+            SupportsResponse.OPTIONAL,
+        ),
+        ("copy_schedule", copy_schedule, _COPY_SCHEDULE, SupportsResponse.OPTIONAL),
+        (
+            "restore_schedule",
+            _simple_op(hass, "restore_schedule", ("target",), admin=True),
+            _RESTORE,
+            SupportsResponse.OPTIONAL,
+        ),
+        ("get_write_job", get_write_job, _GET_JOB, SupportsResponse.ONLY),
+        (
+            "create_room",
+            _simple_op(
+                hass, "create_room", ("name", "devices"), optional_keys=("home",), admin=True
+            ),
+            _CREATE_ROOM,
+            SupportsResponse.OPTIONAL,
+        ),
+        (
+            "rename_room",
+            _simple_op(hass, "rename_room", ("target", "name"), admin=True),
+            _RENAME_ROOM,
+            SupportsResponse.OPTIONAL,
+        ),
+        (
+            "delete_room",
+            _simple_op(hass, "delete_room", ("target",), admin=True),
+            _RESTORE,
+            SupportsResponse.OPTIONAL,
+        ),
+        (
+            "set_relay_room",
+            _simple_op(hass, "set_relay_room", ("relay", "target", "linked"), admin=True),
+            _SET_RELAY_ROOM,
+            SupportsResponse.OPTIONAL,
+        ),
+        (
+            "attach_heads",
+            _simple_op(hass, "attach_heads", ("target", "devices"), admin=True),
+            _ATTACH,
+            SupportsResponse.OPTIONAL,
+        ),
+        (
+            "detach_heads",
+            _simple_op(hass, "detach_heads", ("target", "devices"), admin=True),
+            _ATTACH,
+            SupportsResponse.OPTIONAL,
+        ),
+        # Most destructive write: require a real administrator in context, refusing even a
+        # user-less internal/automation call (allow_internal=False).
+        (
+            "disconnect_head",
+            _simple_op(
+                hass,
+                "disconnect_head",
+                ("target", "wipe_data", "confirm"),
+                admin=True,
+                allow_internal=False,
+            ),
+            _DISCONNECT_HEAD,
+            SupportsResponse.OPTIONAL,
+        ),
+        (
+            "set_vacation",
+            _simple_op(
+                hass,
+                "set_vacation",
+                ("home", "start_date", "start_time", "end_date", "end_time", "temperature"),
+                optional_keys=("rooms", "time_zone"),
+                admin=True,
+            ),
+            _SET_VACATION,
+            SupportsResponse.OPTIONAL,
+        ),
+        (
+            "set_vacation_at_home",
+            _simple_op(
+                hass,
+                "set_vacation_at_home",
+                ("home", "start_date", "end_date"),
+                optional_keys=("rooms", "time_zone"),
+                admin=True,
+            ),
+            _SET_VACATION_ATHOME,
+            SupportsResponse.OPTIONAL,
+        ),
+        (
+            "cancel_vacation",
+            _simple_op(hass, "cancel_vacation", ("home", "time_zone"), admin=True),
+            _CANCEL_VACATION,
+            SupportsResponse.OPTIONAL,
+        ),
+        (
+            "end_vacation",
+            _simple_op(
+                hass,
+                "end_vacation",
+                ("home", "temperature"),
+                optional_keys=("rooms", "time_zone"),
+                admin=True,
+            ),
+            _END_VACATION,
+            SupportsResponse.OPTIONAL,
+        ),
+        (
+            "companion_set_room",
+            _wrap_companion(hass, _companion_set_room),
+            _COMPANION_SET_ROOM,
+            SupportsResponse.OPTIONAL,
+        ),
+        (
+            "companion_delete_room",
+            _wrap_companion(hass, _companion_delete_room),
+            _COMPANION_DELETE_ROOM,
+            SupportsResponse.OPTIONAL,
+        ),
+        (
+            "companion_sync_rooms",
+            _wrap_companion(hass, _companion_sync_rooms),
+            _COMPANION_SYNC_ROOMS,
+            SupportsResponse.OPTIONAL,
+        ),
+        (
+            "companion_set_room_comfort_setback",
+            _wrap_companion(hass, _companion_set_room_comfort_setback),
+            _COMPANION_SET_COMFORT_SETBACK,
+            SupportsResponse.OPTIONAL,
+        ),
+        (
+            "companion_set_room_settings",
+            _wrap_companion(hass, _companion_set_room_settings),
+            _COMPANION_SET_ROOM_SETTINGS,
+            SupportsResponse.OPTIONAL,
+        ),
+        (
+            "companion_set_room_mode",
+            _wrap_companion(hass, _companion_set_room_mode),
+            _COMPANION_SET_ROOM_MODE,
+            SupportsResponse.OPTIONAL,
+        ),
+        (
+            "companion_set_holiday",
+            _wrap_companion(hass, _companion_set_holiday),
+            _COMPANION_SET_HOLIDAY,
+            SupportsResponse.OPTIONAL,
+        ),
+        (
+            "companion_cancel_holiday",
+            _wrap_companion(hass, _companion_cancel_holiday),
+            _COMPANION_CANCEL_HOLIDAY,
+            SupportsResponse.OPTIONAL,
+        ),
+    ]
+    for name, handler, schema, response in specs:
+        # Schemas stay voluptuous (runtime-accepted by every supported HA, incl. 2026.x); HA
+        # 2026 types them as probatio, so they cross into HA as Any at this single point.
+        hass.services.async_register(DOMAIN, name, handler, schema, response)

@@ -164,44 +164,66 @@ async def ws_info(hass: HomeAssistant, connection, msg: dict) -> None:
     )
 
 
-@_command({vol.Required("type"): "danfoss_ally_cloud/rooms", vol.Optional("entry_id"): str})
 @callback
-def ws_rooms(hass: HomeAssistant, connection, msg: dict) -> None:
+def _ws_read_sync(hass: HomeAssistant, connection, msg: dict, func: Callable[[dict], Any]) -> None:
     store = _store(hass, msg)
     if store is None:
         connection.send_error(msg["id"], "unknown_target", "no account configured")
         return
-    connection.send_result(msg["id"], ops.rooms_payload(store))
+    connection.send_result(msg["id"], func(store))
+
+
+async def _ws_read(
+    hass: HomeAssistant, connection, msg: dict, func: Callable[..., Any], *args: Any
+) -> None:
+    store = _store(hass, msg)
+    if store is None:
+        connection.send_error(msg["id"], "unknown_target", "no account configured")
+        return
+    try:
+        result = await func(*args) if not args or args[0] is not store else await func(*args)
+    except ops.OperationError as err:
+        _send_op_error(connection, msg["id"], err)
+        return
+    connection.send_result(msg["id"], result)
+
+
+async def _ws_write(
+    hass: HomeAssistant, connection, msg: dict, func: Callable[..., Any], *args: Any
+) -> None:
+    store = _write_store(hass, connection, msg)
+    if store is None:
+        return
+    try:
+        result = await func(hass, store, *args)
+    except ops.OperationError as err:
+        _send_op_error(connection, msg["id"], err)
+        return
+    connection.send_result(msg["id"], result)
+
+
+@_command({vol.Required("type"): "danfoss_ally_cloud/rooms", vol.Optional("entry_id"): str})
+@callback
+def ws_rooms(hass: HomeAssistant, connection, msg: dict) -> None:
+    _ws_read_sync(hass, connection, msg, ops.rooms_payload)
 
 
 @_command({vol.Required("type"): "danfoss_ally_cloud/holiday", vol.Optional("entry_id"): str})
 @callback
 def ws_holiday(hass: HomeAssistant, connection, msg: dict) -> None:
-    store = _store(hass, msg)
-    if store is None:
-        connection.send_error(msg["id"], "unknown_target", "no account configured")
-        return
-    connection.send_result(msg["id"], ops.holidays_payload(store))
+    _ws_read_sync(hass, connection, msg, ops.holidays_payload)
 
 
 @_command({vol.Required("type"): "danfoss_ally_cloud/relays", vol.Optional("entry_id"): str})
 @callback
 def ws_relays(hass: HomeAssistant, connection, msg: dict) -> None:
-    store = _store(hass, msg)
-    if store is None:
-        connection.send_error(msg["id"], "unknown_target", "no account configured")
-        return
-    connection.send_result(msg["id"], ops.relays_payload(store))
+    _ws_read_sync(hass, connection, msg, ops.relays_payload)
 
 
 @_command({vol.Required("type"): "danfoss_ally_cloud/overview", vol.Optional("entry_id"): str})
 @callback
 def ws_overview(hass: HomeAssistant, connection, msg: dict) -> None:
-    store = _store(hass, msg)
-    if store is None:
-        connection.send_error(msg["id"], "unknown_target", "no account configured")
-        return
-    connection.send_result(msg["id"], ops.overview_payload(store))
+    _ws_read_sync(hass, connection, msg, ops.overview_payload)
 
 
 @_command(
@@ -217,12 +239,7 @@ async def ws_room_get(hass: HomeAssistant, connection, msg: dict) -> None:
     if store is None:
         connection.send_error(msg["id"], "unknown_target", "no account configured")
         return
-    try:
-        result = await ops.get_room(store, msg["target"])
-    except ops.OperationError as err:
-        _send_op_error(connection, msg["id"], err)
-        return
-    connection.send_result(msg["id"], result)
+    await _ws_read(hass, connection, msg, ops.get_room, store, msg["target"])
 
 
 @_command({vol.Required("type"): "danfoss_ally_cloud/local_survey", vol.Optional("entry_id"): str})
@@ -232,12 +249,7 @@ async def ws_local_survey(hass: HomeAssistant, connection, msg: dict) -> None:
     if store is None:
         connection.send_error(msg["id"], "unknown_target", "no account configured")
         return
-    try:
-        result = await ops.local_survey(hass, store)
-    except ops.OperationError as err:
-        _send_op_error(connection, msg["id"], err)
-        return
-    connection.send_result(msg["id"], result)
+    await _ws_read(hass, connection, msg, ops.local_survey, hass, store)
 
 
 @websocket_api.require_admin
@@ -252,15 +264,9 @@ async def ws_local_survey(hass: HomeAssistant, connection, msg: dict) -> None:
 )
 @websocket_api.async_response
 async def ws_set_descaling(hass: HomeAssistant, connection, msg: dict) -> None:
-    store = _write_store(hass, connection, msg)
-    if store is None:
-        return
-    try:
-        result = await ops.set_descaling(hass, store, msg["target"], msg["day"], msg["time"])
-    except ops.OperationError as err:
-        _send_op_error(connection, msg["id"], err)
-        return
-    connection.send_result(msg["id"], result)
+    await _ws_write(
+        hass, connection, msg, ops.set_descaling, msg["target"], msg["day"], msg["time"]
+    )
 
 
 @websocket_api.require_admin
@@ -274,15 +280,7 @@ async def ws_set_descaling(hass: HomeAssistant, connection, msg: dict) -> None:
 )
 @websocket_api.async_response
 async def ws_set_override(hass: HomeAssistant, connection, msg: dict) -> None:
-    store = _write_store(hass, connection, msg)
-    if store is None:
-        return
-    try:
-        result = await ops.set_override(hass, store, msg["target"], msg["temperature"])
-    except ops.OperationError as err:
-        _send_op_error(connection, msg["id"], err)
-        return
-    connection.send_result(msg["id"], result)
+    await _ws_write(hass, connection, msg, ops.set_override, msg["target"], msg["temperature"])
 
 
 @websocket_api.require_admin
@@ -295,15 +293,7 @@ async def ws_set_override(hass: HomeAssistant, connection, msg: dict) -> None:
 )
 @websocket_api.async_response
 async def ws_clear_override(hass: HomeAssistant, connection, msg: dict) -> None:
-    store = _write_store(hass, connection, msg)
-    if store is None:
-        return
-    try:
-        result = await ops.clear_override(hass, store, msg["target"])
-    except ops.OperationError as err:
-        _send_op_error(connection, msg["id"], err)
-        return
-    connection.send_result(msg["id"], result)
+    await _ws_write(hass, connection, msg, ops.clear_override, msg["target"])
 
 
 @websocket_api.require_admin
@@ -317,15 +307,7 @@ async def ws_clear_override(hass: HomeAssistant, connection, msg: dict) -> None:
 )
 @websocket_api.async_response
 async def ws_set_window_detection(hass: HomeAssistant, connection, msg: dict) -> None:
-    store = _write_store(hass, connection, msg)
-    if store is None:
-        return
-    try:
-        result = await ops.set_window_detection(hass, store, msg["target"], msg["enabled"])
-    except ops.OperationError as err:
-        _send_op_error(connection, msg["id"], err)
-        return
-    connection.send_result(msg["id"], result)
+    await _ws_write(hass, connection, msg, ops.set_window_detection, msg["target"], msg["enabled"])
 
 
 @_command(
@@ -342,12 +324,7 @@ async def ws_schedule_get(hass: HomeAssistant, connection, msg: dict) -> None:
     if store is None:
         connection.send_error(msg["id"], "unknown_target", "no account configured")
         return
-    try:
-        schedule = await ops.get_schedule(store, msg["target"], msg["refresh"])
-    except ops.OperationError as err:
-        _send_op_error(connection, msg["id"], err)
-        return
-    connection.send_result(msg["id"], schedule)
+    await _ws_read(hass, connection, msg, ops.get_schedule, store, msg["target"], msg["refresh"])
 
 
 @_command(
@@ -369,15 +346,7 @@ def ws_schedule_validate(hass: HomeAssistant, connection, msg: dict) -> None:
 )
 @websocket_api.async_response
 async def ws_schedule_set(hass: HomeAssistant, connection, msg: dict) -> None:
-    store = _write_store(hass, connection, msg)
-    if store is None:
-        return
-    try:
-        job = await ops.set_schedule(hass, store, msg["target"], msg["days"])
-    except ops.OperationError as err:
-        _send_op_error(connection, msg["id"], err)
-        return
-    connection.send_result(msg["id"], job)
+    await _ws_write(hass, connection, msg, ops.set_schedule, msg["target"], msg["days"])
 
 
 @websocket_api.require_admin
@@ -390,27 +359,7 @@ async def ws_schedule_set(hass: HomeAssistant, connection, msg: dict) -> None:
 )
 @websocket_api.async_response
 async def ws_schedule_restore(hass: HomeAssistant, connection, msg: dict) -> None:
-    store = _write_store(hass, connection, msg)
-    if store is None:
-        return
-    try:
-        job = await ops.restore_schedule(hass, store, msg["target"])
-    except ops.OperationError as err:
-        _send_op_error(connection, msg["id"], err)
-        return
-    connection.send_result(msg["id"], job)
-
-
-async def _ws_room_write(hass, connection, msg, func, *args) -> None:
-    store = _write_store(hass, connection, msg)
-    if store is None:
-        return
-    try:
-        result = await func(hass, store, *args)
-    except ops.OperationError as err:
-        _send_op_error(connection, msg["id"], err)
-        return
-    connection.send_result(msg["id"], result)
+    await _ws_write(hass, connection, msg, ops.restore_schedule, msg["target"])
 
 
 @websocket_api.require_admin
@@ -425,7 +374,7 @@ async def _ws_room_write(hass, connection, msg, func, *args) -> None:
 )
 @websocket_api.async_response
 async def ws_room_create(hass: HomeAssistant, connection, msg: dict) -> None:
-    await _ws_room_write(
+    await _ws_write(
         hass, connection, msg, ops.create_room, msg["name"], msg["devices"], msg.get("home")
     )
 
@@ -441,7 +390,7 @@ async def ws_room_create(hass: HomeAssistant, connection, msg: dict) -> None:
 )
 @websocket_api.async_response
 async def ws_room_rename(hass: HomeAssistant, connection, msg: dict) -> None:
-    await _ws_room_write(hass, connection, msg, ops.rename_room, msg["target"], msg["name"])
+    await _ws_write(hass, connection, msg, ops.rename_room, msg["target"], msg["name"])
 
 
 @websocket_api.require_admin
@@ -454,7 +403,7 @@ async def ws_room_rename(hass: HomeAssistant, connection, msg: dict) -> None:
 )
 @websocket_api.async_response
 async def ws_room_delete(hass: HomeAssistant, connection, msg: dict) -> None:
-    await _ws_room_write(hass, connection, msg, ops.delete_room, msg["target"])
+    await _ws_write(hass, connection, msg, ops.delete_room, msg["target"])
 
 
 @websocket_api.require_admin
@@ -468,7 +417,7 @@ async def ws_room_delete(hass: HomeAssistant, connection, msg: dict) -> None:
 )
 @websocket_api.async_response
 async def ws_room_attach(hass: HomeAssistant, connection, msg: dict) -> None:
-    await _ws_room_write(hass, connection, msg, ops.attach_heads, msg["target"], msg["devices"])
+    await _ws_write(hass, connection, msg, ops.attach_heads, msg["target"], msg["devices"])
 
 
 @websocket_api.require_admin
@@ -482,7 +431,7 @@ async def ws_room_attach(hass: HomeAssistant, connection, msg: dict) -> None:
 )
 @websocket_api.async_response
 async def ws_room_detach(hass: HomeAssistant, connection, msg: dict) -> None:
-    await _ws_room_write(hass, connection, msg, ops.detach_heads, msg["target"], msg["devices"])
+    await _ws_write(hass, connection, msg, ops.detach_heads, msg["target"], msg["devices"])
 
 
 @websocket_api.require_admin
@@ -497,15 +446,9 @@ async def ws_room_detach(hass: HomeAssistant, connection, msg: dict) -> None:
 )
 @websocket_api.async_response
 async def ws_relay_set_room(hass: HomeAssistant, connection, msg: dict) -> None:
-    store = _write_store(hass, connection, msg)
-    if store is None:
-        return
-    try:
-        result = await ops.set_relay_room(hass, store, msg["relay"], msg["target"], msg["linked"])
-    except ops.OperationError as err:
-        _send_op_error(connection, msg["id"], err)
-        return
-    connection.send_result(msg["id"], result)
+    await _ws_write(
+        hass, connection, msg, ops.set_relay_room, msg["relay"], msg["target"], msg["linked"]
+    )
 
 
 @websocket_api.require_admin
@@ -524,15 +467,9 @@ async def ws_relay_link_room(hass: HomeAssistant, connection, msg: dict) -> None
 
     Returns ``status: "sent"``; the panel waits for ``bridge/relays`` to show the new state.
     """
-    store = _write_store(hass, connection, msg)
-    if store is None:
-        return
-    try:
-        result = await ops.link_relay_room(hass, store, msg["relay"], msg["room_id"], msg["linked"])
-    except ops.OperationError as err:
-        _send_op_error(connection, msg["id"], err)
-        return
-    connection.send_result(msg["id"], result)
+    await _ws_write(
+        hass, connection, msg, ops.link_relay_room, msg["relay"], msg["room_id"], msg["linked"]
+    )
 
 
 @websocket_api.require_admin
@@ -551,15 +488,7 @@ async def ws_sensor_set_room(hass: HomeAssistant, connection, msg: dict) -> None
 
     Returns ``status: "sent"``; the panel waits for ``bridge/sensor_rooms`` to show the new room.
     """
-    store = _write_store(hass, connection, msg)
-    if store is None:
-        return
-    try:
-        result = await ops.set_sensor_room(hass, store, msg["sensor"], msg["room_id"])
-    except ops.OperationError as err:
-        _send_op_error(connection, msg["id"], err)
-        return
-    connection.send_result(msg["id"], result)
+    await _ws_write(hass, connection, msg, ops.set_sensor_room, msg["sensor"], msg["room_id"])
 
 
 # --- Vacation (holiday) writes (GATED). Admin-only; the opt-in gate is enforced in operations. ---
@@ -582,7 +511,7 @@ async def ws_sensor_set_room(hass: HomeAssistant, connection, msg: dict) -> None
 )
 @websocket_api.async_response
 async def ws_vacation_set(hass: HomeAssistant, connection, msg: dict) -> None:
-    await _ws_room_write(
+    await _ws_write(
         hass,
         connection,
         msg,
@@ -612,7 +541,7 @@ async def ws_vacation_set(hass: HomeAssistant, connection, msg: dict) -> None:
 )
 @websocket_api.async_response
 async def ws_vacation_set_at_home(hass: HomeAssistant, connection, msg: dict) -> None:
-    await _ws_room_write(
+    await _ws_write(
         hass,
         connection,
         msg,
@@ -636,7 +565,7 @@ async def ws_vacation_set_at_home(hass: HomeAssistant, connection, msg: dict) ->
 )
 @websocket_api.async_response
 async def ws_vacation_cancel(hass: HomeAssistant, connection, msg: dict) -> None:
-    await _ws_room_write(hass, connection, msg, ops.cancel_vacation, msg["home"], msg["time_zone"])
+    await _ws_write(hass, connection, msg, ops.cancel_vacation, msg["home"], msg["time_zone"])
 
 
 @websocket_api.require_admin
@@ -652,7 +581,7 @@ async def ws_vacation_cancel(hass: HomeAssistant, connection, msg: dict) -> None
 )
 @websocket_api.async_response
 async def ws_vacation_end(hass: HomeAssistant, connection, msg: dict) -> None:
-    await _ws_room_write(
+    await _ws_write(
         hass,
         connection,
         msg,
