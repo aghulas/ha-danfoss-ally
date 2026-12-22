@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — Boiler relay status from the room coordinator (read only)
+## 2.4.6 — Boiler relay status from the room coordinator (read only)
 
 **Added**
 
