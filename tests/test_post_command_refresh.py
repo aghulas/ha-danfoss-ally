@@ -9,10 +9,10 @@ from __future__ import annotations
 
 import pytest
 from homeassistant.core import HomeAssistant
+from pydanfoss_cloud.client import CloudError
+from pydanfoss_cloud.decode import decode_device
 
 from custom_components.danfoss_ally_cloud import coordinator as coord_mod
-from custom_components.danfoss_ally_cloud.api.client import CloudError
-from custom_components.danfoss_ally_cloud.api.decode import decode_device
 from custom_components.danfoss_ally_cloud.const import (
     POST_COMMAND_REFRESH_MAX_HEADS,
     POST_COMMAND_REFRESH_TTL,

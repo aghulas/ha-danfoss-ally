@@ -11,16 +11,16 @@ from unittest.mock import patch
 import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
+from pydanfoss_cloud.client import CloudClient
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.danfoss_ally_cloud import operations as ops
-from custom_components.danfoss_ally_cloud.api.client import CloudClient
 from custom_components.danfoss_ally_cloud.const import CONF_ENABLE_VACATION_WRITE, DOMAIN
 
 from .common import ENTRY_DATA, FakeCloudClient, head
 from .test_client_async import FakeHttp
 
-_HTTP = "custom_components.danfoss_ally_cloud.api.client.TuyaHttpClient"
+_HTTP = "pydanfoss_cloud.client.TuyaHttpClient"
 _GROUPS = [{"group_id": "13000000", "name": "Salle 1", "pid": "03wvrwpv", "head_count": 2}]
 _MEMBERS = {"13000000": ["a", "b"]}
 _ROOM_TARGET = {"type": "room", "id": "13000000"}

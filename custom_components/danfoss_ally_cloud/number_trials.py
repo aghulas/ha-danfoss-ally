@@ -7,8 +7,8 @@ from dataclasses import dataclass
 from homeassistant.components.number import NumberEntity, NumberEntityDescription, NumberMode
 from homeassistant.const import UnitOfTemperature
 from homeassistant.exceptions import HomeAssistantError
+from pydanfoss_cloud.local import tunnel
 
-from .api.local import tunnel
 from .coordinator import DanfossCoordinator, DanfossLocalCoordinator
 from .entity import DanfossLocalTrialEntity
 from .local_write import async_local_write_setting

@@ -2,12 +2,12 @@
 
 from unittest.mock import patch
 
-from custom_components.danfoss_ally_cloud.api._tuya.http import TuyaApiError
-from custom_components.danfoss_ally_cloud.api.client import CloudClient
+from pydanfoss_cloud._tuya.http import TuyaApiError
+from pydanfoss_cloud.client import CloudClient
 
 from .test_client_async import FakeHttp
 
-_HTTP = "custom_components.danfoss_ally_cloud.api.client.TuyaHttpClient"
+_HTTP = "pydanfoss_cloud.client.TuyaHttpClient"
 
 
 def _client():

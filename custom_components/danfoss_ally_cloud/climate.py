@@ -53,10 +53,10 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from pydanfoss_cloud import CloudError, DanfossDevice, encode_setpoint, mqtt_dp_open, write_allowed
+from pydanfoss_cloud.mqtt_client import CloudMqttLink
+from pydanfoss_cloud.rooms import RoomState
 
-from .api import CloudError, DanfossDevice, encode_setpoint, mqtt_dp_open, write_allowed
-from .api.mqtt_client import CloudMqttLink
-from .api.rooms import RoomState
 from .const import (
     DATA_CLOUD_MQTT,
     DATA_COORDINATOR,

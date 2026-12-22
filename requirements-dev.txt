@@ -12,5 +12,6 @@ habluetooth<10; python_version >= "3.14"
 pip-audit
 # Dépendances d'exécution de l'intégration (cf. manifest.json / requirements.txt).
 pycryptodome
+pydanfoss-cloud>=0.15.1,<0.16
 requests
 tinytuya

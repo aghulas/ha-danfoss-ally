@@ -13,9 +13,9 @@ from typing import Any
 from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from pydanfoss_cloud.messages import CATEGORIES
+from pydanfoss_cloud.mqtt_client import CloudMqttLink
 
-from .api.messages import CATEGORIES
-from .api.mqtt_client import CloudMqttLink
 from .const import (
     DATA_COORDINATOR,
     DATA_LOCAL,

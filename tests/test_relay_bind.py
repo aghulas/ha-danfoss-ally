@@ -5,19 +5,19 @@ from unittest.mock import patch
 
 import pytest
 from homeassistant.core import HomeAssistant
+from pydanfoss_cloud.client import CloudClient
+from pydanfoss_cloud.decode import decode_device
+from pydanfoss_cloud.rooms import RoomState
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.danfoss_ally_cloud import operations as ops
 from custom_components.danfoss_ally_cloud import websocket_api as ws
-from custom_components.danfoss_ally_cloud.api.client import CloudClient
-from custom_components.danfoss_ally_cloud.api.decode import decode_device
-from custom_components.danfoss_ally_cloud.api.rooms import RoomState
 from custom_components.danfoss_ally_cloud.const import DATA_COORDINATOR, DOMAIN
 
 from .common import ENTRY_DATA, FakeCloudClient, head
 from .test_client_async import FakeHttp
 
-_HTTP = "custom_components.danfoss_ally_cloud.api.client.TuyaHttpClient"
+_HTTP = "pydanfoss_cloud.client.TuyaHttpClient"
 _ROOM = {"type": "room", "id": "g1"}
 
 

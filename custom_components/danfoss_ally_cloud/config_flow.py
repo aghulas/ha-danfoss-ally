@@ -30,15 +30,14 @@ from homeassistant.helpers.selector import (
     TextSelectorConfig,
     TextSelectorType,
 )
-
-from .api import (
+from pydanfoss_cloud import (
     MQTT_CANDIDATE_DPS,
     CloudAuthError,
     CloudClient,
     CloudError,
-    app_install_material,
     write_allowed,
 )
+
 from .const import (
     CONF_CH_KEY,
     CONF_CLOUD_MQTT_PROBE,
@@ -88,6 +87,7 @@ from .const import (
     REGIONS,
     resolve_region,
 )
+from .install_material import app_install_material
 from .local_write import LOCAL_TRIAL_SETTINGS
 
 _LOGGER = logging.getLogger(__name__)

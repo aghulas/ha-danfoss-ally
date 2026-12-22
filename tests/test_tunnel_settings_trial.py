@@ -17,12 +17,12 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
+from pydanfoss_cloud import GatewayKey
+from pydanfoss_cloud.local import tunnel
+from pydanfoss_cloud.local.manager import Head, LocalTunnelManager
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 import custom_components.danfoss_ally_cloud as integration
-from custom_components.danfoss_ally_cloud.api import GatewayKey
-from custom_components.danfoss_ally_cloud.api.local import tunnel
-from custom_components.danfoss_ally_cloud.api.local.manager import Head, LocalTunnelManager
 from custom_components.danfoss_ally_cloud.const import (
     CONF_ENABLE_LOCAL,
     CONF_LOCAL_SUPERVISED_HEAD,

@@ -4,10 +4,10 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from homeassistant.core import HomeAssistant
+from pydanfoss_cloud.client import CloudError
+from pydanfoss_cloud.decode import holiday_running, holiday_temperature
 
 from custom_components.danfoss_ally_cloud import binary_sensor, sensor
-from custom_components.danfoss_ally_cloud.api.client import CloudError
-from custom_components.danfoss_ally_cloud.api.decode import holiday_running, holiday_temperature
 from custom_components.danfoss_ally_cloud.binary_sensor import DanfossHoliday
 from custom_components.danfoss_ally_cloud.const import DATA_COORDINATOR, DOMAIN
 from custom_components.danfoss_ally_cloud.coordinator import DanfossCoordinator

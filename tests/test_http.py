@@ -6,9 +6,8 @@ from unittest.mock import patch
 import pytest
 from Crypto.Cipher import PKCS1_v1_5
 from Crypto.PublicKey import RSA
-
-from custom_components.danfoss_ally_cloud.api._tuya import http as http_mod
-from custom_components.danfoss_ally_cloud.api._tuya.http import (
+from pydanfoss_cloud._tuya import http as http_mod
+from pydanfoss_cloud._tuya.http import (
     TuyaApiError,
     TuyaHttpClient,
     encrypt_password,

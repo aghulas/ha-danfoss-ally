@@ -32,8 +32,7 @@ from collections.abc import Collection
 from typing import Any
 
 from homeassistant.exceptions import HomeAssistantError
-
-from .api import (
+from pydanfoss_cloud import (
     MQTT_CLOUD_CONFIRMED_DPS,
     MQTT_TUNNEL_CONFIRMED_DPS,
     CloudError,
@@ -42,8 +41,9 @@ from .api import (
     mqtt_write_value,
     write_allowed,
 )
-from .api.local.manager import Head
-from .api.mqtt_client import CloudMqttLink
+from pydanfoss_cloud.local.manager import Head
+from pydanfoss_cloud.mqtt_client import CloudMqttLink
+
 from .const import (
     DATA_CLOUD_MQTT,
     DATA_MQTT_SUPERVISED_DPS,

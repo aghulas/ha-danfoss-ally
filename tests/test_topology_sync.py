@@ -10,9 +10,9 @@ from unittest.mock import AsyncMock, patch
 import paho.mqtt.client as paho
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
+from pydanfoss_cloud import GatewayKey
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.danfoss_ally_cloud.api import GatewayKey
 from custom_components.danfoss_ally_cloud.const import (
     CONF_ENABLE_CLOUD_MQTT,
     DATA_COORDINATOR,

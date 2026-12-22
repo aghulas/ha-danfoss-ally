@@ -4,13 +4,13 @@ import hashlib
 import hmac
 import re
 
-from custom_components.danfoss_ally_cloud.api import (
+from custom_components.danfoss_ally_cloud import install_material as install
+from custom_components.danfoss_ally_cloud.install_material import (
     app_install_material,
     app_sign_key,
     derive_ch_key,
     generate_device_id,
 )
-from custom_components.danfoss_ally_cloud.api._tuya import install
 
 
 def test_derive_ch_key_formula_synthetic():

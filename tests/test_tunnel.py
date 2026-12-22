@@ -3,8 +3,7 @@
 import base64
 
 import pytest
-
-from custom_components.danfoss_ally_cloud.api.local import tunnel
+from pydanfoss_cloud.local import tunnel
 
 
 def _response_attribute(attr: int, typ: int, value: bytes) -> bytes:

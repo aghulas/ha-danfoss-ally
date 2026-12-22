@@ -16,18 +16,18 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-
-from custom_components.danfoss_ally_cloud import mqtt_write
-from custom_components.danfoss_ally_cloud.api import (
+from pydanfoss_cloud import (
     CloudError,
     CloudWriteError,
     GatewayKey,
     decode,
     writes,
 )
-from custom_components.danfoss_ally_cloud.api.local import tunnel
-from custom_components.danfoss_ally_cloud.api.local.manager import Head, LocalTunnelManager
+from pydanfoss_cloud.local import tunnel
+from pydanfoss_cloud.local.manager import Head, LocalTunnelManager
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.danfoss_ally_cloud import mqtt_write
 from custom_components.danfoss_ally_cloud.const import (
     CONF_CLOUD_MQTT_SUPERVISED_DPS,
     CONF_CLOUD_MQTT_SUPERVISED_HEAD,

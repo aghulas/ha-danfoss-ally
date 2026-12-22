@@ -15,8 +15,8 @@ from unittest.mock import AsyncMock
 import pytest
 from homeassistant.components import mqtt as mqtt_mod
 from homeassistant.core import HomeAssistant
+from pydanfoss_cloud import DanfossDevice, encode_z2m_descriptor
 
-from custom_components.danfoss_ally_cloud.api import DanfossDevice, encode_z2m_descriptor
 from custom_components.danfoss_ally_cloud.mqtt_companion import MqttCompanionCoordinator
 
 PREFIX = "danfoss_rooms"

@@ -6,10 +6,9 @@ from unittest.mock import patch
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from pydanfoss_cloud.client import CloudAuthError, CloudError
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.danfoss_ally_cloud.api import app_sign_key, derive_ch_key
-from custom_components.danfoss_ally_cloud.api.client import CloudAuthError, CloudError
 from custom_components.danfoss_ally_cloud.config_flow import CONF_MANUAL_SECRETS
 from custom_components.danfoss_ally_cloud.const import (
     CONF_CH_KEY,
@@ -31,6 +30,7 @@ from custom_components.danfoss_ally_cloud.const import (
     DOMAIN,
     REGION_AUTO,
 )
+from custom_components.danfoss_ally_cloud.install_material import app_sign_key, derive_ch_key
 
 from .common import ENTRY_DATA, FakeCloudClient
 

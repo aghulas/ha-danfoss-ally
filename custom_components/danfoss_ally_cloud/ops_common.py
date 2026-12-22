@@ -6,9 +6,9 @@ import re
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import HomeAssistant
+from pydanfoss_cloud import write_allowed
+from pydanfoss_cloud.client import CloudClient, CloudError
 
-from .api import write_allowed
-from .api.client import CloudClient, CloudError
 from .const import DATA_COORDINATOR
 
 if TYPE_CHECKING:

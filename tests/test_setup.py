@@ -8,13 +8,13 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.update_coordinator import UpdateFailed
+from pydanfoss_cloud.client import CloudAuthError, CloudError
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.danfoss_ally_cloud import (
     _cleanup_orphaned_head_climates,
     _migrate_unique_id,
 )
-from custom_components.danfoss_ally_cloud.api.client import CloudAuthError, CloudError
 from custom_components.danfoss_ally_cloud.const import DATA_COORDINATOR, DOMAIN
 from custom_components.danfoss_ally_cloud.coordinator import DanfossCoordinator
 

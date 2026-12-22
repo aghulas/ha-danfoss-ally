@@ -3,10 +3,9 @@
 import base64
 
 import pytest
-
-from custom_components.danfoss_ally_cloud.api import GatewayKey
-from custom_components.danfoss_ally_cloud.api.local import tunnel
-from custom_components.danfoss_ally_cloud.api.local.manager import Head, LocalTunnelManager
+from pydanfoss_cloud import GatewayKey
+from pydanfoss_cloud.local import tunnel
+from pydanfoss_cloud.local.manager import Head, LocalTunnelManager
 
 
 def _response_preheat(value_0025: int) -> bytes:

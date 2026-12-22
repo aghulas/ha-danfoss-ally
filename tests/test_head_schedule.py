@@ -15,10 +15,10 @@ from unittest.mock import AsyncMock
 import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
+from pydanfoss_cloud import head_schedule as hs
+from pydanfoss_cloud.decode import DanfossDevice
+from pydanfoss_cloud.keys import GatewayKey
 
-from custom_components.danfoss_ally_cloud.api import head_schedule as hs
-from custom_components.danfoss_ally_cloud.api.decode import DanfossDevice
-from custom_components.danfoss_ally_cloud.api.keys import GatewayKey
 from custom_components.danfoss_ally_cloud.const import DOMAIN
 from custom_components.danfoss_ally_cloud.mqtt_companion import MqttCompanionCoordinator
 from custom_components.danfoss_ally_cloud.repairs import clear_repairs, sync_head_schedule_drift

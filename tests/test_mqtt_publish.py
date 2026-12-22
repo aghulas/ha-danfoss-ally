@@ -5,8 +5,7 @@ import struct
 
 import pytest
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-
-from custom_components.danfoss_ally_cloud.api import mqtt_publish as mp
+from pydanfoss_cloud import mqtt_publish as mp
 
 KEY = "0123456789abcdef"  # synthetic 16-char localKey
 GW = "bfsyntheticgw00000xyz"  # synthetic gateway devId

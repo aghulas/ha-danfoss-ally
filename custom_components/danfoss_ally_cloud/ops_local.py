@@ -6,10 +6,10 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import HomeAssistant
+from pydanfoss_cloud import schedule as sch
+from pydanfoss_cloud.local import tunnel
+from pydanfoss_cloud.local.manager import Head
 
-from .api import schedule as sch
-from .api.local import tunnel
-from .api.local.manager import Head
 from .const import DATA_COORDINATOR, DATA_LOCAL
 from .ops_common import _HHMM, OperationError, _require_verified_head
 

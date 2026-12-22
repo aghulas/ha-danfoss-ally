@@ -5,12 +5,13 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.helpers import entity_registry as er
+from pydanfoss_cloud import head_state
 
-from .api import head_state
 from .const import DATA_COORDINATOR, DOMAIN, WRITE_VERIFIED_PRODUCTS
 
 if TYPE_CHECKING:
-    from .api import DanfossDevice
+    from pydanfoss_cloud import DanfossDevice
+
     from .coordinator import DanfossCoordinator
 
 

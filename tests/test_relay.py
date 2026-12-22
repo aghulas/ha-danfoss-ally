@@ -3,10 +3,10 @@
 from types import SimpleNamespace
 
 from homeassistant.core import HomeAssistant
+from pydanfoss_cloud.client import CloudError
+from pydanfoss_cloud.decode import decode_device
 
 from custom_components.danfoss_ally_cloud import binary_sensor, sensor
-from custom_components.danfoss_ally_cloud.api.client import CloudError
-from custom_components.danfoss_ally_cloud.api.decode import decode_device
 from custom_components.danfoss_ally_cloud.binary_sensor import DanfossRelay
 from custom_components.danfoss_ally_cloud.const import DATA_COORDINATOR, DOMAIN
 from custom_components.danfoss_ally_cloud.coordinator import DanfossCoordinator

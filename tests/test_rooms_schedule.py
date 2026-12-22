@@ -3,9 +3,8 @@
 import json
 
 import pytest
-
-from custom_components.danfoss_ally_cloud.api import ScheduleValidationError, UnknownTargetError
-from custom_components.danfoss_ally_cloud.api.client import CloudClient
+from pydanfoss_cloud import ScheduleValidationError, UnknownTargetError
+from pydanfoss_cloud.client import CloudClient
 
 _HOMES = [{"groupId": 1, "name": "Maison"}]
 _GROUPS = [{"id": 13000000, "name": "Salle 1", "deviceNum": 2, "productId": "03wvrwpv"}]

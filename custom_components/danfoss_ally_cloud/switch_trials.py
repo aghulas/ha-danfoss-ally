@@ -10,11 +10,11 @@ from homeassistant.const import EntityCategory
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from pydanfoss_cloud import DanfossDevice, mqtt_dp_open, write_allowed
+from pydanfoss_cloud.local import tunnel
+from pydanfoss_cloud.local.manager import Head
+from pydanfoss_cloud.mqtt_client import CloudMqttLink
 
-from .api import DanfossDevice, mqtt_dp_open, write_allowed
-from .api.local import tunnel
-from .api.local.manager import Head
-from .api.mqtt_client import CloudMqttLink
 from .const import DOMAIN
 from .coordinator import DanfossCoordinator, DanfossLocalCoordinator
 from .entity import DanfossLocalTrialEntity, DanfossTrialEntity

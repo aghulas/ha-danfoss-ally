@@ -9,16 +9,16 @@ from unittest.mock import AsyncMock
 import pytest
 from homeassistant.components import mqtt as mqtt_mod
 from homeassistant.core import HomeAssistant
-
-from custom_components.danfoss_ally_cloud import ops_views
-from custom_components.danfoss_ally_cloud.api import DanfossDevice, encode_z2m_descriptor
-from custom_components.danfoss_ally_cloud.api.bridge_daemon import (
+from pydanfoss_cloud import DanfossDevice, encode_z2m_descriptor
+from pydanfoss_cloud.bridge_daemon import (
     StandaloneDanfoss2MqttDaemon,
 )
-from custom_components.danfoss_ally_cloud.api.bridge_daemon import (
+from pydanfoss_cloud.bridge_daemon import (
     main as daemon_main,
 )
-from custom_components.danfoss_ally_cloud.api.rooms import Room, aggregate_room
+from pydanfoss_cloud.rooms import Room, aggregate_room
+
+from custom_components.danfoss_ally_cloud import ops_views
 from custom_components.danfoss_ally_cloud.companion_adapter import build_companion_store
 from custom_components.danfoss_ally_cloud.companion_rooms import (
     CompanionRoomConfig,

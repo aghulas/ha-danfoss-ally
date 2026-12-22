@@ -1,8 +1,9 @@
 """Fleet overview (contract §3.6, axis D): read-only aggregation from the coordinator cache."""
 
+from pydanfoss_cloud import DanfossDevice
+from pydanfoss_cloud.rooms import Room, aggregate_room
+
 from custom_components.danfoss_ally_cloud import operations as ops
-from custom_components.danfoss_ally_cloud.api import DanfossDevice
-from custom_components.danfoss_ally_cloud.api.rooms import Room, aggregate_room
 from custom_components.danfoss_ally_cloud.const import DATA_COORDINATOR
 
 from .common import head, relay

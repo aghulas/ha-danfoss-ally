@@ -22,8 +22,7 @@ from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
-
-from .api import (
+from pydanfoss_cloud import (
     CloudAuthError,
     CloudClient,
     CloudError,
@@ -31,9 +30,10 @@ from .api import (
     DanfossMessage,
     apply_dps_overlay,
 )
-from .api.local.manager import Head, LocalTunnelManager
-from .api.messages import MessageMark
-from .api.rooms import Room, RoomState, aggregate_room
+from pydanfoss_cloud.local.manager import Head, LocalTunnelManager
+from pydanfoss_cloud.messages import MessageMark
+from pydanfoss_cloud.rooms import Room, RoomState, aggregate_room
+
 from .const import (
     DOMAIN,
     EVENT_MESSAGE,

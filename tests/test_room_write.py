@@ -3,16 +3,16 @@
 from unittest.mock import patch
 
 import pytest
+from pydanfoss_cloud.client import CloudClient
+from pydanfoss_cloud.rooms import RoomState
 
 from custom_components.danfoss_ally_cloud import operations as ops
-from custom_components.danfoss_ally_cloud.api.client import CloudClient
-from custom_components.danfoss_ally_cloud.api.rooms import RoomState
 from custom_components.danfoss_ally_cloud.const import DATA_COORDINATOR
 
 from .common import head
 from .test_client_async import FakeHttp
 
-_HTTP = "custom_components.danfoss_ally_cloud.api.client.TuyaHttpClient"
+_HTTP = "pydanfoss_cloud.client.TuyaHttpClient"
 _ROOM = {"type": "room", "id": "g1"}
 
 

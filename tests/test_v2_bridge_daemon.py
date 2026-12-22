@@ -10,8 +10,7 @@ from typing import Any
 from unittest.mock import AsyncMock
 
 import pytest
-
-from custom_components.danfoss_ally_cloud.api.bridge_daemon import (
+from pydanfoss_cloud.bridge_daemon import (
     _CLOUD_UNSUPPORTED_SET_KEYS,
     AVAIL_OFFLINE,
     AVAIL_ONLINE,
@@ -24,7 +23,7 @@ from custom_components.danfoss_ally_cloud.api.bridge_daemon import (
     load_bridge_config,
     main,
 )
-from custom_components.danfoss_ally_cloud.api.decode import DanfossDevice
+from pydanfoss_cloud.decode import DanfossDevice
 
 
 class _FakePahoClient:
@@ -236,6 +235,8 @@ async def test_async_run_bridge_poll_set_refresh_and_shutdown() -> None:
 
     fake_client = SimpleNamespace(
         async_list_devices=AsyncMock(return_value=[_head()]),
+        async_list_room_groups=AsyncMock(return_value=[]),
+        async_list_holidays=AsyncMock(return_value=[]),
         async_set_room_setpoint=AsyncMock(return_value="grp1"),
         async_close=AsyncMock(return_value=None),
     )
@@ -309,8 +310,9 @@ async def test_async_run_bridge_requires_credentials_without_client() -> None:
 
 def test_group_setpoint_dps() -> None:
     # Comfort setpoint (DP 118) in tenths of °C, rounded to the 0.5 °C step.
-    assert _group_setpoint_dps(20.5) == {"118": 205}
-    assert _group_setpoint_dps(21.0) == {"118": 210}
+    assert _group_setpoint_dps(20.5, "at_home") == {"118": 205}
+    assert _group_setpoint_dps(21.0, "at_home") == {"118": 210}
+    assert _group_setpoint_dps(17.0, "leaving_home") == {"109": 170, "119": 170}
 
 
 def test_unsupported_set_keys_cover_non_cloud_fields() -> None:
@@ -352,26 +354,3 @@ def test_load_bridge_config_auto_generates_and_persists_device_id(tmp_path: Path
     # Second load reuses the exact same persisted device_id (stable across restarts)
     cfg2 = load_bridge_config(args)
     assert cfg2.device_id == cfg1.device_id
-
-
-def test_load_bridge_config_derives_install_material(tmp_path: Path) -> None:
-    """Username + password alone are enough: sign_key / ch_key default to the app constants and a
-    device id is generated and persisted next to the options file."""
-    from custom_components.danfoss_ally_cloud.api import app_sign_key, derive_ch_key
-
-    opts = tmp_path / "options.json"
-    opts.write_text(
-        json.dumps({"username": "user@example.test", "password": "pw"}), encoding="utf-8"
-    )
-    cfg = load_bridge_config(build_arg_parser().parse_args(["--options", str(opts)]))
-    assert cfg.has_cloud_credentials is True
-    assert cfg.sign_key == app_sign_key()
-    assert cfg.ch_key == derive_ch_key()
-    assert cfg.device_id and len(cfg.device_id) == 44
-    # Explicit values still win (override for a rotated app build).
-    opts.write_text(
-        json.dumps({"username": "u", "password": "p", "sign_key": "sk", "ch_key": "ck"}),
-        encoding="utf-8",
-    )
-    cfg2 = load_bridge_config(build_arg_parser().parse_args(["--options", str(opts)]))
-    assert (cfg2.sign_key, cfg2.ch_key) == ("sk", "ck")

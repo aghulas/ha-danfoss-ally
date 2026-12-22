@@ -50,17 +50,17 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
-
-from .api import (
+from pydanfoss_cloud import (
     MQTT_CANDIDATE_DPS,
     CloudError,
     DanfossDevice,
     mqtt_dp_open,
     write_allowed,
 )
-from .api.local import tunnel
-from .api.local.manager import Head
-from .api.mqtt_client import CloudMqttLink
+from pydanfoss_cloud.local import tunnel
+from pydanfoss_cloud.local.manager import Head
+from pydanfoss_cloud.mqtt_client import CloudMqttLink
+
 from .const import (
     DATA_CLOUD_MQTT,
     DATA_COORDINATOR,

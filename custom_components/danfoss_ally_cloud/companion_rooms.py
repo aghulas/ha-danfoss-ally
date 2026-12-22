@@ -28,9 +28,9 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
+from pydanfoss_cloud.rooms import Room, RoomState, aggregate_room
+from pydanfoss_cloud.schedule import MAX_TRANSITIONS_PER_DAY
 
-from .api.rooms import Room, RoomState, aggregate_room
-from .api.schedule import MAX_TRANSITIONS_PER_DAY
 from .const import DOMAIN
 from .mqtt_companion import MqttCompanionCoordinator
 

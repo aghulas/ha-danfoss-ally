@@ -3,9 +3,9 @@
 from datetime import datetime
 
 import pytest
+from pydanfoss_cloud.local import tunnel
 
 from custom_components.danfoss_ally_cloud import operations as ops
-from custom_components.danfoss_ally_cloud.api.local import tunnel
 from custom_components.danfoss_ally_cloud.const import (
     DATA_COORDINATOR,
     DATA_JOBS,

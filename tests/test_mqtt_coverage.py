@@ -11,14 +11,14 @@ import paho.mqtt.client as paho
 import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
+from pydanfoss_cloud import GatewayKey
+from pydanfoss_cloud import mqtt_publish as mp
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_fire_time_changed,
 )
 
 from custom_components.danfoss_ally_cloud import mqtt_coverage as cov
-from custom_components.danfoss_ally_cloud.api import GatewayKey
-from custom_components.danfoss_ally_cloud.api import mqtt_publish as mp
 from custom_components.danfoss_ally_cloud.const import (
     CLOUD_MQTT_PROBE_MAX_SECONDS,
     CONF_CLOUD_MQTT_PROBE,

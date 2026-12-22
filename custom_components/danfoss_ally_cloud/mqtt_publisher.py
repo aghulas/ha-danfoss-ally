@@ -30,7 +30,7 @@ import json
 import logging
 from typing import Any
 
-from .api import DanfossDevice
+from pydanfoss_cloud import DanfossDevice
 
 _LOGGER = logging.getLogger(__name__)
 

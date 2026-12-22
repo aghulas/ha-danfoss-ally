@@ -5,8 +5,8 @@ Fake coordinator and link, synthetic data, no network.
 
 import pytest
 from homeassistant.exceptions import HomeAssistantError
+from pydanfoss_cloud import CloudError
 
-from custom_components.danfoss_ally_cloud.api import CloudError
 from custom_components.danfoss_ally_cloud.number import (
     HEAD_SETPOINTS,
     DanfossHeadSetpoint,

@@ -36,10 +36,10 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from pydanfoss_cloud import DanfossDevice, write_allowed
+from pydanfoss_cloud.local import tunnel
+from pydanfoss_cloud.local.manager import Head
 
-from .api import DanfossDevice, write_allowed
-from .api.local import tunnel
-from .api.local.manager import Head
 from .const import DATA_LOCAL_SUPERVISED_HEAD, DATA_LOCAL_SUPERVISED_SETTINGS
 from .coordinator import DanfossLocalCoordinator
 

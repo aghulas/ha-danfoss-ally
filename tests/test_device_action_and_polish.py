@@ -22,10 +22,10 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from pydanfoss_cloud import CloudError
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.danfoss_ally_cloud import device_action
-from custom_components.danfoss_ally_cloud.api import CloudError
 from custom_components.danfoss_ally_cloud.const import DOMAIN
 from custom_components.danfoss_ally_cloud.coordinator import (
     _MAX_BACKOFF_SECONDS,
