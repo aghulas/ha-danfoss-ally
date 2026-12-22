@@ -33,6 +33,12 @@ from .api import (
     decode_z2m_state,
     encode_z2m_set_command,
 )
+from .companion_relays import (
+    RELAY_STATUS_TS_REFRESH_S,
+    is_relay_status_payload,
+    normalize_relay_status,
+    without_ts,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -128,6 +134,11 @@ class MqttCompanionCoordinator:
         self._head_schedules_by_prefix: dict[str, dict[str, dict[str, Any]]] = {}
         # Boiler relays' room linkage (``bridge/relays``): relay id -> [{room_id, name, linked}].
         self._relays_by_prefix: dict[str, dict[str, list[dict[str, Any]]]] = {}
+        # Boiler relays a room coordinator shadows / drives (its own ``bridge/relays`` shape,
+        # ``companion_relays.normalize_relay_status``): prefix -> decoded status. Read only.
+        self._relay_status_by_prefix: dict[str, dict[str, Any]] = {}
+        # ``ts`` of the relay status the entities were last refreshed with, per prefix.
+        self._relay_status_shown_ts: dict[str, float] = {}
         # Cloud room sensors' Tuya room (``bridge/sensor_rooms``): sensor id ->
         # {home_id, room_id (None = in no room), rooms: [{room_id, name}]}.
         self._sensor_rooms_by_prefix: dict[str, dict[str, dict[str, Any]]] = {}
@@ -182,6 +193,15 @@ class MqttCompanionCoordinator:
         for relays in self._relays_by_prefix.values():
             merged.update(relays)
         return merged
+
+    @property
+    def relay_status_by_prefix(self) -> dict[str, dict[str, Any]]:
+        """Room coordinators' boiler relay status per prefix (``bridge/relays``, read only).
+
+        Empty for a prefix until its coordinator has published one; ``companion_relays`` decides
+        whether it is still fresh.
+        """
+        return self._relay_status_by_prefix
 
     @property
     def sensor_cloud_rooms(self) -> dict[str, dict[str, Any]]:
@@ -565,9 +585,14 @@ class MqttCompanionCoordinator:
         self._store_bridge_view(self._holidays_by_prefix, prefix, holidays)
 
     def _ingest_bridge_relays(self, prefix: str, raw_payload: str | bytes) -> None:
-        """Ingest ``bridge/relays``: ``{relay_id: [{"room_id", "name", "linked"}]}``.
+        """Ingest ``bridge/relays``, whose shape depends on the bridge.
 
-        A malformed payload is ignored (the previous linkage stands); malformed rooms are dropped.
+        - ``danfoss2mqtt``: the room linkage ``{relay_id: [{"room_id", "name", "linked"}]}``;
+        - a room coordinator (``pydanfoss-cloud`` >= 0.14.0): the status of the relays it shadows
+          or drives on Zigbee2MQTT (``mode``, ``ts``, ``relays: {device: {reported, drive, …}}``),
+          kept apart so it never touches the linkage.
+
+        A malformed payload is ignored (the previous view stands); malformed rooms are dropped.
         """
         try:
             text = raw_payload.decode("utf-8") if isinstance(raw_payload, bytes) else raw_payload
@@ -575,6 +600,9 @@ class MqttCompanionCoordinator:
             if not isinstance(relays, dict):
                 return
         except (ValueError, UnicodeDecodeError):
+            return
+        if is_relay_status_payload(relays):
+            self._ingest_relay_status(prefix, relays)
             return
         clean: dict[str, list[dict[str, Any]]] = {}
         for relay_id, rooms in relays.items():
@@ -590,6 +618,26 @@ class MqttCompanionCoordinator:
                 if isinstance(r, dict) and r.get("room_id") is not None
             ]
         self._store_bridge_view(self._relays_by_prefix, prefix, clean)
+
+    def _ingest_relay_status(self, prefix: str, payload: dict[str, Any]) -> None:
+        """Store a coordinator's relay status; refresh the entities only when what they show
+        changed, or for ``ts`` alone at most every ``RELAY_STATUS_TS_REFRESH_S``."""
+        status = normalize_relay_status(payload)
+        previous = self._relay_status_by_prefix.get(prefix)
+        self._relay_status_by_prefix[prefix] = status
+        new_ts = status.get("ts")
+        shown_ts = self._relay_status_shown_ts.get(prefix)
+        if (
+            previous is not None
+            and without_ts(previous) == without_ts(status)
+            and new_ts is not None
+            and shown_ts is not None
+            and 0 <= new_ts - shown_ts < RELAY_STATUS_TS_REFRESH_S
+        ):
+            return
+        if new_ts is not None:
+            self._relay_status_shown_ts[prefix] = new_ts
+        self._notify_listeners()
 
     def _ingest_bridge_sensor_rooms(self, prefix: str, raw_payload: str | bytes) -> None:
         """Ingest ``bridge/sensor_rooms``: ``{sensor_id: {"home_id", "room_id", "rooms"}}``.

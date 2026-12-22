@@ -204,6 +204,32 @@
    },
    "descale_time": {
     "name": "Heure de dégommage"
+   },
+   "coordinator_relay_target": {
+    "name": "Cible du relais",
+    "state": {
+     "on": "Marche",
+     "off": "Arrêt"
+    }
+   },
+   "coordinator_relay_reason": {
+    "name": "Raison de la cible du relais",
+    "state": {
+     "demand": "Demande des pièces",
+     "hold_unknown": "Maintien (demande inconnue)",
+     "waiting": "Attente (rien de connu)",
+     "fail_safe": "État de repli",
+     "anti_flap": "Délai anti-battement",
+     "rate_limited": "Plafond de commutations atteint",
+     "other": "Autre"
+    }
+   },
+   "coordinator_relay_mode": {
+    "name": "Mode de commande du relais",
+    "state": {
+     "shadow": "Ombre (lecture seule)",
+     "drive": "Commande (armée)"
+    }
    }
   },
   "binary_sensor": {
@@ -230,6 +256,12 @@
    },
    "heat_available": {
     "name": "Chaleur disponible"
+   },
+   "coordinator_relay_reported": {
+    "name": "État du relais (rapporté)"
+   },
+   "coordinator_relay_problem": {
+    "name": "Alarmes du relais"
    }
   },
   "switch": {
@@ -1059,6 +1091,14 @@
   "head_preheat_drift": {
    "title": "Danfoss Ally : le préchauffage de {name} diffère du cloud",
    "description": "Le préchauffage est **{head}** dans la tête **{name}** (attribut Zigbee 0x0025, lu par le tunnel local le {read_at}) mais **{cloud}** dans le réglage que garde le cloud Danfoss (DP 1), auquel la tête revient la nuit. La tête suit sa propre valeur. Rien n'a été écrit. Cet avertissement disparaît de lui-même dès que les deux concordent."
+  },
+  "coordinator_relay_alarm": {
+   "title": "Relais de chaudière {name} : alarme de commande",
+   "description": "Le coordinateur de pièces commande le relais de chaudière **{name}** et signale : **{alarms}**. Relais rapporté : {reported} ; cible : {target} ({reason}). Vérifier le relais et la chaudière ; pour arrêter la commande, mettre `relay_drive` à false dans l'add-on coordinateur et le redémarrer. Cet avertissement disparaît de lui-même quand le coordinateur ne signale plus ces alarmes."
+  },
+  "coordinator_relay_status_lost": {
+   "title": "Relais de chaudière {name} : état de commande perdu",
+   "description": "Le coordinateur de pièces sur `{prefix}` indiquait en dernier qu'il **commande** le relais de chaudière **{name}**, mais son état n'est plus reçu (coordinateur hors ligne ou muet). Le relais garde son dernier état et Home Assistant ne voit plus ce qui est commandé. Vérifier l'add-on coordinateur et le broker MQTT. Cet avertissement disparaît de lui-même dès qu'un état frais arrive."
   }
  }
 }
