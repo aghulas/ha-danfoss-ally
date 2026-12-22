@@ -1573,6 +1573,175 @@ const ICON_WINDOW = w`<svg viewBox="0 0 24 24"><path d="M4 3h16a1 1 0 0 1 1 1v16
 const ICON_FLAME = w`<svg viewBox="0 0 24 24"><path d="M17.66 11.2c-.23-.3-.51-.56-.77-.82-.67-.6-1.43-1.03-2.07-1.66C13.33 7.26 13 4.85 13.95 3c-.95.23-1.78.75-2.49 1.32-2.59 2.08-3.61 5.75-2.39 8.9.04.1.08.2.08.33 0 .22-.15.42-.35.5-.23.1-.47.04-.66-.12a.6.6 0 0 1-.14-.17c-1.13-1.43-1.31-3.48-.55-5.12C5.78 10 4.87 12.3 5 14.47c.06.5.12 1 .29 1.5.14.6.41 1.2.71 1.73 1.08 1.73 2.95 2.97 4.96 3.22 2.14.27 4.43-.12 6.07-1.6 1.83-1.66 2.47-4.32 1.53-6.6l-.13-.26c-.21-.46-.77-1.26-.77-1.26" /></svg>`;
 const ICON_THERMOMETER = w`<svg viewBox="0 0 24 24"><path d="M15 13V5a3 3 0 0 0-6 0v8a5 5 0 1 0 6 0m-3-9a1 1 0 0 1 1 1v3h-2V5a1 1 0 0 1 1-1" /></svg>`;
 const ICON_LOCK = w`<svg viewBox="0 0 24 24"><path d="M12 17a2 2 0 0 0 2-2 2 2 0 0 0-2-2 2 2 0 0 0-2 2 2 2 0 0 0 2 2m6-9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2h1V6a5 5 0 0 1 10 0v2zM12 3a3 3 0 0 0-3 3v2h6V6a3 3 0 0 0-3-3" /></svg>`;
+const scheduleCardStyles = i$3`
+  .setpoints {
+    margin: 12px 0;
+  }
+  .embedded-editor {
+    margin: 8px 0;
+    padding-top: 8px;
+    border-top: 1px solid var(--divider-color, #eee);
+  }
+  .embedded-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+  }
+  .track.editable {
+    height: 22px;
+    overflow: visible;
+  }
+  .bar.edit {
+    display: flex;
+    touch-action: none;
+  }
+  .grip {
+    display: block;
+  }
+  .grip.body {
+    flex: 1 1 auto;
+    cursor: grab;
+  }
+  .grip.start,
+  .grip.end {
+    flex: 0 0 8px;
+    cursor: ew-resize;
+    background: rgba(0, 0, 0, 0.25);
+  }
+  .grip.start {
+    border-radius: 3px 0 0 3px;
+  }
+  .grip.end {
+    border-radius: 0 3px 3px 0;
+  }
+  .eday {
+    padding: 6px 0;
+    border-bottom: 1px solid var(--divider-color, #eee);
+  }
+  .eday.invalid {
+    background: var(--danfoss-invalid-bg, rgba(198, 40, 40, 0.06));
+    border-radius: 6px;
+  }
+  .eday-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .counter {
+    flex: 0 0 auto;
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--secondary-text-color);
+    min-width: 2.4rem;
+    text-align: right;
+  }
+  .counter.invalid {
+    color: var(--error-color, #c62828);
+    font-weight: 600;
+  }
+  .ranges {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 6px 0 0 calc(2.6rem + 8px);
+  }
+  .range {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .field {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .field-label {
+    font-size: 0.7rem;
+    color: var(--secondary-text-color);
+  }
+  input[type="time"] {
+    font: inherit;
+    font-size: 0.85rem;
+    padding: 4px 6px;
+    border-radius: 6px;
+    border: 1px solid var(--divider-color, #ccc);
+    background: var(--card-background-color, #fff);
+    color: var(--primary-text-color, #000);
+    color-scheme: light dark;
+  }
+  .dash {
+    color: var(--secondary-text-color);
+  }
+  .range-tools {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 2px;
+  }
+  .errors {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 6px 0 0 calc(2.6rem + 8px);
+  }
+  .err {
+    font-size: 0.75rem;
+    color: var(--error-color, #c62828);
+  }
+  .note {
+    font-size: 0.72rem;
+    color: var(--secondary-text-color);
+    margin: 6px 0 0 calc(2.6rem + 8px);
+  }
+  .copy-panel {
+    margin: 8px 0 2px calc(2.6rem + 8px);
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--secondary-background-color, #f3f3f3);
+  }
+  .copy-head {
+    font-size: 0.8rem;
+    font-weight: 500;
+    margin-bottom: 6px;
+  }
+  .copy-days {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+  .copy-opt {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.8rem;
+    color: var(--primary-text-color);
+  }
+  .copy-opt.all {
+    font-weight: 500;
+    flex: 0 0 100%;
+  }
+  .copy-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  @media (max-width: 480px) {
+    .range {
+      gap: 6px;
+    }
+    .ranges,
+    .errors,
+    .note,
+    .copy-panel {
+      margin-left: 0;
+    }
+  }
+`;
 async function fetchInfo(hass) {
   try {
     return await hass.callWS({ type: "danfoss_ally_cloud/info" });
@@ -2745,178 +2914,7 @@ let DanfossAllyScheduleCard = class extends i {
     return b`<span class="pill ${m2.kind}" title=${label}>${label}</span>`;
   }
 };
-DanfossAllyScheduleCard.styles = [
-  cardSharedStyles,
-  i$3`
-      .setpoints {
-        margin: 12px 0;
-      }
-      .embedded-editor {
-        margin: 8px 0;
-        padding-top: 8px;
-        border-top: 1px solid var(--divider-color, #eee);
-      }
-      .embedded-bar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        flex-wrap: wrap;
-        margin-bottom: 6px;
-      }
-      .track.editable {
-        height: 22px;
-        overflow: visible;
-      }
-      .bar.edit {
-        display: flex;
-        touch-action: none;
-      }
-      .grip {
-        display: block;
-      }
-      .grip.body {
-        flex: 1 1 auto;
-        cursor: grab;
-      }
-      .grip.start,
-      .grip.end {
-        flex: 0 0 8px;
-        cursor: ew-resize;
-        background: rgba(0, 0, 0, 0.25);
-      }
-      .grip.start {
-        border-radius: 3px 0 0 3px;
-      }
-      .grip.end {
-        border-radius: 0 3px 3px 0;
-      }
-      .eday {
-        padding: 6px 0;
-        border-bottom: 1px solid var(--divider-color, #eee);
-      }
-      .eday.invalid {
-        background: var(--danfoss-invalid-bg, rgba(198, 40, 40, 0.06));
-        border-radius: 6px;
-      }
-      .eday-row {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-      }
-      .counter {
-        flex: 0 0 auto;
-        font-size: 0.75rem;
-        font-variant-numeric: tabular-nums;
-        color: var(--secondary-text-color);
-        min-width: 2.4rem;
-        text-align: right;
-      }
-      .counter.invalid {
-        color: var(--error-color, #c62828);
-        font-weight: 600;
-      }
-      .ranges {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-        margin: 6px 0 0 calc(2.6rem + 8px);
-      }
-      .range {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        flex-wrap: wrap;
-      }
-      .field {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-      }
-      .field-label {
-        font-size: 0.7rem;
-        color: var(--secondary-text-color);
-      }
-      input[type="time"] {
-        font: inherit;
-        font-size: 0.85rem;
-        padding: 4px 6px;
-        border-radius: 6px;
-        border: 1px solid var(--divider-color, #ccc);
-        background: var(--card-background-color, #fff);
-        color: var(--primary-text-color, #000);
-        color-scheme: light dark;
-      }
-      .dash {
-        color: var(--secondary-text-color);
-      }
-      .range-tools {
-        display: flex;
-        gap: 8px;
-        flex-wrap: wrap;
-        margin-top: 2px;
-      }
-      .errors {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-        margin: 6px 0 0 calc(2.6rem + 8px);
-      }
-      .err {
-        font-size: 0.75rem;
-        color: var(--error-color, #c62828);
-      }
-      .note {
-        font-size: 0.72rem;
-        color: var(--secondary-text-color);
-        margin: 6px 0 0 calc(2.6rem + 8px);
-      }
-      .copy-panel {
-        margin: 8px 0 2px calc(2.6rem + 8px);
-        padding: 8px 10px;
-        border-radius: 8px;
-        background: var(--secondary-background-color, #f3f3f3);
-      }
-      .copy-head {
-        font-size: 0.8rem;
-        font-weight: 500;
-        margin-bottom: 6px;
-      }
-      .copy-days {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 4px 12px;
-      }
-      .copy-opt {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        font-size: 0.8rem;
-        color: var(--primary-text-color);
-      }
-      .copy-opt.all {
-        font-weight: 500;
-        flex: 0 0 100%;
-      }
-      .copy-actions {
-        display: flex;
-        justify-content: flex-end;
-        gap: 8px;
-        margin-top: 8px;
-      }
-      @media (max-width: 480px) {
-        .range {
-          gap: 6px;
-        }
-        .ranges,
-        .errors,
-        .note,
-        .copy-panel {
-          margin-left: 0;
-        }
-      }
-    `
-];
+DanfossAllyScheduleCard.styles = [cardSharedStyles, scheduleCardStyles];
 __decorateClass$3([
   n2({ attribute: false })
 ], DanfossAllyScheduleCard.prototype, "hass", 2);
@@ -3270,6 +3268,145 @@ function areaClimateLine(summary) {
   const right = lo === hi ? degrees$1(lo) : `${Number.isInteger(lo) ? lo : lo.toFixed(1)}–${degrees$1(hi)}`;
   return `${left} → ${right}`;
 }
+const roomCardStyles = i$3`
+  .climate {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin: 12px 0 4px;
+  }
+  .metric {
+    display: flex;
+    flex-direction: column;
+  }
+  .big {
+    font-size: 2rem;
+    font-weight: 300;
+    line-height: 1.1;
+    color: var(--primary-text-color);
+  }
+  .big.heating {
+    color: var(--danfoss-comfort-color, var(--primary-color, #ff8a33));
+  }
+  .metric-label {
+    font-size: 0.85rem;
+    color: var(--secondary-text-color);
+  }
+  .setpoint {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .target {
+    font-size: 1.4rem;
+    font-variant-numeric: tabular-nums;
+    min-width: 3.5rem;
+    text-align: center;
+    color: var(--primary-text-color);
+  }
+  .step {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid var(--divider-color, #e0e0e0);
+    background: var(--card-background-color, #fff);
+    color: var(--primary-text-color);
+    cursor: pointer;
+  }
+  .step svg {
+    width: 20px;
+    height: 20px;
+    fill: currentColor;
+  }
+  .step:hover:not(:disabled) {
+    background: var(--secondary-background-color, #f0f0f0);
+  }
+  .step:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .step.small {
+    width: 28px;
+    height: 28px;
+  }
+  .step.small svg {
+    width: 16px;
+    height: 16px;
+  }
+  .climate-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px 0;
+    border-top: 1px solid var(--divider-color, #eee);
+  }
+  .climate-row:first-child {
+    border-top: none;
+  }
+  .row-top,
+  .row-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .row-now {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+  .row-temp {
+    font-size: 1.1rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--primary-text-color);
+  }
+  .row-temp.heating {
+    color: var(--danfoss-comfort-color, var(--primary-color, #ff8a33));
+  }
+  .row-action {
+    font-size: 0.8rem;
+    color: var(--secondary-text-color);
+  }
+  .row-note {
+    font-size: 0.8rem;
+    color: var(--secondary-text-color);
+  }
+  .room-sensor {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+    color: var(--primary-text-color);
+  }
+  .room-sensor svg {
+    width: 18px;
+    height: 18px;
+    fill: var(--secondary-text-color);
+    align-self: center;
+  }
+  .room-sensor-value {
+    font-size: 1.4rem;
+    font-weight: 300;
+    font-variant-numeric: tabular-nums;
+  }
+  .room-sensor-label {
+    font-size: 0.85rem;
+    color: var(--secondary-text-color);
+  }
+  .row-target {
+    font-variant-numeric: tabular-nums;
+    min-width: 3rem;
+    text-align: center;
+    color: var(--primary-text-color);
+  }
+`;
 var __defProp$2 = Object.defineProperty;
 var __getOwnPropDesc$2 = Object.getOwnPropertyDescriptor;
 var __decorateClass$2 = (decorators, target, key, kind) => {
@@ -4014,148 +4151,7 @@ let DanfossAllyRoomCard = class extends i {
     `;
   }
 };
-DanfossAllyRoomCard.styles = [
-  cardSharedStyles,
-  i$3`
-      .climate {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        flex-wrap: wrap;
-        margin: 12px 0 4px;
-      }
-      .metric {
-        display: flex;
-        flex-direction: column;
-      }
-      .big {
-        font-size: 2rem;
-        font-weight: 300;
-        line-height: 1.1;
-        color: var(--primary-text-color);
-      }
-      .big.heating {
-        color: var(--danfoss-comfort-color, var(--primary-color, #ff8a33));
-      }
-      .metric-label {
-        font-size: 0.85rem;
-        color: var(--secondary-text-color);
-      }
-      .setpoint {
-        display: inline-flex;
-        align-items: center;
-        gap: 10px;
-      }
-      .target {
-        font-size: 1.4rem;
-        font-variant-numeric: tabular-nums;
-        min-width: 3.5rem;
-        text-align: center;
-        color: var(--primary-text-color);
-      }
-      .step {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 36px;
-        height: 36px;
-        border-radius: 50%;
-        border: 1px solid var(--divider-color, #e0e0e0);
-        background: var(--card-background-color, #fff);
-        color: var(--primary-text-color);
-        cursor: pointer;
-      }
-      .step svg {
-        width: 20px;
-        height: 20px;
-        fill: currentColor;
-      }
-      .step:hover:not(:disabled) {
-        background: var(--secondary-background-color, #f0f0f0);
-      }
-      .step:disabled {
-        opacity: 0.5;
-        cursor: default;
-      }
-      .step.small {
-        width: 28px;
-        height: 28px;
-      }
-      .step.small svg {
-        width: 16px;
-        height: 16px;
-      }
-      .climate-row {
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-        padding: 6px 0;
-        border-top: 1px solid var(--divider-color, #eee);
-      }
-      .climate-row:first-child {
-        border-top: none;
-      }
-      .row-top,
-      .row-bottom {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        flex-wrap: wrap;
-      }
-      .row-now {
-        display: inline-flex;
-        align-items: baseline;
-        gap: 6px;
-      }
-      .row-temp {
-        font-size: 1.1rem;
-        font-variant-numeric: tabular-nums;
-        color: var(--primary-text-color);
-      }
-      .row-temp.heating {
-        color: var(--danfoss-comfort-color, var(--primary-color, #ff8a33));
-      }
-      .row-action {
-        font-size: 0.8rem;
-        color: var(--secondary-text-color);
-      }
-      .row-note {
-        font-size: 0.8rem;
-        color: var(--secondary-text-color);
-      }
-      .room-sensor {
-        display: flex;
-        align-items: baseline;
-        flex-wrap: wrap;
-        gap: 6px;
-        margin-top: 8px;
-        color: var(--primary-text-color);
-      }
-      .room-sensor svg {
-        width: 18px;
-        height: 18px;
-        fill: var(--secondary-text-color);
-        align-self: center;
-      }
-      .room-sensor-value {
-        font-size: 1.4rem;
-        font-weight: 300;
-        font-variant-numeric: tabular-nums;
-      }
-      .room-sensor-label {
-        font-size: 0.85rem;
-        color: var(--secondary-text-color);
-      }
-      .row-target {
-        font-variant-numeric: tabular-nums;
-        min-width: 3rem;
-        text-align: center;
-        color: var(--primary-text-color);
-      }
-    `
-];
+DanfossAllyRoomCard.styles = [cardSharedStyles, roomCardStyles];
 __decorateClass$1([
   n2({ attribute: false })
 ], DanfossAllyRoomCard.prototype, "hass", 2);

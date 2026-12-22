@@ -530,7 +530,8 @@ async def test_viewing_switch_state_and_write(hass: HomeAssistant, fake_paho):
 
     write = AsyncMock(return_value=CONFIRMED_BY_CLOUD)
     with patch(
-        "custom_components.danfoss_ally_cloud.switch.async_mqtt_write_viewing_direction", write
+        "custom_components.danfoss_ally_cloud.switch_trials.async_mqtt_write_viewing_direction",
+        write,
     ):
         await switch.async_turn_on()
     write.assert_awaited_once()
@@ -540,7 +541,7 @@ async def test_viewing_switch_state_and_write(hass: HomeAssistant, fake_paho):
     failing = AsyncMock(side_effect=WriteNotConfirmed("not seen"))
     with (
         patch(
-            "custom_components.danfoss_ally_cloud.switch.async_mqtt_write_viewing_direction",
+            "custom_components.danfoss_ally_cloud.switch_trials.async_mqtt_write_viewing_direction",
             failing,
         ),
         pytest.raises(WriteNotConfirmed),
