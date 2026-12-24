@@ -1,0 +1,195 @@
+/**
+ * Lecture des indicateurs de chauffage (contrat §3.7) pour l'écran : classement des radiateurs,
+ * jours, et clés de texte. Logique pure : les codes viennent de l'intégration, rien n'est rejugé
+ * ici. Un code inconnu (intégration plus récente) garde un texte neutre.
+ */
+import type { StringKey } from "./localize";
+import type {
+  CircuitReading,
+  HeadReading,
+  HeatingAnalysis,
+  HeatingConfidence,
+  HeatingHead,
+  ValveFigures,
+} from "./types";
+
+/** Classes de radiateurs, de la plus pressante à la moins pressante. */
+export const HEAD_GROUPS = ["net", "sometimes", "check", "ample", "normal", "off", "unknown"] as const;
+export type HeadGroup = (typeof HEAD_GROUPS)[number];
+
+const GROUP_OF: Record<HeadReading, HeadGroup> = {
+  short_net: "net",
+  short_sometimes: "sometimes",
+  always_open: "check",
+  closed_setpoint_unknown: "check",
+  well_served: "ample",
+  normal: "normal",
+  not_heated: "off",
+  unknown: "unknown",
+};
+
+export function groupOf(head: Pick<HeatingHead, "reading">): HeadGroup {
+  return GROUP_OF[head.reading] ?? "unknown";
+}
+
+/** Radiateurs par classe, puis de la vanne la plus ouverte à la moins ouverte. */
+export function sortHeads(heads: readonly HeatingHead[]): HeatingHead[] {
+  const rank = (h: HeatingHead): number => HEAD_GROUPS.indexOf(groupOf(h));
+  return [...heads].sort(
+    (a, b) =>
+      rank(a) - rank(b) ||
+      (b.valve_mean ?? -1) - (a.valve_mean ?? -1) ||
+      a.name.localeCompare(b.name),
+  );
+}
+
+export function countGroups(heads: readonly HeatingHead[]): Record<HeadGroup, number> {
+  const out = { net: 0, sometimes: 0, check: 0, ample: 0, normal: 0, off: 0, unknown: 0 };
+  for (const head of heads) {
+    out[groupOf(head)] += 1;
+  }
+  return out;
+}
+
+/** Phrase de tête de l'onglet « Équilibrage ». */
+export function balanceHeadline(
+  counts: Record<HeadGroup, number>,
+): "heat_bal_short" | "heat_bal_none_short" | "heat_bal_nothing" {
+  if (counts.net + counts.sometimes > 0) {
+    return "heat_bal_short";
+  }
+  return counts.ample + counts.normal > 0 ? "heat_bal_none_short" : "heat_bal_nothing";
+}
+
+const HEAD_TEXT: Record<HeadReading, StringKey> = {
+  short_net: "heat_read_short_net",
+  short_sometimes: "heat_read_short_sometimes",
+  always_open: "heat_read_always_open",
+  closed_setpoint_unknown: "heat_read_closed",
+  well_served: "heat_read_well_served",
+  normal: "heat_read_normal",
+  not_heated: "heat_read_not_heated",
+  unknown: "heat_read_unknown",
+};
+
+export function headText(head: Pick<HeatingHead, "reading">): StringKey {
+  return HEAD_TEXT[head.reading] ?? "heat_read_unknown";
+}
+
+/** Ce qu'il faut vérifier sur place, ou `null` s'il n'y a rien à faire. */
+export function headCheck(head: Pick<HeatingHead, "reading" | "throttle_candidate">): StringKey | null {
+  switch (head.reading) {
+    case "short_net":
+    case "short_sometimes":
+      return "heat_check_short";
+    case "always_open":
+      return "heat_check_always_open";
+    case "closed_setpoint_unknown":
+      return "heat_check_closed";
+    case "well_served":
+      return head.throttle_candidate ? "heat_check_throttle" : null;
+    default:
+      return null;
+  }
+}
+
+const CIRCUIT_TEXT: Record<CircuitReading, { title: StringKey; text: StringKey }> = {
+  water_too_hot: { title: "heat_curve_hot", text: "heat_curve_hot_text" },
+  water_too_cold: { title: "heat_curve_cold", text: "heat_curve_cold_text" },
+  imbalance: { title: "heat_curve_imbalance", text: "heat_curve_imbalance_text" },
+  no_clear_sign: { title: "heat_curve_none", text: "heat_curve_none_text" },
+  unknown: { title: "heat_curve_unknown", text: "heat_curve_unknown_text" },
+};
+
+export function circuitText(reading: CircuitReading): { title: StringKey; text: StringKey } {
+  return CIRCUIT_TEXT[reading] ?? CIRCUIT_TEXT.unknown;
+}
+
+const REASON_TEXT: Record<string, StringKey> = {
+  few_days: "heat_why_few_days",
+  gaps: "heat_why_gaps",
+  setpoint_not_read: "heat_why_setpoint_not_read",
+  suspect_temperature: "heat_why_suspect_temperature",
+  temperature_near_radiator: "heat_why_near_radiator",
+  many_heads_excluded: "heat_why_many_excluded",
+  hourly_means: "heat_why_hourly",
+  suspect_days: "heat_why_suspect_days",
+  no_room_sensor: "heat_why_no_sensor",
+  outdoor_and_water_temperature_unknown: "heat_why_no_water",
+  not_verified_on_site: "heat_why_not_verified",
+  occupancy_unknown: "heat_why_occupancy",
+  no_valve_history: "heat_why_no_valve",
+  no_temperature_history: "heat_why_no_temperature",
+  not_enough_data: "heat_why_not_enough",
+  too_few_heads: "heat_why_too_few_heads",
+  not_heated: "heat_read_not_heated",
+};
+
+export function reasonText(reason: string): StringKey {
+  return REASON_TEXT[reason] ?? "heat_why_other";
+}
+
+const LEVEL_TEXT: Record<HeatingConfidence["level"], StringKey> = {
+  none: "heat_level_none",
+  low: "heat_level_low",
+  medium: "heat_level_medium",
+};
+
+export function levelText(level: HeatingConfidence["level"]): StringKey {
+  return LEVEL_TEXT[level] ?? "heat_level_low";
+}
+
+/** Vitesse de montée médiane du circuit, pour comparer ; `null` sous trois radiateurs mesurés. */
+export function medianRise(heads: readonly HeatingHead[]): number | null {
+  const all = heads
+    .map((h) => h.rise.c_per_h)
+    .filter((v): v is number => v !== null)
+    .sort((a, b) => a - b);
+  if (all.length < 3) {
+    return null;
+  }
+  const mid = all.length >> 1;
+  return all.length % 2 ? all[mid]! : (all[mid - 1]! + all[mid]!) / 2;
+}
+
+export interface CurveDay {
+  day: string;
+  /** `null` : jour occupé, mais aucun radiateur jugé n'a de mesure. */
+  figures: ValveFigures | null;
+  suspect: boolean;
+}
+
+/**
+ * Une ligne par jour occupé, y compris ceux dont il ne reste aucune mesure. Aucune ligne si aucun
+ * radiateur n'est compté : leurs mesures existent peut-être, « pas de mesure » serait faux.
+ */
+export function curveDays(analysis: HeatingAnalysis): CurveDay[] {
+  if (analysis.indicators.readings === 0) {
+    return [];
+  }
+  const read = new Map(analysis.indicators.days.map((d) => [d.day, d]));
+  const suspect = new Set(analysis.indicators.suspect_days);
+  return [...new Set([...analysis.occupancy.days, ...read.keys()])].sort().map((day) => {
+    const figures = read.get(day) ?? null;
+    return {
+      day,
+      figures: figures && figures.readings > 0 ? figures : null,
+      suspect: suspect.has(day),
+    };
+  });
+}
+
+/** Radiateurs non comptés dans le circuit, regroupés par raison. */
+export function excludedHeads(analysis: HeatingAnalysis): { reason: string; names: string[] }[] {
+  const names = new Map(analysis.heads.map((h) => [h.head_id, h.name]));
+  const out = new Map<string, string[]>();
+  for (const { head_id, reason } of analysis.indicators.excluded) {
+    out.set(reason, [...(out.get(reason) ?? []), names.get(head_id) ?? head_id]);
+  }
+  return [...out].map(([reason, list]) => ({ reason, names: list.sort() }));
+}
+
+/** La période demandée dépasse ce que Home Assistant garde en détail. */
+export function beyondKept(window: HeatingAnalysis["window"], days: number): boolean {
+  return days > window.recorder_keep_days;
+}

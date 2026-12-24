@@ -37,6 +37,8 @@ versionné n'est pas à jour.
 
 La démo accepte `?panel` (le panneau seul, en pleine largeur), `&dark=1` (thème sombre), `&lang=en`
 et `&path=/history/13000000` (une page précise du panneau).
+Sur `/balancing` et `/heating-curve`, `&heat=` montre un autre cas : `none` (aucun relais),
+`unresolved`, `unknown` (occupation inconnue), `few`, `hot`, `cold`, `error`, `denied`, `old`, `slow`.
 
 ## Arborescence
 

@@ -368,3 +368,109 @@ export interface FleetOverview {
   homes: FleetHome[];
   totals: FleetTotals;
 }
+
+// --- Indicateurs de chauffage (contrat §3.7) : lecture seule. ---
+
+/** Pièces servies par un relais, ou pièces choisies à la main (`kind: "rooms"`, `id` nul). */
+export interface HeatingCircuit {
+  id: string | null;
+  kind: "relay" | "rooms";
+  source: "cloud" | "coordinator" | "request";
+  name: string | null;
+  rooms: { target: Target; name: string; head_ids: string[] }[];
+  /** Pièces liées au relais dont aucune tête n'a été retrouvée. */
+  unresolved_rooms: { room_id: string; name: string | null }[];
+}
+
+export type HeadReading =
+  | "short_net"
+  | "short_sometimes"
+  | "always_open"
+  | "well_served"
+  | "normal"
+  | "closed_setpoint_unknown"
+  | "not_heated"
+  | "unknown";
+
+export type CircuitReading =
+  | "water_too_cold"
+  | "imbalance"
+  | "water_too_hot"
+  | "no_clear_sign"
+  | "unknown";
+
+export interface HeatingConfidence {
+  level: "none" | "low" | "medium";
+  reasons: string[];
+}
+
+/** Ce que font les vannes, sur un jour ou sur toute la période. Parts de 0 à 1. */
+export interface ValveFigures {
+  readings: number;
+  nearly_closed_share: number | null;
+  regulating_share: number | null;
+  full_open_share: number | null;
+  valve_median: number | null;
+  cold_share: number | null;
+}
+
+export interface HeatingHead {
+  head_id: string;
+  name: string;
+  target: Target;
+  temperature_source: "head" | "room_sensor";
+  reading: HeadReading;
+  confidence: HeatingConfidence;
+  days: number;
+  coverage: number | null;
+  setpoint: number | null;
+  temperature: number | null;
+  /** Température moins consigne, en °C. */
+  gap: number | null;
+  valve_mean: number | null;
+  full_open_share: number | null;
+  nearly_closed_share: number | null;
+  short_share: number | null;
+  rise: { c_per_h: number | null; mornings: number; relay_checked: boolean };
+  throttle_candidate: boolean;
+}
+
+/** Réponse de `heating/analysis`. Jours au format `AAAA-MM-JJ`, températures en °C. */
+export interface HeatingAnalysis {
+  circuit: HeatingCircuit;
+  window: {
+    first_day: string;
+    last_day: string;
+    step: "15min" | "hour";
+    recorder_keep_days: number;
+  };
+  occupancy: {
+    days: string[];
+    start_hour: number | null;
+    end_hour: number | null;
+    days_source: "request" | "setpoints" | "unknown";
+    hours_source: "request" | "setpoints" | "unknown";
+  };
+  indicators: ValveFigures & {
+    reading: CircuitReading;
+    confidence: HeatingConfidence;
+    judged_heads: number;
+    excluded: { head_id: string; reason: string }[];
+    short_heads: string[];
+    days: (ValveFigures & { day: string })[];
+    suspect_days: string[];
+  };
+  heads: HeatingHead[];
+}
+
+/** Demande de `heating/analysis` : un circuit OU des pièces. */
+export interface HeatingRequest {
+  circuit?: string;
+  targets?: Target[];
+  step: "15min" | "hour";
+  period_days: number;
+  days?: string[];
+  exclude_days?: string[];
+  start_hour?: number;
+  end_hour?: number;
+}
