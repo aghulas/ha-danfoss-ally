@@ -23,6 +23,25 @@
         font-family: Roboto, system-ui, sans-serif;
         color: var(--primary-text-color);
       }
+      body.dark {
+        --primary-text-color: #e1e1e1;
+        --secondary-text-color: #9b9b9b;
+        --primary-background-color: #111;
+        --card-background-color: #1c1c1c;
+        --secondary-background-color: #282828;
+        --divider-color: #333;
+        background: #111;
+      }
+      /* `?panel` : le panneau seul, comme dans Home Assistant. */
+      body.panel-only {
+        padding: 0;
+      }
+      body.panel-only .wrap {
+        max-width: none;
+      }
+      body.panel-only .wrap > :not(#panel) {
+        display: none;
+      }
       /* Colonne centrée, largeur d'une colonne de tableau de bord. */
       .wrap {
         max-width: 420px;

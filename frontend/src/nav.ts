@@ -4,7 +4,8 @@
  * Le panneau a une adresse par niveau, sous son préfixe (`/danfoss-ally-cloud`) :
  * `""` ou `/` = le bâtiment (vue d'ensemble), `/room/<id>` = une pièce,
  * `/device/<id>` = un élément (tête, relais, passerelle), `/room/<id>/device/<id>` = une
- * tête atteinte depuis sa pièce (même page, le fil d'Ariane garde la pièce). Home Assistant
+ * tête atteinte depuis sa pièce (même page, le fil d'Ariane garde la pièce). `/history` et
+ * `/history/<id>` = l'onglet « Pièce » (historique d'une pièce, §8.4). Home Assistant
  * donne au panneau sa `route` (`{ prefix, path }`) ; ce module ne fait que lire et
  * écrire le `path`, et retrouver une pièce dans la vue d'ensemble.
  */
@@ -36,7 +37,20 @@ export function showMenuButton(
 export type PanelView =
   | { view: "fleet" }
   | { view: "room"; roomId: string }
-  | { view: "element"; deviceId: string; roomId?: string };
+  | { view: "element"; deviceId: string; roomId?: string }
+  | { view: "history"; roomId?: string };
+
+/**
+ * Onglets du panneau, dans l'ordre. Un onglet n'est listé qu'une fois sa vue écrite :
+ * « Équilibrage » puis « Loi d'eau » viendront ici, après `history`, avec leur `PanelView`.
+ */
+export const PANEL_TABS = ["building", "history"] as const;
+export type PanelTab = (typeof PANEL_TABS)[number];
+
+/** Onglet d'une vue : les pages de pièce et d'élément sont celles du bâtiment. */
+export function tabOf(view: PanelView): PanelTab {
+  return view.view === "history" ? "history" : "building";
+}
 
 /** Lit un `path` de panneau. Tout chemin inconnu ou mal formé retombe sur le bâtiment. */
 export function parsePath(path: string | undefined | null): PanelView {
@@ -45,6 +59,9 @@ export function parsePath(path: string | undefined | null): PanelView {
     const ids = parts.map((p, i) => (i % 2 === 1 ? decodeURIComponent(p) : p));
     if (ids.length === 2 && ids[0] === "room" && ids[1]) {
       return { view: "room", roomId: ids[1] };
+    }
+    if (ids[0] === "history" && ids.length <= 2) {
+      return ids[1] ? { view: "history", roomId: ids[1] } : { view: "history" };
     }
     if (ids.length === 2 && ids[0] === "device" && ids[1]) {
       return { view: "element", deviceId: ids[1] };
@@ -64,6 +81,11 @@ export const FLEET_PATH = "";
 /** `path` d'une pièce (`id` de la vue d'ensemble : groupe, ou tête pour une pièce d'une tête). */
 export function roomPath(roomId: string): string {
   return `/room/${encodeURIComponent(roomId)}`;
+}
+
+/** `path` de l'onglet « Pièce », sur une pièce de la vue d'ensemble si elle est donnée. */
+export function historyPath(roomId?: string): string {
+  return roomId ? `/history/${encodeURIComponent(roomId)}` : "/history";
 }
 
 /** `path` d'un élément ; avec `roomId`, la tête garde sa pièce dans le fil d'Ariane. */
