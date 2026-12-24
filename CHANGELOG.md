@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.5.4 — Side panel: holiday of a home held by a room coordinator
 
 **Fixed**
 
