@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.5.5 — Rooms on holiday and other areas
 
 **Fixed**
 
