@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.8.1 — Days the boiler was off left out of the heating figures
 
 **Changed**
 
