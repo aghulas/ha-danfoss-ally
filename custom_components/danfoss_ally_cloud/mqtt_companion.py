@@ -152,6 +152,9 @@ class MqttCompanionCoordinator:
         # Room sensor a cloud-only bridge names for an ISOLATED head (``danfoss.room_sensor`` in
         # ``bridge/devices``): the sensor of the head's Tuya room, which has no schedule group.
         self.head_room_sensor: dict[str, str] = {}
+        # Tuya room of a head on a cloud-only bridge (``danfoss.room_id`` in ``bridge/devices``):
+        # the id space of the relay linkage (``relay_rooms``). Absent when the bridge gives none.
+        self.head_cloud_room: dict[str, str] = {}
         # Retained state / availability that arrived before ``bridge/devices`` declared the device
         # (the broker does not order retained messages across topics). Kept by topic, last one
         # wins, and applied as soon as the device is declared: a bridge republishes a reading only
@@ -495,6 +498,11 @@ class MqttCompanionCoordinator:
                 self.head_room_sensor[dev.id] = str(room_sensor)
             else:
                 self.head_room_sensor.pop(dev.id, None)
+            cloud_room = ext.get("room_id") if isinstance(ext, dict) else None
+            if cloud_room and isinstance(cloud_room, str | int):
+                self.head_cloud_room[dev.id] = str(cloud_room)
+            else:
+                self.head_cloud_room.pop(dev.id, None)
             seen_for_prefix.add(dev.id)
 
         # Remove stale devices that belonged to this prefix and disappeared from bridge/devices
@@ -510,6 +518,7 @@ class MqttCompanionCoordinator:
             self._cloud_bridge_devices.discard(dev_id)
             self._advertised_set_keys.pop(dev_id, None)
             self.head_room_sensor.pop(dev_id, None)
+            self.head_cloud_room.pop(dev_id, None)
             self.data.pop(dev_id, None)
 
         # A device list that changed may have dropped or (re)created devices: a re-created one

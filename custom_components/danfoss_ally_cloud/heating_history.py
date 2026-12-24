@@ -1,0 +1,470 @@
+"""Circuits and recorder history behind the heating indicators (contract §3.7). Read only.
+
+The computation is in ``heating_indicators`` (pure). Here: which heads share a boiler relay, which
+entities hold their history, and reading it from the recorder off the event loop.
+
+- **Valve and temperature**: statistics. The 15-minute step averages the recorder's 5-minute
+  statistics, which it purges like the states (10 days by default); the hourly step reads the
+  long-term ones, kept for good.
+- **Setpoint**: no entity of this integration keeps it in the statistics, so it is read in the
+  recorded states of the room thermostats, hence within the same retention.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from typing import TYPE_CHECKING, Any
+
+from homeassistant.const import UnitOfTemperature
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
+from homeassistant.util.unit_conversion import TemperatureConverter
+
+from . import heating_indicators as hi
+from .companion_relays import relay_slug
+from .const import DATA_COORDINATOR, DOMAIN
+from .ops_common import OperationError
+from .ops_views import _sensor_rooms
+
+if TYPE_CHECKING:
+    from pydanfoss_cloud import DanfossDevice
+
+    from .coordinator import DanfossCoordinator
+
+# step -> (seconds, recorder period, values needed to make a step)
+STEPS: dict[str, tuple[float, str, int]] = {
+    "15min": (900.0, "5minute", 2),
+    "hour": (hi.HOUR_S, "hour", 1),
+}
+DEFAULT_PERIOD_DAYS = 14
+MAX_PERIOD_DAYS = 35
+# Statistics read per query: a whole circuit at once would hold every 5-minute row in memory.
+_IDS_PER_QUERY = 10
+# A room sensor's temperature replaces the head's own only if its history is about as complete.
+_SENSOR_MIN_SHARE = 0.8
+
+
+# --- Circuits -----------------------------------------------------------------------------------
+
+
+def _heads_of(coordinator: DanfossCoordinator, group_id: str) -> list[str]:
+    return [
+        head_id
+        for head_id in coordinator.room_members(group_id)
+        if (dev := coordinator.data.get(head_id)) is not None and dev.is_head
+    ]
+
+
+def _room(coordinator: DanfossCoordinator, target_id: str, head_ids: list[str]) -> dict[str, Any]:
+    """A room of a circuit: a schedule group, or an isolated head standing for its room."""
+    if target_id in coordinator.rooms:
+        return {
+            "target": {"type": "room", "id": target_id},
+            "name": coordinator.rooms[target_id].name,
+            "head_ids": head_ids,
+        }
+    return {
+        "target": {"type": "device", "id": target_id},
+        "name": coordinator.data[target_id].name,
+        "head_ids": head_ids,
+    }
+
+
+def _cloud_rooms(
+    coordinator: DanfossCoordinator, listed: Iterable[dict[str, Any]]
+) -> tuple[list[dict], list[dict]]:
+    """Rooms linked to a relay in the Danfoss account -> (resolved rooms, unresolved ones).
+
+    The link carries Tuya *room* ids, not schedule groups. The exact way from one to the other is
+    the room id ``danfoss2mqtt`` publishes for each head (``danfoss.room_id``). Names are not used:
+    they differ too often, and a wrong room would distort the whole circuit. Without that id
+    (direct cloud, older bridge) the room is returned as unresolved.
+    """
+    companion = getattr(coordinator, "companion", None)
+    head_room: dict[str, str] = companion.head_cloud_room if companion is not None else {}
+    by_target: dict[str, list[str]] = {}
+    unresolved = []
+    for room in listed:
+        if not room.get("linked"):
+            continue
+        room_id = str(room.get("room_id"))
+        heads = [
+            head_id
+            for head_id, own in head_room.items()
+            if own == room_id and (dev := coordinator.data.get(head_id)) is not None and dev.is_head
+        ]
+        if not heads:
+            unresolved.append({"room_id": room_id, "name": room.get("name")})
+        for head_id in heads:
+            by_target.setdefault(coordinator.group_of(head_id) or head_id, []).append(head_id)
+    return [_room(coordinator, t, heads) for t, heads in by_target.items()], unresolved
+
+
+def _coordinator_rooms(
+    coordinator: DanfossCoordinator, listed: Iterable[dict[str, Any]]
+) -> tuple[list[dict], list[dict]]:
+    """Rooms a room coordinator attaches to a relay: already schedule-group ids."""
+    resolved, unresolved = [], []
+    for room in listed:
+        room_id = str(room.get("room_id"))
+        heads = _heads_of(coordinator, room_id) if room_id in coordinator.rooms else []
+        if heads:
+            resolved.append(_room(coordinator, room_id, heads))
+        else:
+            unresolved.append({"room_id": room_id, "name": room.get("name")})
+    return resolved, unresolved
+
+
+@dataclass(slots=True)
+class _Circuit:
+    payload: dict[str, Any]
+    # Unique ids of the entity that records the relay's on/off, in order of preference.
+    relay_unique_ids: tuple[str, ...] = ()
+
+
+def _circuits(store: dict, entry_id: str | None = None) -> list[_Circuit]:
+    coordinator: DanfossCoordinator = store[DATA_COORDINATOR]
+    companion = getattr(coordinator, "companion", None)
+    statuses = companion.relay_status_by_prefix if companion is not None else {}
+    attached: dict[str, tuple[str, dict[str, Any]]] = {
+        key: (prefix, entry)
+        for prefix, status in statuses.items()
+        for key, entry in (status.get("relays") or {}).items()
+    }
+
+    def build(
+        circuit_id: str, name: str | None, source: str, rooms: tuple[list, list], *uids: str
+    ) -> _Circuit:
+        payload = {
+            "id": circuit_id,
+            "kind": "relay",
+            "source": source,
+            "name": name,
+            "rooms": sorted(rooms[0], key=lambda r: str(r["name"]).casefold()),
+            "unresolved_rooms": rooms[1],
+        }
+        return _Circuit(payload, uids)
+
+    def reported(prefix: str, key: str) -> str:
+        return f"{entry_id}_coordinator_relay_{relay_slug(prefix, key)}_reported"
+
+    out = []
+    for dev in coordinator.data.values():
+        if not dev.is_relay:
+            continue
+        own = f"{dev.id}_boiler_relay"
+        # The room coordinator names a relay by its Zigbee2MQTT name or its address.
+        key = next((k for k in (dev.id, dev.name) if k in attached), None)
+        linked = coordinator.relay_rooms.get(dev.id)
+        if key is not None and not linked:
+            prefix, entry = attached.pop(key)
+            rooms = _coordinator_rooms(coordinator, entry.get("rooms") or [])
+            uids = (reported(prefix, key), own)
+            out.append(build(f"relay:{dev.id}", dev.name, "coordinator", rooms, *uids))
+        else:
+            rooms = _cloud_rooms(coordinator, linked or [])
+            out.append(build(f"relay:{dev.id}", dev.name, "cloud", rooms, own))
+    for key, (prefix, entry) in attached.items():
+        rooms = _coordinator_rooms(coordinator, entry.get("rooms") or [])
+        circuit_id = f"coordinator:{relay_slug(prefix, key)}"
+        name = entry.get("name") or key
+        out.append(build(circuit_id, name, "coordinator", rooms, reported(prefix, key)))
+    return sorted(out, key=lambda c: str(c.payload["name"]).casefold())
+
+
+def has_circuit(store: dict, circuit_id: str) -> bool:
+    return any(c.payload["id"] == circuit_id for c in _circuits(store))
+
+
+def circuits_payload(store: dict) -> dict[str, Any]:
+    """Heating circuits known from the boiler relays (contract §3.7)."""
+    return {"circuits": [c.payload for c in _circuits(store)]}
+
+
+def _chosen_circuit(store: dict, targets: Iterable[dict[str, Any]]) -> _Circuit:
+    """A circuit made of the rooms the user picked: no relay needed."""
+    coordinator: DanfossCoordinator = store[DATA_COORDINATOR]
+    rooms: dict[str, dict[str, Any]] = {}
+    for target in targets:
+        target_id = str(target.get("id") or "")
+        dev = coordinator.data.get(target_id)
+        if target.get("type") == "room" and target_id in coordinator.rooms:
+            rooms[target_id] = _room(coordinator, target_id, _heads_of(coordinator, target_id))
+        elif target.get("type") == "device" and dev is not None and dev.is_head:
+            if coordinator.group_of(target_id) is not None:
+                raise OperationError("grouped_device", "this head belongs to a room: target it")
+            rooms[target_id] = _room(coordinator, target_id, [target_id])
+        else:
+            raise OperationError("unknown_target", f"room or head not found: {target_id}")
+    if not rooms:
+        raise OperationError("unknown_target", "no room given")
+    payload = {
+        "id": None,
+        "kind": "rooms",
+        "source": "request",
+        "name": None,
+        "rooms": list(rooms.values()),
+        "unresolved_rooms": [],
+    }
+    return _Circuit(payload)
+
+
+# --- Entities that hold the history ---------------------------------------------------------------
+
+
+@dataclass(slots=True)
+class _Head:
+    dev: DanfossDevice
+    room: dict[str, Any]
+    valve: str | None
+    temperature: str | None
+    sensor_temperature: str | None
+    climate: str | None
+
+
+def _reading_id(
+    registry: er.EntityRegistry, coordinator: DanfossCoordinator, dev_id: str, *props: str
+) -> str | None:
+    """Temperature entity of a device: this integration's, else Zigbee2MQTT's.
+
+    By unique id, never by entity id: those get renamed.
+    """
+    own = registry.async_get_entity_id("sensor", DOMAIN, f"{dev_id}_temperature")
+    companion = getattr(coordinator, "companion", None)
+    route = companion.device_route.get(dev_id) if companion is not None else None
+    if own is not None or route is None:
+        return own
+    found = (
+        registry.async_get_entity_id("sensor", "mqtt", f"{dev_id}_{prop}_{route[0]}")
+        for prop in props
+    )
+    return next((entity_id for entity_id in found if entity_id is not None), None)
+
+
+@callback
+def _resolve_heads(hass: HomeAssistant, store: dict, circuit: _Circuit) -> list[_Head]:
+    coordinator: DanfossCoordinator = store[DATA_COORDINATOR]
+    registry = er.async_get(hass)
+    sensor_of = {room: sensor for sensor, room in _sensor_rooms(coordinator).items()}
+    heads = []
+    for room in circuit.payload["rooms"]:
+        target_id = room["target"]["id"]
+        sensor = sensor_of.get(target_id)
+        climate = registry.async_get_entity_id("climate", DOMAIN, target_id)
+        sensor_temperature = (
+            _reading_id(registry, coordinator, sensor, "temperature") if sensor else None
+        )
+        heads += [
+            _Head(
+                dev=coordinator.data[head_id],
+                room=room,
+                valve=registry.async_get_entity_id("sensor", DOMAIN, f"{head_id}_valve_opening"),
+                temperature=_reading_id(registry, coordinator, head_id, "local_temperature"),
+                sensor_temperature=sensor_temperature,
+                climate=climate,
+            )
+            for head_id in room["head_ids"]
+        ]
+    return heads
+
+
+# --- Reading the recorder (in its executor) -------------------------------------------------------
+
+
+@dataclass(slots=True)
+class _History:
+    statistics: dict[str, dict[float, float]]
+    setpoints: dict[str, dict[float, float]]
+    relay_on: dict[float, float] | None
+
+
+def _read_statistics(
+    hass: HomeAssistant, ids: list[str], start: datetime, end: datetime, step: str
+) -> dict[str, dict[float, float]]:
+    from homeassistant.components.recorder.statistics import statistics_during_period
+
+    step_s, period, needed = STEPS[step]
+    out: dict[str, dict[float, float]] = {}
+    for i in range(0, len(ids), _IDS_PER_QUERY):
+        rows_by_id = statistics_during_period(
+            hass,
+            start,
+            end,
+            set(ids[i : i + _IDS_PER_QUERY]),
+            period,  # type: ignore[arg-type]
+            {"temperature": UnitOfTemperature.CELSIUS},
+            {"mean"},
+        )
+        for statistic_id, rows in rows_by_id.items():
+            samples = ((r["start"], mean) for r in rows if (mean := r.get("mean")) is not None)
+            out[statistic_id] = hi.resample(samples, step_s, needed)
+    return out
+
+
+def _read_history(
+    hass: HomeAssistant,
+    statistic_ids: list[str],
+    climates: list[str],
+    relay: str | None,
+    start: datetime,
+    end: datetime,
+    step: str,
+) -> _History:
+    from homeassistant.components.recorder import history
+
+    unit = hass.config.units.temperature_unit
+
+    def setpoint(state: Any) -> float | None:
+        value = state.attributes.get("temperature")
+        if state.state == "off" or not isinstance(value, int | float):
+            return None
+        return TemperatureConverter.convert(float(value), unit, UnitOfTemperature.CELSIUS)
+
+    def on(state: Any) -> float | None:
+        return {"on": 1.0, "off": 0.0}.get(state.state)
+
+    entity_ids = [*climates, *([relay] if relay else [])]
+    # Every recorded state: a setpoint change alone leaves the thermostat's state unchanged.
+    recorded: dict[str, list[Any]] = (
+        history.get_significant_states(
+            hass, start, end, entity_ids, significant_changes_only=False, no_attributes=False
+        )
+        if entity_ids
+        else {}
+    )
+    step_s = STEPS[step][0]
+
+    def means(entity_id: str, value: Any) -> dict[float, float]:
+        changes = [(s.last_updated.timestamp(), value(s)) for s in recorded.get(entity_id, [])]
+        return hi.step_means(changes, start.timestamp(), end.timestamp(), step_s)
+
+    return _History(
+        statistics=_read_statistics(hass, statistic_ids, start, end, step),
+        setpoints={entity_id: means(entity_id, setpoint) for entity_id in climates},
+        relay_on=means(relay, on) if relay else None,
+    )
+
+
+# --- Analysis -----------------------------------------------------------------------------------
+
+
+def _window(period_days: int, days: list[date] | None) -> tuple[date, date]:
+    """First day read and the day after the last one: whole days only, so never today."""
+    today = dt_util.now().date()
+    if days is None:
+        return today - timedelta(days=period_days), today
+    if not days or min(days) < today - timedelta(days=MAX_PERIOD_DAYS) or max(days) >= today:
+        raise OperationError(
+            "invalid_period", f"days must be past days, at most {MAX_PERIOD_DAYS} days ago"
+        )
+    return min(days), max(days) + timedelta(days=1)
+
+
+def _head_series(head: _Head, history: _History) -> hi.HeadSeries:
+    own = history.statistics.get(head.temperature or "", {})
+    sensor = history.statistics.get(head.sensor_temperature or "", {})
+    use_sensor = bool(sensor) and len(sensor) >= _SENSOR_MIN_SHARE * len(own)
+    return hi.HeadSeries(
+        head_id=head.dev.id,
+        valve=history.statistics.get(head.valve or "", {}),
+        temperature=sensor if use_sensor else own,
+        setpoint=history.setpoints.get(head.climate or "", {}),
+        room_sensor=use_sensor,
+    )
+
+
+async def analysis(
+    hass: HomeAssistant,
+    store: dict,
+    *,
+    circuit_id: str | None = None,
+    targets: list[dict[str, Any]] | None = None,
+    step: str = "15min",
+    period_days: int = DEFAULT_PERIOD_DAYS,
+    days: list[date] | None = None,
+    exclude_days: Iterable[date] = (),
+    start_hour: int | None = None,
+    end_hour: int | None = None,
+) -> dict[str, Any]:
+    """Indicators of a circuit and of its radiators over past days (contract §3.7)."""
+    if (circuit_id is None) == (targets is None):
+        raise OperationError("unknown_target", "give either a circuit or targets")
+    if (start_hour is None) != (end_hour is None) or (
+        start_hour is not None and end_hour is not None and start_hour >= end_hour
+    ):
+        raise OperationError("invalid_period", "start_hour and end_hour go together, in order")
+    first, after = _window(period_days, days)
+    if targets is not None:
+        circuit = _chosen_circuit(store, targets)
+    else:
+        entry_id = next((k for k, v in hass.data.get(DOMAIN, {}).items() if v is store), None)
+        found = [c for c in _circuits(store, entry_id) if c.payload["id"] == circuit_id]
+        if not found:
+            raise OperationError("unknown_target", f"circuit not found: {circuit_id}")
+        circuit = found[0]
+    if "recorder" not in hass.config.components:
+        raise OperationError("recorder_unavailable", "the recorder integration is not loaded")
+    from homeassistant.components.recorder import get_instance
+
+    registry = er.async_get(hass)
+    heads = _resolve_heads(hass, store, circuit)
+    statistic_ids = {i for h in heads for i in (h.valve, h.temperature, h.sensor_temperature) if i}
+    climates = {h.climate for h in heads if h.climate}
+    relay_ids = (
+        registry.async_get_entity_id("binary_sensor", DOMAIN, uid)
+        for uid in circuit.relay_unique_ids
+    )
+    recorder = get_instance(hass)
+    history = await recorder.async_add_executor_job(
+        _read_history,
+        hass,
+        sorted(statistic_ids),
+        sorted(climates),
+        next((i for i in relay_ids if i is not None), None),
+        dt_util.start_of_local_day(first),
+        dt_util.start_of_local_day(after),
+        step,
+    )
+
+    tz = dt_util.get_default_time_zone()
+    step_s = STEPS[step][0]
+
+    def compute() -> dict[str, Any]:
+        occupancy = hi.infer_occupancy(
+            history.setpoints.values(),
+            tz,
+            step_s=step_s,
+            days=days,
+            exclude_days=exclude_days,
+            start_hour=start_hour,
+            end_hour=end_hour,
+        )
+        series = [_head_series(head, history) for head in heads]
+        result = hi.analyse_circuit(series, occupancy, tz, step_s=step_s, relay_on=history.relay_on)
+        return {
+            "circuit": circuit.payload,
+            "window": {
+                "first_day": first.isoformat(),
+                "last_day": (after - timedelta(days=1)).isoformat(),
+                "step": step,
+                # Setpoints, and the 15-minute step as a whole, go back no further than this.
+                "recorder_keep_days": recorder.keep_days,
+            },
+            "occupancy": occupancy.to_dict(),
+            "indicators": result["circuit"],
+            "heads": [
+                {
+                    "head_id": head.dev.id,
+                    "name": head.dev.name,
+                    "target": head.room["target"],
+                    "temperature_source": "room_sensor" if own.room_sensor else "head",
+                    **result["heads"][head.dev.id],
+                }
+                for head, own in zip(heads, series, strict=True)
+            ],
+        }
+
+    return await hass.async_add_executor_job(compute)
