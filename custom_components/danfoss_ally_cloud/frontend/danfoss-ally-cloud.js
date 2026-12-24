@@ -898,6 +898,98 @@ const STRINGS = {
     heat_why_not_enough: "Too few measurements: 3 occupied days and 12 hours at least are needed.",
     heat_why_too_few_heads: "Fewer than 3 radiators could be counted.",
     heat_why_other: "Another reason ({code}).",
+    tab_journal: "Journal",
+    jrn_title: "Journal of adjustments",
+    jrn_lead: "Note here what you adjust by hand: the lockshield valve of a radiator, or the heating curve of a circuit. One adjustment at a time per circuit, then a week of normal use: this page then compares the days before with the days after. Nothing is sent to the thermostats, the relays or the boiler.",
+    jrn_admin: "Only a Home Assistant administrator can note, correct or delete an adjustment.",
+    jrn_new: "Note an adjustment",
+    jrn_note_one: "Note an adjustment",
+    jrn_note_curve: "Note a change of heating curve",
+    jrn_empty: "No adjustment noted yet.",
+    jrn_error: "The journal could not be read.",
+    jrn_write_error: "This was not saved.",
+    jrn_err_file: "The journal file cannot be read, or comes from a newer version of the integration. It is left as it is; the Home Assistant log says why.",
+    jrn_err_gone: "This adjustment is no longer in the journal. Refresh the page.",
+    jrn_curve_of: "Heating curve, {circuit}",
+    jrn_by_hand: "rooms picked by hand",
+    jrn_circuit_of: "Circuit: {circuit}",
+    jrn_not_noted: "not noted",
+    jrn_compare: "Compare before / after",
+    jrn_close: "Close the comparison",
+    jrn_edit: "Correct",
+    jrn_delete: "Delete",
+    jrn_confirm_delete: 'Delete "{what}", {when}, from the journal? The note and the summary of the days before will be lost.',
+    jrn_form_new: "New adjustment",
+    jrn_form_edit: "Correct an adjustment",
+    jrn_form_help: "Note it on the same day, and compare within two weeks: after that only hourly averages are left, which are less precise.",
+    jrn_what: "What you adjusted",
+    jrn_kind_radiator: "A radiator (lockshield valve)",
+    jrn_kind_curve: "The heating curve of the circuit (slope)",
+    jrn_pick: "Choose…",
+    jrn_when: "Date and time of the adjustment",
+    jrn_value_before: "Value before",
+    jrn_value_after: "Value after",
+    jrn_example_turns: "for example: 3 turns",
+    jrn_example_slope: "for example: 20",
+    jrn_note: "Note (optional)",
+    jrn_save: "Save",
+    jrn_cancel: "Cancel",
+    jrn_no_circuit: 'No boiler relay known. First pick the rooms that receive the same water in the "Balancing" tab, then come back here.',
+    jrn_problem_circuit: "Choose the circuit.",
+    jrn_problem_radiator: "Choose the radiator.",
+    jrn_problem_date: "Give a date and time in the past.",
+    jrn_problem_value: "Give the new value.",
+    jrn_compare_error: "The comparison could not be made.",
+    jrn_same: "Same reading before and after: {reading}",
+    jrn_changed: "The reading has changed. Before: {before}. After: {after}.",
+    jrn_witness: "Look at the rest of the circuit below as well: if it moved as much, it is probably the weather and not your adjustment.",
+    jrn_no_witness: "Milder weather closes the valves and colder weather opens them, exactly as a change of slope does. Compare the weather of both periods yourself.",
+    jrn_mixed: "No way to tell which adjustment had which effect.",
+    jrn_mixed_text: "Another adjustment of the same circuit falls in the days compared, or on the same day:",
+    jrn_early: "Too early to compare.",
+    jrn_unknown: "Not known: data are missing.",
+    jrn_weather: "The weather is not corrected.",
+    jrn_weather_text: "This tool does not know the outdoor temperature. It shows what changed, not why.",
+    jrn_before: "Before",
+    jrn_after: "After",
+    jrn_difference: "Change",
+    jrn_side: "{n} occupied days, from {from} to {to}, {start}:00 to {end}:00.",
+    jrn_side_one: "1 occupied day, {from}, {start}:00 to {end}:00.",
+    jrn_side_none: "no occupied day found.",
+    jrn_side_empty: "no whole day since the adjustment.",
+    jrn_left_out: "Left out, boiler probably off: {days}.",
+    jrn_by_user: "Left out by hand: {days}.",
+    jrn_suspect: "Counted, but the boiler may have been off: {days}.",
+    jrn_day_itself: "The day of the adjustment is counted on neither side.",
+    jrn_cut: "The period was shortened to leave out another adjustment of the circuit.",
+    jrn_more: "Days can still be added until {day}.",
+    jrn_hourly: "Read from hourly averages on both sides, as the detail is only kept for about {n} days: this is less precise.",
+    jrn_table_head: "This radiator",
+    jrn_table_witness: "The whole circuit, on the same days",
+    jrn_table_circuit: "The circuit",
+    jrn_row_temperature: "Temperature",
+    jrn_row_setpoint: "Setpoint",
+    jrn_row_valve: "Valve, on average",
+    jrn_row_full: "Time fully open",
+    jrn_row_short: "Time fully open and too cold",
+    jrn_row_rise: "Morning warm-up (°C/h)",
+    jrn_row_median: "Median valve",
+    jrn_row_closed: "Readings nearly closed",
+    jrn_row_circuit_full: "Readings fully open",
+    jrn_row_cold: "Cold readings",
+    jrn_row_short_heads: "Radiators short of heat",
+    jrn_row_judged: "Radiators counted",
+    jrn_points: "pts",
+    jrn_days: "Leave days out",
+    jrn_days_help: "Untick holidays and unusual days. The choice is kept with this adjustment.",
+    jrn_why_weather: "The weather is not corrected: the outdoor temperature is not known.",
+    jrn_why_setpoint: "The setpoint is not the same before and after.",
+    jrn_why_sensor: "The temperature is not read in the same place before and after (thermostat or room sensor).",
+    jrn_why_heads: "The radiators counted are not the same before and after.",
+    jrn_why_other: "Another adjustment of the same circuit falls in the days compared.",
+    jrn_why_early: "At least 3 occupied days are needed after the adjustment; 5 are better.",
+    jrn_why_before: "There are not enough days before.",
+    jrn_why_after: "There are not enough days after.",
     // Panneau (vue d'ensemble)
     panel_title: "Danfoss Ally — Building",
     panel_menu: "Menu",
@@ -1342,6 +1434,98 @@ const STRINGS = {
     heat_why_not_enough: "Trop peu de mesures : il faut au moins 3 jours occupés et 12 heures.",
     heat_why_too_few_heads: "Moins de 3 radiateurs ont pu être comptés.",
     heat_why_other: "Autre raison ({code}).",
+    tab_journal: "Journal",
+    jrn_title: "Journal des réglages",
+    jrn_lead: "Notez ici ce que vous réglez à la main : le té d'un radiateur, ou la loi d'eau d'un circuit. Un seul réglage à la fois par circuit, puis une semaine d'usage normal : l'écran compare alors les jours d'avant et ceux d'après. Rien n'est envoyé aux têtes, aux relais ni à la chaudière.",
+    jrn_admin: "Seul un administrateur de Home Assistant peut noter, corriger ou supprimer un réglage.",
+    jrn_new: "Noter un réglage",
+    jrn_note_one: "Noter un réglage",
+    jrn_note_curve: "Noter un changement de loi d'eau",
+    jrn_empty: "Aucun réglage noté pour l'instant.",
+    jrn_error: "Le journal n'a pas pu être lu.",
+    jrn_write_error: "Ce n'est pas enregistré.",
+    jrn_err_file: "Le fichier du journal est illisible, ou vient d'une version plus récente de l'intégration. Il est laissé tel quel ; le journal de Home Assistant dit pourquoi.",
+    jrn_err_gone: "Ce réglage n'est plus dans le journal. Actualisez la page.",
+    jrn_curve_of: "Loi d'eau, {circuit}",
+    jrn_by_hand: "pièces choisies à la main",
+    jrn_circuit_of: "Circuit : {circuit}",
+    jrn_not_noted: "non noté",
+    jrn_compare: "Comparer avant / après",
+    jrn_close: "Fermer la comparaison",
+    jrn_edit: "Corriger",
+    jrn_delete: "Supprimer",
+    jrn_confirm_delete: "Supprimer du journal « {what} », {when} ? La note et le résumé des jours d'avant seront perdus.",
+    jrn_form_new: "Nouveau réglage",
+    jrn_form_edit: "Corriger un réglage",
+    jrn_form_help: "Notez-le le jour même, et comparez dans les deux semaines : au-delà, il ne reste que des moyennes par heure, moins précises.",
+    jrn_what: "Ce que vous avez réglé",
+    jrn_kind_radiator: "Un radiateur (té de réglage)",
+    jrn_kind_curve: "La loi d'eau du circuit (pente)",
+    jrn_pick: "Choisir…",
+    jrn_when: "Date et heure du réglage",
+    jrn_value_before: "Valeur avant",
+    jrn_value_after: "Valeur après",
+    jrn_example_turns: "par exemple : 3 tours",
+    jrn_example_slope: "par exemple : 20",
+    jrn_note: "Note (facultatif)",
+    jrn_save: "Enregistrer",
+    jrn_cancel: "Annuler",
+    jrn_no_circuit: "Aucun relais de chaudière connu. Choisissez d'abord, dans l'onglet « Équilibrage », les pièces qui reçoivent la même eau, puis revenez ici.",
+    jrn_problem_circuit: "Choisissez le circuit.",
+    jrn_problem_radiator: "Choisissez le radiateur.",
+    jrn_problem_date: "Donnez une date et une heure passées.",
+    jrn_problem_value: "Donnez la nouvelle valeur.",
+    jrn_compare_error: "La comparaison n'a pas pu se faire.",
+    jrn_same: "Même lecture avant et après : {reading}",
+    jrn_changed: "La lecture a changé. Avant : {before}. Après : {after}.",
+    jrn_witness: "Regardez aussi le reste du circuit, plus bas : s'il a bougé autant, c'est sans doute la météo et non votre réglage.",
+    jrn_no_witness: "Un temps plus doux ferme les vannes, un temps plus froid les ouvre : exactement comme un changement de pente. Comparez vous-même la météo des deux périodes.",
+    jrn_mixed: "On ne peut pas dire quel réglage a eu quel effet.",
+    jrn_mixed_text: "Un autre réglage du même circuit tombe dans les jours comparés, ou le même jour :",
+    jrn_early: "Trop tôt pour comparer.",
+    jrn_unknown: "On ne sait pas : il manque des données.",
+    jrn_weather: "La météo n'est pas corrigée.",
+    jrn_weather_text: "Cet outil ne connaît pas la température du dehors. Il montre ce qui a changé, pas pourquoi.",
+    jrn_before: "Avant",
+    jrn_after: "Après",
+    jrn_difference: "Écart",
+    jrn_side: "{n} jours occupés, du {from} au {to}, de {start} h à {end} h.",
+    jrn_side_one: "1 jour occupé, {from}, de {start} h à {end} h.",
+    jrn_side_none: "aucun jour occupé trouvé.",
+    jrn_side_empty: "aucun jour complet depuis le réglage.",
+    jrn_left_out: "Écarté, chaudière sans doute arrêtée : {days}.",
+    jrn_by_user: "Écarté à la main : {days}.",
+    jrn_suspect: "Compté, mais la chaudière était peut-être arrêtée : {days}.",
+    jrn_day_itself: "Le jour du réglage n'est compté d'aucun côté.",
+    jrn_cut: "La période a été raccourcie pour laisser dehors un autre réglage du circuit.",
+    jrn_more: "Des jours peuvent encore s'ajouter jusqu'au {day}.",
+    jrn_hourly: "Lu sur des moyennes par heure des deux côtés, car le détail n'est gardé que {n} jours environ : c'est moins précis.",
+    jrn_table_head: "Ce radiateur",
+    jrn_table_witness: "Tout le circuit, sur les mêmes jours",
+    jrn_table_circuit: "Le circuit",
+    jrn_row_temperature: "Température",
+    jrn_row_setpoint: "Consigne",
+    jrn_row_valve: "Vanne, en moyenne",
+    jrn_row_full: "Temps à fond",
+    jrn_row_short: "Temps à fond et trop froid",
+    jrn_row_rise: "Montée du matin (°C/h)",
+    jrn_row_median: "Vanne médiane",
+    jrn_row_closed: "Relevés presque fermés",
+    jrn_row_circuit_full: "Relevés à fond",
+    jrn_row_cold: "Relevés froids",
+    jrn_row_short_heads: "Radiateurs qui manquent de chaleur",
+    jrn_row_judged: "Radiateurs comptés",
+    jrn_points: "pts",
+    jrn_days: "Écarter des jours",
+    jrn_days_help: "Décochez les congés et les jours inhabituels. Le choix est gardé avec ce réglage.",
+    jrn_why_weather: "La météo n'est pas corrigée : la température du dehors n'est pas connue.",
+    jrn_why_setpoint: "La consigne n'est pas la même avant et après.",
+    jrn_why_sensor: "La température n'est pas lue au même endroit avant et après (tête ou sonde de pièce).",
+    jrn_why_heads: "Les radiateurs comptés ne sont pas les mêmes avant et après.",
+    jrn_why_other: "Un autre réglage du même circuit tombe dans les jours comparés.",
+    jrn_why_early: "Il faut au moins 3 jours occupés après le réglage ; 5 valent mieux.",
+    jrn_why_before: "Les jours d'avant ne suffisent pas.",
+    jrn_why_after: "Les jours d'après ne suffisent pas.",
     panel_title: "Danfoss Ally — Bâtiment",
     panel_menu: "Menu",
     overview_unavailable: "Vue d'ensemble indisponible (l'intégration ne l'expose peut-être pas encore).",
@@ -2351,14 +2535,35 @@ async function fetchHeatingAnalysis(hass, request) {
     throw toCommandError(err);
   }
 }
-var __defProp$7 = Object.defineProperty;
-var __getOwnPropDesc$7 = Object.getOwnPropertyDescriptor;
-var __decorateClass$7 = (decorators, target, key, kind) => {
-  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$7(target, key) : target;
+const JOURNAL = "danfoss_ally_cloud/heating/journal";
+async function callJournal(hass, command, fields = {}) {
+  try {
+    return await hass.callWS({ type: `${JOURNAL}${command}`, ...fields });
+  } catch (err) {
+    throw toCommandError(err);
+  }
+}
+async function fetchJournal(hass) {
+  return (await callJournal(hass, "")).changes;
+}
+async function saveChange(hass, fields, change) {
+  const res = await (change ? callJournal(hass, "/update", { ...fields, change }) : callJournal(hass, "/add", fields));
+  return res.change;
+}
+async function deleteChange(hass, change) {
+  await callJournal(hass, "/delete", { change });
+}
+async function compareChange(hass, change) {
+  return callJournal(hass, "/compare", { change });
+}
+var __defProp$8 = Object.defineProperty;
+var __getOwnPropDesc$8 = Object.getOwnPropertyDescriptor;
+var __decorateClass$8 = (decorators, target, key, kind) => {
+  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$8(target, key) : target;
   for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
     if (decorator = decorators[i2])
       result = (kind ? decorator(target, key, result) : decorator(result)) || result;
-  if (kind && result) __defProp$7(target, key, result);
+  if (kind && result) __defProp$8(target, key, result);
   return result;
 };
 let DanfossAllyScheduleCardEditor = class extends i {
@@ -2440,19 +2645,19 @@ DanfossAllyScheduleCardEditor.styles = i$3`
       font-size: 0.9rem;
     }
   `;
-__decorateClass$7([
+__decorateClass$8([
   n2({ attribute: false })
 ], DanfossAllyScheduleCardEditor.prototype, "hass", 2);
-__decorateClass$7([
+__decorateClass$8([
   r()
 ], DanfossAllyScheduleCardEditor.prototype, "_config", 2);
-__decorateClass$7([
+__decorateClass$8([
   r()
 ], DanfossAllyScheduleCardEditor.prototype, "_rooms", 2);
-__decorateClass$7([
+__decorateClass$8([
   r()
 ], DanfossAllyScheduleCardEditor.prototype, "_loaded", 2);
-DanfossAllyScheduleCardEditor = __decorateClass$7([
+DanfossAllyScheduleCardEditor = __decorateClass$8([
   customElement("danfoss-ally-schedule-card-editor")
 ], DanfossAllyScheduleCardEditor);
 const SNAP_MINUTES = 5;
@@ -2658,14 +2863,14 @@ function validateDay(ranges, day = null) {
     errors
   };
 }
-var __defProp$6 = Object.defineProperty;
-var __getOwnPropDesc$6 = Object.getOwnPropertyDescriptor;
-var __decorateClass$6 = (decorators, target, key, kind) => {
-  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$6(target, key) : target;
+var __defProp$7 = Object.defineProperty;
+var __getOwnPropDesc$7 = Object.getOwnPropertyDescriptor;
+var __decorateClass$7 = (decorators, target, key, kind) => {
+  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$7(target, key) : target;
   for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
     if (decorator = decorators[i2])
       result = (kind ? decorator(target, key, result) : decorator(result)) || result;
-  if (kind && result) __defProp$6(target, key, result);
+  if (kind && result) __defProp$7(target, key, result);
   return result;
 };
 let DanfossAllyScheduleCard = class extends i {
@@ -3426,61 +3631,61 @@ let DanfossAllyScheduleCard = class extends i {
   }
 };
 DanfossAllyScheduleCard.styles = [cardSharedStyles, scheduleCardStyles];
-__decorateClass$6([
+__decorateClass$7([
   n2({ attribute: false })
 ], DanfossAllyScheduleCard.prototype, "hass", 2);
-__decorateClass$6([
+__decorateClass$7([
   n2({ type: Boolean })
 ], DanfossAllyScheduleCard.prototype, "embedded", 2);
-__decorateClass$6([
+__decorateClass$7([
   r()
 ], DanfossAllyScheduleCard.prototype, "_config", 2);
-__decorateClass$6([
+__decorateClass$7([
   r()
 ], DanfossAllyScheduleCard.prototype, "_rooms", 2);
-__decorateClass$6([
+__decorateClass$7([
   r()
 ], DanfossAllyScheduleCard.prototype, "_info", 2);
-__decorateClass$6([
+__decorateClass$7([
   r()
 ], DanfossAllyScheduleCard.prototype, "_schedule", 2);
-__decorateClass$6([
+__decorateClass$7([
   r()
 ], DanfossAllyScheduleCard.prototype, "_loaded", 2);
-__decorateClass$6([
+__decorateClass$7([
   r()
 ], DanfossAllyScheduleCard.prototype, "_refreshing", 2);
-__decorateClass$6([
+__decorateClass$7([
   r()
 ], DanfossAllyScheduleCard.prototype, "_ready", 2);
-__decorateClass$6([
+__decorateClass$7([
   r()
 ], DanfossAllyScheduleCard.prototype, "_editing", 2);
-__decorateClass$6([
+__decorateClass$7([
   r()
 ], DanfossAllyScheduleCard.prototype, "_draft", 2);
-__decorateClass$6([
+__decorateClass$7([
   r()
 ], DanfossAllyScheduleCard.prototype, "_saving", 2);
-__decorateClass$6([
+__decorateClass$7([
   r()
 ], DanfossAllyScheduleCard.prototype, "_error", 2);
-__decorateClass$6([
+__decorateClass$7([
   r()
 ], DanfossAllyScheduleCard.prototype, "_job", 2);
-__decorateClass$6([
+__decorateClass$7([
   r()
 ], DanfossAllyScheduleCard.prototype, "_restoring", 2);
-__decorateClass$6([
+__decorateClass$7([
   r()
 ], DanfossAllyScheduleCard.prototype, "_copyFrom", 2);
-__decorateClass$6([
+__decorateClass$7([
   r()
 ], DanfossAllyScheduleCard.prototype, "_copyTargets", 2);
-__decorateClass$6([
+__decorateClass$7([
   r()
 ], DanfossAllyScheduleCard.prototype, "_serverValidation", 2);
-DanfossAllyScheduleCard = __decorateClass$6([
+DanfossAllyScheduleCard = __decorateClass$7([
   customElement("danfoss-ally-schedule-card")
 ], DanfossAllyScheduleCard);
 const ALLY_PLATFORM = "danfoss_ally_cloud";
@@ -3912,14 +4117,14 @@ const roomCardStyles = i$3`
     color: var(--primary-text-color);
   }
 `;
-var __defProp$5 = Object.defineProperty;
-var __getOwnPropDesc$5 = Object.getOwnPropertyDescriptor;
-var __decorateClass$5 = (decorators, target, key, kind) => {
-  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$5(target, key) : target;
+var __defProp$6 = Object.defineProperty;
+var __getOwnPropDesc$6 = Object.getOwnPropertyDescriptor;
+var __decorateClass$6 = (decorators, target, key, kind) => {
+  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$6(target, key) : target;
   for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
     if (decorator = decorators[i2])
       result = (kind ? decorator(target, key, result) : decorator(result)) || result;
-  if (kind && result) __defProp$5(target, key, result);
+  if (kind && result) __defProp$6(target, key, result);
   return result;
 };
 let DanfossAllyRoomCardEditor = class extends i {
@@ -4052,29 +4257,29 @@ DanfossAllyRoomCardEditor.styles = i$3`
       font-weight: 400;
     }
   `;
-__decorateClass$5([
+__decorateClass$6([
   n2({ attribute: false })
 ], DanfossAllyRoomCardEditor.prototype, "hass", 2);
-__decorateClass$5([
+__decorateClass$6([
   r()
 ], DanfossAllyRoomCardEditor.prototype, "_config", 2);
-__decorateClass$5([
+__decorateClass$6([
   r()
 ], DanfossAllyRoomCardEditor.prototype, "_rooms", 2);
-__decorateClass$5([
+__decorateClass$6([
   r()
 ], DanfossAllyRoomCardEditor.prototype, "_loaded", 2);
-DanfossAllyRoomCardEditor = __decorateClass$5([
+DanfossAllyRoomCardEditor = __decorateClass$6([
   customElement("danfoss-ally-room-card-editor")
 ], DanfossAllyRoomCardEditor);
-var __defProp$4 = Object.defineProperty;
-var __getOwnPropDesc$4 = Object.getOwnPropertyDescriptor;
-var __decorateClass$4 = (decorators, target, key, kind) => {
-  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$4(target, key) : target;
+var __defProp$5 = Object.defineProperty;
+var __getOwnPropDesc$5 = Object.getOwnPropertyDescriptor;
+var __decorateClass$5 = (decorators, target, key, kind) => {
+  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$5(target, key) : target;
   for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
     if (decorator = decorators[i2])
       result = (kind ? decorator(target, key, result) : decorator(result)) || result;
-  if (kind && result) __defProp$4(target, key, result);
+  if (kind && result) __defProp$5(target, key, result);
   return result;
 };
 let DanfossAllyRoomCard = class extends i {
@@ -4657,46 +4862,46 @@ let DanfossAllyRoomCard = class extends i {
   }
 };
 DanfossAllyRoomCard.styles = [cardSharedStyles, roomCardStyles];
-__decorateClass$4([
+__decorateClass$5([
   n2({ attribute: false })
 ], DanfossAllyRoomCard.prototype, "hass", 2);
-__decorateClass$4([
+__decorateClass$5([
   r()
 ], DanfossAllyRoomCard.prototype, "_config", 2);
-__decorateClass$4([
+__decorateClass$5([
   r()
 ], DanfossAllyRoomCard.prototype, "_rooms", 2);
-__decorateClass$4([
+__decorateClass$5([
   r()
 ], DanfossAllyRoomCard.prototype, "_info", 2);
-__decorateClass$4([
+__decorateClass$5([
   r()
 ], DanfossAllyRoomCard.prototype, "_schedule", 2);
-__decorateClass$4([
+__decorateClass$5([
   r()
 ], DanfossAllyRoomCard.prototype, "_loaded", 2);
-__decorateClass$4([
+__decorateClass$5([
   r()
 ], DanfossAllyRoomCard.prototype, "_pending", 2);
-__decorateClass$4([
+__decorateClass$5([
   r()
 ], DanfossAllyRoomCard.prototype, "_refreshing", 2);
-__decorateClass$4([
+__decorateClass$5([
   r()
 ], DanfossAllyRoomCard.prototype, "_busy", 2);
-__decorateClass$4([
+__decorateClass$5([
   r()
 ], DanfossAllyRoomCard.prototype, "_error", 2);
-__decorateClass$4([
+__decorateClass$5([
   r()
 ], DanfossAllyRoomCard.prototype, "_editing", 2);
-__decorateClass$4([
+__decorateClass$5([
   r()
 ], DanfossAllyRoomCard.prototype, "_job", 2);
-__decorateClass$4([
+__decorateClass$5([
   r()
 ], DanfossAllyRoomCard.prototype, "_busyClimate", 2);
-DanfossAllyRoomCard = __decorateClass$4([
+DanfossAllyRoomCard = __decorateClass$5([
   customElement("danfoss-ally-room-card")
 ], DanfossAllyRoomCard);
 function isSingleHead(room) {
@@ -4876,9 +5081,9 @@ function showMenuButton(hass, narrow) {
   }
   return narrow || hass.dockedSidebar === "always_hidden";
 }
-const PANEL_TABS = ["building", "history", "balancing", "curve"];
+const PANEL_TABS = ["building", "history", "balancing", "curve", "journal"];
 function tabOf(view) {
-  return view.view === "history" || view.view === "balancing" || view.view === "curve" ? view.view : "building";
+  return view.view === "fleet" || view.view === "room" || view.view === "element" ? "building" : view.view;
 }
 function parsePath(path) {
   const parts = (path ?? "").split("/").filter((p2) => p2 !== "");
@@ -4896,6 +5101,9 @@ function parsePath(path) {
     if (ids.length === 1 && ids[0] === "heating-curve") {
       return { view: "curve" };
     }
+    if (ids.length === 1 && ids[0] === "journal") {
+      return { view: "journal" };
+    }
     if (ids.length === 2 && ids[0] === "device" && ids[1]) {
       return { view: "element", deviceId: ids[1] };
     }
@@ -4909,6 +5117,7 @@ function parsePath(path) {
 const FLEET_PATH = "";
 const BALANCING_PATH = "/balancing";
 const CURVE_PATH = "/heating-curve";
+const JOURNAL_PATH = "/journal";
 function roomPath(roomId) {
   return `/room/${encodeURIComponent(roomId)}`;
 }
@@ -5182,8 +5391,12 @@ const panelStyles = i$3`
     white-space: nowrap;
   }
   @media (max-width: 480px) {
+    .tabs {
+      gap: 2px;
+    }
     .tab {
-      padding: 12px 9px;
+      padding: 12px 5px;
+      font-size: 0.9rem;
     }
   }
   .tab[aria-current="page"] {
@@ -5781,10 +5994,34 @@ const REASON_TEXT = {
   no_temperature_history: "heat_why_no_temperature",
   not_enough_data: "heat_why_not_enough",
   too_few_heads: "heat_why_too_few_heads",
-  not_heated: "heat_read_not_heated"
+  not_heated: "heat_read_not_heated",
+  weather_not_corrected: "jrn_why_weather",
+  setpoint_changed: "jrn_why_setpoint",
+  sensor_changed: "jrn_why_sensor",
+  heads_changed: "jrn_why_heads",
+  other_change: "jrn_why_other",
+  too_early: "jrn_why_early",
+  before_unknown: "jrn_why_before",
+  after_unknown: "jrn_why_after"
 };
 function reasonText(reason) {
   return REASON_TEXT[reason] ?? "heat_why_other";
+}
+const ERROR_TEXT = {
+  unknown_command: "heat_err_old",
+  unauthorized: "heat_err_rights",
+  not_admin: "heat_err_rights",
+  recorder_unavailable: "heat_err_recorder",
+  invalid_period: "heat_err_period",
+  unknown_target: "heat_err_target",
+  grouped_device: "heat_err_target",
+  journal_unavailable: "jrn_err_file",
+  unknown_change: "jrn_err_gone",
+  invalid_date: "jrn_problem_date",
+  missing_value: "jrn_problem_value"
+};
+function errorKey(code) {
+  return ERROR_TEXT[code] ?? "heat_err_other";
 }
 const LEVEL_TEXT = {
   none: "heat_level_none",
@@ -6062,6 +6299,10 @@ const heatingStyles = i$3`
   }
   .suspect {
     font-weight: 600;
+  }
+  button.link {
+    margin-top: 6px;
+    font-size: 0.85rem;
   }
   @media (max-width: 640px) {
     .heads thead,
@@ -6375,7 +6616,7 @@ function shareText(value) {
   return `${pct > 99 && pct < 100 ? 99 : Math.round(pct)} %`;
 }
 const NONE = "–";
-const NB = " ";
+const NB$1 = " ";
 function dayText(hass, day) {
   return new Intl.DateTimeFormat(language(hass), {
     weekday: "short",
@@ -6387,16 +6628,16 @@ function numberText(hass, value, digits = 1) {
   return value === null ? NONE : value.toLocaleString(language(hass), { maximumFractionDigits: digits });
 }
 function degreesText(hass, value) {
-  return value === null ? NONE : `${numberText(hass, value)}${NB}°C`;
+  return value === null ? NONE : `${numberText(hass, value)}${NB$1}°C`;
 }
 function gapText(hass, value) {
-  return value === null ? NONE : `${value > 0 ? "+" : value < 0 ? "−" : ""}${numberText(hass, Math.abs(value))}${NB}°C`;
+  return value === null ? NONE : `${value > 0 ? "+" : value < 0 ? "−" : ""}${numberText(hass, Math.abs(value))}${NB$1}°C`;
 }
 function openingText(value) {
-  return value === null ? NONE : `${Math.round(value)}${NB}%`;
+  return value === null ? NONE : `${Math.round(value)}${NB$1}%`;
 }
 function partText(value) {
-  return value === null ? NONE : shareText(value).replace(/ /g, NB);
+  return value === null ? NONE : shareText(value).replace(/ /g, NB$1);
 }
 function renderConfidence(hass, confidence, open = false) {
   return b`<details class="why" ?open=${open}>
@@ -6405,6 +6646,134 @@ function renderConfidence(hass, confidence, open = false) {
           ${confidence.reasons.map((r2) => b`<li>${t(hass, reasonText(r2), { code: r2 })}</li>`)}
         </ul>` : A}
   </details>`;
+}
+function noteChange(from, kind, head) {
+  from.dispatchEvent(
+    new CustomEvent("note-change", {
+      detail: { kind, head },
+      bubbles: true,
+      composed: true
+    })
+  );
+}
+function localTime(date) {
+  const two = (n3) => String(n3).padStart(2, "0");
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}T${two(date.getHours())}:${two(date.getMinutes())}`;
+}
+function lastValue(changes, { kind, head, circuit }) {
+  const last = changes.find(
+    (c2) => kind === "radiator" ? head !== null && c2.head_id === head : c2.kind === "curve" && circuit !== null && c2.circuit === circuit
+  );
+  return last?.value_after ?? "";
+}
+function newDraft(changes, heating, kind = "radiator", head = null, now = /* @__PURE__ */ new Date()) {
+  const { circuit, exclude } = heating.choice;
+  return {
+    id: null,
+    kind,
+    circuit,
+    targets: circuit === null ? heating.request()?.targets ?? null : null,
+    head,
+    when: localTime(now),
+    before: lastValue(changes, { kind, head, circuit }),
+    after: "",
+    note: "",
+    exclude: [...exclude]
+  };
+}
+function changeDraft(changes, draft, change) {
+  const next = { ...draft, ...change };
+  const proposed = draft.id === null && draft.before === lastValue(changes, draft);
+  return proposed && change.before === void 0 ? { ...next, before: lastValue(changes, next) } : next;
+}
+function editDraft(change) {
+  return {
+    id: change.id,
+    kind: change.kind,
+    circuit: change.circuit,
+    targets: change.targets,
+    head: change.head_id,
+    when: localTime(new Date(change.at)),
+    before: change.value_before,
+    after: change.value_after,
+    note: change.note,
+    exclude: change.exclude_days
+  };
+}
+function draftProblem(draft, now = /* @__PURE__ */ new Date()) {
+  if (draft.circuit === null && !draft.targets?.length) {
+    return "jrn_problem_circuit";
+  }
+  if (draft.kind === "radiator" && !draft.head) {
+    return "jrn_problem_radiator";
+  }
+  const at = new Date(draft.when).getTime();
+  if (Number.isNaN(at) || at > now.getTime()) {
+    return "jrn_problem_date";
+  }
+  return draft.after.trim() === "" ? "jrn_problem_value" : null;
+}
+function draftFields(draft) {
+  return {
+    kind: draft.kind,
+    at: new Date(draft.when).toISOString(),
+    ...draft.circuit !== null ? { circuit: draft.circuit } : { targets: draft.targets ?? [] },
+    ...draft.kind === "radiator" && draft.head ? { head: draft.head } : {},
+    value_before: draft.before.trim(),
+    value_after: draft.after.trim(),
+    note: draft.note.trim(),
+    exclude_days: draft.exclude
+  };
+}
+function radiators(draft, circuits, overview, rooms) {
+  const known = (overview?.homes ?? []).flatMap((h2) => h2.rooms);
+  const names = new Map(rooms.flatMap((r2) => r2.heads.map((h2) => [h2.device_id, h2.name])));
+  for (const room of known.filter(isSingleHead)) {
+    names.set(room.head_id ?? room.id, room.head_name ?? room.name);
+  }
+  const heads = [];
+  if (draft.circuit !== null) {
+    for (const room of circuits.find((c2) => c2.id === draft.circuit)?.rooms ?? []) {
+      room.head_ids.forEach((id, i2) => {
+        const own = room.head_ids.length > 1 ? `${room.name} #${i2 + 1}` : room.name;
+        heads.push({ id, name: names.get(id) ?? own });
+      });
+    }
+  } else {
+    const wanted = new Set((draft.targets ?? []).map((t2) => t2.id));
+    for (const room of known.filter((r2) => wanted.has(targetOf(r2).id))) {
+      const ids = isSingleHead(room) ? [room.head_id ?? room.id] : (rooms.find((r2) => r2.id === room.id)?.heads ?? []).map((h2) => h2.device_id);
+      heads.push(...ids.map((id) => ({ id, name: names.get(id) ?? room.name })));
+    }
+  }
+  return heads.sort((a2, b2) => a2.name.localeCompare(b2.name, void 0, { numeric: true }));
+}
+function usableCircuits(circuits) {
+  return circuits.filter((c2) => c2.id !== null && usable(c2));
+}
+const HEAD_ROWS = [
+  ["jrn_row_temperature", "degrees", (s2) => s2.head?.temperature],
+  ["jrn_row_setpoint", "degrees", (s2) => s2.head?.setpoint],
+  ["jrn_row_valve", "opening", (s2) => s2.head?.valve_mean],
+  ["jrn_row_full", "part", (s2) => s2.head?.full_open_share],
+  ["jrn_row_short", "part", (s2) => s2.head?.short_share],
+  ["jrn_row_rise", "rise", (s2) => s2.head?.rise]
+];
+const CIRCUIT_ROWS = [
+  ["jrn_row_median", "opening", (s2) => s2.circuit.valve_median],
+  ["jrn_row_closed", "part", (s2) => s2.circuit.nearly_closed_share],
+  ["jrn_row_circuit_full", "part", (s2) => s2.circuit.full_open_share],
+  ["jrn_row_cold", "part", (s2) => s2.circuit.cold_share],
+  ["jrn_row_short_heads", "count", (s2) => s2.circuit.short_heads],
+  ["jrn_row_judged", "count", (s2) => s2.circuit.judged_heads]
+];
+function comparisonRows(what, before, after) {
+  return (what === "head" ? HEAD_ROWS : CIRCUIT_ROWS).map(([label, format, pick2]) => {
+    const one = pick2(before) ?? null;
+    const two = after ? pick2(after) ?? null : null;
+    const change = one === null || two === null ? null : two - one;
+    return { label, format, before: one, after: two, change };
+  }).filter((row) => row.before !== null || row.after !== null);
 }
 const roomHistoryStyles = i$3`
   :host {
@@ -6682,14 +7051,14 @@ const roomHistoryStyles = i$3`
     font-weight: 400;
   }
 `;
-var __defProp$3 = Object.defineProperty;
-var __getOwnPropDesc$3 = Object.getOwnPropertyDescriptor;
-var __decorateClass$3 = (decorators, target, key, kind) => {
-  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$3(target, key) : target;
+var __defProp$4 = Object.defineProperty;
+var __getOwnPropDesc$4 = Object.getOwnPropertyDescriptor;
+var __decorateClass$4 = (decorators, target, key, kind) => {
+  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$4(target, key) : target;
   for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
     if (decorator = decorators[i2])
       result = (kind ? decorator(target, key, result) : decorator(result)) || result;
-  if (kind && result) __defProp$3(target, key, result);
+  if (kind && result) __defProp$4(target, key, result);
   return result;
 };
 const HEIGHT = 300;
@@ -6710,6 +7079,7 @@ let DanfossAllyBalancing = class extends i {
     super(...arguments);
     this.overview = null;
     this.dark = false;
+    this.canNote = false;
     this._width = 600;
     this._shown = null;
     this._pinned = false;
@@ -6927,6 +7297,13 @@ let DanfossAllyBalancing = class extends i {
                 <td colspan=${cols.length}>
                   ${check ? b`<p><b>${t(this.hass, "heat_to_check")}</b> ${t(this.hass, check)}</p>` : A}
                   ${renderConfidence(this.hass, head.confidence, head.reading === "unknown")}
+                  ${this.canNote ? b`<button
+                        class="link"
+                        aria-label=${`${t(this.hass, "jrn_note_one")} – ${head.name}`}
+                        @click=${() => noteChange(this, "radiator", head.head_id)}
+                      >
+                        ${t(this.hass, "jrn_note_one")}
+                      </button>` : A}
                 </td>
               </tr>
             </tbody>`;
@@ -6956,28 +7333,31 @@ let DanfossAllyBalancing = class extends i {
   }
 };
 DanfossAllyBalancing.styles = [roomHistoryStyles, heatingStyles];
-__decorateClass$3([
+__decorateClass$4([
   n2({ attribute: false })
 ], DanfossAllyBalancing.prototype, "hass", 2);
-__decorateClass$3([
+__decorateClass$4([
   n2({ attribute: false })
 ], DanfossAllyBalancing.prototype, "overview", 2);
-__decorateClass$3([
+__decorateClass$4([
   n2({ attribute: false })
 ], DanfossAllyBalancing.prototype, "nav", 2);
-__decorateClass$3([
+__decorateClass$4([
   n2({ attribute: false })
 ], DanfossAllyBalancing.prototype, "analysis", 2);
-__decorateClass$3([
+__decorateClass$4([
   n2({ type: Boolean, reflect: true })
 ], DanfossAllyBalancing.prototype, "dark", 2);
-__decorateClass$3([
+__decorateClass$4([
+  n2({ attribute: false })
+], DanfossAllyBalancing.prototype, "canNote", 2);
+__decorateClass$4([
   r()
 ], DanfossAllyBalancing.prototype, "_width", 2);
-__decorateClass$3([
+__decorateClass$4([
   r()
 ], DanfossAllyBalancing.prototype, "_shown", 2);
-DanfossAllyBalancing = __decorateClass$3([
+DanfossAllyBalancing = __decorateClass$4([
   customElement("danfoss-ally-balancing")
 ], DanfossAllyBalancing);
 const PARTS = [
@@ -6985,7 +7365,7 @@ const PARTS = [
   { cls: "b2", key: "regulating_share", label: "heat_regulating" },
   { cls: "b3", key: "full_open_share", label: "heat_full_open" }
 ];
-function renderCurve(hass, nav, a2) {
+function renderCurve(hass, nav, a2, note) {
   const c2 = a2.indicators;
   const text = circuitText(c2.reading);
   const short = c2.short_heads.length;
@@ -7019,6 +7399,9 @@ function renderCurve(hass, nav, a2) {
         <li>${t(hass, "heat_rule_direction")}</li>
         <li>${t(hass, "heat_rule_step")}</li>
       </ul>
+      ${note ? b`<div class="actions">
+            <button @click=${note}>${t(hass, "jrn_note_curve")}</button>
+          </div>` : A}
     </div>
     ${renderDays(hass, a2)}
     ${excluded.length > 0 ? b`<details>
@@ -7090,26 +7473,17 @@ function renderSplit(f2) {
     </div>
     <span class="sub">${PARTS.map((p2) => partText(f2[p2.key])).join(" · ")}</span>`;
 }
-var __defProp$2 = Object.defineProperty;
-var __getOwnPropDesc$2 = Object.getOwnPropertyDescriptor;
-var __decorateClass$2 = (decorators, target, key, kind) => {
-  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$2(target, key) : target;
+var __defProp$3 = Object.defineProperty;
+var __getOwnPropDesc$3 = Object.getOwnPropertyDescriptor;
+var __decorateClass$3 = (decorators, target, key, kind) => {
+  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$3(target, key) : target;
   for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
     if (decorator = decorators[i2])
       result = (kind ? decorator(target, key, result) : decorator(result)) || result;
-  if (kind && result) __defProp$2(target, key, result);
+  if (kind && result) __defProp$3(target, key, result);
   return result;
 };
-const ERROR_TEXT = {
-  unknown_command: "heat_err_old",
-  unauthorized: "heat_err_rights",
-  not_admin: "heat_err_rights",
-  recorder_unavailable: "heat_err_recorder",
-  invalid_period: "heat_err_period",
-  unknown_target: "heat_err_target",
-  grouped_device: "heat_err_target"
-};
-const BY_HAND = "";
+const BY_HAND$1 = "";
 let DanfossAllyHeating = class extends i {
   constructor() {
     super(...arguments);
@@ -7181,19 +7555,24 @@ let DanfossAllyHeating = class extends i {
   _renderAnalysis(a2) {
     return b`
       ${this._renderSettings(a2)} ${this._renderSuspects(a2)} ${this._renderLeftOut(a2)}
-      ${this.tab === "curve" ? renderCurve(this.hass, this.nav, a2) : b`<danfoss-ally-balancing
+      ${this.tab === "curve" ? renderCurve(this.hass, this.nav, a2, this._canNote() ? () => noteChange(this, "curve") : null) : b`<danfoss-ally-balancing
             .hass=${this.hass}
             .overview=${this.overview}
             .nav=${this.nav}
             .analysis=${a2}
             .dark=${this.dark}
+            .canNote=${this._canNote()}
           ></danfoss-ally-balancing>`}
     `;
+  }
+  /** Noter un réglage dans le journal (§8.7) est réservé aux administrateurs. */
+  _canNote() {
+    return this.hass?.user?.is_admin === true;
   }
   _renderError(code) {
     return b`<div class="reading alert" role="alert">
       <b>${t(this.hass, "heat_error")}</b>
-      ${t(this.hass, ERROR_TEXT[code] ?? "heat_err_other")}
+      ${t(this.hass, errorKey(code))}
       <div class="actions">
         <button @click=${() => this.session.retry()}>${t(this.hass, "heat_retry")}</button>
       </div>
@@ -7208,14 +7587,14 @@ let DanfossAllyHeating = class extends i {
           @change=${(ev) => this._pickCircuit(ev.target.value)}
         >
           ${(circuits ?? []).map(
-      (c2) => b`<option value=${c2.id ?? BY_HAND} .selected=${c2.id === choice.circuit}>
+      (c2) => b`<option value=${c2.id ?? BY_HAND$1} .selected=${c2.id === choice.circuit}>
               ${t(this.hass, "heat_circuit_n", {
         name: c2.name ?? t(this.hass, "hist_relay"),
         n: c2.rooms.length
       })}
             </option>`
     )}
-          <option value=${BY_HAND} .selected=${choice.circuit === null}>
+          <option value=${BY_HAND$1} .selected=${choice.circuit === null}>
             ${t(this.hass, "heat_by_hand")}
           </option>
         </select>
@@ -7234,7 +7613,7 @@ let DanfossAllyHeating = class extends i {
     `;
   }
   _pickCircuit(value) {
-    this.session.choose({ ...this.session.choice, circuit: value === BY_HAND ? null : value });
+    this.session.choose({ ...this.session.choice, circuit: value === BY_HAND$1 ? null : value });
   }
   /** Une autre période a d'autres jours : ceux donnés un par un ne valent plus. */
   _pickPeriod(period) {
@@ -7253,7 +7632,7 @@ let DanfossAllyHeating = class extends i {
       ${usable(circuit) ? t(this.hass, "heat_unresolved", { names }) : b`<b>${t(this.hass, "heat_no_rooms")}</b>
             ${names ? t(this.hass, "heat_unresolved", { names }) : A}
             <div class="actions">
-              <button @click=${() => this._pickCircuit(BY_HAND)}>
+              <button @click=${() => this._pickCircuit(BY_HAND$1)}>
                 ${t(this.hass, "heat_by_hand")}
               </button>
             </div>`}
@@ -7474,37 +7853,37 @@ let DanfossAllyHeating = class extends i {
   }
 };
 DanfossAllyHeating.styles = [roomHistoryStyles, heatingStyles];
-__decorateClass$2([
+__decorateClass$3([
   n2({ attribute: false })
 ], DanfossAllyHeating.prototype, "hass", 2);
-__decorateClass$2([
+__decorateClass$3([
   n2({ attribute: false })
 ], DanfossAllyHeating.prototype, "overview", 2);
-__decorateClass$2([
+__decorateClass$3([
   n2({ attribute: false })
 ], DanfossAllyHeating.prototype, "session", 2);
-__decorateClass$2([
+__decorateClass$3([
   n2({ attribute: false })
 ], DanfossAllyHeating.prototype, "nav", 2);
-__decorateClass$2([
+__decorateClass$3([
   n2({ attribute: false })
 ], DanfossAllyHeating.prototype, "tab", 2);
-__decorateClass$2([
+__decorateClass$3([
   n2({ attribute: false })
 ], DanfossAllyHeating.prototype, "refreshKey", 2);
-__decorateClass$2([
+__decorateClass$3([
   n2({ type: Boolean, reflect: true })
 ], DanfossAllyHeating.prototype, "dark", 2);
-__decorateClass$2([
+__decorateClass$3([
   r()
 ], DanfossAllyHeating.prototype, "_draft", 2);
-__decorateClass$2([
+__decorateClass$3([
   r()
 ], DanfossAllyHeating.prototype, "_problem", 2);
-__decorateClass$2([
+__decorateClass$3([
   r()
 ], DanfossAllyHeating.prototype, "_rooms", 2);
-DanfossAllyHeating = __decorateClass$2([
+DanfossAllyHeating = __decorateClass$3([
   customElement("danfoss-ally-heating")
 ], DanfossAllyHeating);
 function toggled(set, item) {
@@ -7514,7 +7893,655 @@ function toggled(set, item) {
   }
   return out;
 }
-const codeOf = (err) => err instanceof ScheduleCommandError ? err.code : "unknown";
+const NB = " ";
+function valueText(hass, row, value) {
+  switch (row.format) {
+    case "degrees":
+      return degreesText(hass, value);
+    case "opening":
+      return openingText(value);
+    case "part":
+      return partText(value);
+    case "rise":
+      return numberText(hass, value);
+    default:
+      return numberText(hass, value, 0);
+  }
+}
+function changeText(hass, row) {
+  const { change, format } = row;
+  if (change === null) {
+    return "–";
+  }
+  if (format === "degrees") {
+    return gapText(hass, Math.round(change * 10) / 10 + 0);
+  }
+  const digits = format === "rise" ? 1 : 0;
+  const scale = 10 ** digits;
+  const value = Math.round((format === "part" ? change * 100 : change) * scale) / scale;
+  const sign = value > 0 ? "+" : value < 0 ? "−" : "";
+  const unit = format === "count" || format === "rise" ? "" : `${NB}${t(hass, "jrn_points")}`;
+  return `${sign}${numberText(hass, Math.abs(value), digits)}${unit}`;
+}
+const oneStop = (sentence) => sentence.replace(/\.\.$/, ".");
+function readingKey(kind, side) {
+  return kind === "radiator" ? headText(side.head ?? { reading: "unknown" }) : circuitText(side.circuit.reading).title;
+}
+function renderHeadline(hass, kind, c2, others) {
+  if (c2.status === "unknown") {
+    const own = (side) => (kind === "radiator" ? side?.head : side?.circuit)?.confidence.reasons ?? [];
+    const why = [...c2.confidence.reasons];
+    if (why.includes("before_unknown")) {
+      why.push(...own(c2.before));
+    }
+    if (why.includes("after_unknown")) {
+      why.push(...own(c2.after));
+    }
+    return b`<div class="reading">
+      <b>${t(hass, c2.confidence.reasons.includes("too_early") ? "jrn_early" : "jrn_unknown")}</b>
+      <ul>
+        ${[...new Set(why)].map((r2) => b`<li>${t(hass, reasonText(r2), { code: r2 })}</li>`)}
+      </ul>
+    </div>`;
+  }
+  const one = t(hass, readingKey(kind, c2.before)).replace(/\.$/, "");
+  const two = t(hass, readingKey(kind, c2.after)).replace(/\.$/, "");
+  const sentence = one === two ? t(hass, "jrn_same", { reading: one }) : t(hass, "jrn_changed", { before: one, after: two });
+  const alone = c2.status === "comparable";
+  return b`<div class="reading ${alone ? "ample" : "alert"}">
+    <b>${alone ? sentence : t(hass, "jrn_mixed")}</b>
+    ${alone ? t(hass, kind === "radiator" ? "jrn_witness" : "jrn_no_witness") : b`${t(hass, "jrn_mixed_text")}
+          <ul>
+            ${others.map((other) => b`<li>${other}</li>`)}
+          </ul>
+          <p>${sentence}</p>`}
+    ${renderConfidence(hass, c2.confidence)}
+  </div>`;
+}
+function daysTold(side, exclude) {
+  const byHand = exclude.filter((d2) => side.first_day <= d2 && d2 <= side.last_day);
+  return [
+    ["jrn_left_out", side.left_out_days],
+    ["jrn_by_user", byHand],
+    ["jrn_suspect", side.circuit.suspect_days]
+  ].filter(([, days]) => days.length > 0);
+}
+function renderSide(hass, label, side, exclude) {
+  const days = side?.days ?? [];
+  return b`<li>
+    <b>${t(hass, label)}</b>
+    ${side && days.length > 0 && side.start_hour !== null && side.end_hour !== null ? t(hass, days.length === 1 ? "jrn_side_one" : "jrn_side", {
+    n: days.length,
+    from: dayText(hass, days[0]),
+    to: dayText(hass, days[days.length - 1]),
+    start: side.start_hour,
+    end: side.end_hour
+  }) : t(hass, side ? "jrn_side_none" : "jrn_side_empty")}
+    ${side ? daysTold(side, exclude).map(
+    ([key, told]) => b`<span class="sub"
+        >${oneStop(t(hass, key, { days: told.map((d2) => dayText(hass, d2)).join(", ") }))}</span
+      >`
+  ) : A}
+  </li>`;
+}
+function renderRows(hass, title, rows) {
+  return b`
+    <h3>${t(hass, title)}</h3>
+    <div class="table compare">
+      <table>
+        <thead>
+          <tr>
+            <td></td>
+            ${["jrn_before", "jrn_after", "jrn_difference"].map(
+    (key) => b`<th scope="col">${t(hass, key)}</th>`
+  )}
+          </tr>
+        </thead>
+        <tbody>
+          ${rows.map(
+    (row) => b`<tr>
+              <th scope="row">${t(hass, row.label)}</th>
+              <td>${valueText(hass, row, row.before)}</td>
+              <td>${valueText(hass, row, row.after)}</td>
+              <td>${changeText(hass, row)}</td>
+            </tr>`
+  )}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+function renderComparison(hass, { kind, exclude_days: exclude }, c2, others) {
+  const { before, after } = c2;
+  const head = kind === "radiator" ? comparisonRows("head", before, after) : [];
+  const circuit = comparisonRows("circuit", before, after);
+  return b`
+    ${renderHeadline(hass, kind, c2, others)}
+    <p class="weather"><b>${t(hass, "jrn_weather")}</b> ${t(hass, "jrn_weather_text")}</p>
+    <ul class="sides">
+      ${renderSide(hass, "jrn_before", before, exclude)}
+      ${renderSide(hass, "jrn_after", after, exclude)}
+    </ul>
+    <p class="note">
+      ${t(hass, "jrn_day_itself")}
+      ${c2.cut ? t(hass, "jrn_cut") : A}
+      ${c2.more_until ? oneStop(t(hass, "jrn_more", { day: dayText(hass, c2.more_until) })) : A}
+      ${c2.step === "hour" ? t(hass, "jrn_hourly", { n: c2.recorder_keep_days }) : A}
+    </p>
+    ${head.length > 0 ? renderRows(hass, "jrn_table_head", head) : A}
+    ${circuit.length > 0 ? renderRows(hass, kind === "radiator" ? "jrn_table_witness" : "jrn_table_circuit", circuit) : A}
+  `;
+}
+var __defProp$2 = Object.defineProperty;
+var __getOwnPropDesc$2 = Object.getOwnPropertyDescriptor;
+var __decorateClass$2 = (decorators, target, key, kind) => {
+  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$2(target, key) : target;
+  for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
+    if (decorator = decorators[i2])
+      result = (kind ? decorator(target, key, result) : decorator(result)) || result;
+  if (kind && result) __defProp$2(target, key, result);
+  return result;
+};
+const BY_HAND = "";
+let DanfossAllyJournal = class extends i {
+  constructor() {
+    super(...arguments);
+    this.overview = null;
+    this.rooms = [];
+    this.refreshKey = 0;
+    this.dark = false;
+    this._excluded = null;
+    this._excludedOf = null;
+    this._changed = () => this.requestUpdate();
+  }
+  /** `hass` change à chaque état de la maison : seuls langue, thème et droits comptent ici. */
+  shouldUpdate(changed) {
+    if (changed.size !== 1 || !changed.has("hass")) {
+      return true;
+    }
+    const old = changed.get("hass");
+    return !old || old.language !== this.hass?.language || old.themes?.darkMode !== this.hass?.themes?.darkMode || old.user?.is_admin !== this.hass?.user?.is_admin;
+  }
+  connectedCallback() {
+    super.connectedCallback();
+    if (this.hasUpdated) {
+      this._attach();
+    }
+  }
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    if (this.session.onChange === this._changed) {
+      this.session.onChange = void 0;
+    }
+  }
+  _attach() {
+    this.session.onChange = this._changed;
+    if (this.hass) {
+      this.session.update(this.hass, this.refreshKey);
+    }
+  }
+  willUpdate(changed) {
+    this.dark = this.hass?.themes?.darkMode ?? globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
+    if (["hass", "refreshKey", "session"].some((k2) => changed.has(k2))) {
+      this._attach();
+    }
+    if (this.session.comparison !== this._excludedOf) {
+      this._excludedOf = this.session.comparison;
+      this._excluded = null;
+    }
+  }
+  get _admin() {
+    return this.hass?.user?.is_admin === true;
+  }
+  // --- Rendu -----------------------------------------------------------------------------------
+  render() {
+    const s2 = this.session;
+    return b`
+      <section>
+        <h2>${t(this.hass, "jrn_title")}</h2>
+        <p class="lead">${t(this.hass, "jrn_lead")}</p>
+        ${s2.error !== null ? this._renderError("jrn_error", s2.error, () => void s2.load()) : s2.changes === null ? b`<p class="note" role="status">${t(this.hass, "loading")}</p>` : A}
+        ${this._admin ? this._renderEditor() : b`<p class="note">${t(this.hass, "jrn_admin")}</p>`}
+        ${s2.writeError !== null ? b`<p class="problem" role="alert">
+              ${t(this.hass, "jrn_write_error")} ${t(this.hass, errorKey(s2.writeError))}
+            </p>` : A}
+        ${s2.changes?.length === 0 ? b`<p class="note">${t(this.hass, "jrn_empty")}</p>` : A}
+        <ol class="changes">
+          ${(s2.changes ?? []).map((change) => this._renderChange(change))}
+        </ol>
+      </section>
+    `;
+  }
+  _renderError(title, code, retry) {
+    return b`<div class="reading alert" role="alert">
+      <b>${t(this.hass, title)}</b> ${t(this.hass, errorKey(code))}
+      <div class="actions"><button @click=${retry}>${t(this.hass, "heat_retry")}</button></div>
+    </div>`;
+  }
+  /** Objet du réglage, au nom qu'il portait le jour de la saisie. */
+  _object(change) {
+    const circuit = change.circuit_name ?? t(this.hass, change.circuit === null ? "jrn_by_hand" : "hist_relay");
+    return change.kind === "radiator" ? change.head_name ?? "?" : t(this.hass, "jrn_curve_of", { circuit });
+  }
+  _when(change) {
+    return new Intl.DateTimeFormat(language(this.hass), {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit"
+    }).format(new Date(change.at));
+  }
+  _values(change) {
+    return `${change.value_before || t(this.hass, "jrn_not_noted")} → ${change.value_after}`;
+  }
+  _renderChange(change) {
+    const s2 = this.session;
+    const open = s2.open === change.id;
+    const named = this._object(change);
+    const about = (key) => `${t(this.hass, key)} – ${named}, ${this._when(change)}`;
+    return b`<li>
+      <p class="when">${this._when(change)}</p>
+      <p class="object">${named}</p>
+      <p class="values">${this._values(change)}</p>
+      ${change.kind === "radiator" && change.circuit_name ? b`<p class="note">${t(this.hass, "jrn_circuit_of", { circuit: change.circuit_name })}</p>` : A}
+      ${change.note ? b`<p class="text">${change.note}</p>` : A}
+      <div class="actions">
+        <button
+          aria-expanded=${open ? "true" : "false"}
+          aria-label=${about(open ? "jrn_close" : "jrn_compare")}
+          @click=${() => s2.toggle(change.id)}
+        >
+          ${t(this.hass, open ? "jrn_close" : "jrn_compare")}
+        </button>
+        ${this._admin ? b`<button aria-label=${about("jrn_edit")} @click=${() => this._edit(change)}>
+                ${t(this.hass, "jrn_edit")}
+              </button>
+              <button
+                aria-label=${about("jrn_delete")}
+                ?disabled=${s2.saving}
+                @click=${() => this._delete(change)}
+              >
+                ${t(this.hass, "jrn_delete")}
+              </button>` : A}
+      </div>
+      ${open ? this._renderOpen(change) : A}
+    </li>`;
+  }
+  _renderOpen(change) {
+    const s2 = this.session;
+    if (s2.comparisonError !== null) {
+      return this._renderError("jrn_compare_error", s2.comparisonError, () => s2.retryComparison());
+    }
+    const c2 = s2.comparison;
+    if (!c2) {
+      return b`<p class="note" role="status">${t(this.hass, "heat_loading")}</p>`;
+    }
+    const others = (s2.changes ?? []).filter((o2) => c2.other_changes.includes(o2.id)).map((o2) => `${this._when(o2)} – ${this._object(o2)}, ${this._values(o2)}`);
+    return b`<div class="comparison">
+      ${renderComparison(this.hass, change, c2, others)}
+      ${this._admin ? this._renderDays(change, c2) : A}
+    </div>`;
+  }
+  /** Jours à écarter à la main : congés pendant lesquels les consignes n'ont pas été baissées. */
+  _renderDays(change, c2) {
+    const days = [
+      .../* @__PURE__ */ new Set([...c2.before.days, ...c2.after?.days ?? [], ...change.exclude_days])
+    ].sort();
+    if (days.length === 0) {
+      return A;
+    }
+    const excluded = this._excluded ?? new Set(change.exclude_days);
+    return b`<details class="settings">
+      <summary>${t(this.hass, "jrn_days")}</summary>
+      <p class="note">${t(this.hass, "jrn_days_help")}</p>
+      <div class="choices">
+        ${days.map(
+      (day) => b`<label>
+            <input
+              type="checkbox"
+              .checked=${!excluded.has(day)}
+              @change=${() => {
+        const next = new Set(this._excluded ?? change.exclude_days);
+        if (!next.delete(day)) {
+          next.add(day);
+        }
+        this._excluded = next;
+        this.requestUpdate();
+      }}
+            />
+            ${dayText(this.hass, day)}
+          </label>`
+    )}
+      </div>
+      <button
+        class="primary"
+        ?disabled=${this._excluded === null || this.session.saving}
+        @click=${() => void this.session.put({ ...editDraft(change), exclude: [...excluded].sort() })}
+      >
+        ${t(this.hass, "heat_apply")}
+      </button>
+    </details>`;
+  }
+  _delete(change) {
+    const question = t(this.hass, "jrn_confirm_delete", {
+      what: this._object(change),
+      when: this._when(change)
+    });
+    if (typeof globalThis.confirm === "function" && globalThis.confirm(question)) {
+      void this.session.remove(change.id);
+    }
+  }
+  // --- Saisie ------------------------------------------------------------------------------------
+  _edit(change) {
+    this.session.edit(editDraft(change));
+    void this.updateComplete.then(
+      () => this.renderRoot.querySelector("form")?.scrollIntoView({ block: "nearest" })
+    );
+  }
+  _new() {
+    const draft = newDraft(this.session.changes ?? [], this.heating);
+    const circuits = usableCircuits(this.session.circuits);
+    if (draft.circuit === null && !draft.targets) {
+      draft.circuit = circuits[0]?.id ?? null;
+    }
+    this.session.edit(draft);
+  }
+  _set(change) {
+    const { draft } = this.session;
+    if (draft) {
+      this.session.edit(changeDraft(this.session.changes ?? [], draft, change));
+    }
+  }
+  _renderEditor() {
+    const s2 = this.session;
+    const { draft } = s2;
+    if (!draft) {
+      return b`<div class="actions">
+        <button class="primary" ?disabled=${s2.changes === null} @click=${() => this._new()}>
+          ${t(this.hass, "jrn_new")}
+        </button>
+      </div>`;
+    }
+    const heads = radiators(draft, s2.circuits, this.overview, this.rooms);
+    const old = s2.changes?.find((c2) => c2.id === draft.id);
+    if (draft.head && !heads.some((h2) => h2.id === draft.head)) {
+      heads.unshift({ id: draft.head, name: old?.head_name ?? "?" });
+    }
+    const text = (ev) => ev.target.value;
+    return b`<form
+      @submit=${(ev) => {
+      ev.preventDefault();
+      void s2.save();
+    }}
+    >
+      <h3>${t(this.hass, draft.id ? "jrn_form_edit" : "jrn_form_new")}</h3>
+      <p class="note">${t(this.hass, "jrn_form_help")}</p>
+      <fieldset>
+        <legend>${t(this.hass, "jrn_what")}</legend>
+        <div class="kinds">
+          ${["radiator", "curve"].map(
+      (kind) => b`<label>
+              <input
+                type="radio"
+                name="kind"
+                .checked=${draft.kind === kind}
+                @change=${() => this._set({ kind })}
+              />
+              ${t(this.hass, `jrn_kind_${kind}`)}
+            </label>`
+    )}
+        </div>
+      </fieldset>
+      <div class="fields">
+        ${this._renderCircuit(draft, old)}
+        ${draft.kind === "radiator" ? b`<label>
+              ${t(this.hass, "heat_col_radiator")}
+              <select @change=${(ev) => this._set({ head: text(ev) || null })}>
+                <option value="" .selected=${!draft.head}>${t(this.hass, "jrn_pick")}</option>
+                ${heads.map(
+      (h2) => b`<option value=${h2.id} .selected=${h2.id === draft.head}>
+                    ${h2.name}
+                  </option>`
+    )}
+              </select>
+            </label>` : A}
+        <label>
+          ${t(this.hass, "jrn_when")}
+          <input
+            type="datetime-local"
+            .value=${draft.when}
+            @change=${(ev) => this._set({ when: text(ev) })}
+          />
+        </label>
+        <label>
+          ${t(this.hass, "jrn_value_before")}
+          <input
+            type="text"
+            maxlength="60"
+            placeholder=${t(this.hass, draft.kind === "radiator" ? "jrn_example_turns" : "jrn_example_slope")}
+            .value=${draft.before}
+            @input=${(ev) => this._set({ before: text(ev) })}
+          />
+        </label>
+        <label>
+          ${t(this.hass, "jrn_value_after")}
+          <input
+            type="text"
+            maxlength="60"
+            .value=${draft.after}
+            @input=${(ev) => this._set({ after: text(ev) })}
+          />
+        </label>
+        <label class="wide">
+          ${t(this.hass, "jrn_note")}
+          <textarea
+            rows="2"
+            maxlength="2000"
+            .value=${draft.note}
+            @input=${(ev) => this._set({ note: text(ev) })}
+          ></textarea>
+        </label>
+      </div>
+      ${s2.problem ? b`<p class="problem" role="alert">${t(this.hass, s2.problem)}</p>` : A}
+      <div class="actions">
+        <button class="primary" type="submit" ?disabled=${s2.saving}>
+          ${t(this.hass, "jrn_save")}
+        </button>
+        <button type="button" @click=${() => s2.edit(null)}>${t(this.hass, "jrn_cancel")}</button>
+      </div>
+    </form>`;
+  }
+  /** Circuit d'un relais, ou les pièces choisies à la main dans l'onglet « Équilibrage ». */
+  _renderCircuit(draft, old) {
+    const circuits = usableCircuits(this.session.circuits).map((c2) => ({
+      id: c2.id,
+      name: c2.name ?? t(this.hass, "hist_relay")
+    }));
+    if (draft.circuit !== null && !circuits.some((c2) => c2.id === draft.circuit)) {
+      circuits.unshift({ id: draft.circuit, name: old?.circuit_name ?? "?" });
+    }
+    const targets = draft.targets ?? this.heating.request()?.targets ?? null;
+    if (circuits.length === 0 && !targets) {
+      return b`<p class="note wide">${t(this.hass, "jrn_no_circuit")}</p>`;
+    }
+    return b`<label>
+      ${t(this.hass, "heat_circuit")}
+      <select
+        @change=${(ev) => {
+      const id = ev.target.value;
+      this._set({ circuit: id === BY_HAND ? null : id, targets: id === BY_HAND ? targets : null, head: null });
+    }}
+      >
+        ${circuits.map(
+      (c2) => b`<option value=${c2.id} .selected=${c2.id === draft.circuit}>${c2.name}</option>`
+    )}
+        ${targets ? b`<option value=${BY_HAND} .selected=${draft.circuit === null}>
+              ${t(this.hass, "heat_rooms_n", { n: targets.length })}
+            </option>` : A}
+      </select>
+    </label>`;
+  }
+};
+DanfossAllyJournal.styles = [
+  roomHistoryStyles,
+  heatingStyles,
+  i$3`
+      form {
+        margin: 12px 0;
+        padding: 4px 14px 14px;
+        border: 1px solid var(--axis);
+        border-radius: 8px;
+      }
+      form h3 {
+        margin-top: 10px;
+        font-size: 1rem;
+        color: var(--ink);
+      }
+      form legend {
+        padding-top: 8px;
+        font-size: 0.85rem;
+        font-weight: 400;
+      }
+      .kinds {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 20px;
+      }
+      .kinds label {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 36px;
+      }
+      .fields {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+        gap: 12px;
+        margin-bottom: 12px;
+        font-size: 0.85rem;
+      }
+      .fields label {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        min-width: 0;
+      }
+      .fields .wide {
+        grid-column: 1 / -1;
+      }
+      .fields input,
+      .fields select,
+      textarea {
+        box-sizing: border-box;
+        width: 100%;
+        min-height: 40px;
+        padding: 6px 10px;
+        border: 1px solid var(--axis);
+        border-radius: 8px;
+        background: var(--surface);
+        color: var(--ink);
+        color-scheme: light;
+        /* 16 px : sinon Safari agrandit la page quand on entre dans le champ. */
+        font: inherit;
+        font-size: 1rem;
+      }
+      :host([dark]) .fields input,
+      :host([dark]) textarea {
+        color-scheme: dark;
+      }
+      .changes {
+        margin: 12px 0 0;
+        padding: 0;
+        list-style: none;
+      }
+      .changes > li {
+        padding: 14px 0;
+        border-top: 1px solid var(--grid);
+      }
+      .changes p {
+        margin: 0 0 2px;
+      }
+      .when {
+        color: var(--ink2);
+        font-size: 0.8rem;
+      }
+      .object {
+        font-weight: 600;
+      }
+      .text {
+        font-size: 0.9rem;
+        white-space: pre-line;
+        overflow-wrap: anywhere;
+      }
+      .values {
+        overflow-wrap: anywhere;
+      }
+      .changes .actions {
+        margin-top: 8px;
+      }
+      .comparison .weather {
+        margin: 12px 0;
+        font-size: 0.9rem;
+        line-height: 1.45;
+      }
+      .sides {
+        margin: 0 0 4px;
+        padding: 0;
+        font-size: 0.9rem;
+        line-height: 1.5;
+        list-style: none;
+      }
+      .sides b {
+        display: inline-block;
+        min-width: 4em;
+      }
+      /* Colonnes au même endroit dans les deux tableaux. */
+      .compare table {
+        table-layout: fixed;
+      }
+      .compare thead td {
+        width: 43%;
+      }
+      @media (max-width: 480px) {
+        .compare th,
+        .compare td {
+          padding: 6px 3px;
+          font-size: 0.85rem;
+          white-space: normal;
+        }
+        .compare thead td {
+          width: 37%;
+        }
+      }
+    `
+];
+__decorateClass$2([
+  n2({ attribute: false })
+], DanfossAllyJournal.prototype, "hass", 2);
+__decorateClass$2([
+  n2({ attribute: false })
+], DanfossAllyJournal.prototype, "overview", 2);
+__decorateClass$2([
+  n2({ attribute: false })
+], DanfossAllyJournal.prototype, "rooms", 2);
+__decorateClass$2([
+  n2({ attribute: false })
+], DanfossAllyJournal.prototype, "session", 2);
+__decorateClass$2([
+  n2({ attribute: false })
+], DanfossAllyJournal.prototype, "heating", 2);
+__decorateClass$2([
+  n2({ attribute: false })
+], DanfossAllyJournal.prototype, "refreshKey", 2);
+__decorateClass$2([
+  n2({ type: Boolean, reflect: true })
+], DanfossAllyJournal.prototype, "dark", 2);
+DanfossAllyJournal = __decorateClass$2([
+  customElement("danfoss-ally-journal")
+], DanfossAllyJournal);
+const codeOf$1 = (err) => err instanceof ScheduleCommandError ? err.code : "unknown";
 const subject = (r2) => JSON.stringify([r2.circuit, r2.targets]);
 class HeatingSession {
   constructor() {
@@ -7626,7 +8653,7 @@ class HeatingSession {
     } catch (err) {
       this.circuits = null;
       this.analysis = null;
-      this.error = codeOf(err);
+      this.error = codeOf$1(err);
     }
     this._circuitsKey = key;
   }
@@ -7642,10 +8669,147 @@ class HeatingSession {
       }
     } catch (err) {
       this.analysis = null;
-      this.error = codeOf(err);
+      this.error = codeOf$1(err);
     }
     this._doneKey = key;
     this._dropOther();
+  }
+}
+const codeOf = (err) => err instanceof ScheduleCommandError ? err.code : "unknown";
+class JournalSession {
+  constructor() {
+    this.changes = null;
+    this.circuits = [];
+    this.draft = null;
+    this.problem = null;
+    this.error = null;
+    this.writeError = null;
+    this.saving = false;
+    this.open = null;
+    this.comparison = null;
+    this.comparisonError = null;
+    this._key = null;
+    this._reads = 0;
+    this._comparisons = 0;
+  }
+  /** L'onglet donne ce qu'il a reçu du panneau ; ne relit que sur « Actualiser ». */
+  update(hass, refreshKey) {
+    this._hass = hass;
+    if (this._key !== refreshKey) {
+      this._key = refreshKey;
+      void this.load();
+    }
+  }
+  async load() {
+    const hass = this._hass;
+    if (!hass) {
+      return;
+    }
+    const read = ++this._reads;
+    this.error = null;
+    this.onChange?.();
+    try {
+      const [changes, circuits] = await Promise.all([fetchJournal(hass), fetchCircuits(hass)]);
+      if (read !== this._reads) {
+        return;
+      }
+      this.changes = changes;
+      this.circuits = circuits;
+      const { draft } = this;
+      if (draft && draft.id === null && draft.before === "" && draft.after === "") {
+        this.draft = { ...draft, before: lastValue(changes, draft) };
+      }
+      if (this.open !== null && !changes.some((c2) => c2.id === this.open)) {
+        this.open = null;
+      }
+      void this._compare();
+    } catch (err) {
+      if (read === this._reads) {
+        this.error = codeOf(err);
+      }
+    }
+    this.onChange?.();
+  }
+  edit(draft) {
+    this.draft = draft;
+    this.problem = null;
+    this.writeError = null;
+    this.onChange?.();
+  }
+  async save() {
+    const { draft } = this;
+    if (!draft || !this._hass || this.saving) {
+      return;
+    }
+    this.problem = draftProblem(draft);
+    if (this.problem === null) {
+      const saved = await this._write((hass) => saveChange(hass, draftFields(draft), draft.id ?? void 0));
+      if (saved) {
+        this.draft = null;
+      }
+    }
+    this.onChange?.();
+  }
+  async remove(id) {
+    if (await this._write((hass) => deleteChange(hass, id))) {
+      if (this.draft?.id === id) {
+        this.draft = null;
+      }
+      this.onChange?.();
+    }
+  }
+  /** Corrige un réglage sans passer par la saisie (jours écartés). */
+  async put(draft) {
+    await this._write((hass) => saveChange(hass, draftFields(draft), draft.id ?? void 0));
+    this.onChange?.();
+  }
+  /** Une écriture à la fois ; vrai si elle est faite. La liste est alors relue. */
+  async _write(send) {
+    if (!this._hass || this.saving) {
+      return false;
+    }
+    this.saving = true;
+    this.writeError = null;
+    this.onChange?.();
+    try {
+      await send(this._hass);
+    } catch (err) {
+      this.writeError = codeOf(err);
+      return false;
+    } finally {
+      this.saving = false;
+    }
+    void this.load();
+    return true;
+  }
+  /** Ouvre la comparaison d'un réglage, ou la ferme. */
+  toggle(id) {
+    this.open = this.open === id ? null : id;
+    void this._compare();
+  }
+  retryComparison() {
+    void this._compare();
+  }
+  async _compare() {
+    const { open, _hass: hass } = this;
+    const asked = ++this._comparisons;
+    this.comparison = null;
+    this.comparisonError = null;
+    this.onChange?.();
+    if (open === null || !hass) {
+      return;
+    }
+    try {
+      const comparison = await compareChange(hass, open);
+      if (asked === this._comparisons) {
+        this.comparison = comparison;
+      }
+    } catch (err) {
+      if (asked === this._comparisons) {
+        this.comparisonError = codeOf(err);
+      }
+    }
+    this.onChange?.();
   }
 }
 function relayRoomRows(relay, writable, pending) {
@@ -8495,7 +9659,9 @@ let DanfossAllyPanel = class extends i {
     this._path = FLEET_PATH;
     this._ready = false;
     this._refreshes = 0;
+    this._shownTab = null;
     this._heating = new HeatingSession();
+    this._journal = new JournalSession();
     this._nav = {
       href: (path) => this._href(path),
       navigate: (path, ev) => this._navigate(path, ev)
@@ -8517,6 +9683,11 @@ let DanfossAllyPanel = class extends i {
     }
   }
   updated(changed) {
+    const tab = tabOf(parsePath(this._path));
+    if (tab !== this._shownTab) {
+      this._shownTab = tab;
+      this.renderRoot.querySelector('.tab[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
     if (changed.has("hass") && this.hass && !this._loaded) {
       this._loaded = true;
       void this._load();
@@ -8637,7 +9808,7 @@ let DanfossAllyPanel = class extends i {
           </span>
         </header>
         ${this._renderTabs(view)}
-        ${view.view === "history" ? this._renderHistoryPage(overview, view.roomId ?? this._historyRoom) : view.view === "balancing" || view.view === "curve" ? this._renderHeating(overview, view.view) : view.view === "room" ? this._renderRoomPage(overview, view.roomId) : view.view === "element" ? this._renderElementPage(overview, view.deviceId) : b`${overview ? this._renderBody(overview) : this._renderUnavailable()}
+        ${view.view === "history" ? this._renderHistoryPage(overview, view.roomId ?? this._historyRoom) : view.view === "balancing" || view.view === "curve" ? this._renderHeating(overview, view.view) : view.view === "journal" ? this._renderJournal(overview) : view.view === "room" ? this._renderRoomPage(overview, view.roomId) : view.view === "element" ? this._renderElementPage(overview, view.deviceId) : b`${overview ? this._renderBody(overview) : this._renderUnavailable()}
             ${this._showOtherAreas ? this._renderOtherAreas() : A}`}
         <footer class="foot">${t(this.hass, "version", { version: CARD_VERSION })}</footer>
       </div>
@@ -8651,7 +9822,8 @@ let DanfossAllyPanel = class extends i {
       building: FLEET_PATH,
       history: historyPath(room),
       balancing: BALANCING_PATH,
-      curve: CURVE_PATH
+      curve: CURVE_PATH,
+      journal: JOURNAL_PATH
     };
     return b`
       <nav class="tabs" aria-label=${t(this.hass, "tabs_label")}>
@@ -8693,7 +9865,28 @@ let DanfossAllyPanel = class extends i {
       .nav=${this._nav}
       .tab=${tab}
       .refreshKey=${this._refreshes}
+      @note-change=${this._noteChange}
     ></danfoss-ally-heating>`;
+  }
+  /** Depuis un radiateur ou la loi d'eau : le journal s'ouvre sur une saisie déjà remplie. */
+  _noteChange(ev) {
+    const { kind, head } = ev.detail;
+    this._journal.edit(newDraft(this._journal.changes ?? [], this._heating, kind, head));
+    this._navigate(JOURNAL_PATH);
+  }
+  /** Onglet « Journal » (§8.7) : réglages faits à la main, et comparaison avant / après. */
+  _renderJournal(overview) {
+    if (!overview) {
+      return this._ready ? this._renderUnavailable() : b`<div class="unavailable">${t(this.hass, "loading")}</div>`;
+    }
+    return b`<danfoss-ally-journal
+      .hass=${this.hass}
+      .overview=${overview}
+      .rooms=${this._rooms}
+      .session=${this._journal}
+      .heating=${this._heating}
+      .refreshKey=${this._refreshes}
+    ></danfoss-ally-journal>`;
   }
   _renderUnavailable() {
     return b`<div class="unavailable">${t(this.hass, "overview_unavailable")}</div>`;

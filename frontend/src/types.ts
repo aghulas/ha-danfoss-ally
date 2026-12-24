@@ -477,3 +477,87 @@ export interface HeatingRequest {
   start_hour?: number;
   end_hour?: number;
 }
+
+/** Objet d'un réglage fait à la main (contrat §3.8) : un radiateur, ou la loi d'eau du circuit. */
+export type ChangeKind = "radiator" | "curve";
+
+/** Champs saisis d'un réglage. Le circuit est celui d'un relais, OU des pièces choisies. */
+export interface ChangeFields {
+  kind: ChangeKind;
+  at: string;
+  circuit?: string;
+  targets?: Target[];
+  head?: string;
+  value_before: string;
+  value_after: string;
+  note: string;
+  exclude_days: string[];
+}
+
+/** Un réglage du journal. Les noms sont ceux du jour de la saisie. */
+export interface JournalChange {
+  id: string;
+  at: string;
+  kind: ChangeKind;
+  circuit: string | null;
+  targets: Target[] | null;
+  head_id: string | null;
+  circuit_name: string | null;
+  head_name: string | null;
+  value_before: string;
+  value_after: string;
+  note: string;
+  exclude_days: string[];
+}
+
+/** Les jours d'un côté du réglage, et leurs indicateurs (§3.7). */
+export interface JournalSide {
+  first_day: string;
+  last_day: string;
+  days: string[];
+  start_hour: number | null;
+  end_hour: number | null;
+  left_out_days: string[];
+  circuit: Omit<ValveFigures, "readings"> & {
+    reading: CircuitReading;
+    confidence: HeatingConfidence;
+    judged_heads: number;
+    short_heads: number;
+    setpoint: number | null;
+    suspect_days: string[];
+  };
+  /** `null` pour une loi d'eau, ou si le radiateur n'est plus dans le circuit. */
+  head:
+    | (Pick<
+        HeatingHead,
+        | "reading"
+        | "confidence"
+        | "days"
+        | "temperature_source"
+        | "setpoint"
+        | "temperature"
+        | "gap"
+        | "valve_mean"
+        | "full_open_share"
+        | "short_share"
+      > & { rise: number | null })
+    | null;
+}
+
+/** Réponse de `heating/journal/compare`. */
+export interface JournalComparison {
+  change_id: string;
+  step: "15min" | "hour";
+  status: "comparable" | "not_attributable" | "unknown";
+  confidence: HeatingConfidence;
+  before: JournalSide;
+  /** `null` : aucun jour complet depuis le réglage. */
+  after: JournalSide | null;
+  /** Autres réglages du même circuit dans les jours comparés, ou le même jour. */
+  other_changes: string[];
+  /** Un côté a été raccourci pour laisser un autre réglage dehors. */
+  cut: boolean;
+  /** Dernier jour qui peut encore s'ajouter au côté « après ». */
+  more_until: string | null;
+  recorder_keep_days: number;
+}

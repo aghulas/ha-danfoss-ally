@@ -39,6 +39,9 @@ La démo accepte `?panel` (le panneau seul, en pleine largeur), `&dark=1` (thèm
 et `&path=/history/13000000` (une page précise du panneau).
 Sur `/balancing` et `/heating-curve`, `&heat=` montre un autre cas : `none` (aucun relais),
 `unresolved`, `unknown` (occupation inconnue), `few`, `hot`, `cold`, `error`, `denied`, `old`, `slow`.
+Sur `/journal`, les réglages d'exemple couvrent les cas comparable, trop tôt, deux réglages mêlés et
+relu en moyennes par heure ; `none`, `denied`, `old` et `slow` y valent aussi, et `&user=1` montre
+le panneau à quelqu'un qui n'est pas administrateur.
 
 ## Arborescence
 

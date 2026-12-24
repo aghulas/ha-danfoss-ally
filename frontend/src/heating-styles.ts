@@ -240,6 +240,10 @@ export const heatingStyles = css`
   .suspect {
     font-weight: 600;
   }
+  button.link {
+    margin-top: 6px;
+    font-size: 0.85rem;
+  }
   @media (max-width: 640px) {
     .heads thead,
     .days thead {

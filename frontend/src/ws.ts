@@ -8,6 +8,7 @@
  * remonter une erreur bloquante.
  */
 import type {
+  ChangeFields,
   DayKey,
   FleetOverview,
   HassLike,
@@ -15,6 +16,8 @@ import type {
   HeatingCircuit,
   HeatingRequest,
   Info,
+  JournalChange,
+  JournalComparison,
   Room,
   Schedule,
   Target,
@@ -268,4 +271,46 @@ export async function fetchHeatingAnalysis(
   } catch (err) {
     throw toCommandError(err);
   }
+}
+
+const JOURNAL = "danfoss_ally_cloud/heating/journal";
+
+/** Appelle une commande du journal des réglages ; un refus lève une `ScheduleCommandError`. */
+async function callJournal<T>(
+  hass: HassLike,
+  command: "" | "/add" | "/update" | "/delete" | "/compare",
+  fields: object = {},
+): Promise<T> {
+  try {
+    return await hass.callWS<T>({ type: `${JOURNAL}${command}`, ...fields });
+  } catch (err) {
+    throw toCommandError(err);
+  }
+}
+
+/** Réglages notés à la main (contrat §3.8), du plus récent au plus ancien. */
+export async function fetchJournal(hass: HassLike): Promise<JournalChange[]> {
+  return (await callJournal<{ changes: JournalChange[] }>(hass, "")).changes;
+}
+
+/** Note un réglage, ou corrige celui donné (administrateur). N'écrit que dans le journal. */
+export async function saveChange(
+  hass: HassLike,
+  fields: ChangeFields,
+  change?: string,
+): Promise<JournalChange> {
+  const res = await (change
+    ? callJournal<{ change: JournalChange }>(hass, "/update", { ...fields, change })
+    : callJournal<{ change: JournalChange }>(hass, "/add", fields));
+  return res.change;
+}
+
+/** Supprime un réglage du journal (administrateur). */
+export async function deleteChange(hass: HassLike, change: string): Promise<void> {
+  await callJournal(hass, "/delete", { change });
+}
+
+/** Avant / après un réglage. Lecture lente : l'historique est relu. */
+export async function compareChange(hass: HassLike, change: string): Promise<JournalComparison> {
+  return callJournal<JournalComparison>(hass, "/compare", { change });
 }

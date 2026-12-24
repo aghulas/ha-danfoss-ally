@@ -32,6 +32,7 @@ from .ops_views import _sensor_rooms
 from .sensor import ACTIVE_SETPOINT
 
 if TYPE_CHECKING:
+    from homeassistant.components.recorder import Recorder
     from pydanfoss_cloud import DanfossDevice
 
     from .coordinator import DanfossCoordinator
@@ -214,6 +215,40 @@ def _chosen_circuit(store: dict, targets: Iterable[dict[str, Any]]) -> _Circuit:
     return _Circuit(payload)
 
 
+def _find_circuit(
+    store: dict,
+    circuit_id: str | None,
+    targets: Iterable[dict[str, Any]] | None,
+    entry_id: str | None = None,
+) -> _Circuit:
+    """The circuit asked for: that of a relay, or the rooms the user picked."""
+    if (circuit_id is None) == (targets is None):
+        raise OperationError("unknown_target", "give either a circuit or targets")
+    if targets is not None:
+        return _chosen_circuit(store, targets)
+    found = [c for c in _circuits(store, entry_id) if c.payload["id"] == circuit_id]
+    if not found:
+        raise OperationError("unknown_target", f"circuit not found: {circuit_id}")
+    return found[0]
+
+
+def describe_scope(
+    store: dict,
+    circuit_id: str | None,
+    targets: Iterable[dict[str, Any]] | None,
+    head_id: str | None,
+) -> dict[str, Any]:
+    """Names and heads of a circuit, for the journal; ``head_name`` is None if not in it."""
+    payload = _find_circuit(store, circuit_id, targets).payload
+    heads = [head for room in payload["rooms"] for head in room["head_ids"]]
+    data = store[DATA_COORDINATOR].data
+    return {
+        "circuit_name": payload["name"],
+        "head_name": data[head_id].name if head_id in heads else None,
+        "scope_heads": heads,
+    }
+
+
 # --- Entities that hold the history ---------------------------------------------------------------
 
 
@@ -391,6 +426,19 @@ def _head_series(head: _Head, history: _History) -> hi.HeadSeries:
     )
 
 
+def _recorder(hass: HomeAssistant) -> Recorder:
+    if "recorder" not in hass.config.components:
+        raise OperationError("recorder_unavailable", "the recorder integration is not loaded")
+    from homeassistant.components.recorder import get_instance
+
+    return get_instance(hass)
+
+
+def keep_days(hass: HomeAssistant) -> int:
+    """Days the recorder keeps in detail."""
+    return _recorder(hass).keep_days
+
+
 async def analysis(
     hass: HomeAssistant,
     store: dict,
@@ -403,26 +451,21 @@ async def analysis(
     exclude_days: Iterable[date] = (),
     start_hour: int | None = None,
     end_hour: int | None = None,
+    window: tuple[date, date] | None = None,
 ) -> dict[str, Any]:
-    """Indicators of a circuit and of its radiators over past days (contract §3.7)."""
-    if (circuit_id is None) == (targets is None):
-        raise OperationError("unknown_target", "give either a circuit or targets")
+    """Indicators of a circuit and of its radiators over past days (contract §3.7).
+
+    ``window`` (first day, day after the last one) replaces ``period_days`` for the journal of
+    §3.8, which reads days further back; the days are still found in the setpoints.
+    """
     if (start_hour is None) != (end_hour is None) or (
         start_hour is not None and end_hour is not None and start_hour >= end_hour
     ):
         raise OperationError("invalid_period", "start_hour and end_hour go together, in order")
-    first, after = _window(period_days, days)
-    if targets is not None:
-        circuit = _chosen_circuit(store, targets)
-    else:
-        entry_id = next((k for k, v in hass.data.get(DOMAIN, {}).items() if v is store), None)
-        found = [c for c in _circuits(store, entry_id) if c.payload["id"] == circuit_id]
-        if not found:
-            raise OperationError("unknown_target", f"circuit not found: {circuit_id}")
-        circuit = found[0]
-    if "recorder" not in hass.config.components:
-        raise OperationError("recorder_unavailable", "the recorder integration is not loaded")
-    from homeassistant.components.recorder import get_instance
+    first, after = window or _window(period_days, days)
+    entry_id = next((k for k, v in hass.data.get(DOMAIN, {}).items() if v is store), None)
+    circuit = _find_circuit(store, circuit_id, targets, entry_id)
+    recorder = _recorder(hass)
 
     registry = er.async_get(hass)
     heads = _resolve_heads(hass, store, circuit)
@@ -434,7 +477,6 @@ async def analysis(
         registry.async_get_entity_id("binary_sensor", DOMAIN, uid)
         for uid in circuit.relay_unique_ids
     )
-    recorder = get_instance(hass)
     history = await recorder.async_add_executor_job(
         _read_history,
         hass,

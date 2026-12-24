@@ -27,6 +27,7 @@ import {
   partText,
   renderConfidence,
 } from "./heating-text";
+import { noteChange } from "./journal";
 import { t } from "./localize";
 import { CURVE_PATH, type PanelNav, findRoom, historyPath } from "./nav";
 import { roomHistoryStyles } from "./room-history-styles";
@@ -55,6 +56,9 @@ export class DanfossAllyBalancing extends LitElement {
   @property({ attribute: false }) public nav!: PanelNav;
   @property({ attribute: false }) public analysis!: HeatingAnalysis;
   @property({ type: Boolean, reflect: true }) public dark = false;
+
+  /** L'utilisateur peut noter un réglage dans le journal. */
+  @property({ attribute: false }) public canNote = false;
 
   @state() private _width = 600;
   /** Radiateur montré sous le graphique : survolé, ou choisi (il reste alors affiché). */
@@ -311,6 +315,15 @@ export class DanfossAllyBalancing extends LitElement {
                     ? html`<p><b>${t(this.hass, "heat_to_check")}</b> ${t(this.hass, check)}</p>`
                     : nothing}
                   ${renderConfidence(this.hass, head.confidence, head.reading === "unknown")}
+                  ${this.canNote
+                    ? html`<button
+                        class="link"
+                        aria-label=${`${t(this.hass, "jrn_note_one")} – ${head.name}`}
+                        @click=${() => noteChange(this, "radiator", head.head_id)}
+                      >
+                        ${t(this.hass, "jrn_note_one")}
+                      </button>`
+                    : nothing}
                 </td>
               </tr>
             </tbody>`;

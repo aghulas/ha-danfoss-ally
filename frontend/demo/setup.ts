@@ -7,6 +7,7 @@
  */
 import "../src/main";
 import { HEATING_ROOMS, demoAnalysis, demoCircuits } from "./heating";
+import { demoJournal } from "./journal";
 import { demoHistory, demoStatistics } from "./history";
 import type { DanfossAllyPanel } from "../src/panel";
 import type { DanfossAllyRoomCard } from "../src/room-card";
@@ -512,7 +513,7 @@ const params = new URLSearchParams(location.search);
 const fakeHass: HassLike = {
   language: params.get("lang") ?? "fr",
   themes: { darkMode: params.has("dark") },
-  user: { is_admin: true },
+  user: { is_admin: !params.has("user") },
   devices: {
     "dev-h1": { id: "dev-h1", name: "Salle 1 #1", identifiers: [["danfoss_ally_cloud", "head-synth-1"]] },
     "dev-h2": { id: "dev-h2", name: "Salle 1 #2", identifiers: [["danfoss_ally_cloud", "head-synth-2"]] },
@@ -622,6 +623,9 @@ const fakeHass: HassLike = {
     if (msg.type === "danfoss_ally_cloud/heating/analysis") {
       return (await demoAnalysis(params.get("heat"), msg as unknown as HeatingRequest)) as unknown as T;
     }
+    if (String(msg.type).startsWith("danfoss_ally_cloud/heating/journal")) {
+      return (await demoJournal(params.get("heat"), msg)) as unknown as T;
+    }
     if (msg.type === "history/history_during_period") {
       return demoHistory(msg.entity_ids as string[], String(msg.start_time), String(msg.end_time)) as unknown as T;
     }
@@ -638,7 +642,7 @@ panel.hass = fakeHass;
 // `&path=/history/13000000` : une page précise (l'adresse suit alors la navigation).
 if (params.has("panel")) {
   document.body.classList.add("panel-only");
-  const keep = ["dark", "lang", "heat"].filter((k) => params.has(k)).map((k) => `&${k}=${params.get(k)}`);
+  const keep = ["dark", "lang", "heat", "user"].filter((k) => params.has(k)).map((k) => `&${k}=${params.get(k)}`);
   const prefix = `${location.pathname}?panel${keep.join("")}&path=`;
   const sync = (): void => {
     panel.route = { prefix, path: new URLSearchParams(location.search).get("path") ?? "" };

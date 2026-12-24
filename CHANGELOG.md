@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased
+
+**Added**
+
+- Side panel: a "Journal" tab to note the heating adjustments made by hand (the lockshield valve of a
+  radiator, or the heating curve of a circuit), with date, values before and after and a note. It opens
+  already filled from a radiator of "Balancing" or from "Heating curve". Entries can be corrected or
+  deleted. Noting is for administrators, reading for everyone.
+- Each adjustment can be compared: the figures of the days before and after, over the same occupied
+  hours, days the boiler was off left out, with the number of days, the confidence and its reasons.
+  It says when it does not know, and when another adjustment of the same circuit makes the effect
+  impossible to attribute. The weather is not corrected, and the page says so.
+- `heating/journal` commands (list, compare, add, update, delete) and the journal's storage in Home
+  Assistant (contract §3.8). A summary of the days before is kept when an adjustment is noted: the
+  detailed comparison then works for about two weeks. Later, it is made on hourly means and says so. Nothing is written to a head, a relay or a
+  boiler.
+
+**Changed**
+
+- Side panel: on a phone, the tabs are closer together and the open one is always brought into view.
+
+Covered by the test suite and the demo, with synthetic data only; not yet validated on the reference
+install.
+
 ## 2.8.1 — Days the boiler was off left out of the heating figures
 
 **Changed**

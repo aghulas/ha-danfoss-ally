@@ -20,6 +20,7 @@ export function renderCurve(
   hass: HassLike | undefined,
   nav: PanelNav,
   a: HeatingAnalysis,
+  note: (() => void) | null,
 ): TemplateResult {
   const c = a.indicators;
   const text = circuitText(c.reading);
@@ -58,6 +59,11 @@ export function renderCurve(
         <li>${t(hass, "heat_rule_direction")}</li>
         <li>${t(hass, "heat_rule_step")}</li>
       </ul>
+      ${note
+        ? html`<div class="actions">
+            <button @click=${note}>${t(hass, "jrn_note_curve")}</button>
+          </div>`
+        : nothing}
     </div>
     ${renderDays(hass, a)}
     ${excluded.length > 0
