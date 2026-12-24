@@ -8,7 +8,7 @@ from homeassistant.helpers import entity_registry as er
 from pydanfoss_cloud import head_state
 
 from .const import DATA_COORDINATOR, DOMAIN, WRITE_VERIFIED_PRODUCTS
-from .entity import is_cloud_relay
+from .entity import home_holidays, is_cloud_relay
 
 if TYPE_CHECKING:
     from pydanfoss_cloud import DanfossDevice
@@ -192,7 +192,7 @@ def _home_gids(coordinator: DanfossCoordinator) -> list[str]:
         home = coordinator.home_of(gid)
         if home and home not in gids:
             gids.append(home)
-    for gid in coordinator.holidays:
+    for gid in home_holidays(coordinator):
         if gid not in gids:
             gids.append(gid)
     for dev in coordinator.data.values():
@@ -222,6 +222,21 @@ def _home_by_room_name(coordinator: DanfossCoordinator) -> dict[str, str | None]
     return out
 
 
+def _coordinator_relay_rooms(coordinator: DanfossCoordinator, relay) -> list[dict[str, Any]]:
+    """Rooms a room coordinator attaches to a relay on Zigbee2MQTT (its own ``bridge/relays``).
+
+    Keyed there by the relay's Zigbee2MQTT name or address. Empty without the v2 Companion.
+    """
+    companion = getattr(coordinator, "companion", None)
+    if companion is None:
+        return []
+    for status in companion.relay_status_by_prefix.values():
+        for key, entry in (status.get("relays") or {}).items():
+            if key in (relay.id, relay.name):
+                return list(entry.get("rooms") or [])
+    return []
+
+
 def _relay_home_gid(
     coordinator: DanfossCoordinator,
     relay,
@@ -240,15 +255,16 @@ def _relay_home_gid(
     from the schedule *groups* (type 5) that ``home_of`` knows, so rooms are matched by name (the
     same rule as group <-> room elsewhere). Names do not always match exactly ("D0" / "D-0", typos),
     hence a vote over all the linked rooms rather than the first one. Linked rooms vote; if none is
-    linked, all listed rooms do. With a single home every relay belongs to it. Unresolvable: first
-    home (kept visible rather than dropped).
+    linked, all listed rooms do. A relay on Zigbee2MQTT has no such link: the rooms its room
+    coordinator attaches to it vote instead. With a single home every relay belongs to it.
+    Unresolvable: first home (kept visible rather than dropped).
     """
     if len(home_gids) == 1:
         return home_gids[0]
     own = coordinator.head_home(relay.id)
     if own in home_gids:
         return own
-    listed = coordinator.relay_rooms.get(relay.id, [])
+    listed = coordinator.relay_rooms.get(relay.id) or _coordinator_relay_rooms(coordinator, relay)
     voters = [r for r in listed if r.get("linked")] or listed
     votes: dict[str, int] = {}
     for room in voters:
@@ -415,7 +431,7 @@ def overview_payload(store: dict) -> dict:
     """
     coordinator: DanfossCoordinator = store[DATA_COORDINATOR]
     home_gids = _home_gids(coordinator)
-    names = {gid: (h.get("name") or f"Home {gid}") for gid, h in coordinator.holidays.items()}
+    names = {gid: (h.get("name") or f"Home {gid}") for gid, h in home_holidays(coordinator).items()}
     gateways = [d for d in coordinator.data.values() if d.category == "gateway"]
     relays = [d for d in coordinator.data.values() if d.is_relay]
     sensors = [d for d in coordinator.data.values() if d.is_sensor]

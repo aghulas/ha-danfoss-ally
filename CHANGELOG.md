@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+**Fixed**
+
+- The side panel no longer lists each holiday of a room coordinator as an empty home, and no home
+  device or holiday entity is created for them.
+- The side panel places a boiler relay on Zigbee2MQTT in the home of the rooms its room coordinator
+  attaches to it, instead of the first home.
+
+Rooms of a room coordinator are shown in their home once it is recorded there (`home_id`);
+until then they stay under "Home default".
+
+Covered by the test suite only; not yet validated on the reference install.
+
 ## 2.5.1 — No duplicate entities for a boiler relay on Zigbee2MQTT
 
 **Fixed**

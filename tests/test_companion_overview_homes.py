@@ -1,0 +1,108 @@
+"""Homes of the panel overview when a room coordinator runs beside ``danfoss2mqtt``.
+
+The coordinator's rooms show under their recorded home, its holidays are not homes, and its boiler
+relay follows its rooms. Synthetic data only.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from homeassistant.core import HomeAssistant
+
+from custom_components.danfoss_ally_cloud import operations as ops
+from custom_components.danfoss_ally_cloud.companion_adapter import build_companion_store
+from custom_components.danfoss_ally_cloud.companion_rooms import CompanionRoomManager
+from custom_components.danfoss_ally_cloud.const import DATA_COORDINATOR
+from custom_components.danfoss_ally_cloud.entity import home_holidays
+from custom_components.danfoss_ally_cloud.mqtt_companion import MqttCompanionCoordinator
+
+
+def _device(address: str, name: str, model: str) -> dict[str, Any]:
+    return {
+        "ieee_address": address,
+        "friendly_name": name,
+        "definition": {"vendor": "Danfoss", "model": model},
+    }
+
+
+def _store(hass: HomeAssistant, home_id: str | None) -> dict:
+    comp = MqttCompanionCoordinator(hass, ("zigbee2mqtt", "danfoss2mqtt", "danfoss_rooms"))
+
+    def push(topic: str, payload: Any) -> None:
+        comp.process_mqtt_message(topic, json.dumps(payload))
+
+    push(
+        "zigbee2mqtt/bridge/devices",
+        [
+            _device("0xAA", "Salle 1 #1", "014G2461"),
+            _device("0xRE", "Relais Test", "014G2479"),
+        ],
+    )
+    push("zigbee2mqtt/Salle 1 #1", {"local_temperature": 19.0, "occupied_heating_setpoint": 20})
+    push("zigbee2mqtt/Relais Test", {"state": "OFF"})
+    push(
+        "danfoss2mqtt/bridge/holidays",
+        {
+            "home-1": {"gid": "home-1", "name": "Batiment 1", "active": False},
+            "home-2": {"gid": "home-2", "name": "Batiment 2", "active": True},
+        },
+    )
+    push(
+        "danfoss_rooms/bridge/rooms",
+        [{"group_id": "salle_1", "name": "Salle 1", "home_id": home_id, "members": ["0xAA"]}],
+    )
+    push(
+        "danfoss_rooms/bridge/holidays",
+        {
+            "vacances-1": {
+                "name": "Vacances salle 1",
+                "active": True,
+                "applied_rooms": ["salle_1"],
+                "detail": {"rooms": ["salle_1"]},
+            }
+        },
+    )
+    push(
+        "danfoss_rooms/bridge/relays",
+        {
+            "mode": "shadow",
+            "relays": {
+                "Relais Test": {
+                    "name": "Relais Test",
+                    "reported": "OFF",
+                    "rooms": [{"room_id": "salle_1", "name": "Salle 1", "linked": True}],
+                }
+            },
+        },
+    )
+    return build_companion_store(comp, CompanionRoomManager(comp))
+
+
+def _homes(store: dict) -> dict[str, dict]:
+    return {h["gid"]: h for h in ops.overview_payload(store)["homes"]}
+
+
+async def test_coordinator_room_and_relay_show_in_their_home(hass: HomeAssistant) -> None:
+    homes = _homes(_store(hass, "home-2"))
+    assert set(homes) == {"home-1", "home-2"}  # neither "default" nor the holiday
+    assert homes["home-2"]["name"] == "Batiment 2"
+    assert [r["name"] for r in homes["home-2"]["rooms"]] == ["Salle 1"]
+    assert [r["name"] for r in homes["home-2"]["relays"]] == ["Relais Test"]
+    assert homes["home-1"]["rooms"] == homes["home-1"]["relays"] == []
+
+
+async def test_room_without_home_stays_visible(hass: HomeAssistant) -> None:
+    homes = _homes(_store(hass, None))
+    assert set(homes) == {"default", "home-1", "home-2"}
+    assert [r["name"] for r in homes["default"]["rooms"]] == ["Salle 1"]
+
+
+async def test_coordinator_holidays_are_not_home_holidays(hass: HomeAssistant) -> None:
+    store = _store(hass, "home-2")
+    coordinator = store[DATA_COORDINATOR]
+    assert set(home_holidays(coordinator)) == {"home-1", "home-2"}
+    # Still readable by the holiday command.
+    gids = {h["gid"] for h in ops.holidays_payload(store)["holidays"]}
+    assert "vacances-1" in gids

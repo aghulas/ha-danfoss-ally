@@ -178,6 +178,19 @@ class DanfossLocalEntity(CoordinatorEntity[DanfossLocalCoordinator]):
         return attrs
 
 
+def home_holidays(coordinator: Any) -> dict[str, dict[str, Any]]:
+    """The holiday records that belong to a HOME of the account, keyed by home gid.
+
+    A room coordinator publishes its own holidays on the same topic name, keyed by holiday id and
+    targeting rooms (``applied_rooms``): those are not homes and must not be shown as such.
+    """
+    return {
+        gid: record
+        for gid, record in coordinator.holidays.items()
+        if not (isinstance(record, dict) and "applied_rooms" in record)
+    }
+
+
 class DanfossHomeEntity(CoordinatorEntity[DanfossCoordinator]):
     """Entity attached to a HOME (account "home"), not to a device.
 
