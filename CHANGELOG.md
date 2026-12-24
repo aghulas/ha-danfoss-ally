@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.5.1 — No duplicate entities for a boiler relay on Zigbee2MQTT
 
 **Fixed**
 
@@ -11,6 +11,8 @@
   state. Its state comes from Zigbee2MQTT and from the room coordinator's entities. The side panel
   shows no linked-rooms count for it either (`linked_rooms: null` in `overview`). Relays read
   directly from the cloud or through `danfoss2mqtt` are unchanged.
+
+Covered by the test suite only; not yet validated on the reference install.
 
 ## 2.5.0 — Depends on the `pydanfoss-cloud` library
 
