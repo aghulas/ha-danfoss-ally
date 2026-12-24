@@ -1129,7 +1129,8 @@ stable.
   they differ, it offers to reload the page.
 - Declared elements: `danfoss-ally-schedule-card` (Schedule card) and, since 0.6.0 (axis D),
   `danfoss-ally-room-card` (Room card, §8) and the `danfoss-ally-panel` side panel (§8).
-- The frontend calls **only** the commands of section 5.3 and the entities; never the cloud. It
+- The frontend calls **only** the commands of section 5.3 and the entities; never the cloud. One
+  addition: the "Room" tab (§8.4) reads Home Assistant's own history and statistics commands. It
   also reads the frontend registries (`hass.states`, `hass.entities`, `hass.devices`,
   `hass.areas`) for the area view (§8.3).
 - A non-administrator user (`is_admin` false) sees the cards read-only.
@@ -1226,8 +1227,12 @@ sidebar entry; `require_admin` is false (read-only view). Reads `overview` (§3.
   - A row **writes nothing**: selecting it fires `hass-more-info` for that entity, and Home
     Assistant's own dialog shows it. A setting is changed there, through the entity, under that
     entity's rules (value validation, availability, proven channel only).
+- **Tabs** (unreleased): a row of links under the title, each with its own address: "Building" (all of
+  the above; its addresses are unchanged) and "Room" (§8.4). A room or element page belongs to
+  "Building". The list is `PANEL_TABS` (`frontend/src/nav.ts`); a tab is listed only once its view
+  exists.
 - **No write of its own**: the panel adds no write path and calls no command beyond `overview`
-  and `rooms`; the only actions reachable from it are those of the embedded room card and of the
+  and `rooms`, but for the read-only history commands of §8.4; the only actions reachable from it are those of the embedded room card and of the
   entities' own Home Assistant dialogs.
 
 ### 8.3 Any climate, by Home Assistant area (1.3.0)
@@ -1294,3 +1299,46 @@ read from the frontend registries; no WebSocket command is added.
 - **Areas of this integration's devices**: the Ally room of an area is found through its room
   thermostat's area. An install whose Ally devices have no area shows no Ally section in an area
   card; give the devices an area first.
+
+### 8.4 Room history (panel tab "Room", unreleased)
+
+The past of one room, **read only**: it shows and states facts, it advises and sets nothing. Address
+`/history` (last room seen, else the first) or `/history/<id>`, `<id>` being the room's `id` in
+`overview`. The room page links to it.
+
+- **Choices**: the room (every room of `overview`, by home) and the period: 1, 3, 7 or 30 calendar
+  days ending today, then earlier periods of the same length. Days are those of the browser.
+- **Shown on one time axis**: temperature of each head and of the room sensor, room setpoint; valve
+  opening of each head; heat demand of each head; state of the linked boiler relay. A cursor reads
+  every series at one instant (mouse, touch, or arrow keys); a table gives the same in figures.
+- **Entities**, found through the frontend registries, never by their name:
+
+| Measurement | Entity |
+|---|---|
+| Head temperature | `reading_entities.temperature` (§3.3), else the `temperature` sensor of the head's device, else, for a single head, `current_temperature` of its thermostat |
+| Valve opening | this integration's `valve_opening` sensor, else `reading_entities.valve_opening` |
+| Heat demand | `reading_entities.heat_required`, else this integration's `heat_required` |
+| Setpoint | `temperature` attribute of the room thermostat (`climate_entity_id`), or of a single head's own |
+| Room sensor | `temperature` of the sensors whose `room_id` (§3.6) is the room |
+| Relay | see below |
+
+- **Linked relay**: shown only when the link is certain. Relay of the account: the room is in its
+  `rooms` with `linked`, matched by Tuya room id for a single head, else by normalised name when one
+  room only bears it on each side. Relay of a room coordinator: the room is in the `rooms` attribute
+  of its target sensor; the state shown is the one the relay **reports**, never the target.
+  Otherwise "no linked relay known".
+- **Reads**, through the browser's Home Assistant connection, no cloud call and no write:
+  `history/history_during_period` up to 3 days, completed before its first state by the hourly
+  means of `recorder/statistics_during_period`; beyond 3 days, those means first, and the history for a
+  measurement that has no statistics. Setpoint, heat demand and relay have no statistics: they go back only
+  as far as the recorder keeps history, and the tab says so. A read that fails is retried entity by
+  entity, so one unreadable series does not hide the others.
+- **Gaps**: a state holds until the next one; `unavailable` and `unknown` are a gap, and so is a
+  missing hour of statistics. A gap is never joined, filled or read as zero or off. A measurement with
+  nothing to show says why: no entity, nothing recorded, or read failure.
+- **Reading of the period**: time-weighted facts over the measured time only. Mean, lowest and highest
+  temperature (room sensor, else the heads: mean of all, extremes read by any one; hourly
+  extremes come from the statistics' own `min` / `max`); share of the time more than 0.5 °C below the
+  setpoint, where both are known; mean valve opening and share of the time with at least one valve at
+  90 % or more, over the instants where every measured valve is known; share of the time with the relay on. A fact with less than one hour of measurements
+  is left out. Beyond 3 days the shares rest on hourly means, and the reading says so. Then what is not measured, and what is measured less than 98 % of the period.

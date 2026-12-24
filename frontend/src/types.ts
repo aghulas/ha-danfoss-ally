@@ -161,6 +161,8 @@ export interface HassLike {
   /** Utilisateur courant ; `is_admin` garde l'écriture d'un climate hors Ally. */
   user?: { is_admin?: boolean };
   language?: string;
+  /** Thème de Home Assistant ; il peut différer de celui du système. */
+  themes?: { darkMode?: boolean };
   /**
    * Connexion WebSocket de Home Assistant, pour les commandes à abonnement
    * (`jobs/subscribe`). Optionnelle : absente dans la démo et les tests, auquel

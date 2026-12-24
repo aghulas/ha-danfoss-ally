@@ -1,7 +1,8 @@
 /**
  * Accès aux commandes WebSocket de l'intégration (contrat §5.3).
  *
- * Règle du contrat : l'interface n'appelle QUE ces commandes, jamais le cloud.
+ * Règle du contrat : l'interface n'appelle QUE ces commandes, jamais le cloud. Seule autre
+ * lecture : l'historique et les statistiques de Home Assistant (`history-data.ts`, §8.4).
  * Les commandes `info` et `rooms` ne seront implémentées qu'au lot 2 ; en leur
  * absence, ces fonctions se dégradent proprement (null / liste vide) au lieu de
  * remonter une erreur bloquante.

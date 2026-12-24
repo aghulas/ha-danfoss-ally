@@ -4,6 +4,11 @@
 
 **Added**
 
+- Side panel: tabs, and a "Room" tab with the history of a room over 1, 3, 7 or 30 days. Temperature
+  of each head and of the room sensor, setpoint, valve opening, heat demand and boiler relay are on the
+  same time axis, with a short factual reading of the period. Gaps stay gaps, and a missing
+  measurement is said to be missing. Read only, from Home Assistant's own history and statistics. The
+  existing pages keep their addresses.
 - Two read-only WebSocket commands for the coming heating-tuning tabs of the side panel, not used by
   it yet: `heating/circuits` lists the rooms each boiler relay serves, `heating/analysis` reads the
   recorder and returns, per radiator, the lack of heat, the ample supply and the warm-up speed, and
@@ -14,8 +19,9 @@
 Known limits: setpoints are in no long-term statistics, so an analysis goes back no further than the
 recorder's retention (10 days by default).
 
-The computation was compared with a study of the reference install's history; the commands are
-covered by the test suite only, not yet validated on that install.
+Covered by the test suite only (and the demo for the "Room" tab); not yet validated on the reference
+install. The computation of the heating indicators was compared with a study of that install's
+history.
 
 ## 2.6.0 — Valve history of the Zigbee2MQTT heads
 

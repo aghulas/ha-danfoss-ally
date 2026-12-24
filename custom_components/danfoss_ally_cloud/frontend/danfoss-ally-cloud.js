@@ -45,7 +45,7 @@ const r$4 = (t2) => new n$3("string" == typeof t2 ? t2 : t2 + "", void 0, s$2), 
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const { is: i$2, defineProperty: e$1, getOwnPropertyDescriptor: h$1, getOwnPropertyNames: r$3, getOwnPropertySymbols: o$3, getPrototypeOf: n$2 } = Object, a$1 = globalThis, c$1 = a$1.trustedTypes, l$1 = c$1 ? c$1.emptyScript : "", p$1 = a$1.reactiveElementPolyfillSupport, d$1 = (t2, s2) => t2, u$1 = { toAttribute(t2, s2) {
+const { is: i$2, defineProperty: e$1, getOwnPropertyDescriptor: h$1, getOwnPropertyNames: r$3, getOwnPropertySymbols: o$3, getPrototypeOf: n$2 } = Object, a$1 = globalThis, c$1 = a$1.trustedTypes, l$1 = c$1 ? c$1.emptyScript : "", p$2 = a$1.reactiveElementPolyfillSupport, d$1 = (t2, s2) => t2, u$1 = { toAttribute(t2, s2) {
   switch (s2) {
     case Boolean:
       t2 = t2 ? l$1 : null;
@@ -256,13 +256,13 @@ let y$1 = class y extends HTMLElement {
   firstUpdated(t2) {
   }
 };
-y$1.elementStyles = [], y$1.shadowRootOptions = { mode: "open" }, y$1[d$1("elementProperties")] = /* @__PURE__ */ new Map(), y$1[d$1("finalized")] = /* @__PURE__ */ new Map(), p$1?.({ ReactiveElement: y$1 }), (a$1.reactiveElementVersions ??= []).push("2.1.2");
+y$1.elementStyles = [], y$1.shadowRootOptions = { mode: "open" }, y$1[d$1("elementProperties")] = /* @__PURE__ */ new Map(), y$1[d$1("finalized")] = /* @__PURE__ */ new Map(), p$2?.({ ReactiveElement: y$1 }), (a$1.reactiveElementVersions ??= []).push("2.1.2");
 /**
  * @license
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const t$1 = globalThis, i$1 = (t2) => t2, s$1 = t$1.trustedTypes, e = s$1 ? s$1.createPolicy("lit-html", { createHTML: (t2) => t2 }) : void 0, h = "$lit$", o$2 = `lit$${Math.random().toFixed(9).slice(2)}$`, n$1 = "?" + o$2, r$2 = `<${n$1}>`, l = document, c = () => l.createComment(""), a = (t2) => null === t2 || "object" != typeof t2 && "function" != typeof t2, u = Array.isArray, d = (t2) => u(t2) || "function" == typeof t2?.[Symbol.iterator], f = "[ 	\n\f\r]", v = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, _ = /-->/g, m = />/g, p = RegExp(`>|${f}(?:([^\\s"'>=/]+)(${f}*=${f}*(?:[^ 	
+const t$1 = globalThis, i$1 = (t2) => t2, s$1 = t$1.trustedTypes, e = s$1 ? s$1.createPolicy("lit-html", { createHTML: (t2) => t2 }) : void 0, h = "$lit$", o$2 = `lit$${Math.random().toFixed(9).slice(2)}$`, n$1 = "?" + o$2, r$2 = `<${n$1}>`, l = document, c = () => l.createComment(""), a = (t2) => null === t2 || "object" != typeof t2 && "function" != typeof t2, u = Array.isArray, d = (t2) => u(t2) || "function" == typeof t2?.[Symbol.iterator], f = "[ 	\n\f\r]", v = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, _ = /-->/g, m = />/g, p$1 = RegExp(`>|${f}(?:([^\\s"'>=/]+)(${f}*=${f}*(?:[^ 	
 \f\r"'\`<>=]|("|')|))|$)`, "g"), g = /'/g, $ = /"/g, y2 = /^(?:script|style|textarea|title)$/i, x = (t2) => (i2, ...s2) => ({ _$litType$: t2, strings: i2, values: s2 }), b = x(1), w = x(2), E = Symbol.for("lit-noChange"), A = Symbol.for("lit-nothing"), C = /* @__PURE__ */ new WeakMap(), P = l.createTreeWalker(l, 129);
 function V(t2, i2) {
   if (!u(t2) || !t2.hasOwnProperty("raw")) throw Error("invalid template strings array");
@@ -274,8 +274,8 @@ const N = (t2, i2) => {
   for (let i3 = 0; i3 < s2; i3++) {
     const s3 = t2[i3];
     let a2, u2, d2 = -1, f2 = 0;
-    for (; f2 < s3.length && (c2.lastIndex = f2, u2 = c2.exec(s3), null !== u2); ) f2 = c2.lastIndex, c2 === v ? "!--" === u2[1] ? c2 = _ : void 0 !== u2[1] ? c2 = m : void 0 !== u2[2] ? (y2.test(u2[2]) && (n3 = RegExp("</" + u2[2], "g")), c2 = p) : void 0 !== u2[3] && (c2 = p) : c2 === p ? ">" === u2[0] ? (c2 = n3 ?? v, d2 = -1) : void 0 === u2[1] ? d2 = -2 : (d2 = c2.lastIndex - u2[2].length, a2 = u2[1], c2 = void 0 === u2[3] ? p : '"' === u2[3] ? $ : g) : c2 === $ || c2 === g ? c2 = p : c2 === _ || c2 === m ? c2 = v : (c2 = p, n3 = void 0);
-    const x2 = c2 === p && t2[i3 + 1].startsWith("/>") ? " " : "";
+    for (; f2 < s3.length && (c2.lastIndex = f2, u2 = c2.exec(s3), null !== u2); ) f2 = c2.lastIndex, c2 === v ? "!--" === u2[1] ? c2 = _ : void 0 !== u2[1] ? c2 = m : void 0 !== u2[2] ? (y2.test(u2[2]) && (n3 = RegExp("</" + u2[2], "g")), c2 = p$1) : void 0 !== u2[3] && (c2 = p$1) : c2 === p$1 ? ">" === u2[0] ? (c2 = n3 ?? v, d2 = -1) : void 0 === u2[1] ? d2 = -2 : (d2 = c2.lastIndex - u2[2].length, a2 = u2[1], c2 = void 0 === u2[3] ? p$1 : '"' === u2[3] ? $ : g) : c2 === $ || c2 === g ? c2 = p$1 : c2 === _ || c2 === m ? c2 = v : (c2 = p$1, n3 = void 0);
+    const x2 = c2 === p$1 && t2[i3 + 1].startsWith("/>") ? " " : "";
     l2 += c2 === v ? s3 + r$2 : d2 >= 0 ? (e2.push(a2), s3.slice(0, d2) + h + s3.slice(d2) + o$2 + x2) : s3 + o$2 + (-2 === d2 ? i3 : x2);
   }
   return [V(t2, l2 + (t2[s2] || "<?>") + (2 === i2 ? "</svg>" : 3 === i2 ? "</math>" : "")), e2];
@@ -685,6 +685,58 @@ const STRINGS = {
     head_low_battery: "Low battery",
     head_child_lock: "Child lock",
     head_fault: "Fault {code}",
+    // Onglets du panneau et onglet « Pièce » (historique)
+    tabs_label: "Panel tabs",
+    tab_building: "Building",
+    tab_history: "Room",
+    hist_title: "Room history",
+    hist_open: "Room history",
+    hist_room: "Room",
+    hist_period: "Period",
+    hist_day: "Day",
+    hist_days_n: "{n} days",
+    hist_previous: "Previous period",
+    hist_next: "Next period",
+    hist_no_rooms: "No room to show.",
+    hist_loading: "Reading the history…",
+    hist_reading: "Reading of the period",
+    hist_read_sensor: "The room sensor read {mean} on average, from {min} to {max}.",
+    hist_read_heads: "The thermostats read {mean} on average, from {min} to {max}.",
+    hist_read_below: "The temperature was more than {margin} below the setpoint {share} of the time.",
+    hist_read_valve: "The valves were open at {mean} on average.",
+    hist_read_full: "At least one valve was at {full} or more {share} of the time.",
+    hist_read_relay: "The boiler relay was on {share} of the time.",
+    hist_read_nothing: "Not enough measurements over this period to say anything.",
+    hist_read_caveat: "Shares are of the measured time. These are findings, not their cause.",
+    hist_read_hourly: "Beyond 3 days, the shares for the temperature and the valves come from hourly averages.",
+    hist_missing: "Not measured: {list}.",
+    hist_gaps: "Incomplete measurements (least complete one of each kind): {list}.",
+    hist_gap_item: "{name} ({share} of the period)",
+    hist_temperature: "Temperature ({unit})",
+    hist_valve: "Valve opening (%)",
+    hist_demand: "Heat demand",
+    hist_relay: "Boiler relay",
+    hist_setpoint: "Room setpoint",
+    hist_sensor: "Room sensor",
+    hist_no_sensor: "No room sensor known for this room.",
+    hist_no_relay: "No linked relay known for this room.",
+    hist_on: "On",
+    hist_off: "Off",
+    hist_unknown: "No measurement",
+    hist_status_no_entity: "{name}: no such measurement in Home Assistant.",
+    hist_status_empty: "{name}: nothing recorded over this period.",
+    hist_status_error: "{name}: the history could not be read.",
+    hist_hourly: "Hourly averages from the long-term statistics; short peaks are smoothed.",
+    hist_recent_only: "The setpoint, the heat demand and the relay have no long-term statistics: they only go back as far as Home Assistant's own history.",
+    hist_head_note: "A thermostat measures close to the radiator: it reads warmer than the room while heating.",
+    hist_table: "Figures of the period",
+    hist_col_series: "Measurement",
+    hist_col_mean: "Average",
+    hist_col_min: "Lowest",
+    hist_col_max: "Highest",
+    hist_col_on: "On",
+    hist_col_coverage: "Measured",
+    hist_chart_aria: "{title}. Left and right arrows move the cursor.",
     // Panneau (vue d'ensemble)
     panel_title: "Danfoss Ally — Building",
     panel_menu: "Menu",
@@ -916,6 +968,58 @@ const STRINGS = {
     head_child_lock: "Verrouillage enfant",
     head_fault: "Défaut {code}",
     // Panneau (vue d'ensemble)
+    // Onglets du panneau et onglet « Pièce » (historique)
+    tabs_label: "Onglets du panneau",
+    tab_building: "Bâtiment",
+    tab_history: "Pièce",
+    hist_title: "Historique d'une pièce",
+    hist_open: "Historique de la pièce",
+    hist_room: "Pièce",
+    hist_period: "Période",
+    hist_day: "Jour",
+    hist_days_n: "{n} jours",
+    hist_previous: "Période précédente",
+    hist_next: "Période suivante",
+    hist_no_rooms: "Aucune pièce à montrer.",
+    hist_loading: "Lecture de l'historique…",
+    hist_reading: "Lecture de la période",
+    hist_read_sensor: "La sonde de pièce a lu {mean} en moyenne, de {min} à {max}.",
+    hist_read_heads: "Les têtes ont lu {mean} en moyenne, de {min} à {max}.",
+    hist_read_below: "La température était à plus de {margin} sous la consigne {share} du temps.",
+    hist_read_valve: "Les vannes étaient ouvertes à {mean} en moyenne.",
+    hist_read_full: "Au moins une vanne était à {full} ou plus {share} du temps.",
+    hist_read_relay: "Le relais de chaudière était en marche {share} du temps.",
+    hist_read_nothing: "Pas assez de mesures sur cette période pour conclure.",
+    hist_read_caveat: "Parts calculées sur le temps mesuré. Ce sont des constats, pas leur cause.",
+    hist_read_hourly: "Au-delà de 3 jours, les parts de la température et des vannes viennent de moyennes horaires.",
+    hist_missing: "Non mesuré : {list}.",
+    hist_gaps: "Mesures incomplètes (la moins complète de chaque sorte) : {list}.",
+    hist_gap_item: "{name} ({share} de la période)",
+    hist_temperature: "Température ({unit})",
+    hist_valve: "Ouverture des vannes (%)",
+    hist_demand: "Demande de chauffe",
+    hist_relay: "Relais de chaudière",
+    hist_setpoint: "Consigne de la pièce",
+    hist_sensor: "Sonde de pièce",
+    hist_no_sensor: "Aucune sonde connue pour cette pièce.",
+    hist_no_relay: "Aucun relais lié connu pour cette pièce.",
+    hist_on: "Marche",
+    hist_off: "Arrêt",
+    hist_unknown: "Pas de mesure",
+    hist_status_no_entity: "{name} : mesure absente de Home Assistant.",
+    hist_status_empty: "{name} : rien d'enregistré sur cette période.",
+    hist_status_error: "{name} : l'historique n'a pas pu être lu.",
+    hist_hourly: "Moyennes horaires des statistiques longues ; les pointes courtes sont lissées.",
+    hist_recent_only: "La consigne, la demande de chauffe et le relais n'ont pas de statistiques longues : ils ne remontent pas plus loin que l'historique de Home Assistant.",
+    hist_head_note: "Une tête mesure près du radiateur : elle lit plus chaud que la pièce pendant la chauffe.",
+    hist_table: "Chiffres de la période",
+    hist_col_series: "Mesure",
+    hist_col_mean: "Moyenne",
+    hist_col_min: "Mini",
+    hist_col_max: "Maxi",
+    hist_col_on: "Marche",
+    hist_col_coverage: "Mesuré",
+    hist_chart_aria: "{title}. Les flèches gauche et droite déplacent le curseur.",
     panel_title: "Danfoss Ally — Bâtiment",
     panel_menu: "Menu",
     overview_unavailable: "Vue d'ensemble indisponible (l'intégration ne l'expose peut-être pas encore).",
@@ -1905,14 +2009,14 @@ async function linkRelayRoom(hass, relay, roomId, linked) {
     throw toCommandError(err);
   }
 }
-var __defProp$4 = Object.defineProperty;
-var __getOwnPropDesc$4 = Object.getOwnPropertyDescriptor;
-var __decorateClass$4 = (decorators, target, key, kind) => {
-  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$4(target, key) : target;
+var __defProp$5 = Object.defineProperty;
+var __getOwnPropDesc$5 = Object.getOwnPropertyDescriptor;
+var __decorateClass$5 = (decorators, target, key, kind) => {
+  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$5(target, key) : target;
   for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
     if (decorator = decorators[i2])
       result = (kind ? decorator(target, key, result) : decorator(result)) || result;
-  if (kind && result) __defProp$4(target, key, result);
+  if (kind && result) __defProp$5(target, key, result);
   return result;
 };
 let DanfossAllyScheduleCardEditor = class extends i {
@@ -1994,19 +2098,19 @@ DanfossAllyScheduleCardEditor.styles = i$3`
       font-size: 0.9rem;
     }
   `;
-__decorateClass$4([
+__decorateClass$5([
   n2({ attribute: false })
 ], DanfossAllyScheduleCardEditor.prototype, "hass", 2);
-__decorateClass$4([
+__decorateClass$5([
   r()
 ], DanfossAllyScheduleCardEditor.prototype, "_config", 2);
-__decorateClass$4([
+__decorateClass$5([
   r()
 ], DanfossAllyScheduleCardEditor.prototype, "_rooms", 2);
-__decorateClass$4([
+__decorateClass$5([
   r()
 ], DanfossAllyScheduleCardEditor.prototype, "_loaded", 2);
-DanfossAllyScheduleCardEditor = __decorateClass$4([
+DanfossAllyScheduleCardEditor = __decorateClass$5([
   customElement("danfoss-ally-schedule-card-editor")
 ], DanfossAllyScheduleCardEditor);
 const SNAP_MINUTES = 5;
@@ -2212,14 +2316,14 @@ function validateDay(ranges, day = null) {
     errors
   };
 }
-var __defProp$3 = Object.defineProperty;
-var __getOwnPropDesc$3 = Object.getOwnPropertyDescriptor;
-var __decorateClass$3 = (decorators, target, key, kind) => {
-  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$3(target, key) : target;
+var __defProp$4 = Object.defineProperty;
+var __getOwnPropDesc$4 = Object.getOwnPropertyDescriptor;
+var __decorateClass$4 = (decorators, target, key, kind) => {
+  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$4(target, key) : target;
   for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
     if (decorator = decorators[i2])
       result = (kind ? decorator(target, key, result) : decorator(result)) || result;
-  if (kind && result) __defProp$3(target, key, result);
+  if (kind && result) __defProp$4(target, key, result);
   return result;
 };
 let DanfossAllyScheduleCard = class extends i {
@@ -2980,61 +3084,61 @@ let DanfossAllyScheduleCard = class extends i {
   }
 };
 DanfossAllyScheduleCard.styles = [cardSharedStyles, scheduleCardStyles];
-__decorateClass$3([
+__decorateClass$4([
   n2({ attribute: false })
 ], DanfossAllyScheduleCard.prototype, "hass", 2);
-__decorateClass$3([
+__decorateClass$4([
   n2({ type: Boolean })
 ], DanfossAllyScheduleCard.prototype, "embedded", 2);
-__decorateClass$3([
+__decorateClass$4([
   r()
 ], DanfossAllyScheduleCard.prototype, "_config", 2);
-__decorateClass$3([
+__decorateClass$4([
   r()
 ], DanfossAllyScheduleCard.prototype, "_rooms", 2);
-__decorateClass$3([
+__decorateClass$4([
   r()
 ], DanfossAllyScheduleCard.prototype, "_info", 2);
-__decorateClass$3([
+__decorateClass$4([
   r()
 ], DanfossAllyScheduleCard.prototype, "_schedule", 2);
-__decorateClass$3([
+__decorateClass$4([
   r()
 ], DanfossAllyScheduleCard.prototype, "_loaded", 2);
-__decorateClass$3([
+__decorateClass$4([
   r()
 ], DanfossAllyScheduleCard.prototype, "_refreshing", 2);
-__decorateClass$3([
+__decorateClass$4([
   r()
 ], DanfossAllyScheduleCard.prototype, "_ready", 2);
-__decorateClass$3([
+__decorateClass$4([
   r()
 ], DanfossAllyScheduleCard.prototype, "_editing", 2);
-__decorateClass$3([
+__decorateClass$4([
   r()
 ], DanfossAllyScheduleCard.prototype, "_draft", 2);
-__decorateClass$3([
+__decorateClass$4([
   r()
 ], DanfossAllyScheduleCard.prototype, "_saving", 2);
-__decorateClass$3([
+__decorateClass$4([
   r()
 ], DanfossAllyScheduleCard.prototype, "_error", 2);
-__decorateClass$3([
+__decorateClass$4([
   r()
 ], DanfossAllyScheduleCard.prototype, "_job", 2);
-__decorateClass$3([
+__decorateClass$4([
   r()
 ], DanfossAllyScheduleCard.prototype, "_restoring", 2);
-__decorateClass$3([
+__decorateClass$4([
   r()
 ], DanfossAllyScheduleCard.prototype, "_copyFrom", 2);
-__decorateClass$3([
+__decorateClass$4([
   r()
 ], DanfossAllyScheduleCard.prototype, "_copyTargets", 2);
-__decorateClass$3([
+__decorateClass$4([
   r()
 ], DanfossAllyScheduleCard.prototype, "_serverValidation", 2);
-DanfossAllyScheduleCard = __decorateClass$3([
+DanfossAllyScheduleCard = __decorateClass$4([
   customElement("danfoss-ally-schedule-card")
 ], DanfossAllyScheduleCard);
 const ALLY_PLATFORM = "danfoss_ally_cloud";
@@ -3466,14 +3570,14 @@ const roomCardStyles = i$3`
     color: var(--primary-text-color);
   }
 `;
-var __defProp$2 = Object.defineProperty;
-var __getOwnPropDesc$2 = Object.getOwnPropertyDescriptor;
-var __decorateClass$2 = (decorators, target, key, kind) => {
-  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$2(target, key) : target;
+var __defProp$3 = Object.defineProperty;
+var __getOwnPropDesc$3 = Object.getOwnPropertyDescriptor;
+var __decorateClass$3 = (decorators, target, key, kind) => {
+  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$3(target, key) : target;
   for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
     if (decorator = decorators[i2])
       result = (kind ? decorator(target, key, result) : decorator(result)) || result;
-  if (kind && result) __defProp$2(target, key, result);
+  if (kind && result) __defProp$3(target, key, result);
   return result;
 };
 let DanfossAllyRoomCardEditor = class extends i {
@@ -3606,29 +3710,29 @@ DanfossAllyRoomCardEditor.styles = i$3`
       font-weight: 400;
     }
   `;
-__decorateClass$2([
+__decorateClass$3([
   n2({ attribute: false })
 ], DanfossAllyRoomCardEditor.prototype, "hass", 2);
-__decorateClass$2([
+__decorateClass$3([
   r()
 ], DanfossAllyRoomCardEditor.prototype, "_config", 2);
-__decorateClass$2([
+__decorateClass$3([
   r()
 ], DanfossAllyRoomCardEditor.prototype, "_rooms", 2);
-__decorateClass$2([
+__decorateClass$3([
   r()
 ], DanfossAllyRoomCardEditor.prototype, "_loaded", 2);
-DanfossAllyRoomCardEditor = __decorateClass$2([
+DanfossAllyRoomCardEditor = __decorateClass$3([
   customElement("danfoss-ally-room-card-editor")
 ], DanfossAllyRoomCardEditor);
-var __defProp$1 = Object.defineProperty;
-var __getOwnPropDesc$1 = Object.getOwnPropertyDescriptor;
-var __decorateClass$1 = (decorators, target, key, kind) => {
-  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$1(target, key) : target;
+var __defProp$2 = Object.defineProperty;
+var __getOwnPropDesc$2 = Object.getOwnPropertyDescriptor;
+var __decorateClass$2 = (decorators, target, key, kind) => {
+  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$2(target, key) : target;
   for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
     if (decorator = decorators[i2])
       result = (kind ? decorator(target, key, result) : decorator(result)) || result;
-  if (kind && result) __defProp$1(target, key, result);
+  if (kind && result) __defProp$2(target, key, result);
   return result;
 };
 let DanfossAllyRoomCard = class extends i {
@@ -4211,46 +4315,46 @@ let DanfossAllyRoomCard = class extends i {
   }
 };
 DanfossAllyRoomCard.styles = [cardSharedStyles, roomCardStyles];
-__decorateClass$1([
+__decorateClass$2([
   n2({ attribute: false })
 ], DanfossAllyRoomCard.prototype, "hass", 2);
-__decorateClass$1([
+__decorateClass$2([
   r()
 ], DanfossAllyRoomCard.prototype, "_config", 2);
-__decorateClass$1([
+__decorateClass$2([
   r()
 ], DanfossAllyRoomCard.prototype, "_rooms", 2);
-__decorateClass$1([
+__decorateClass$2([
   r()
 ], DanfossAllyRoomCard.prototype, "_info", 2);
-__decorateClass$1([
+__decorateClass$2([
   r()
 ], DanfossAllyRoomCard.prototype, "_schedule", 2);
-__decorateClass$1([
+__decorateClass$2([
   r()
 ], DanfossAllyRoomCard.prototype, "_loaded", 2);
-__decorateClass$1([
+__decorateClass$2([
   r()
 ], DanfossAllyRoomCard.prototype, "_pending", 2);
-__decorateClass$1([
+__decorateClass$2([
   r()
 ], DanfossAllyRoomCard.prototype, "_refreshing", 2);
-__decorateClass$1([
+__decorateClass$2([
   r()
 ], DanfossAllyRoomCard.prototype, "_busy", 2);
-__decorateClass$1([
+__decorateClass$2([
   r()
 ], DanfossAllyRoomCard.prototype, "_error", 2);
-__decorateClass$1([
+__decorateClass$2([
   r()
 ], DanfossAllyRoomCard.prototype, "_editing", 2);
-__decorateClass$1([
+__decorateClass$2([
   r()
 ], DanfossAllyRoomCard.prototype, "_job", 2);
-__decorateClass$1([
+__decorateClass$2([
   r()
 ], DanfossAllyRoomCard.prototype, "_busyClimate", 2);
-DanfossAllyRoomCard = __decorateClass$1([
+DanfossAllyRoomCard = __decorateClass$2([
   customElement("danfoss-ally-room-card")
 ], DanfossAllyRoomCard);
 function isSingleHead(room) {
@@ -4259,14 +4363,14 @@ function isSingleHead(room) {
 function isHealthy(room) {
   return room.offline === 0 && room.low_battery === 0 && room.faults === 0 && !room.window_open;
 }
-function norm(name) {
+function norm$1(name) {
   return (name ?? "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 }
 function headNameHint(room) {
   if (!isSingleHead(room) || room.name_source === "head" || !room.head_name) {
     return null;
   }
-  return norm(room.head_name) === norm(room.name) ? null : room.head_name;
+  return norm$1(room.head_name) === norm$1(room.name) ? null : room.head_name;
 }
 function namedAfterHead(room) {
   return isSingleHead(room) && room.name_source === "head";
@@ -4430,12 +4534,19 @@ function showMenuButton(hass, narrow) {
   }
   return narrow || hass.dockedSidebar === "always_hidden";
 }
+const PANEL_TABS = ["building", "history"];
+function tabOf(view) {
+  return view.view === "history" ? "history" : "building";
+}
 function parsePath(path) {
   const parts = (path ?? "").split("/").filter((p2) => p2 !== "");
   try {
     const ids = parts.map((p2, i2) => i2 % 2 === 1 ? decodeURIComponent(p2) : p2);
     if (ids.length === 2 && ids[0] === "room" && ids[1]) {
       return { view: "room", roomId: ids[1] };
+    }
+    if (ids[0] === "history" && ids.length <= 2) {
+      return ids[1] ? { view: "history", roomId: ids[1] } : { view: "history" };
     }
     if (ids.length === 2 && ids[0] === "device" && ids[1]) {
       return { view: "element", deviceId: ids[1] };
@@ -4450,6 +4561,9 @@ function parsePath(path) {
 const FLEET_PATH = "";
 function roomPath(roomId) {
   return `/room/${encodeURIComponent(roomId)}`;
+}
+function historyPath(roomId) {
+  return roomId ? `/history/${encodeURIComponent(roomId)}` : "/history";
 }
 function elementPath(deviceId, roomId) {
   const tail = `/device/${encodeURIComponent(deviceId)}`;
@@ -4701,6 +4815,35 @@ const panelStyles = i$3`
     color: var(--primary-text-color);
     font: inherit;
     font-size: 0.85rem;
+  }
+  .tabs {
+    display: flex;
+    gap: 4px;
+    margin: 0 0 16px;
+    overflow-x: auto;
+    border-bottom: 1px solid var(--divider-color, #e0e0e0);
+  }
+  .tab {
+    flex: none;
+    padding: 12px 16px;
+    border-bottom: 2px solid transparent;
+    color: var(--secondary-text-color);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .tab[aria-current="page"] {
+    border-bottom-color: var(--primary-color, #03a9f4);
+    color: var(--primary-text-color);
+    font-weight: 500;
+  }
+  .tab:focus-visible {
+    outline: 2px solid var(--primary-color, #03a9f4);
+    outline-offset: -2px;
+  }
+  .history-link {
+    display: inline-block;
+    margin-top: 10px;
+    font-size: 0.9rem;
   }
   .bar-actions {
     display: inline-flex;
@@ -5136,6 +5279,1295 @@ function sensorPendingConfirmed(overview, pending) {
   }
   return pending.room_id === null ? room === null : room?.room_id === pending.room_id;
 }
+function linear(d0, d1, r0, r1) {
+  return (v2) => r0 + (v2 - d0) * (r1 - r0) / (d1 - d0 || 1);
+}
+function niceAxis(lo, hi) {
+  const pad = Math.max(0, (4 - (hi - lo)) / 2);
+  const [a2, b2] = [lo - pad, hi + pad];
+  const step = [1, 2, 5, 10, 20, 50].find((s2) => (b2 - a2) / s2 <= 5) ?? 100;
+  return { lo: Math.floor(a2 / step) * step, hi: Math.ceil(b2 / step) * step, step };
+}
+const LABEL_PX = 52;
+function timeTicks(win, width) {
+  const room = Math.max(1, Math.floor(width / LABEL_PX));
+  const hours = (win.end - win.start) / 36e5;
+  const step = [3, 6, 12, 24, 48, 120, 168].find((h2) => hours / h2 <= room) ?? 240;
+  const out = [];
+  const d2 = new Date(win.start);
+  while (d2.getTime() <= win.end) {
+    out.push({ t: d2.getTime(), midnight: d2.getHours() === 0 });
+    if (step >= 24) {
+      d2.setDate(d2.getDate() + step / 24);
+    } else {
+      d2.setHours(d2.getHours() + step);
+    }
+  }
+  return out;
+}
+const p = (n3) => String(Math.round(n3 * 10) / 10);
+function linePath(spans, x2, y3) {
+  let d2 = "";
+  let prev = null;
+  for (const s2 of spans) {
+    if (s2.value === null) {
+      if (prev?.avg) {
+        d2 += `H${p(x2(prev.end))}`;
+      }
+      prev = null;
+      continue;
+    }
+    const joined = prev !== null && prev.end === s2.start;
+    if (prev?.avg && (!joined || !s2.avg)) {
+      d2 += `H${p(x2(prev.end))}`;
+    }
+    d2 += joined && s2.avg && prev?.avg ? "" : `${joined ? "L" : "M"}${p(x2(s2.start))} ${p(y3(s2.value))}`;
+    d2 += s2.avg ? `L${p(x2((s2.start + s2.end) / 2))} ${p(y3(s2.value))}` : `H${p(x2(s2.end))}`;
+    prev = s2;
+  }
+  return prev?.avg ? `${d2}H${p(x2(prev.end))}` : d2;
+}
+function bandBlocks(spans, win) {
+  const out = [];
+  const push = (start, end, state) => {
+    const prev = out[out.length - 1];
+    if (end <= start) {
+      return;
+    }
+    if (prev && prev.state === state) {
+      prev.end = end;
+    } else {
+      out.push({ start, end, state });
+    }
+  };
+  let at = win.start;
+  for (const s2 of spans) {
+    push(at, s2.start, "unknown");
+    push(s2.start, s2.end, s2.value === null ? "unknown" : s2.value > 0 ? "on" : "off");
+    at = s2.end;
+  }
+  push(at, win.until, "unknown");
+  return out;
+}
+const PERIODS = [1, 3, 7, 30];
+const RECENT_DAYS = 3;
+function timeWindow(days, back, now) {
+  const midnight = (offset) => {
+    const d2 = new Date(now);
+    return new Date(d2.getFullYear(), d2.getMonth(), d2.getDate() + offset).getTime();
+  };
+  const last = 1 - back * days;
+  const start = midnight(last - days);
+  const end = midnight(last);
+  return { start, end, until: Math.max(start, Math.min(end, now)) };
+}
+function numericState(st) {
+  return toNumber(st.s);
+}
+function binaryState(st) {
+  return st.s === "on" ? 1 : st.s === "off" ? 0 : null;
+}
+function attributeState(name) {
+  return (st) => st.s === "unavailable" || st.s === "unknown" ? null : toNumber(st.a?.[name]);
+}
+function toNumber(raw) {
+  if (raw === null || raw === void 0 || raw === "" || typeof raw === "boolean") {
+    return null;
+  }
+  const n3 = Number(raw);
+  return Number.isFinite(n3) ? n3 : null;
+}
+function spansFromHistory(states, win, read) {
+  const sorted = [...states].sort((a2, b2) => a2.lu - b2.lu);
+  const out = [];
+  sorted.forEach((st, i2) => {
+    const next = sorted[i2 + 1];
+    const start = Math.max(win.start, st.lu * 1e3);
+    const end = Math.min(win.until, next ? next.lu * 1e3 : win.until);
+    if (end <= start) {
+      return;
+    }
+    const value = read(st);
+    const prev = out[out.length - 1];
+    if (prev && prev.end === start && prev.value === value) {
+      prev.end = end;
+    } else {
+      out.push({ start, end, value });
+    }
+  });
+  return out;
+}
+function spansFromStatistics(rows, win) {
+  return [...rows].sort((a2, b2) => a2.start - b2.start).map((r2) => {
+    const [min, max] = [toNumber(r2.min), toNumber(r2.max)];
+    return {
+      start: Math.max(win.start, r2.start),
+      end: Math.min(win.until, r2.end),
+      value: toNumber(r2.mean),
+      avg: true,
+      ...min === null ? {} : { min },
+      ...max === null ? {} : { max }
+    };
+  }).filter((s2) => s2.end > s2.start);
+}
+function withOlderStatistics(history2, stats) {
+  const first = history2[0];
+  if (!first) {
+    return [...stats];
+  }
+  return [...stats.filter((s2) => s2.end <= first.start), ...history2];
+}
+function valueAt(spans, t2) {
+  let lo = 0;
+  let hi = spans.length - 1;
+  while (lo <= hi) {
+    const mid = lo + hi >> 1;
+    const s2 = spans[mid];
+    if (t2 < s2.start) {
+      hi = mid - 1;
+    } else if (t2 >= s2.end) {
+      lo = mid + 1;
+    } else {
+      return s2.value;
+    }
+  }
+  return null;
+}
+function combine(series, fn) {
+  const cuts = [...new Set(series.flatMap((s2) => s2.flatMap((x2) => [x2.start, x2.end])))].sort(
+    (a2, b2) => a2 - b2
+  );
+  const at = series.map(() => 0);
+  const out = [];
+  for (let i2 = 0; i2 + 1 < cuts.length; i2 += 1) {
+    const start = cuts[i2];
+    const end = cuts[i2 + 1];
+    const values = series.map((s2, k2) => {
+      while (at[k2] < s2.length && s2[at[k2]].end <= start) {
+        at[k2] += 1;
+      }
+      const span = s2[at[k2]];
+      return span && span.start <= start ? span.value : null;
+    });
+    out.push({ start, end, value: fn(values) });
+  }
+  return out;
+}
+function meanOf(values) {
+  const known = values.filter((v2) => v2 !== null);
+  return known.length === 0 ? null : known.reduce((a2, b2) => a2 + b2, 0) / known.length;
+}
+function maxOf(values) {
+  const known = values.filter((v2) => v2 !== null);
+  return known.length === 0 || known.length < values.length ? null : Math.max(...known);
+}
+function spanStats(spans) {
+  let covered = 0;
+  let sum = 0;
+  let min = Infinity;
+  let max = -Infinity;
+  for (const { start, end, value, min: low, max: high } of spans) {
+    if (value === null) {
+      continue;
+    }
+    covered += end - start;
+    sum += value * (end - start);
+    min = Math.min(min, low ?? value);
+    max = Math.max(max, high ?? value);
+  }
+  return covered > 0 ? { covered, mean: sum / covered, min, max } : null;
+}
+function shareOfTime(spans, test) {
+  const stats = spanStats(spans.map(({ start, end, value }) => ({ start, end, value: value === null ? null : +test(value) })));
+  return stats ? stats.mean : null;
+}
+function coverage(spans, win) {
+  const elapsed = win.until - win.start;
+  return elapsed > 0 ? (spanStats(spans)?.covered ?? 0) / elapsed : 0;
+}
+async function readBatch(ids, call) {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) {
+    return { rows: {}, failed: /* @__PURE__ */ new Set() };
+  }
+  try {
+    return { rows: await call(unique) ?? {}, failed: /* @__PURE__ */ new Set() };
+  } catch {
+    const out = { rows: {}, failed: /* @__PURE__ */ new Set() };
+    if (unique.length === 1) {
+      out.failed.add(unique[0]);
+      return out;
+    }
+    await Promise.all(
+      unique.map(async (id) => {
+        try {
+          Object.assign(out.rows, await call([id]));
+        } catch {
+          out.failed.add(id);
+        }
+      })
+    );
+    return out;
+  }
+}
+function sourcesKey(sources) {
+  return JSON.stringify(sources);
+}
+async function fetchRoomHistory(hass, sources, days, win) {
+  const start_time = new Date(win.start).toISOString();
+  const end_time = new Date(win.until).toISOString();
+  const ids = (list) => list.filter((s2) => s2 !== null).map((s2) => s2.entity_id);
+  const temperatures = sources.heads.map((h2) => h2.temperature);
+  const all = [...temperatures, ...sources.sensors.map((s2) => s2.source)];
+  const numeric = ids([...all.filter((s2) => !s2?.attribute), ...sources.heads.map((h2) => h2.valve)]);
+  const attributes = ids([sources.setpoint, ...all.filter((s2) => s2?.attribute)]);
+  const binary = ids([
+    ...sources.heads.map((h2) => h2.demand),
+    ...sources.relays.map((r2) => r2.source)
+  ]);
+  const history2 = (light) => (entity_ids) => hass.callWS({
+    type: "history/history_during_period",
+    start_time,
+    end_time,
+    entity_ids,
+    minimal_response: light,
+    no_attributes: light
+  });
+  const recent = days <= RECENT_DAYS;
+  const [stats, states, climates] = await Promise.all([
+    readBatch(
+      numeric,
+      (statistic_ids) => hass.callWS({
+        type: "recorder/statistics_during_period",
+        start_time,
+        end_time,
+        statistic_ids,
+        period: "hour",
+        types: ["mean", "min", "max"]
+      })
+    ),
+    readBatch(recent ? [...numeric, ...binary] : binary, history2(true)),
+    readBatch(attributes, history2(false))
+  ]);
+  if (!recent) {
+    const missing = numeric.filter((id) => !stats.rows[id]?.length);
+    const extra = await readBatch(missing, history2(true));
+    Object.assign(states.rows, extra.rows);
+    extra.failed.forEach((id) => states.failed.add(id));
+  }
+  const build = (id, name, source, read) => {
+    if (source === null) {
+      return { id, name, status: "no_entity", spans: [] };
+    }
+    const key = source.entity_id;
+    const from = source.attribute ? climates : states;
+    const spans = withOlderStatistics(
+      spansFromHistory(from.rows[key] ?? [], win, source.attribute ? attributeState(source.attribute) : read),
+      source.attribute ? [] : spansFromStatistics(stats.rows[key] ?? [], win)
+    );
+    const failed = from.failed.has(key) || !source.attribute && stats.failed.has(key);
+    const status = spans.some((s2) => s2.value !== null) ? "ok" : failed ? "error" : "empty";
+    return { id, name, status, spans };
+  };
+  const perHead = (key, read) => sources.heads.map((h2) => build(h2.id, h2.name, h2[key], read));
+  return {
+    window: win,
+    temperatures: perHead("temperature", numericState),
+    sensors: sources.sensors.map((s2) => build(s2.id, s2.name, s2.source, numericState)),
+    setpoint: build("setpoint", "", sources.setpoint, numericState),
+    valves: perHead("valve", numericState),
+    demands: perHead("demand", binaryState),
+    relays: sources.relays.map((r2) => build(r2.id, r2.name, r2.source, binaryState))
+  };
+}
+function ownEntities(hass, ident) {
+  const device = haDeviceId(hass, ident);
+  return device === null ? [] : Object.values(hass.entities ?? {}).filter(
+    (e2) => e2.device_id === device && e2.platform === ALLY_PLATFORM && !e2.hidden
+  );
+}
+function byKey(entries, domain, key) {
+  const hit = entries.find(
+    (e2) => e2.translation_key === key && e2.entity_id.startsWith(`${domain}.`)
+  );
+  return hit ? { entity_id: hit.entity_id } : null;
+}
+function temperatureOf(hass, entries) {
+  const hit = entries.find(
+    (e2) => e2.entity_id.startsWith("sensor.") && !e2.entity_category && hass.states?.[e2.entity_id]?.attributes.device_class === "temperature"
+  );
+  return hit ? { entity_id: hit.entity_id } : null;
+}
+function norm(name) {
+  return (name ?? "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+}
+function sameRoomName(room, name) {
+  const key = norm(name);
+  return key !== "" && (key === norm(room.name) || key === norm(room.name.replace(/ Group$/, "")));
+}
+function relaySources(hass, home, room) {
+  const out = [];
+  for (const relay of home.relays) {
+    const rooms = relay.rooms ?? [];
+    const matches = room.room_id ? rooms.filter((r2) => r2.room_id === room.room_id) : rooms.filter((r2) => sameRoomName(room, r2.name));
+    const unique = matches.length === 1 && (Boolean(room.room_id) || home.rooms.filter((r2) => sameRoomName(r2, matches[0].name)).length === 1);
+    if (unique && matches[0].linked) {
+      const source = byKey(ownEntities(hass, relay.device_id), "binary_sensor", "boiler_relay");
+      out.push({ id: relay.device_id, name: relay.name, source });
+    }
+  }
+  const entries = Object.values(hass.entities ?? {}).filter((e2) => e2.platform === ALLY_PLATFORM);
+  for (const target of entries) {
+    if (target.translation_key !== "coordinator_relay_target" || !target.device_id) {
+      continue;
+    }
+    const rooms = hass.states?.[target.entity_id]?.attributes.rooms;
+    const linked = Array.isArray(rooms) && rooms.some((r2) => String(r2?.room_id ?? "") === room.id);
+    if (linked) {
+      const device = hass.devices?.[target.device_id];
+      out.push({
+        id: target.device_id,
+        name: device?.name_by_user || device?.name || "",
+        source: byKey(
+          entries.filter((e2) => e2.device_id === target.device_id && !e2.hidden),
+          "binary_sensor",
+          "coordinator_relay_reported"
+        )
+      });
+    }
+  }
+  return out;
+}
+function roomSources(hass, home, room, rooms) {
+  const single = room.kind === "single_head";
+  const heads = roomHeads(room, rooms);
+  let climate = rooms.find((r2) => r2.id === room.id)?.climate_entity_id ?? null;
+  if (single) {
+    climate = ownEntities(hass, heads[0].id).find((e2) => e2.entity_id.startsWith("climate."))?.entity_id ?? null;
+  }
+  return {
+    heads: heads.map(({ id, name, head }) => {
+      const own = ownEntities(hass, id);
+      const reading = (key) => {
+        const entity_id = head?.reading_entities?.[key];
+        return entity_id ? { entity_id } : null;
+      };
+      return {
+        id,
+        name,
+        temperature: reading("temperature") ?? temperatureOf(hass, own) ?? // Tête seule sur Zigbee2MQTT : la vue d'ensemble ne donne pas ses entités, mais son
+        // thermostat porte la température qu'elle lit.
+        (single && climate ? { entity_id: climate, attribute: "current_temperature" } : null),
+        valve: byKey(own, "sensor", "valve_opening") ?? reading("valve_opening"),
+        demand: reading("heat_required") ?? byKey(own, "binary_sensor", "heat_required")
+      };
+    }),
+    sensors: roomSensors(home, room.id).map((s2) => ({
+      id: s2.device_id,
+      name: s2.name,
+      source: temperatureOf(hass, ownEntities(hass, s2.device_id))
+    })),
+    setpoint: climate ? { entity_id: climate, attribute: "temperature" } : null,
+    relays: relaySources(hass, home, room)
+  };
+}
+const FULL_VALVE = 90;
+const MIN_COVERED_MS = 36e5;
+function enough(stats) {
+  return stats && stats.covered >= MIN_COVERED_MS ? stats : null;
+}
+const spansOf = (list) => list.map((s2) => s2.spans);
+function roomReading(history2, margin) {
+  const fromSensor = history2.sensors.some((s2) => s2.status === "ok");
+  const read = spansOf(fromSensor ? history2.sensors : history2.temperatures);
+  const room = combine(read, meanOf);
+  const temperature = enough(spanStats(room));
+  const each = read.map(spanStats).filter((s2) => s2 !== null);
+  const gap = combine(
+    [room, history2.setpoint.spans],
+    ([t2, sp]) => t2 == null || sp == null ? null : t2 - sp
+  );
+  const valves = combine(spansOf(history2.valves), meanOf);
+  const widest = combine(spansOf(history2.valves.filter((v2) => v2.status === "ok")), maxOf);
+  const valve = enough(spanStats(valves));
+  const relay = combine(spansOf(history2.relays), maxOf);
+  return {
+    temperature: temperature && {
+      ...temperature,
+      min: Math.min(...each.map((s2) => s2.min)),
+      max: Math.max(...each.map((s2) => s2.max)),
+      from: fromSensor ? "sensor" : "heads"
+    },
+    below: enough(spanStats(gap)) && shareOfTime(gap, (v2) => v2 < -margin),
+    valve: valve && {
+      mean: valve.mean,
+      full: enough(spanStats(widest)) && shareOfTime(widest, (v2) => v2 >= FULL_VALVE)
+    },
+    relay: enough(spanStats(relay)) && shareOfTime(relay, (v2) => v2 > 0)
+  };
+}
+const roomHistoryStyles = i$3`
+  :host {
+    display: block;
+    --s0: #257de0;
+    --s1: #f47230;
+    --s2: #00b894;
+    --s3: #f2a600;
+    --s4: #ee7fac;
+    --s5: #008a17;
+    --s6: #6a4ce2;
+    --s7: #ec4647;
+    --grid: #e7e7e7;
+    --axis: #c2c2c2;
+    --ink: var(--primary-text-color, #191919);
+    --ink2: var(--secondary-text-color, #666);
+    --surface: var(--card-background-color, #fff);
+  }
+  :host([dark]) {
+    --s0: #338ced;
+    --s1: #e76624;
+    --s2: #00a888;
+    --s3: #d28e05;
+    --s4: #e24d8b;
+    --s5: #0aac23;
+    --s6: #9887ef;
+    --s7: #eb6263;
+    --grid: #303030;
+    --axis: #474747;
+    --ink: var(--primary-text-color, #efefef);
+    --ink2: var(--secondary-text-color, #9c9c9c);
+    --surface: var(--card-background-color, #191919);
+  }
+  section {
+    background: var(--surface);
+    color: var(--ink);
+    border-radius: 12px;
+    padding: 14px 16px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  }
+  h2 {
+    font-size: 1.1rem;
+    font-weight: 500;
+    margin: 0 0 10px;
+  }
+  h3 {
+    font-size: 0.85rem;
+    font-weight: 600;
+    margin: 18px 0 4px;
+    color: var(--ink2);
+  }
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  select,
+  button {
+    font: inherit;
+    font-size: 0.9rem;
+    min-height: 36px;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--axis);
+    border-radius: 8px;
+    padding: 4px 10px;
+  }
+  select {
+    max-width: 100%;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  .filters button[aria-pressed="true"] {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--surface);
+  }
+  :focus-visible {
+    outline: 2px solid var(--primary-color, #03a9f4);
+    outline-offset: 2px;
+  }
+  .group {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+  }
+  .dates {
+    font-size: 0.9rem;
+    padding: 0 4px;
+  }
+  .reading {
+    margin: 14px 0 0;
+    padding: 10px 12px;
+    border-left: 4px solid var(--axis);
+    border-radius: 0 8px 8px 0;
+    background: var(--secondary-background-color, rgba(127, 127, 127, 0.08));
+    font-size: 0.92rem;
+    line-height: 1.45;
+  }
+  .reading b {
+    display: block;
+    font-weight: 600;
+  }
+  .reading p {
+    margin: 4px 0 0;
+  }
+  .note,
+  .absent {
+    margin: 4px 0;
+    font-size: 0.8rem;
+    line-height: 1.4;
+    color: var(--ink2);
+  }
+  .absent {
+    font-style: italic;
+  }
+  .busy {
+    opacity: 0.5;
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    font-size: 0.8rem;
+    color: var(--ink2);
+  }
+  .legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 24px;
+  }
+  .key {
+    flex: none;
+    width: 18px;
+    height: 4px;
+  }
+  .charts {
+    position: relative;
+  }
+  svg {
+    display: block;
+    width: 100%;
+    overflow: visible;
+    touch-action: pan-y;
+  }
+  svg text {
+    fill: var(--ink2);
+    font-size: 11px;
+  }
+  .grid {
+    stroke: var(--grid);
+  }
+  .cursor {
+    stroke: var(--ink2);
+  }
+  .line {
+    fill: none;
+    stroke-width: 2;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  .setpoint {
+    stroke: var(--ink2);
+    stroke-width: 1.5;
+    stroke-dasharray: 6 4;
+    stroke-linecap: butt;
+  }
+  .sensor {
+    stroke: var(--ink);
+  }
+  .off {
+    fill: var(--grid);
+  }
+  .hatch {
+    stroke: var(--axis);
+    stroke-width: 1.5;
+  }
+  .hatch-box {
+    stroke: var(--axis);
+    stroke-width: 1;
+  }
+  .swatch {
+    flex: none;
+    width: 14px;
+    height: 10px;
+  }
+  .tip {
+    position: absolute;
+    top: 0;
+    z-index: 3;
+    box-sizing: border-box;
+    width: 210px;
+    padding: 6px 10px;
+    border: 1px solid var(--axis);
+    border-radius: 8px;
+    background: var(--surface);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    font-size: 0.78rem;
+    pointer-events: none;
+  }
+  .tip.dock {
+    position: fixed;
+    top: auto;
+    right: 8px;
+    bottom: calc(8px + var(--safe-area-inset-bottom, 0px));
+    left: 8px;
+    width: auto;
+    columns: 2;
+    column-gap: 16px;
+  }
+  .tip.dock strong {
+    display: block;
+    column-span: all;
+  }
+  .tip.dock .note {
+    margin: 0;
+    break-after: avoid;
+  }
+  .tip div {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .tip b {
+    margin-left: auto;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .tip .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  details {
+    margin-top: 16px;
+    font-size: 0.85rem;
+  }
+  summary {
+    cursor: pointer;
+    color: var(--ink2);
+  }
+  .table {
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+  th,
+  td {
+    padding: 5px 8px;
+    border-bottom: 1px solid var(--grid);
+    text-align: right;
+    white-space: nowrap;
+  }
+  th:first-child,
+  td:first-child {
+    text-align: left;
+    white-space: normal;
+  }
+  thead th {
+    color: var(--ink2);
+    font-weight: 600;
+  }
+  tbody th {
+    font-weight: 400;
+  }
+`;
+var __defProp$1 = Object.defineProperty;
+var __getOwnPropDesc$1 = Object.getOwnPropertyDescriptor;
+var __decorateClass$1 = (decorators, target, key, kind) => {
+  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$1(target, key) : target;
+  for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
+    if (decorator = decorators[i2])
+      result = (kind ? decorator(target, key, result) : decorator(result)) || result;
+  if (kind && result) __defProp$1(target, key, result);
+  return result;
+};
+const COLORS = 8;
+const LEFT = 34;
+const RIGHT = 8;
+const TIP_WIDTH = 210;
+const COMPLETE = 0.98;
+let DanfossAllyRoomHistory = class extends i {
+  constructor() {
+    super(...arguments);
+    this.overview = null;
+    this.rooms = [];
+    this.refreshKey = 0;
+    this.dark = false;
+    this._days = 1;
+    this._back = 0;
+    this._history = null;
+    this._busy = false;
+    this._width = 600;
+    this._unit = "°C";
+    this._cursor = null;
+    this._key = "";
+    this._shownRoom = "";
+    this._onPointer = (ev) => {
+      const h2 = this._history;
+      if (!h2) {
+        return;
+      }
+      const box = ev.currentTarget.getBoundingClientRect();
+      const at = linear(LEFT, this._width - RIGHT, h2.window.start, h2.window.end)(ev.clientX - box.left);
+      this._cursor = Math.min(Math.max(at, h2.window.start), h2.window.until - 1);
+    };
+    this._onOutside = (ev) => {
+      const onChart = ev.composedPath().some((n3) => n3 instanceof Element && n3.matches(".charts svg[role=img]"));
+      if (!onChart) {
+        this._cursor = null;
+      }
+    };
+    this._onLeave = (ev) => {
+      if (ev.pointerType !== "touch") {
+        this._cursor = null;
+      }
+    };
+    this._onKey = (ev) => {
+      const h2 = this._history;
+      const dir = ev.key === "ArrowLeft" ? -1 : ev.key === "ArrowRight" ? 1 : 0;
+      if (!h2 || dir === 0) {
+        return;
+      }
+      ev.preventDefault();
+      const step = (h2.window.end - h2.window.start) / 96 * dir;
+      const at = (this._cursor ?? h2.window.until) + step;
+      this._cursor = Math.min(Math.max(at, h2.window.start), h2.window.until - 1);
+    };
+  }
+  /** `hass` change à chaque état de la maison : seuls ses registres et son thème comptent ici. */
+  shouldUpdate(changed) {
+    if (changed.size > 1 || !changed.has("hass")) {
+      return true;
+    }
+    const old = changed.get("hass");
+    return !old || old.entities !== this.hass?.entities || old.devices !== this.hass?.devices || old.language !== this.hass?.language || old.themes?.darkMode !== this.hass?.themes?.darkMode;
+  }
+  willUpdate() {
+    this.dark = this.hass?.themes?.darkMode ?? globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
+    void this._load();
+  }
+  firstUpdated() {
+    this._observe();
+  }
+  connectedCallback() {
+    super.connectedCallback();
+    globalThis.document?.addEventListener("pointerdown", this._onOutside);
+    if (this.hasUpdated) {
+      this._observe();
+    }
+  }
+  _observe() {
+    if (typeof ResizeObserver === "undefined") {
+      return;
+    }
+    this._observer = new ResizeObserver(([entry]) => {
+      const width = Math.round(entry?.contentRect.width ?? 0);
+      if (width > 0) {
+        this._width = width;
+      }
+    });
+    this._observer.observe(this.renderRoot.querySelector(".measure"));
+  }
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    this._observer?.disconnect();
+    globalThis.document?.removeEventListener("pointerdown", this._onOutside);
+  }
+  _found() {
+    const first = this.overview?.homes.find((h2) => h2.rooms.length > 0)?.rooms[0]?.id;
+    const id = this.roomId ?? first;
+    return id === void 0 ? null : findRoom(this.overview, id);
+  }
+  /** Relit l'historique si la pièce, la période, ses entités ou `refreshKey` ont changé. */
+  async _load() {
+    const found = this._found();
+    if (!this.hass || !found) {
+      return;
+    }
+    const sources = roomSources(this.hass, found.home, found.room, this.rooms);
+    const win = timeWindow(this._days, this._back, Date.now());
+    const key = [found.room.id, this._days, win.start, this.refreshKey, sourcesKey(sources)].join("|");
+    if (key === this._key) {
+      return;
+    }
+    this._key = key;
+    this._busy = true;
+    this._cursor = null;
+    const probe = sources.heads.find((h2) => h2.temperature && !h2.temperature.attribute)?.temperature;
+    const unit = probe ? this.hass.states?.[probe.entity_id]?.attributes.unit_of_measurement : null;
+    this._unit = typeof unit === "string" ? unit : "°C";
+    if (this._shownRoom !== found.room.id) {
+      this._history = null;
+      this._shownRoom = found.room.id;
+    }
+    const history2 = await fetchRoomHistory(this.hass, sources, this._days, win);
+    if (key === this._key) {
+      this._history = history2;
+      this._busy = false;
+    }
+  }
+  // --- Mise en forme -------------------------------------------------------------------------
+  _number(value, digits = 1) {
+    return value.toLocaleString(language(this.hass), { maximumFractionDigits: digits });
+  }
+  _share(value) {
+    const pct = value * 100;
+    if (pct > 0 && pct < 1) {
+      return `< 1 %`;
+    }
+    return `${pct > 99 && pct < 100 ? 99 : Math.round(pct)} %`;
+  }
+  _date(ms, options) {
+    return new Intl.DateTimeFormat(language(this.hass), options).format(ms);
+  }
+  // --- Rendu ---------------------------------------------------------------------------------
+  render() {
+    const homes = (this.overview?.homes ?? []).filter((h2) => h2.rooms.length > 0);
+    const found = this._found();
+    const history2 = this._history;
+    return b`
+      <section>
+        <h2>${t(this.hass, "hist_title")}</h2>
+        ${homes.length === 0 ? b`<p class="note">${t(this.hass, "hist_no_rooms")}</p>` : this._renderFilters(homes, found?.room.id)}
+        <div class="measure"></div>
+        ${homes.length > 0 && !found ? b`<p class="note">${t(this.hass, "nav_room_not_found")}</p>` : A}
+        ${found && !history2 ? b`<p class="note" role="status">${t(this.hass, "hist_loading")}</p>` : A}
+        ${found && history2 ? b`<div class=${this._busy ? "busy" : ""} aria-busy=${this._busy}>
+              ${this._renderHistory(history2)}
+            </div>` : A}
+      </section>
+    `;
+  }
+  _renderFilters(homes, current) {
+    const win = timeWindow(this._days, this._back, Date.now());
+    const day = { weekday: "short", day: "numeric", month: "short" };
+    const from = this._date(win.start, day);
+    const to = this._date(win.end - 1, day);
+    return b`
+      <div class="filters">
+        <select
+          aria-label=${t(this.hass, "hist_room")}
+          @change=${(ev) => this._pickRoom(ev.target.value)}
+        >
+          ${homes.map((home) => {
+      const options = home.rooms.map(
+        (r2) => b`<option value=${r2.id} .selected=${r2.id === current}>${r2.name}</option>`
+      );
+      return homes.length > 1 ? b`<optgroup label=${home.name}>${options}</optgroup>` : options;
+    })}
+        </select>
+        <span class="group" role="group" aria-label=${t(this.hass, "hist_period")}>
+          ${PERIODS.map(
+      (days) => b`<button
+              aria-pressed=${days === this._days ? "true" : "false"}
+              @click=${() => this._pickPeriod(days)}
+            >
+              ${days === 1 ? t(this.hass, "hist_day") : t(this.hass, "hist_days_n", { n: days })}
+            </button>`
+    )}
+        </span>
+        <span class="group">
+          <button aria-label=${t(this.hass, "hist_previous")} @click=${() => this._back += 1}>‹</button>
+          <span class="dates">${from === to ? from : `${from} – ${to}`}</span>
+          <button
+            aria-label=${t(this.hass, "hist_next")}
+            ?disabled=${this._back === 0}
+            @click=${() => this._back -= 1}
+          >
+            ›
+          </button>
+        </span>
+      </div>
+    `;
+  }
+  _pickPeriod(days) {
+    this._days = days;
+    this._back = 0;
+  }
+  /** Le panneau possède l'adresse : il change de pièce, puis redonne `roomId`. */
+  _pickRoom(roomId) {
+    this.dispatchEvent(new CustomEvent("room-picked", { detail: { roomId } }));
+  }
+  _renderHistory(h2) {
+    const unit = this._unit;
+    const heads = (list) => list.map((series, i2) => ({
+      series,
+      color: `var(--s${i2 % COLORS})`,
+      dash: i2 < COLORS ? "" : "2 4",
+      cls: ""
+    }));
+    const setpoint = {
+      series: { ...h2.setpoint, name: t(this.hass, "hist_setpoint") },
+      color: "var(--ink2)",
+      dash: "6 4",
+      cls: "setpoint"
+    };
+    const temperatures = [
+      setpoint,
+      ...heads(h2.temperatures),
+      ...h2.sensors.map((series, i2) => ({
+        series: { ...series, name: series.name || t(this.hass, "hist_sensor") },
+        color: "var(--ink)",
+        dash: i2 === 0 ? "" : "2 4",
+        cls: "sensor"
+      }))
+    ];
+    const valves = heads(h2.valves);
+    const demands = heads(h2.demands);
+    const relays = h2.relays.map((series) => ({
+      series: { ...series, name: series.name || t(this.hass, "hist_relay") },
+      color: "var(--ink2)",
+      dash: "",
+      cls: ""
+    }));
+    const values = temperatures.flatMap(({ series }) => {
+      const s2 = spanStats(series.spans);
+      return s2 ? [s2.min, s2.max] : [];
+    });
+    const degrees2 = (v2) => `${this._number(v2)} ${unit}`;
+    const percent = (v2) => `${Math.round(v2)} %`;
+    const onOff = (v2) => t(this.hass, v2 > 0 ? "hist_on" : "hist_off");
+    const temperatureTitle = t(this.hass, "hist_temperature", { unit });
+    return b`
+      ${this._renderReading(h2, unit)}
+      <div
+        class="charts"
+        @pointerleave=${this._onLeave}
+        @pointercancel=${() => this._cursor = null}
+      >
+        <h3>${temperatureTitle}</h3>
+        ${this._renderLegend(temperatures)}
+        ${values.length > 0 ? this._renderLines(h2, temperatures, niceAxis(Math.min(...values), Math.max(...values)), 180, temperatureTitle) : A}
+        ${this._renderAbsent(temperatures)}
+        ${h2.sensors.length === 0 ? b`<p class="absent">${t(this.hass, "hist_no_sensor")}</p>` : A}
+
+        <h3>${t(this.hass, "hist_valve")}</h3>
+        ${this._renderLegend(valves)}
+        ${valves.some((m2) => m2.series.status === "ok") ? this._renderLines(h2, valves, { lo: 0, hi: 100, step: 25 }, 130, t(this.hass, "hist_valve")) : A}
+        ${this._renderAbsent(valves)}
+
+        ${this._renderBands(h2, "hist_demand", demands)}
+        ${relays.length > 0 ? this._renderBands(h2, "hist_relay", relays) : b`<h3>${t(this.hass, "hist_relay")}</h3>
+              <p class="absent">${t(this.hass, "hist_no_relay")}</p>`}
+        ${this._renderTip(h2, [
+      { title: "", marks: temperatures, format: degrees2 },
+      { title: t(this.hass, "hist_valve"), marks: valves, format: percent },
+      { title: t(this.hass, "hist_demand"), marks: demands, format: onOff },
+      { title: t(this.hass, "hist_relay"), marks: relays, format: onOff }
+    ])}
+      </div>
+      ${this._days > RECENT_DAYS ? b`<p class="note">
+            ${t(this.hass, "hist_hourly")} ${t(this.hass, "hist_recent_only")}
+          </p>` : A}
+      <p class="note">${t(this.hass, "hist_head_note")}</p>
+      ${this._renderTable(h2, [
+      { title: temperatureTitle, marks: temperatures, digits: 1, binary: false },
+      { title: t(this.hass, "hist_valve"), marks: valves, digits: 0, binary: false },
+      { title: t(this.hass, "hist_demand"), marks: demands, digits: 0, binary: true },
+      { title: t(this.hass, "hist_relay"), marks: relays, digits: 0, binary: true }
+    ])}
+    `;
+  }
+  /** Lecture de la période : seulement ce que les mesures montrent, et ce qui leur manque. */
+  _renderReading(h2, unit) {
+    const margin = unit === "°F" ? 1 : 0.5;
+    const r2 = roomReading(h2, margin);
+    const deg = (v2) => `${this._number(v2)} ${unit}`;
+    const facts = [];
+    if (r2.temperature) {
+      facts.push(
+        t(this.hass, r2.temperature.from === "sensor" ? "hist_read_sensor" : "hist_read_heads", {
+          mean: deg(r2.temperature.mean),
+          min: deg(r2.temperature.min),
+          max: deg(r2.temperature.max)
+        })
+      );
+    }
+    if (r2.below !== null) {
+      facts.push(t(this.hass, "hist_read_below", { margin: deg(margin), share: this._share(r2.below) }));
+    }
+    if (r2.valve) {
+      facts.push(t(this.hass, "hist_read_valve", { mean: `${Math.round(r2.valve.mean)} %` }));
+      if (r2.valve.full !== null) {
+        facts.push(
+          t(this.hass, "hist_read_full", {
+            full: `${FULL_VALVE} %`,
+            share: this._share(r2.valve.full)
+          })
+        );
+      }
+    }
+    if (r2.relay !== null) {
+      facts.push(t(this.hass, "hist_read_relay", { share: this._share(r2.relay) }));
+    }
+    const groups = [
+      [t(this.hass, "reading_temperature"), h2.temperatures],
+      [t(this.hass, "hist_sensor"), h2.sensors],
+      [t(this.hass, "hist_setpoint"), [h2.setpoint]],
+      [t(this.hass, "reading_valve_opening"), h2.valves],
+      [t(this.hass, "hist_demand"), h2.demands],
+      [t(this.hass, "hist_relay"), h2.relays]
+    ];
+    const missing = groups.filter(([, list]) => !list.some((s2) => s2.status === "ok"));
+    const partial = groups.flatMap(([name, list]) => {
+      const known = list.filter((s2) => s2.status === "ok");
+      if (known.length === 0) {
+        return [];
+      }
+      const worst = Math.min(...list.map((s2) => coverage(s2.spans, h2.window)));
+      return worst < COMPLETE ? [t(this.hass, "hist_gap_item", { name: name.toLowerCase(), share: this._share(worst) })] : [];
+    });
+    return b`
+      <div class="reading">
+        <b>${t(this.hass, "hist_reading")}</b>
+        ${facts.length > 0 ? facts.join(" ") : t(this.hass, "hist_read_nothing")}
+        ${missing.length > 0 ? b`<p>
+              ${t(this.hass, "hist_missing", { list: missing.map(([n3]) => n3.toLowerCase()).join(", ") })}
+            </p>` : A}
+        ${partial.length > 0 ? b`<p>${t(this.hass, "hist_gaps", { list: partial.join(", ") })}</p>` : A}
+        ${facts.length > 0 ? b`<p class="note">
+              ${t(this.hass, "hist_read_caveat")}
+              ${this._days > RECENT_DAYS ? t(this.hass, "hist_read_hourly") : A}
+            </p>` : A}
+      </div>
+    `;
+  }
+  _renderKey(m2) {
+    return b`<svg class="key" viewBox="0 0 18 4" aria-hidden="true">
+      <line x1="0" x2="18" y1="2" y2="2" style="stroke:${m2.color};stroke-width:3" stroke-dasharray=${m2.dash || A}></line>
+    </svg>`;
+  }
+  _renderLegend(marks) {
+    return b`<div class="legend">
+      ${marks.filter((m2) => m2.series.status === "ok").map((m2) => b`<span>${this._renderKey(m2)}${m2.series.name}</span>`)}
+    </div>`;
+  }
+  /** Une ligne par mesure absente, avec sa raison. */
+  _renderAbsent(marks) {
+    return marks.flatMap(
+      ({ series: { status, name } }) => status === "ok" ? [] : [b`<p class="absent">${t(this.hass, `hist_status_${status}`, { name })}</p>`]
+    );
+  }
+  _x(h2) {
+    return linear(h2.window.start, h2.window.end, LEFT, this._width - RIGHT);
+  }
+  _renderTimeAxis(h2, x2, bottom, height) {
+    return timeTicks(h2.window, this._width - LEFT - RIGHT).map(({ t: at, midnight }) => {
+      const px = x2(at);
+      const label = this._days === 1 ? this._date(at, { hour: "2-digit", minute: "2-digit" }) : midnight ? this._date(at, { day: "numeric", month: "short" }) : this._date(at, { hour: "2-digit", minute: "2-digit" });
+      const edge = px > this._width - 24;
+      return w`<line class="grid" x1=${px} x2=${px} y1="4" y2=${bottom}></line>
+        <text x=${edge ? this._width : px} y=${height - 4} text-anchor=${edge ? "end" : "middle"}>${label}</text>`;
+    });
+  }
+  _renderCursor(x2, bottom) {
+    return this._cursor === null ? A : w`<line class="cursor" x1=${x2(this._cursor)} x2=${x2(this._cursor)} y1="4" y2=${bottom}></line>`;
+  }
+  _renderLines(h2, marks, axis, height, title) {
+    const bottom = height - 20;
+    const x2 = this._x(h2);
+    const y3 = linear(axis.lo, axis.hi, bottom, 8);
+    const rows = [];
+    for (let v2 = axis.lo; v2 <= axis.hi; v2 += axis.step) {
+      rows.push(v2);
+    }
+    return b`<svg
+      height=${height}
+      viewBox="0 0 ${this._width} ${height}"
+      role="img"
+      tabindex="0"
+      aria-label=${t(this.hass, "hist_chart_aria", { title })}
+      @pointermove=${this._onPointer}
+      @pointerdown=${this._onPointer}
+      @keydown=${this._onKey}
+      @blur=${() => this._cursor = null}
+    >
+      ${rows.map(
+      (v2) => w`<line class="grid" x1=${LEFT} x2=${this._width - RIGHT} y1=${y3(v2)} y2=${y3(v2)}></line>
+          <text x=${LEFT - 6} y=${y3(v2) + 4} text-anchor="end">${v2}</text>`
+    )}
+      ${this._renderTimeAxis(h2, x2, bottom, height)}
+      ${marks.map(
+      (m2) => w`<path class="line ${m2.cls}" d=${linePath(m2.series.spans, x2, y3)}
+          style=${m2.cls ? "" : `stroke:${m2.color}`} stroke-dasharray=${m2.dash || A}></path>`
+    )}
+      ${this._renderCursor(x2, bottom)}
+    </svg>`;
+  }
+  /** Une bande par série : marche en couleur, arrêt en gris, pas de mesure en hachures. */
+  _renderBands(h2, titleKey, marks) {
+    const known = marks.filter((m2) => m2.series.status === "ok");
+    const x2 = this._x(h2);
+    const pitch = 30;
+    const bottom = known.length * pitch;
+    const height = bottom + 20;
+    const title = t(this.hass, titleKey);
+    const id = `hatch-${titleKey}`;
+    const pattern = w`<defs><pattern id=${id} width="6" height="6" patternUnits="userSpaceOnUse"
+      patternTransform="rotate(45)"><line class="hatch" x1="0" x2="0" y1="0" y2="6"></line></pattern></defs>`;
+    return b`
+      <h3>${title}</h3>
+      ${known.length === 0 ? A : b`<div class="legend">
+              <span
+                >${known.map(
+      (m2) => b`<svg class="swatch" aria-hidden="true">
+                    <rect width="14" height="10" style="fill:${m2.color}"></rect>
+                  </svg>`
+    )}${t(this.hass, "hist_on")}</span
+              >
+              <span
+                ><svg class="swatch" aria-hidden="true"><rect class="off" width="14" height="10"></rect></svg
+                >${t(this.hass, "hist_off")}</span
+              >
+              <span
+                ><svg class="swatch" aria-hidden="true">
+                  <rect class="hatch-box" width="14" height="10" fill="url(#${id})"></rect></svg
+                >${t(this.hass, "hist_unknown")}</span
+              >
+            </div>
+            <svg
+              height=${height}
+              viewBox="0 0 ${this._width} ${height}"
+              role="img"
+              tabindex="0"
+              aria-label=${t(this.hass, "hist_chart_aria", { title })}
+              @pointermove=${this._onPointer}
+              @pointerdown=${this._onPointer}
+              @keydown=${this._onKey}
+              @blur=${() => this._cursor = null}
+            >
+              ${pattern} ${this._renderTimeAxis(h2, x2, bottom, height)}
+              ${known.map(
+      (m2, i2) => w`<text x=${LEFT} y=${i2 * pitch + 12}>${m2.series.name}</text>
+                  ${bandBlocks(m2.series.spans, h2.window).map(
+        (b2) => w`<rect x=${x2(b2.start)} y=${i2 * pitch + 16}
+                      width=${Math.max(0.5, x2(b2.end) - x2(b2.start))} height="10"
+                      class=${b2.state === "off" ? "off" : b2.state === "unknown" ? "hatch-box" : ""}
+                      style=${b2.state === "on" ? `fill:${m2.color}` : ""}
+                      fill=${b2.state === "unknown" ? `url(#${id})` : A}></rect>`
+      )}`
+    )}
+              ${this._renderCursor(x2, bottom)}
+            </svg>`}
+      ${this._renderAbsent(marks)}
+    `;
+  }
+  _renderTip(h2, groups) {
+    const at = this._cursor;
+    if (at === null) {
+      return A;
+    }
+    const px = this._x(h2)(at);
+    const narrow = this._width < 2 * TIP_WIDTH + 60;
+    const left = px + 12 + TIP_WIDTH > this._width ? Math.max(0, px - 12 - TIP_WIDTH) : px + 12;
+    const when = this._date(at, {
+      weekday: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit"
+    });
+    const line = (m2, format) => {
+      const v2 = valueAt(m2.series.spans, at);
+      return b`<div>
+        ${this._renderKey(m2)}<span class="name">${m2.series.name}</span><b>${v2 === null ? "–" : format(v2)}</b>
+      </div>`;
+    };
+    return b`<div class="tip ${narrow ? "dock" : ""}" role="status" style=${narrow ? "" : `left:${left}px`}>
+      <strong>${when}</strong>
+      ${groups.map((g2) => {
+      const known = g2.marks.filter((m2) => m2.series.status === "ok");
+      return known.length === 0 ? A : b`${g2.title ? b`<div class="note">${g2.title}</div>` : A}
+            ${known.map((m2) => line(m2, g2.format))}`;
+    })}
+    </div>`;
+  }
+  /** Les mêmes données en chiffres, pour qui ne lit pas les courbes. */
+  _renderTable(h2, groups) {
+    const cells = (spans, digits, binary) => {
+      const s2 = spanStats(spans);
+      if (!s2) {
+        return ["–", "–", "–", "–"];
+      }
+      return binary ? ["–", "–", "–", this._share(shareOfTime(spans, (v2) => v2 > 0) ?? 0)] : [this._number(s2.mean, digits), this._number(s2.min, digits), this._number(s2.max, digits), "–"];
+    };
+    return b`<details>
+      <summary>${t(this.hass, "hist_table")}</summary>
+      <div class="table">
+        <table>
+          <thead>
+            <tr>
+              ${["series", "mean", "min", "max", "on", "coverage"].map(
+      (c2) => b`<th scope="col">${t(this.hass, `hist_col_${c2}`)}</th>`
+    )}
+            </tr>
+          </thead>
+          <tbody>
+            ${groups.flatMap(
+      (g2) => g2.marks.map(
+        (m2) => b`<tr>
+                  <th scope="row">${g2.title} · ${m2.series.name}</th>
+                  ${cells(m2.series.spans, g2.digits, g2.binary).map((c2) => b`<td>${c2}</td>`)}
+                  <td>${this._share(coverage(m2.series.spans, h2.window))}</td>
+                </tr>`
+      )
+    )}
+          </tbody>
+        </table>
+      </div>
+    </details>`;
+  }
+};
+DanfossAllyRoomHistory.styles = roomHistoryStyles;
+__decorateClass$1([
+  n2({ attribute: false })
+], DanfossAllyRoomHistory.prototype, "hass", 2);
+__decorateClass$1([
+  n2({ attribute: false })
+], DanfossAllyRoomHistory.prototype, "overview", 2);
+__decorateClass$1([
+  n2({ attribute: false })
+], DanfossAllyRoomHistory.prototype, "rooms", 2);
+__decorateClass$1([
+  n2({ attribute: false })
+], DanfossAllyRoomHistory.prototype, "roomId", 2);
+__decorateClass$1([
+  n2({ attribute: false })
+], DanfossAllyRoomHistory.prototype, "refreshKey", 2);
+__decorateClass$1([
+  n2({ type: Boolean, reflect: true })
+], DanfossAllyRoomHistory.prototype, "dark", 2);
+__decorateClass$1([
+  r()
+], DanfossAllyRoomHistory.prototype, "_days", 2);
+__decorateClass$1([
+  r()
+], DanfossAllyRoomHistory.prototype, "_back", 2);
+__decorateClass$1([
+  r()
+], DanfossAllyRoomHistory.prototype, "_history", 2);
+__decorateClass$1([
+  r()
+], DanfossAllyRoomHistory.prototype, "_busy", 2);
+__decorateClass$1([
+  r()
+], DanfossAllyRoomHistory.prototype, "_width", 2);
+__decorateClass$1([
+  r()
+], DanfossAllyRoomHistory.prototype, "_cursor", 2);
+DanfossAllyRoomHistory = __decorateClass$1([
+  customElement("danfoss-ally-room-history")
+], DanfossAllyRoomHistory);
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __decorateClass = (decorators, target, key, kind) => {
@@ -5158,6 +6590,8 @@ let DanfossAllyPanel = class extends i {
     this._refreshing = false;
     this._showOtherAreas = readShowOtherAreas();
     this._path = FLEET_PATH;
+    this._ready = false;
+    this._refreshes = 0;
     this._relayPending = null;
     this._relayNote = null;
     this._sensorPending = null;
@@ -5185,6 +6619,7 @@ let DanfossAllyPanel = class extends i {
       const [overview, rooms] = await Promise.all([fetchOverview(this.hass), fetchRooms(this.hass)]);
       this._overview = overview;
       this._rooms = rooms;
+      this._ready = true;
     }
   }
   async _refresh() {
@@ -5192,6 +6627,7 @@ let DanfossAllyPanel = class extends i {
       return;
     }
     this._refreshing = true;
+    this._refreshes += 1;
     try {
       const [overview, rooms] = await Promise.all([
         fetchOverview(this.hass),
@@ -5245,6 +6681,10 @@ let DanfossAllyPanel = class extends i {
       new CustomEvent("hass-toggle-menu", { detail: {}, bubbles: true, composed: true })
     );
   }
+  _title() {
+    const tab = tabOf(parsePath(this._path));
+    return tab === "building" ? t(this.hass, "panel_title") : `Danfoss Ally — ${t(this.hass, `tab_${tab}`)}`;
+  }
   /** Barre du haut avec le bouton de menu, comme celle des autres panneaux de HA. */
   _renderToolbar() {
     return b`
@@ -5254,7 +6694,7 @@ let DanfossAllyPanel = class extends i {
             <path fill="currentColor" d="M3,6H21V8H3V6M3,11H21V13H3V11M3,16H21V18H3V16Z" />
           </svg>
         </button>
-        <h1>${t(this.hass, "panel_title")}</h1>
+        <h1>${this._title()}</h1>
       </div>
     `;
   }
@@ -5266,11 +6706,14 @@ let DanfossAllyPanel = class extends i {
       this._roomCard = void 0;
       this._roomCardId = void 0;
     }
+    if (view.view === "history" && view.roomId) {
+      this._historyRoom = view.roomId;
+    }
     return b`
       ${toolbar ? this._renderToolbar() : A}
       <div class="page">
         <header class="bar">
-          ${toolbar ? A : b`<h1>${t(this.hass, "panel_title")}</h1>`}
+          ${toolbar ? A : b`<h1>${this._title()}</h1>`}
           <span class="bar-actions">
             ${view.view === "fleet" ? b`<button
                   class="refresh toggle ${this._showOtherAreas ? "on" : ""}"
@@ -5285,11 +6728,45 @@ let DanfossAllyPanel = class extends i {
             </button>
           </span>
         </header>
-        ${view.view === "room" ? this._renderRoomPage(overview, view.roomId) : view.view === "element" ? this._renderElementPage(overview, view.deviceId) : b`${overview ? this._renderBody(overview) : this._renderUnavailable()}
+        ${this._renderTabs(view)}
+        ${view.view === "history" ? this._renderHistoryPage(overview, view.roomId ?? this._historyRoom) : view.view === "room" ? this._renderRoomPage(overview, view.roomId) : view.view === "element" ? this._renderElementPage(overview, view.deviceId) : b`${overview ? this._renderBody(overview) : this._renderUnavailable()}
             ${this._showOtherAreas ? this._renderOtherAreas() : A}`}
         <footer class="foot">${t(this.hass, "version", { version: CARD_VERSION })}</footer>
       </div>
     `;
+  }
+  /** Onglets : des liens, pour garder une adresse et le bouton retour. */
+  _renderTabs(view) {
+    const current = tabOf(view);
+    const room = view.view === "fleet" ? this._historyRoom : view.roomId ?? this._historyRoom;
+    const paths = { building: FLEET_PATH, history: historyPath(room) };
+    return b`
+      <nav class="tabs" aria-label=${t(this.hass, "tabs_label")}>
+        ${PANEL_TABS.map(
+      (tab) => b`<a
+            class="tab"
+            href=${this._href(paths[tab])}
+            aria-current=${tab === current ? "page" : A}
+            @click=${(ev) => this._navigate(paths[tab], ev)}
+            >${t(this.hass, `tab_${tab}`)}</a
+          >`
+    )}
+      </nav>
+    `;
+  }
+  /** Onglet « Pièce » (§8.4) : historique d'une pièce, en lecture seule. */
+  _renderHistoryPage(overview, roomId) {
+    if (!overview) {
+      return this._ready ? this._renderUnavailable() : b`<div class="unavailable">${t(this.hass, "loading")}</div>`;
+    }
+    return b`<danfoss-ally-room-history
+      .hass=${this.hass}
+      .overview=${overview}
+      .rooms=${this._rooms}
+      .roomId=${roomId}
+      .refreshKey=${this._refreshes}
+      @room-picked=${(ev) => this._navigate(historyPath(ev.detail.roomId))}
+    ></danfoss-ally-room-history>`;
   }
   _renderUnavailable() {
     return b`<div class="unavailable">${t(this.hass, "overview_unavailable")}</div>`;
@@ -5366,6 +6843,12 @@ let DanfossAllyPanel = class extends i {
         ${climate ? b`<div class="room-climate">${climate}</div>` : A}
         ${renderRoomFlags(this.hass, room)}
         ${single ? b`<div class="room-sub wrap note">${t(this.hass, "nav_single_head_note")}</div>` : A}
+        <a
+          class="crumb-link history-link"
+          href=${this._href(historyPath(room.id))}
+          @click=${(ev) => this._navigate(historyPath(room.id), ev)}
+          >${t(this.hass, "hist_open")}</a
+        >
       </section>
       ${single ? A : b`<div class="room-card-slot">${this._embeddedRoomCard(room.id)}</div>`}
       ${this._renderRoomElements(home, room)}
@@ -5857,6 +7340,12 @@ __decorateClass([
 __decorateClass([
   r()
 ], DanfossAllyPanel.prototype, "_path", 2);
+__decorateClass([
+  r()
+], DanfossAllyPanel.prototype, "_ready", 2);
+__decorateClass([
+  r()
+], DanfossAllyPanel.prototype, "_refreshes", 2);
 __decorateClass([
   r()
 ], DanfossAllyPanel.prototype, "_relayPending", 2);

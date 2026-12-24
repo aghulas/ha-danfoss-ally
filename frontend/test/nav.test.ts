@@ -1,7 +1,7 @@
 /** Navigation du panneau (contrat §8.2) : logique pure. Données synthétiques. */
 import { describe, expect, it } from "vitest";
 
-import { FLEET_PATH, findRoom, parsePath, roomPath, showMenuButton } from "../src/nav";
+import { FLEET_PATH, PANEL_TABS, elementPath, findRoom, historyPath, parsePath, roomPath, showMenuButton, tabOf } from "../src/nav";
 import type { FleetOverview, FleetRoom } from "../src/types";
 
 const room = (id: string, name: string): FleetRoom => ({
@@ -54,6 +54,22 @@ describe("navigation du panneau", () => {
   it("le chemin du bâtiment est vide et celui d'une pièce est encodé", () => {
     expect(FLEET_PATH).toBe("");
     expect(roomPath("a/b")).toBe("/room/a%2Fb");
+  });
+
+  it("`/history[/<id>]` est l'onglet « Pièce »", () => {
+    expect(parsePath("/history")).toEqual({ view: "history" });
+    expect(parsePath(historyPath("a/b"))).toEqual({ view: "history", roomId: "a/b" });
+    expect(parsePath("/history/g1/x")).toEqual({ view: "fleet" });
+    expect(historyPath()).toBe("/history");
+  });
+
+  it("les pages de pièce et d'élément gardent leur adresse, sous l'onglet du bâtiment", () => {
+    for (const path of ["", roomPath("g1"), elementPath("d1"), elementPath("d1", "g1")]) {
+      expect(tabOf(parsePath(path))).toBe("building");
+    }
+    expect(tabOf(parsePath("/history/g1"))).toBe("history");
+    // Équilibrage et Loi d'eau n'apparaissent pas tant que leurs vues n'existent pas.
+    expect(PANEL_TABS).toEqual(["building", "history"]);
   });
 
   it("retrouve une pièce et sa maison dans la vue d'ensemble", () => {
