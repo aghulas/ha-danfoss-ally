@@ -8,6 +8,7 @@ from homeassistant.helpers import entity_registry as er
 from pydanfoss_cloud import head_state
 
 from .const import DATA_COORDINATOR, DOMAIN, WRITE_VERIFIED_PRODUCTS
+from .entity import is_cloud_relay
 
 if TYPE_CHECKING:
     from pydanfoss_cloud import DanfossDevice
@@ -440,9 +441,12 @@ def overview_payload(store: dict) -> dict:
                 "name": d.name,
                 "on": d.relay_on,
                 "online": d.online,
+                # ``None`` for a relay on Zigbee2MQTT: it has no linkage in the account to count.
                 "linked_rooms": sum(
                     1 for r in coordinator.relay_rooms.get(d.id, []) if r.get("linked")
-                ),
+                )
+                if is_cloud_relay(d, store.get("companion"))
+                else None,
                 # Names of the rooms that drive the relay, for its page (contract §3.6). These are
                 # Tuya *room* names, not schedule-group ids: shown as text, never used as targets.
                 "linked_room_names": sorted(

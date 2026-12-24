@@ -341,7 +341,7 @@ cached state** — no extra cloud call (added in 0.6.0, axis D).
   any member head requests heat (`heat_request`) or the aggregated room is heating; `window_open` is
   true if any member head reports an open window.
 - Per relay: `linked_rooms` is the number of rooms **linked** to the relay (that drive it), not the
-  number calling for heat. A relay is listed under the home that holds the majority of its linked
+  number calling for heat; `null` for a relay on Zigbee2MQTT, which has no linkage in the account. A relay is listed under the home that holds the majority of its linked
   rooms; the relay → room link carries Tuya *room* ids (type 4), so rooms are matched to homes by
   normalised name (case-folded, alphanumerics only). With a single home every relay belongs to it.
 - `totals` sums the per-home figures over **every** room, single-head rooms included, so `heads`

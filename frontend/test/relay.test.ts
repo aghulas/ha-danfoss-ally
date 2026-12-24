@@ -5,6 +5,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DanfossAllyPanel, RELAY_WATCH_TRIES } from "../src/panel";
+import { renderRelayTile } from "../src/panel-fleet";
 import { findRelay, pendingConfirmed, relayRoomRows } from "../src/relay";
 import type { FleetOverview, FleetRelay, FleetRelayRoom } from "../src/types";
 
@@ -190,5 +191,16 @@ describe("relais — page du panneau", () => {
     expect(reads).toBe(RELAY_WATCH_TRIES);
     expect(el._relayNote).toContain("not confirmed");
     expect(el._relayPending).toBeNull();
+  });
+});
+
+describe("relais sur Zigbee2MQTT — sans liaison de pièces dans le compte", () => {
+  const nav = { href: (path: string) => path, navigate: () => undefined };
+  const tile = (r: FleetRelay): string => templateText(renderRelayTile(undefined, nav, r));
+
+  it("n'affiche pas un faux « 0 pièces liées »", () => {
+    expect(tile(relay({ linked_rooms: null, rooms: [] }))).not.toContain("linked rooms");
+    // Un relais du compte sans pièce liée garde son vrai 0.
+    expect(tile(relay({ linked_rooms: 0, rooms: [] }))).toContain("0 linked rooms");
   });
 });

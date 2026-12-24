@@ -4514,7 +4514,7 @@ function renderRelayTile(hass, nav, relay) {
     relay.name,
     t(hass, label),
     offline,
-    t(hass, "rooms_linked", { n: relay.linked_rooms })
+    relay.linked_rooms === null ? null : t(hass, "rooms_linked", { n: relay.linked_rooms })
   );
 }
 const panelStyles = i$3`
@@ -5538,7 +5538,9 @@ let DanfossAllyPanel = class extends i {
         ${el.online && el.relay.on !== null ? b`<span class="flag ${el.relay.on ? "hot" : ""}"
               >${t(this.hass, el.relay.on ? "relay_on" : "relay_off")}</span
             >` : A}
-        <span class="flag">${t(this.hass, "rooms_linked", { n: el.relay.linked_rooms })}</span>`;
+        ${el.relay.linked_rooms !== null ? b`<span class="flag"
+              >${t(this.hass, "rooms_linked", { n: el.relay.linked_rooms })}</span
+            >` : A}`;
     }
     if (el.kind === "gateway") {
       const gw = el.gateway;
