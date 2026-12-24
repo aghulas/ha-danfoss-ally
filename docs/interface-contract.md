@@ -429,7 +429,8 @@ can raise it.
     "nearly_closed_share": 0.14, "regulating_share": 0.55, "full_open_share": 0.31,
     "valve_median": 52.0, "cold_share": 0.09,
     "days": [{"day": "2026-01-05", "readings": 336, "nearly_closed_share": 0.12, "regulating_share": 0.58, "full_open_share": 0.3, "valve_median": 50.0, "cold_share": 0.1}],
-    "suspect_days": []
+    "suspect_days": [],
+    "left_out_days": []
   },
   "heads": [{
     "head_id": "…", "name": "Room 1 #1", "target": {"type": "room", "id": "…"},
@@ -450,9 +451,15 @@ Shares are 0–1, temperatures °C, speeds °C/h; a figure that cannot be comput
 at least half of the rooms that have a setback were at their comfort setpoint, a day when it has 3
 such hours, and the hours kept are those occupied on at least half of the occupied days (a partial
 hour is dropped). A weekend or a holiday drops out only if the setpoints were really kept low;
-otherwise the day is kept (and may be flagged in `suspect_days`): pass it in `exclude_days`. The
+otherwise the day is kept, unless the boiler was probably off (below): pass it in `exclude_days`. The
 weekly programme is not used: it gives today's week, not that of the past days. `*_source` is `"request"`,
 `"setpoints"` or `"unknown"`; when unknown, no reading is made.
+
+**Days the boiler was probably off** (≥ 90 % of the readings both fully open and cold) are left out:
+they are no longer in `occupancy.days` nor in any figure, and `left_out_days` lists them with their
+own figures, in the form of `days`. Two cases keep them, and report them in `suspect_days`: the
+request names its `days` (that is how to count such a day), or they are at least half of the days
+read. A circuit that never heats enough looks the same, and must not be hidden.
 
 **Readings of a head**, over the occupied hours at its comfort setpoint:
 
@@ -491,8 +498,7 @@ figures in view: they are not proven elsewhere.
 `low`: `few_days` (< 5), `gaps` (< 80 % of the expected readings), `setpoint_not_read`,
 `suspect_temperature` (≥ 30 °C: head covered or badly placed), `temperature_near_radiator` (amply
 served or too hot, judged without room sensors), `many_heads_excluded`, `hourly_means`,
-`suspect_days` (days with ≥ 90 % of the readings both fully open and cold, listed in `suspect_days`:
-boiler probably off; left in the figures until the user excludes them; the reason is given on the
+`suspect_days` (a day the boiler was probably off is counted, see above; the reason is given on the
 circuit and on every head read on such a day). For information:
 `no_room_sensor`, `outdoor_and_water_temperature_unknown`, `not_verified_on_site`. With `none`:
 `occupancy_unknown`, `no_valve_history`, `no_temperature_history`, `not_enough_data`,

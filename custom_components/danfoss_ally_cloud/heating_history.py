@@ -471,7 +471,7 @@ async def analysis(
                 # The 15-minute step, and setpoints read in the states, go back no further.
                 "recorder_keep_days": recorder.keep_days,
             },
-            "occupancy": occupancy.to_dict(),
+            "occupancy": result["occupancy"].to_dict(),
             "indicators": result["circuit"],
             "heads": [
                 {
