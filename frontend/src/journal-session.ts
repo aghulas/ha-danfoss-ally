@@ -100,7 +100,7 @@ export class JournalSession {
     }
     this.problem = draftProblem(draft);
     if (this.problem === null) {
-      const saved = await this._write((hass) => saveChange(hass, draftFields(draft), draft.id ?? undefined));
+      const saved = await this._write((hass) => this._store(hass, draft));
       // Une autre saisie a pu être ouverte pendant l'envoi : elle reste.
       if (saved && this.draft === draft) {
         this.draft = null;
@@ -121,15 +121,20 @@ export class JournalSession {
   /** Corrige un réglage sans passer par la saisie (jours écartés). */
   public async put(draft: Draft & { id: string }): Promise<void> {
     const { id, exclude } = draft;
-    const saved = await this._write(
-      (hass) => saveChange(hass, draftFields(draft), id),
-      `days:${id}`,
-    );
+    const saved = await this._write((hass) => this._store(hass, draft), `days:${id}`);
     if (saved && this.draft?.id === id) {
       // La saisie ouverte sur ce réglage ne doit pas remettre les jours écartés.
       this.draft = { ...this.draft, exclude };
     }
     this.onChange?.();
+  }
+
+  /** Réglage tel qu'il est enregistré : la liste est juste même si sa relecture tarde ou échoue. */
+  private async _store(hass: HassLike, draft: Draft): Promise<void> {
+    const stored = await saveChange(hass, draftFields(draft), draft.id ?? undefined);
+    if (draft.id !== null && this.changes) {
+      this.changes = this.changes.map((c) => (c.id === draft.id ? stored : c));
+    }
   }
 
   /** Une écriture à la fois ; vrai si elle est faite. La liste est alors relue. */

@@ -202,6 +202,7 @@ class HeatingJournal:
         async with self._lock:
             self._get(change_id)
             await self._save({k: v for k, v in self.changes.items() if k != change_id})
+        self._keep_summaries()
         return {"id": change_id}
 
     # --- Summary of the days before --------------------------------------------------------------
@@ -299,12 +300,17 @@ class HeatingJournal:
             return
         try:
             days = self._windows(change).before
-            if self._kept_before(change, days) is not None:
-                return
             near = hc.detailed(days, self._kept_from())
             if near is None:
                 return
+            stored = self._kept_before(change, days)
+            # A shorter one still answers, but is taken again while more days can be read: the
+            # adjustment that had cut it may have been deleted or moved.
+            if stored is not None and stored["first_day"] <= near[0].isoformat():
+                return
             summary = await self._read(change, near, "15min")
+            if change["head_id"] is not None and summary["head"] is None:
+                return  # radiator not known yet, just after a start: left for another pass
         except OperationError as err:
             _LOGGER.debug("No summary of the days before an adjustment: %s", err.code)
             return

@@ -550,6 +550,41 @@ async def test_a_note_dated_earlier_renews_the_summary_of_the_others(
     assert out["cut"] and out["step"] == "15min" and out["confidence"]["level"] == "medium"
 
 
+async def test_deleting_the_note_that_cut_a_summary_gives_its_days_back(
+    hass: HomeAssistant, recorded: Any
+) -> None:
+    store = await _setup(hass)
+    recorded(_improved(11))
+    book = hj.of(store)
+    change = await _add_then(hass, _radiator(12), 12)
+    whole = book.changes[change]["before"]["summary"]["first_day"]
+    mistyped = await _add_then(hass, _curve(19), 12)
+    assert book.changes[change]["before"]["summary"]["first_day"] > whole
+    with _on(12):
+        await book.async_delete(mistyped)
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert book.changes[change]["before"]["summary"]["first_day"] == whole
+
+
+async def test_no_summary_is_kept_without_the_radiator(hass: HomeAssistant, recorded: Any) -> None:
+    store = await _setup(hass)
+    recorded(_improved(0))
+    book = hj.of(store)
+    change = await _add(hass, _radiator(1))
+    book.changes[change]["before"] = None
+    real = heating.analysis
+
+    async def not_there_yet(*args: Any, **kwargs: Any) -> Any:
+        out = await real(*args, **kwargs)
+        return {**out, "heads": [h for h in out["heads"] if h["head_id"] != "0xA1"]}
+
+    with patch.object(heating, "analysis", not_there_yet):
+        await book._keep_before(change)
+    assert book.changes[change]["before"] is None
+    await book._keep_before(change)
+    assert book.changes[change]["before"] is not None
+
+
 async def test_a_missing_summary_is_taken_after_the_start(
     hass: HomeAssistant, recorded: Any
 ) -> None:

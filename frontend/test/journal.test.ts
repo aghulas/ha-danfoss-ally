@@ -329,6 +329,25 @@ describe("session du journal", () => {
     expect(sent).toEqual([["2026-01-02"], ["2026-01-02"]]);
   });
 
+  it("la liste a le réglage corrigé même si sa relecture échoue", async () => {
+    let reads = 0;
+    const { hass, session } = setup((type) => {
+      if (type === "journal/update") {
+        return { change: { ...change("a"), exclude_days: ["2026-01-02"] } };
+      }
+      if (++reads > 1) {
+        throw new Error("lecture refusée");
+      }
+      return { changes: [change("a"), change("b")] };
+    });
+    session.update(hass, 0);
+    await settle();
+    await session.put({ ...editDraft(change("a")), id: "a", exclude: ["2026-01-02"] });
+    await settle();
+    expect(session.error).not.toBeNull();
+    expect(session.changes?.map((c) => c.exclude_days)).toEqual([["2026-01-02"], []]);
+  });
+
   it("une saisie ouverte pendant l'enregistrement d'une autre n'est pas effacée", async () => {
     let done = (): void => undefined;
     const { hass, session } = setup((type) =>

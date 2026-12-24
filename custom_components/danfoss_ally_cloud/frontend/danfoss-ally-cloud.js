@@ -938,7 +938,7 @@ const STRINGS = {
     jrn_no_circuit: 'No boiler relay known. First pick the rooms that receive the same water in the "Balancing" tab, then come back here.',
     jrn_problem_circuit: "Choose the circuit.",
     jrn_problem_radiator: "Choose the radiator.",
-    jrn_problem_date: "Give a date and time in the past.",
+    jrn_problem_date: "Give a date and time in the past, from the year 2000 on.",
     jrn_problem_value: "Give the new value.",
     jrn_compare_error: "The comparison could not be made.",
     jrn_same: "Same reading before and after: {reading}",
@@ -1476,7 +1476,7 @@ const STRINGS = {
     jrn_no_circuit: "Aucun relais de chaudière connu. Choisissez d'abord, dans l'onglet « Équilibrage », les pièces qui reçoivent la même eau, puis revenez ici.",
     jrn_problem_circuit: "Choisissez le circuit.",
     jrn_problem_radiator: "Choisissez le radiateur.",
-    jrn_problem_date: "Donnez une date et une heure passées.",
+    jrn_problem_date: "Donnez une date et une heure passées, à partir de l'an 2000.",
     jrn_problem_value: "Donnez la nouvelle valeur.",
     jrn_compare_error: "La comparaison n'a pas pu se faire.",
     jrn_same: "Même lecture avant et après : {reading}",
@@ -8238,7 +8238,11 @@ let DanfossAllyJournal = class extends i$1 {
         >
           ${t$1(this.hass, open ? "jrn_close" : "jrn_compare")}
         </button>
-        ${this._admin ? b`<button aria-label=${about("jrn_edit")} @click=${() => this._edit(change)}>
+        ${this._admin ? b`<button
+                aria-label=${about("jrn_edit")}
+                ?disabled=${s2.saving}
+                @click=${() => this._edit(change)}
+              >
                 ${t$1(this.hass, "jrn_edit")}
               </button>
               <button
@@ -8839,7 +8843,7 @@ class JournalSession {
     }
     this.problem = draftProblem(draft);
     if (this.problem === null) {
-      const saved = await this._write((hass) => saveChange(hass, draftFields(draft), draft.id ?? void 0));
+      const saved = await this._write((hass) => this._store(hass, draft));
       if (saved && this.draft === draft) {
         this.draft = null;
       }
@@ -8857,14 +8861,18 @@ class JournalSession {
   /** Corrige un réglage sans passer par la saisie (jours écartés). */
   async put(draft) {
     const { id, exclude } = draft;
-    const saved = await this._write(
-      (hass) => saveChange(hass, draftFields(draft), id),
-      `days:${id}`
-    );
+    const saved = await this._write((hass) => this._store(hass, draft), `days:${id}`);
     if (saved && this.draft?.id === id) {
       this.draft = { ...this.draft, exclude };
     }
     this.onChange?.();
+  }
+  /** Réglage tel qu'il est enregistré : la liste est juste même si sa relecture tarde ou échoue. */
+  async _store(hass, draft) {
+    const stored = await saveChange(hass, draftFields(draft), draft.id ?? void 0);
+    if (draft.id !== null && this.changes) {
+      this.changes = this.changes.map((c2) => c2.id === draft.id ? stored : c2);
+    }
   }
   /** Une écriture à la fois ; vrai si elle est faite. La liste est alors relue. */
   async _write(send, at = null) {

@@ -196,7 +196,11 @@ export class DanfossAllyJournal extends LitElement {
           ${t(this.hass, open ? "jrn_close" : "jrn_compare")}
         </button>
         ${this._admin
-          ? html`<button aria-label=${about("jrn_edit")} @click=${() => this._edit(change)}>
+          ? html`<button
+                aria-label=${about("jrn_edit")}
+                ?disabled=${s.saving}
+                @click=${() => this._edit(change)}
+              >
                 ${t(this.hass, "jrn_edit")}
               </button>
               <button
