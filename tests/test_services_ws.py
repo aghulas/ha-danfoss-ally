@@ -564,6 +564,8 @@ async def test_dynamic_topology_sync_adds_and_removes_room_and_head_entities(set
     assert reg.async_get_entity_id("climate", DOMAIN, "13000000") is not None
     assert reg.async_get_entity_id("number", DOMAIN, "13000000_comfort_setpoint") is not None
     assert reg.async_get_entity_id("climate", DOMAIN, "a") is None
+    assert reg.async_get_entity_id("sensor", DOMAIN, "13000000_active_setpoint") is not None
+    assert reg.async_get_entity_id("sensor", DOMAIN, "a_active_setpoint") is None
 
     # Dissolve the room in the cloud topology and refresh: room entities are retired, and
     # isolated-head climates are created for a & b.
@@ -578,6 +580,9 @@ async def test_dynamic_topology_sync_adds_and_removes_room_and_head_entities(set
     assert reg.async_get_entity_id("number", DOMAIN, "13000000_comfort_setpoint") is None
     assert reg.async_get_entity_id("climate", DOMAIN, "a") is not None
     assert reg.async_get_entity_id("climate", DOMAIN, "b") is not None
+    assert reg.async_get_entity_id("sensor", DOMAIN, "13000000_active_setpoint") is None
+    assert reg.async_get_entity_id("sensor", DOMAIN, "a_active_setpoint") is not None
+    assert reg.async_get_entity_id("sensor", DOMAIN, "b_active_setpoint") is not None
 
     # Recreate a room grouping a & b: the isolated-head climates are retired and the new room
     # climate + setpoints appear.
@@ -591,6 +596,9 @@ async def test_dynamic_topology_sync_adds_and_removes_room_and_head_entities(set
     assert reg.async_get_entity_id("number", DOMAIN, "24000000_comfort_setpoint") is not None
     assert reg.async_get_entity_id("climate", DOMAIN, "a") is None
     assert reg.async_get_entity_id("climate", DOMAIN, "b") is None
+    assert reg.async_get_entity_id("sensor", DOMAIN, "24000000_active_setpoint") is not None
+    assert reg.async_get_entity_id("sensor", DOMAIN, "a_active_setpoint") is None
+    assert reg.async_get_entity_id("sensor", DOMAIN, "b_active_setpoint") is None
 
 
 def _two_accounts(hass: HomeAssistant):

@@ -37,8 +37,10 @@ from .entity import (
     DanfossEntity,
     DanfossHomeEntity,
     DanfossLocalEntity,
+    DanfossRoomEntity,
     home_holidays,
     is_cloud_relay,
+    remove_registry_entries,
 )
 
 if TYPE_CHECKING:
@@ -105,6 +107,24 @@ COMPANION_HEAD_SENSORS: tuple[DanfossSensorDescription, ...] = tuple(
 # of it and its history stops at the recorder's retention.
 Z2M_HEAD_SENSORS: tuple[DanfossSensorDescription, ...] = tuple(
     desc for desc in SENSORS if desc.key == "valve_opening"
+)
+
+# Setpoint in force, the thermostat's target temperature: Home Assistant keeps no long-term
+# statistics of a climate attribute, so its history stops at the recorder's retention. One per
+# THERMOSTAT (room, or isolated head), hence outside ``SENSORS``, which is per head.
+# - Diagnostic: a plain temperature sensor would be taken for a measured one (area averages, and the
+#   side panel's fallback reading, contract §8.3).
+# - Key: not ``setpoint``, the name of the v1 MQTT publisher's sensors (platform ``mqtt``). Their
+#   unique ids cannot clash with ours, but statistics are kept by entity id: a freed
+#   ``sensor.*_setpoint`` would continue their frozen series.
+ACTIVE_SETPOINT = DanfossSensorDescription(
+    key="active_setpoint",
+    translation_key="active_setpoint",
+    device_class=SensorDeviceClass.TEMPERATURE,
+    state_class=SensorStateClass.MEASUREMENT,
+    entity_category=EntityCategory.DIAGNOSTIC,
+    native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+    value=lambda d: d.setpoint,
 )
 
 # Danfoss Ally room sensor (014G2480, Tuya category ``wsdcg``): temperature, humidity, battery,
@@ -276,6 +296,7 @@ async def async_setup_entry(
             entities.append(DanfossBridgeHeatDemandSensor(entry.entry_id, companion, prefix))
 
     async_add_entities(entities)
+    _track_active_setpoints(hass, entry, coordinator, async_add_entities)
 
     if companion is not None:
 
@@ -341,6 +362,48 @@ async def async_setup_entry(
         _sync_companion_devices()
 
 
+def _track_active_setpoints(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    coordinator: DanfossCoordinator,
+    async_add_entities: AddEntitiesCallback,
+) -> None:
+    """One setpoint sensor per thermostat, created and removed when the thermostats are."""
+    known_rooms: set[str] = set()
+    known_heads: set[str] = set()
+    # Grouped heads whose own sensor was removed: the first pass also covers a head that joined a
+    # room while Home Assistant was stopped.
+    cleared: set[str] = set()
+
+    @callback
+    def _sync() -> None:
+        # Never on a mere absence from ``rooms`` (a partial device list empties it).
+        retired = {gid for gid in known_rooms if coordinator.room_retired(gid)}
+        known_rooms.difference_update(retired)
+        grouped = set(coordinator.grouped_ids)
+        known_heads.difference_update(grouped)
+        gone = retired | (grouped - cleared)
+        cleared.clear()
+        cleared.update(grouped)
+        remove_registry_entries(
+            hass, entry, "sensor", (f"{uid}_{ACTIVE_SETPOINT.key}" for uid in gone)
+        )
+        added: list[SensorEntity] = []
+        for group_id in coordinator.rooms:
+            if group_id not in known_rooms:
+                known_rooms.add(group_id)
+                added.append(DanfossRoomActiveSetpoint(coordinator, group_id))
+        for dev in coordinator.data.values():
+            if dev.is_head and dev.id not in grouped and dev.id not in known_heads:
+                known_heads.add(dev.id)
+                added.append(DanfossSensor(coordinator, dev.id, ACTIVE_SETPOINT))
+        if added:
+            async_add_entities(added)
+
+    _sync()
+    entry.async_on_unload(coordinator.async_add_listener(_sync))
+
+
 class DanfossLocalSensor(DanfossLocalEntity, SensorEntity):
     """What the head itself reports, read through the local tunnel (read only).
 
@@ -396,6 +459,21 @@ class DanfossSensor(DanfossEntity, SensorEntity):
     def native_value(self):
         dev = self.device
         return self.entity_description.value(dev) if dev else None
+
+
+class DanfossRoomActiveSetpoint(DanfossRoomEntity, SensorEntity):
+    """Setpoint in force in a room: its thermostat's target temperature (read only)."""
+
+    entity_description = ACTIVE_SETPOINT
+
+    def __init__(self, coordinator: DanfossCoordinator, group_id: str) -> None:
+        super().__init__(coordinator, group_id)
+        self._attr_unique_id = f"{group_id}_{ACTIVE_SETPOINT.key}"
+
+    @property
+    def native_value(self) -> float | None:
+        room = self.room
+        return room.setpoint if room else None
 
 
 class DanfossHolidaySetpoint(DanfossHomeEntity, SensorEntity):

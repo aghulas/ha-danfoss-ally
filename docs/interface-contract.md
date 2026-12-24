@@ -984,9 +984,16 @@ by the MCP connector (`smartlife.m.*` family; the APK also exposes the `thing.m.
   schedule's value by itself (2026-11-19, §4.2). The target temperature then shows the schedule's
   value again; the value written is in `setpoints.comfort`. The head's "comfort setpoint" and
   "setback setpoint" numbers write the same settings without depending on the reported mode.
+- **Active setpoint (read only)**: per thermostat (room, or isolated head), a `sensor` "active
+  setpoint" with the same value as the thermostat's `temperature` attribute, unavailable when the
+  thermostat is. Unique id `<group id or head id>_active_setpoint`. It carries `state_class:
+  measurement`, so Home Assistant keeps the setpoint in its long-term statistics, which it does not
+  do for a climate attribute. Diagnostic category: it must not be taken for a measured temperature
+  (§8.3). A grouped head has none: its setpoint is its room's. Not to be confused with the `setpoint`
+  sensors of the v1 MQTT publisher (platform `mqtt`, unique id `danfoss_ally_cloud_<head id>_setpoint`).
 - **Entities follow the topology at runtime**, with no reload: a room that appears gets its
-  thermostat and numbers; a head that becomes isolated gets its own thermostat (and its
-  isolated-head numbers when `enable_cloud_mqtt` is on); a head that joins a room loses them. A
+  thermostat, active setpoint and numbers; a head that becomes isolated gets its own thermostat and
+  active setpoint (and its isolated-head numbers when `enable_cloud_mqtt` is on); a head that joins a room loses them. A
   room's entities are removed only on positive evidence that the room is gone
   (`DanfossCoordinator.room_retired`: complete device list, complete topology read, room no longer
   listed). On a partial or degraded read they stay, unavailable, so that the entity ids, names and
@@ -1330,7 +1337,8 @@ The past of one room, **read only**: it shows and states facts, it advises and s
 - **Reads**, through the browser's Home Assistant connection, no cloud call and no write:
   `history/history_during_period` up to 3 days, completed before its first state by the hourly
   means of `recorder/statistics_during_period`; beyond 3 days, those means first, and the history for a
-  measurement that has no statistics. Setpoint, heat demand and relay have no statistics: they go back only
+  measurement that has no statistics. Setpoint (read on the thermostat, not yet from the "active
+  setpoint" sensor of §5.1), heat demand and relay have no statistics: they go back only
   as far as the recorder keeps history, and the tab says so. A read that fails is retried entity by
   entity, so one unreadable series does not hide the others.
 - **Gaps**: a state holds until the next one; `unavailable` and `unknown` are a gap, and so is a

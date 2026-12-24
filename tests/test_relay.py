@@ -30,6 +30,8 @@ class _FakeCoord:
         self.data = data
         self.relay_rooms = relay_rooms or {}
         self.holidays: dict = {}
+        self.rooms: dict = {}
+        self.grouped_ids: set[str] = set()
         self.last_update_success = True
 
     def async_add_listener(self, *_a, **_k):
@@ -84,7 +86,8 @@ async def test_sensor_relay_rooms_counts_linked():
     ]
     coord = _FakeCoord({"relay-1": relay()}, relay_rooms={"relay-1": rooms})
     added: list = []
-    await sensor.async_setup_entry(_hass(coord), SimpleNamespace(entry_id="e1"), added.extend)
+    entry = SimpleNamespace(entry_id="e1", async_on_unload=lambda _unsub: None)
+    await sensor.async_setup_entry(_hass(coord), entry, added.extend)
     rr = [e for e in added if isinstance(e, DanfossRelayRooms)]
     assert len(rr) == 1
     assert rr[0].native_value == 2

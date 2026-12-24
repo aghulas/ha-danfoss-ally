@@ -131,6 +131,9 @@
       "fault": {
         "name": "Fault code"
       },
+      "active_setpoint": {
+        "name": "Active setpoint"
+      },
       "holiday_setpoint": {
         "name": "Holiday setpoint"
       },
