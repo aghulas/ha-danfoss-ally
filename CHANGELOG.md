@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.9.0 — Journal of heating adjustments
 
 **Added**
 

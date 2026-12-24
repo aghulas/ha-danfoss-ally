@@ -521,7 +521,7 @@ circuit and on every head read on such a day). For information:
   about as complete (`temperature_source`). The link is today's: a sensor moved during the period is
   not detected.
 
-### 3.8 Journal of the adjustments made by hand (`Change`, unreleased)
+### 3.8 Journal of the adjustments made by hand (`Change`, 2.9.0)
 
 The user turns a lockshield valve or changes a heating curve on site, then notes it. The journal
 remembers, and compares the figures of §3.7 before and after. **Writing it writes nothing else**: no
@@ -1507,7 +1507,7 @@ Is the water of the circuit too hot or not hot enough, from what the valves do. 
   When no radiator counts for the circuit there is no list: the reasons are given instead.
 - **Radiators not counted** (`excluded`) are listed by reason.
 
-### 8.7 Journal (panel tab "Journal", unreleased)
+### 8.7 Journal (panel tab "Journal", 2.9.0)
 
 The adjustments made by hand, and what the figures say before and after. Address `/journal`. Reading
 is open to every user; noting, correcting and deleting are for administrators, and **write only in the
