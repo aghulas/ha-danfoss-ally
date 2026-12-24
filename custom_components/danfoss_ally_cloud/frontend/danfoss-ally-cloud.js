@@ -1593,7 +1593,7 @@ function formatDayTime(iso, lang2) {
     minute: "2-digit"
   }).format(date);
 }
-const CARD_VERSION = "2.8.0";
+const CARD_VERSION = "2.8.1";
 function needsReload(cardVersion, serverVersion) {
   if (!serverVersion) {
     return false;
