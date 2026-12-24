@@ -319,6 +319,8 @@ cached state** — no extra cloud call (added in 0.6.0, axis D).
   without this kind it was missing from the panel and from every total (99-head fleet shown as 66).
   A single-head room is **not** a room write target: no group publish, no room schedule; its writes
   are those of an isolated head (§4.2, §5.2, `target.type = device`).
+- **Name of a home**: the account's (read with the holidays), else the `home_name` a room
+  coordinator records with its rooms (Companion), else `Home <gid>`.
 - **Home of a gateway**: the home of the sub-devices it carries (a sub-device's `meshId` is its
   gateway, and its home is exact). Heads, relays and sensors all vote, a tie going to the earlier
   home: a gateway may carry a boiler relay and no head (seen on real hardware, 2026-11-20: a

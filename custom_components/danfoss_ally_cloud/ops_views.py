@@ -243,6 +243,24 @@ def _home_gids(coordinator: DanfossCoordinator) -> list[str]:
     return gids
 
 
+def _home_names(coordinator: DanfossCoordinator) -> dict[str, str]:
+    """Name of each home that has one: the account's, else the one its rooms carry.
+
+    A room coordinator records it with its rooms (``home_name`` of ``bridge/rooms``): the account
+    stops naming a home once it has left it, when all its heads have moved to Zigbee2MQTT.
+    """
+    names = {
+        gid: str(record["name"])
+        for gid, record in home_holidays(coordinator).items()
+        if record.get("name")
+    }
+    companion = getattr(coordinator, "companion", None)
+    for room in companion.native_rooms.values() if companion is not None else ():
+        if room.get("home_id") and room.get("home_name"):
+            names.setdefault(str(room["home_id"]), str(room["home_name"]))
+    return names
+
+
 def _norm_name(name: Any) -> str:
     """Room name key for matching: case-folded, alphanumerics only ("D-0 Hall" = "D0 Hall")."""
     return "".join(ch for ch in str(name or "").casefold() if ch.isalnum())
@@ -472,7 +490,7 @@ def overview_payload(store: dict) -> dict:
     """
     coordinator: DanfossCoordinator = store[DATA_COORDINATOR]
     home_gids = _home_gids(coordinator)
-    names = {gid: (h.get("name") or f"Home {gid}") for gid, h in home_holidays(coordinator).items()}
+    names = _home_names(coordinator)
     gateways = [d for d in coordinator.data.values() if d.category == "gateway"]
     relays = [d for d in coordinator.data.values() if d.is_relay]
     sensors = [d for d in coordinator.data.values() if d.is_sensor]

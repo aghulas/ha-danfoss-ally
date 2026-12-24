@@ -222,6 +222,8 @@ While `zigbee2mqtt` manages individual Zigbee devices, a Danfoss heating system 
    - `danfoss2mqtt/bridge/rooms` (`retain`): list of room objects (`group_id`, `name`, `home_id`,
      `members`, `temperature`, `humidity`, `setpoint`, `setpoints`, `mode`, `heating`, `schedule`,
      `sensor`).
+     A room coordinator also publishes `home_name` (or `null`): the name of the room's home, used when
+     the account does not name it.
      `sensor` is the device id of the room sensor (`014G2480`) in that room, or `null`. The bridge
      sets it only from a proven link: the account's device -> Tuya room map
      (`m.life.my.group.device.sort.list` v2.1, the route the Danfoss app uses to place a device

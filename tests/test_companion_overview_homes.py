@@ -27,7 +27,7 @@ def _device(address: str, name: str, model: str) -> dict[str, Any]:
     }
 
 
-def _store(hass: HomeAssistant, home_id: str | None) -> dict:
+def _store(hass: HomeAssistant, home_id: str | None, home_name: str | None = None) -> dict:
     comp = MqttCompanionCoordinator(hass, ("zigbee2mqtt", "danfoss2mqtt", "danfoss_rooms"))
 
     def push(topic: str, payload: Any) -> None:
@@ -51,7 +51,15 @@ def _store(hass: HomeAssistant, home_id: str | None) -> dict:
     )
     push(
         "danfoss_rooms/bridge/rooms",
-        [{"group_id": "salle_1", "name": "Salle 1", "home_id": home_id, "members": ["0xAA"]}],
+        [
+            {
+                "group_id": "salle_1",
+                "name": "Salle 1",
+                "home_id": home_id,
+                "home_name": home_name,
+                "members": ["0xAA"],
+            }
+        ],
     )
     push(
         "danfoss_rooms/bridge/holidays",
@@ -106,3 +114,13 @@ async def test_coordinator_holidays_are_not_home_holidays(hass: HomeAssistant) -
     # Still readable by the holiday command.
     gids = {h["gid"] for h in ops.holidays_payload(store)["holidays"]}
     assert "vacances-1" in gids
+
+
+async def test_home_gone_from_the_account_is_named_by_its_rooms(hass: HomeAssistant) -> None:
+    assert _homes(_store(hass, "home-3", "Batiment 3"))["home-3"]["name"] == "Batiment 3"
+    # An older coordinator gives no name.
+    assert _homes(_store(hass, "home-3"))["home-3"]["name"] == "Home home-3"
+
+
+async def test_account_name_wins_over_the_rooms(hass: HomeAssistant) -> None:
+    assert _homes(_store(hass, "home-2", "Autre nom"))["home-2"]["name"] == "Batiment 2"
