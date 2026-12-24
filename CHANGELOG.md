@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+**Fixed**
+
+- The "Programming mode" select of a room held by a room coordinator reads "Holiday" during a
+  holiday; it was unknown. The option is listed only during the holiday and cannot be chosen: a
+  holiday needs dates (`companion_set_holiday`).
+
+Covered by the test suite only; not yet validated on the reference install.
+
 ## 2.5.4 — Side panel: holiday of a home held by a room coordinator
 
 **Fixed**

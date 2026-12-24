@@ -341,7 +341,8 @@
         "state": {
           "schedule": "Schedule",
           "manual": "Manual",
-          "pause": "Pause"
+          "pause": "Pause",
+          "holiday": "Holiday"
         }
       }
     },
