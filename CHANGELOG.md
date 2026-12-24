@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+**Fixed**
+
+- The "Other areas" section of the side panel no longer lists a Zigbee2MQTT head that already belongs
+  to a room of the panel: it appeared twice when its device had a Home Assistant area.
+
+Covered by the test suite only; not yet validated on the reference install.
+
 ## 2.5.4 — Side panel: holiday of a home held by a room coordinator
 
 **Fixed**

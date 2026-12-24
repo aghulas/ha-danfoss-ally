@@ -1,13 +1,13 @@
 /** Pure Lit templates for the fleet overview and "other areas" sections of the panel. */
 import { type TemplateResult, html, nothing } from "lit";
 
-import { type AreaClimates, areaClimateLine, areaSummary, areasWithClimates } from "./area";
+import { type AreaClimates, areaClimateLine, areaSummary, areasWithClimates, roomHeadDevices } from "./area";
 import { roundedReading, unplacedSensors } from "./element";
 import { climateLine, headNameHint, isHealthy, isSingleHead, namedAfterHead } from "./fleet";
 import { language, t } from "./localize";
 import { elementPath, roomPath } from "./nav";
 import { formatDayTime } from "./schedule";
-import type { FleetHome, FleetRelay, FleetRoom, HassLike } from "./types";
+import type { FleetHome, FleetRelay, FleetRoom, HassLike, Room } from "./types";
 
 export interface PanelNavHandlers {
   href: (path: string) => string;
@@ -168,8 +168,12 @@ export function renderChip(
   `;
 }
 
-export function renderOtherAreas(hass: HassLike | undefined): TemplateResult {
-  const areas = hass ? areasWithClimates(hass, true) : [];
+/** Thermostats des autres intégrations, sans les têtes déjà montrées dans une pièce Ally. */
+export function renderOtherAreas(
+  hass: HassLike | undefined,
+  rooms: readonly Room[],
+): TemplateResult {
+  const areas = hass ? areasWithClimates(hass, true, roomHeadDevices(hass, rooms)) : [];
   return html`
     <section class="home other-areas">
       <div class="home-head">

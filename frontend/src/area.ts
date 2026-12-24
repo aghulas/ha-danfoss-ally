@@ -211,13 +211,38 @@ export function climatesInArea(hass: HassLike, areaId: string): string[] {
 }
 
 /**
+ * Appareils HA des têtes déjà placées dans une pièce Ally : une tête Zigbee2MQTT a ses
+ * propres entités, dont le contrat donne les mesures (`reading_entities`).
+ */
+export function roomHeadDevices(hass: HassLike, rooms: readonly Room[]): Set<string> {
+  const out = new Set<string>();
+  for (const head of rooms.flatMap((room) => room.heads)) {
+    for (const entityId of Object.values(head.reading_entities ?? {})) {
+      const device = hass.entities?.[entityId]?.device_id;
+      if (device) {
+        out.add(device);
+      }
+    }
+  }
+  return out;
+}
+
+/**
  * Zones qui contiennent au moins un climate, triées par nom. Avec `foreignOnly`, ne
  * garde que les climates d'AUTRES intégrations (section « autres zones » du panneau).
+ * Les climates des appareils `shown` (déjà montrés ailleurs) sont omis.
  */
-export function areasWithClimates(hass: HassLike, foreignOnly = false): AreaClimates[] {
+export function areasWithClimates(
+  hass: HassLike,
+  foreignOnly = false,
+  shown: ReadonlySet<string> = new Set(),
+): AreaClimates[] {
   const byArea = new Map<string, string[]>();
   for (const entry of visibleClimates(hass)) {
     if (foreignOnly && entry.platform === ALLY_PLATFORM) {
+      continue;
+    }
+    if (entry.device_id && shown.has(entry.device_id)) {
       continue;
     }
     const area = entityArea(hass, entry.entity_id);

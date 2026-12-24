@@ -10,6 +10,7 @@ import {
   climatesInArea,
   entityArea,
   headExtras,
+  roomHeadDevices,
   roomSensors,
   steppedClimateTarget,
 } from "../src/area";
@@ -53,6 +54,25 @@ describe("zones et climates", () => {
     ]);
     expect(areasWithClimates(hass, true).find((a) => a.area_id === "bureau")?.entity_ids).toEqual([
       "climate.bureau_tete",
+    ]);
+  });
+
+  it("omet les têtes déjà placées dans une pièce Ally", () => {
+    const hass = hassWith(building());
+    const placed: Room = {
+      ...room("13000000", "climate.bureau"),
+      heads: [
+        { reading_entities: { battery: "sensor.salon_fenetre_battery" } },
+        { reading_entities: { battery: "sensor.inconnu" } },
+        {},
+      ] as Room["heads"],
+    };
+    const shown = roomHeadDevices(hass, [placed]);
+    expect([...shown]).toEqual(["dev-z1"]);
+    // L'autre tête de la zone, dans aucune pièce, reste visible.
+    expect(areasWithClimates(hass, true, shown).map((a) => [a.area_id, a.entity_ids])).toEqual([
+      ["bureau", ["climate.bureau_tete"]],
+      ["salon", ["climate.salon_porte"]],
     ]);
   });
 

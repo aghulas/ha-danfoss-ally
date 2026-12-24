@@ -917,7 +917,7 @@ export class DanfossAllyPanel extends LitElement {
   }
 
   private _renderOtherAreas(): TemplateResult {
-    return renderOtherAreas(this.hass);
+    return renderOtherAreas(this.hass, this._rooms);
   }
 
   static styles = panelStyles;
