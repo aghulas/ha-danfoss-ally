@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.7.0 — Room history, setpoint history and heating indicators
 
 **Added**
 
