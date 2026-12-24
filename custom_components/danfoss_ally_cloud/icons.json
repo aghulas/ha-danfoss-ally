@@ -13,6 +13,9 @@
           "0": "mdi:check-circle-outline"
         }
       },
+      "active_setpoint": {
+        "default": "mdi:thermostat"
+      },
       "holiday_setpoint": {
         "default": "mdi:beach"
       },

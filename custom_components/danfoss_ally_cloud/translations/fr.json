@@ -131,6 +131,9 @@
    "fault": {
     "name": "Code défaut"
    },
+   "active_setpoint": {
+    "name": "Consigne active"
+   },
    "holiday_setpoint": {
     "name": "Consigne vacances"
    },

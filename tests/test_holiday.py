@@ -29,6 +29,8 @@ class _FakeCoord:
     def __init__(self, holidays):
         self.holidays = holidays
         self.data = {}
+        self.rooms: dict = {}
+        self.grouped_ids: set[str] = set()
         self.last_update_success = True
 
     def async_add_listener(self, *_a, **_k):
@@ -110,9 +112,8 @@ async def test_sensor_setup_adds_holiday_setpoint():
     coord = _coord(active=True, detail={"temp": 160})
     hass = SimpleNamespace(data={DOMAIN: {"e1": {DATA_COORDINATOR: coord}}})
     added: list = []
-    await sensor.async_setup_entry(
-        hass, SimpleNamespace(entry_id="e1"), lambda ents: added.extend(ents)
-    )
+    entry = SimpleNamespace(entry_id="e1", async_on_unload=lambda _unsub: None)
+    await sensor.async_setup_entry(hass, entry, lambda ents: added.extend(ents))
     sp = [e for e in added if isinstance(e, DanfossHolidaySetpoint)]
     assert len(sp) == 1 and sp[0].native_value == 16.0
 

@@ -50,12 +50,9 @@ from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from pydanfoss_cloud import CloudError, DanfossDevice, encode_setpoint, mqtt_dp_open, write_allowed
 from pydanfoss_cloud.mqtt_client import CloudMqttLink
-from pydanfoss_cloud.rooms import RoomState
 
 from .const import (
     DATA_CLOUD_MQTT,
@@ -70,7 +67,7 @@ from .const import (
     WRITE_VERIFIED_PRODUCTS,
 )
 from .coordinator import DanfossCoordinator
-from .entity import DanfossEntity
+from .entity import DanfossEntity, DanfossRoomEntity
 from .mqtt_companion import CompanionBridgeError
 from .mqtt_write import async_mqtt_write, settings_block, supervised_for
 
@@ -178,45 +175,17 @@ async def async_setup_entry(
     entry.async_on_unload(coordinator.async_add_listener(_async_sync_topology))
 
 
-class DanfossRoomClimate(CoordinatorEntity[DanfossCoordinator], ClimateEntity):
+class DanfossRoomClimate(DanfossRoomEntity, ClimateEntity):
     """Thermostat of a ROOM (group of heads): aggregated read + durable setpoint write."""
 
-    _attr_has_entity_name = True
     _attr_name = None  # main entity of the "room" device
     _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_hvac_modes = [HVACMode.HEAT]
     _attr_target_temperature_step = SETPOINT_STEP
 
     def __init__(self, coordinator: DanfossCoordinator, group_id: str) -> None:
-        super().__init__(coordinator)
-        self._group_id = group_id
+        super().__init__(coordinator, group_id)
         self._attr_unique_id = group_id
-
-    @property
-    def room(self) -> RoomState | None:
-        return self.coordinator.rooms.get(self._group_id)
-
-    @property
-    def available(self) -> bool:
-        room = self.room
-        if not (super().available and room is not None and room.online):
-            return False
-        companion = getattr(self.coordinator, "companion", None)
-        if companion is not None:
-            prefix = companion.prefix_of_room(self._group_id)
-            if prefix is not None and not companion.bridge_online.get(prefix, False):
-                return False
-        return True
-
-    @property
-    def device_info(self) -> DeviceInfo:
-        room = self.room
-        return DeviceInfo(
-            identifiers={(DOMAIN, f"group_{self._group_id}")},
-            name=(room.name if room and room.name else self._group_id),
-            manufacturer="Danfoss",
-            model="Danfoss Ally room (group)",
-        )
 
     @property
     def supported_features(self) -> ClimateEntityFeature:

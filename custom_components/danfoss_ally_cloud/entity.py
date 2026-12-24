@@ -16,6 +16,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 from pydanfoss_cloud import DanfossDevice, mqtt_dp_open, write_allowed
 from pydanfoss_cloud.mqtt_client import CloudMqttLink
+from pydanfoss_cloud.rooms import RoomState
 
 from .const import DOMAIN
 from .coordinator import DanfossCoordinator, DanfossLocalCoordinator
@@ -117,6 +118,42 @@ class DanfossEntity(CoordinatorEntity[DanfossCoordinator]):
         # The head -> room link (sub-device of the room thermostat) is set on the device
         # registry by device_links.async_link_heads_to_rooms (via_device_id).
         return info
+
+
+class DanfossRoomEntity(CoordinatorEntity[DanfossCoordinator]):
+    """Entity attached to a ROOM (schedule group), available when its thermostat is."""
+
+    _attr_has_entity_name = True
+
+    def __init__(self, coordinator: DanfossCoordinator, group_id: str) -> None:
+        super().__init__(coordinator)
+        self._group_id = group_id
+
+    @property
+    def room(self) -> RoomState | None:
+        return self.coordinator.rooms.get(self._group_id)
+
+    @property
+    def available(self) -> bool:
+        room = self.room
+        if not (super().available and room is not None and room.online):
+            return False
+        companion = getattr(self.coordinator, "companion", None)
+        if companion is not None:
+            prefix = companion.prefix_of_room(self._group_id)
+            if prefix is not None and not companion.bridge_online.get(prefix, False):
+                return False
+        return True
+
+    @property
+    def device_info(self) -> DeviceInfo:
+        room = self.room
+        return DeviceInfo(
+            identifiers={(DOMAIN, f"group_{self._group_id}")},
+            name=(room.name if room and room.name else self._group_id),
+            manufacturer="Danfoss",
+            model="Danfoss Ally room (group)",
+        )
 
 
 class DanfossLocalEntity(CoordinatorEntity[DanfossLocalCoordinator]):

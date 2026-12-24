@@ -338,6 +338,47 @@ async def test_hourly_step_reads_the_long_term_statistics(hass: HomeAssistant) -
     assert "no_valve_history" in result["heads"][0]["confidence"]["reasons"]
 
 
+async def test_setpoint_statistics_come_first_then_the_thermostat_states(
+    hass: HomeAssistant,
+) -> None:
+    _store(hass)
+    await _history(hass, {"0xA1": 50.0, "0xA3": 50.0})
+    sensor = _register(hass, "sensor", DOMAIN, "room_1_active_setpoint")
+    _import(hass, sensor, "°C", lambda h: 21.0 if 8 <= h < 17 else 16.0)
+    # room_1: both sources, which disagree; room_2: the recorded states only.
+    await _setpoints(hass, "room_1", "room_2")
+    targets = [{"type": "room", "id": "room_1"}, {"type": "room", "id": "room_2"}]
+    result = (await _call(hass, ws.ws_heating_analysis, targets=targets)).results[1]
+    setpoints = {h["head_id"]: h["setpoint"] for h in result["heads"]}
+    assert setpoints["0xA1"] == 21.0 and setpoints["0xA3"] == 20.0
+    assert result["occupancy"]["days_source"] == "setpoints"
+
+
+async def test_setpoint_sources_are_merged_step_by_step() -> None:
+    head = SimpleNamespace(setpoint="sensor.s", climate="climate.c")
+    history = SimpleNamespace(
+        statistics={"sensor.s": {900.0: 21.0}}, thermostats={"climate.c": {0.0: 20.0, 900.0: 20.0}}
+    )
+    # Before the sensor existed: the thermostat's recorded state.
+    assert heating._setpoint(head, history) == {0.0: 20.0, 900.0: 21.0}
+
+
+async def test_long_term_setpoints_need_no_recorded_state(hass: HomeAssistant) -> None:
+    _store(hass)
+    for unique_id, unit, value in (
+        ("0xA3_valve_opening", "%", lambda _h: 100),
+        ("room_2_active_setpoint", "°C", lambda h: 20.0 if 8 <= h < 17 else 16.0),
+    ):
+        _import(hass, _register(hass, "sensor", DOMAIN, unique_id), unit, value, Statistics)
+    temperature = _register(hass, "sensor", "mqtt", "0xA3_local_temperature_zigbee2mqtt")
+    _import(hass, temperature, "°C", lambda _h: 18.0, Statistics)
+    await async_wait_recording_done(hass)
+    targets = [{"type": "room", "id": "room_2"}]
+    result = (await _call(hass, ws.ws_heating_analysis, targets=targets, step="hour")).results[1]
+    assert result["heads"][0]["reading"] == "short_net"
+    assert result["heads"][0]["setpoint"] == 20.0
+
+
 async def test_room_sensor_and_boiler_relay_are_used(hass: HomeAssistant) -> None:
     _store(hass)
     await _history(hass, {"0xA3": 100.0}, **{"0xA3": 25.0})

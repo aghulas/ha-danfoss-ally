@@ -6,8 +6,9 @@ entities hold their history, and reading it from the recorder off the event loop
 - **Valve and temperature**: statistics. The 15-minute step averages the recorder's 5-minute
   statistics, which it purges like the states (10 days by default); the hourly step reads the
   long-term ones, kept for good.
-- **Setpoint**: no entity of this integration keeps it in the statistics, so it is read in the
-  recorded states of the room thermostats, hence within the same retention.
+- **Setpoint**: statistics of the thermostat's "active setpoint" sensor. A step they do not cover
+  (before that sensor existed, or while it was disabled) is read in the recorded states of the
+  thermostat, hence within the recorder's retention.
 """
 
 from __future__ import annotations
@@ -28,6 +29,7 @@ from .companion_relays import relay_slug
 from .const import DATA_COORDINATOR, DOMAIN
 from .ops_common import OperationError
 from .ops_views import _sensor_rooms
+from .sensor import ACTIVE_SETPOINT
 
 if TYPE_CHECKING:
     from pydanfoss_cloud import DanfossDevice
@@ -222,6 +224,7 @@ class _Head:
     valve: str | None
     temperature: str | None
     sensor_temperature: str | None
+    setpoint: str | None
     climate: str | None
 
 
@@ -253,6 +256,9 @@ def _resolve_heads(hass: HomeAssistant, store: dict, circuit: _Circuit) -> list[
     for room in circuit.payload["rooms"]:
         target_id = room["target"]["id"]
         sensor = sensor_of.get(target_id)
+        setpoint = registry.async_get_entity_id(
+            "sensor", DOMAIN, f"{target_id}_{ACTIVE_SETPOINT.key}"
+        )
         climate = registry.async_get_entity_id("climate", DOMAIN, target_id)
         sensor_temperature = (
             _reading_id(registry, coordinator, sensor, "temperature") if sensor else None
@@ -264,6 +270,7 @@ def _resolve_heads(hass: HomeAssistant, store: dict, circuit: _Circuit) -> list[
                 valve=registry.async_get_entity_id("sensor", DOMAIN, f"{head_id}_valve_opening"),
                 temperature=_reading_id(registry, coordinator, head_id, "local_temperature"),
                 sensor_temperature=sensor_temperature,
+                setpoint=setpoint,
                 climate=climate,
             )
             for head_id in room["head_ids"]
@@ -277,7 +284,7 @@ def _resolve_heads(hass: HomeAssistant, store: dict, circuit: _Circuit) -> list[
 @dataclass(slots=True)
 class _History:
     statistics: dict[str, dict[float, float]]
-    setpoints: dict[str, dict[float, float]]
+    thermostats: dict[str, dict[float, float]]  # setpoints in the recorded thermostat states
     relay_on: dict[float, float] | None
 
 
@@ -343,7 +350,7 @@ def _read_history(
 
     return _History(
         statistics=_read_statistics(hass, statistic_ids, start, end, step),
-        setpoints={entity_id: means(entity_id, setpoint) for entity_id in climates},
+        thermostats={entity_id: means(entity_id, setpoint) for entity_id in climates},
         relay_on=means(relay, on) if relay else None,
     )
 
@@ -363,6 +370,14 @@ def _window(period_days: int, days: list[date] | None) -> tuple[date, date]:
     return min(days), max(days) + timedelta(days=1)
 
 
+def _setpoint(head: _Head, history: _History) -> dict[float, float]:
+    """Setpoint of a head's thermostat, step by step: the statistics first."""
+    return {
+        **history.thermostats.get(head.climate or "", {}),
+        **history.statistics.get(head.setpoint or "", {}),
+    }
+
+
 def _head_series(head: _Head, history: _History) -> hi.HeadSeries:
     own = history.statistics.get(head.temperature or "", {})
     sensor = history.statistics.get(head.sensor_temperature or "", {})
@@ -371,7 +386,7 @@ def _head_series(head: _Head, history: _History) -> hi.HeadSeries:
         head_id=head.dev.id,
         valve=history.statistics.get(head.valve or "", {}),
         temperature=sensor if use_sensor else own,
-        setpoint=history.setpoints.get(head.climate or "", {}),
+        setpoint=_setpoint(head, history),
         room_sensor=use_sensor,
     )
 
@@ -411,7 +426,9 @@ async def analysis(
 
     registry = er.async_get(hass)
     heads = _resolve_heads(hass, store, circuit)
-    statistic_ids = {i for h in heads for i in (h.valve, h.temperature, h.sensor_temperature) if i}
+    statistic_ids = {
+        i for h in heads for i in (h.valve, h.temperature, h.sensor_temperature, h.setpoint) if i
+    }
     climates = {h.climate for h in heads if h.climate}
     relay_ids = (
         registry.async_get_entity_id("binary_sensor", DOMAIN, uid)
@@ -433,8 +450,9 @@ async def analysis(
     step_s = STEPS[step][0]
 
     def compute() -> dict[str, Any]:
+        by_room = {head.room["target"]["id"]: head for head in heads}
         occupancy = hi.infer_occupancy(
-            history.setpoints.values(),
+            [_setpoint(head, history) for head in by_room.values()],
             tz,
             step_s=step_s,
             days=days,
@@ -450,7 +468,7 @@ async def analysis(
                 "first_day": first.isoformat(),
                 "last_day": (after - timedelta(days=1)).isoformat(),
                 "step": step,
-                # Setpoints, and the 15-minute step as a whole, go back no further than this.
+                # The 15-minute step, and setpoints read in the states, go back no further.
                 "recorder_keep_days": recorder.keep_days,
             },
             "occupancy": occupancy.to_dict(),

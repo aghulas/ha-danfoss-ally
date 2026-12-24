@@ -15,9 +15,14 @@
   per circuit, the valves day by day and a reading (water too hot, too cold, imbalance, no clear
   sign). Every reading comes with a confidence and its reasons, never high; without enough data it is
   "unknown". Nothing is written to a head or a relay (contract §3.7).
+- An "Active setpoint" sensor for each room thermostat and each isolated head, read only: the
+  thermostat's target temperature, which Home Assistant now keeps in its long-term statistics. A
+  thermostat's own history stops at the recorder's retention. Setpoints from before the update are
+  not recovered. `heating/analysis` reads the setpoints there first, then in the recorded thermostat
+  states.
 
-Known limits: setpoints are in no long-term statistics, so an analysis goes back no further than the
-recorder's retention (10 days by default).
+Known limits: an analysis goes back beyond the recorder's retention (10 days by default) only at the
+hourly step, and only from the day the "Active setpoint" sensors were installed.
 
 Covered by the test suite only (and the demo for the "Room" tab); not yet validated on the reference
 install. The computation of the heating indicators was compared with a study of that install's
