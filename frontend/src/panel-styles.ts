@@ -93,6 +93,11 @@ export const panelStyles = css`
     text-decoration: none;
     white-space: nowrap;
   }
+  @media (max-width: 480px) {
+    .tab {
+      padding: 12px 9px;
+    }
+  }
   .tab[aria-current="page"] {
     border-bottom-color: var(--primary-color, #03a9f4);
     color: var(--primary-text-color);

@@ -5,7 +5,8 @@
  * `""` ou `/` = le bâtiment (vue d'ensemble), `/room/<id>` = une pièce,
  * `/device/<id>` = un élément (tête, relais, passerelle), `/room/<id>/device/<id>` = une
  * tête atteinte depuis sa pièce (même page, le fil d'Ariane garde la pièce). `/history` et
- * `/history/<id>` = l'onglet « Pièce » (historique d'une pièce, §8.4). Home Assistant
+ * `/history/<id>` = l'onglet « Pièce » (historique d'une pièce, §8.4), `/balancing` =
+ * « Équilibrage » (§8.5), `/heating-curve` = « Loi d'eau » (§8.6). Home Assistant
  * donne au panneau sa `route` (`{ prefix, path }`) ; ce module ne fait que lire et
  * écrire le `path`, et retrouver une pièce dans la vue d'ensemble.
  */
@@ -38,18 +39,19 @@ export type PanelView =
   | { view: "fleet" }
   | { view: "room"; roomId: string }
   | { view: "element"; deviceId: string; roomId?: string }
-  | { view: "history"; roomId?: string };
+  | { view: "history"; roomId?: string }
+  | { view: "balancing" }
+  | { view: "curve" };
 
-/**
- * Onglets du panneau, dans l'ordre. Un onglet n'est listé qu'une fois sa vue écrite :
- * « Équilibrage » puis « Loi d'eau » viendront ici, après `history`, avec leur `PanelView`.
- */
-export const PANEL_TABS = ["building", "history"] as const;
+/** Onglets du panneau, dans l'ordre. */
+export const PANEL_TABS = ["building", "history", "balancing", "curve"] as const;
 export type PanelTab = (typeof PANEL_TABS)[number];
 
 /** Onglet d'une vue : les pages de pièce et d'élément sont celles du bâtiment. */
 export function tabOf(view: PanelView): PanelTab {
-  return view.view === "history" ? "history" : "building";
+  return view.view === "history" || view.view === "balancing" || view.view === "curve"
+    ? view.view
+    : "building";
 }
 
 /** Lit un `path` de panneau. Tout chemin inconnu ou mal formé retombe sur le bâtiment. */
@@ -62,6 +64,12 @@ export function parsePath(path: string | undefined | null): PanelView {
     }
     if (ids[0] === "history" && ids.length <= 2) {
       return ids[1] ? { view: "history", roomId: ids[1] } : { view: "history" };
+    }
+    if (ids.length === 1 && ids[0] === "balancing") {
+      return { view: "balancing" };
+    }
+    if (ids.length === 1 && ids[0] === "heating-curve") {
+      return { view: "curve" };
     }
     if (ids.length === 2 && ids[0] === "device" && ids[1]) {
       return { view: "element", deviceId: ids[1] };
@@ -77,6 +85,15 @@ export function parsePath(path: string | undefined | null): PanelView {
 
 /** `path` du bâtiment. */
 export const FLEET_PATH = "";
+/** `path` des onglets « Équilibrage » et « Loi d'eau ». */
+export const BALANCING_PATH = "/balancing";
+export const CURVE_PATH = "/heating-curve";
+
+/** Liens du panneau, donnés à ses onglets : une vraie adresse, et le clic qui y mène. */
+export interface PanelNav {
+  href(path: string): string;
+  navigate(path: string, ev?: Event): void;
+}
 
 /** `path` d'une pièce (`id` de la vue d'ensemble : groupe, ou tête pour une pièce d'une tête). */
 export function roomPath(roomId: string): string {

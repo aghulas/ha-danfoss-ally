@@ -19,7 +19,7 @@ import {
   sourcesKey,
 } from "./history-data";
 import { roomSources } from "./history-entities";
-import { FULL_VALVE, roomReading } from "./history-reading";
+import { FULL_VALVE, roomReading, shareText } from "./history-reading";
 import {
   PERIODS,
   type PeriodDays,
@@ -176,12 +176,7 @@ export class DanfossAllyRoomHistory extends LitElement {
   }
 
   private _share(value: number): string {
-    const pct = value * 100;
-    if (pct > 0 && pct < 1) {
-      return `< 1 %`;
-    }
-    // Presque complet n'est pas complet.
-    return `${pct > 99 && pct < 100 ? 99 : Math.round(pct)} %`;
+    return shareText(value);
   }
 
   private _date(ms: number, options: Intl.DateTimeFormatOptions): string {
