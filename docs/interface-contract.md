@@ -1359,7 +1359,7 @@ The past of one room, **read only**: it shows and states facts, it advises and s
   90 % or more, over the instants where every measured valve is known; share of the time with the relay on. A fact with less than one hour of measurements
   is left out. Beyond 3 days the shares rest on hourly means, and the reading says so. Then what is not measured, and what is measured less than 98 % of the period.
 
-### 8.5 Balancing (panel tab "Balancing", unreleased)
+### 8.5 Balancing (panel tab "Balancing", 2.8.0)
 
 Which radiators of a circuit are short of heat, and what to check on site. **Read only**: it shows and
 explains, the user decides, nothing is set. Address `/balancing`. Reads `heating/circuits` and
@@ -1380,7 +1380,9 @@ explains, the user decides, nothing is set. Address `/balancing`. Reads `heating
   (`exclude_days`), tick one that was not found (all the days are then sent, `days`), give the hours,
   or ask for the hourly step. Nothing is sent before "Apply". When the occupancy is unknown the form
   opens and says that both days and hours are needed.
-- **Suspect days** (`suspect_days`) are named at the top, with one button that leaves them out.
+- **Days the boiler was probably off** are named at the top: left out (`left_out_days`), with a button
+  that counts them (all the days are then sent, `days`), or counted (`suspect_days`), with a button
+  that leaves them out.
 - **Chart**: one point per radiator, mean valve opening against the gap to the setpoint; shape and
   colour give the group. A radiator without a gap or an opening, or in a room that is not heated, is
   not drawn, and the number of these is stated. Selecting a point (mouse, touch, arrow keys) shows
@@ -1405,7 +1407,7 @@ explains, the user decides, nothing is set. Address `/balancing`. Reads `heating
 - **Errors**: each code of §5.4 this command can return has its sentence, as do a refusal of rights
   and an older integration that does not know the command.
 
-### 8.6 Heating curve (panel tab "Heating curve", unreleased)
+### 8.6 Heating curve (panel tab "Heating curve", 2.8.0)
 
 Is the water of the circuit too hot or not hot enough, from what the valves do. **Read only**, address
 `/heating-curve`, with the choices, days, suspect days and errors of §8.5.

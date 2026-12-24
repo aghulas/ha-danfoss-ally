@@ -791,6 +791,9 @@ const STRINGS = {
     heat_suspect_title: "Suspect day: {days}",
     heat_suspect_text: "Almost every valve was fully open and almost every room cold: the boiler was probably off. Such a day distorts the figures.",
     heat_suspect_exclude: "Leave out and analyse again",
+    heat_left_out_title: "Day left out: {days}",
+    heat_left_out_text: "Almost every valve was fully open and almost every room cold: the boiler was probably off. It is not counted in the figures.",
+    heat_left_out_count: "Count it anyway",
     heat_bal_short: "Radiators short of heat: {n}",
     heat_bal_short_text: "Start with these. The cause is not always the flow: check on site before touching a lockshield valve.",
     heat_bal_none_short: "No lack of heat seen on the radiators read.",
@@ -1232,6 +1235,9 @@ const STRINGS = {
     heat_suspect_title: "Jour suspect : {days}",
     heat_suspect_text: "Presque toutes les vannes étaient à fond et presque toutes les pièces froides : la chaudière était sans doute arrêtée. Un tel jour fausse les chiffres.",
     heat_suspect_exclude: "Écarter et refaire l'analyse",
+    heat_left_out_title: "Jour écarté : {days}",
+    heat_left_out_text: "Presque toutes les vannes étaient à fond et presque toutes les pièces froides : la chaudière était sans doute arrêtée. Ce jour n'est pas compté dans les chiffres.",
+    heat_left_out_count: "Le compter quand même",
     heat_bal_short: "Radiateurs qui manquent de chaleur : {n}",
     heat_bal_short_text: "Commencez par ceux-là. La cause n'est pas toujours le débit : vérifiez sur place avant de toucher à un té de réglage.",
     heat_bal_none_short: "Aucun manque de chaleur vu sur les radiateurs lus.",
@@ -1587,7 +1593,7 @@ function formatDayTime(iso, lang2) {
     minute: "2-digit"
   }).format(date);
 }
-const CARD_VERSION = "2.7.0";
+const CARD_VERSION = "2.8.0";
 function needsReload(cardVersion, serverVersion) {
   if (!serverVersion) {
     return false;
@@ -7174,7 +7180,7 @@ let DanfossAllyHeating = class extends i {
   }
   _renderAnalysis(a2) {
     return b`
-      ${this._renderSettings(a2)} ${this._renderSuspects(a2)}
+      ${this._renderSettings(a2)} ${this._renderSuspects(a2)} ${this._renderLeftOut(a2)}
       ${this.tab === "curve" ? renderCurve(this.hass, this.nav, a2) : b`<danfoss-ally-balancing
             .hass=${this.hass}
             .overview=${this.overview}
@@ -7308,7 +7314,10 @@ let DanfossAllyHeating = class extends i {
     const known = occ.days.length > 0 && occ.start_hour !== null && occ.end_hour !== null;
     const { calendar, choice } = this.session;
     const draft = this._currentDraft(a2);
-    const suspects = new Set(a2.indicators.suspect_days);
+    const suspects = /* @__PURE__ */ new Set([
+      ...a2.indicators.suspect_days,
+      ...a2.indicators.left_out_days.map((d2) => d2.day)
+    ]);
     const edit = (change) => {
       this._draft = { ...this._currentDraft(a2), ...change };
     };
@@ -7440,6 +7449,27 @@ let DanfossAllyHeating = class extends i {
               ${t(this.hass, "heat_suspect_exclude")}
             </button>
           </div>` : A}
+    </div>`;
+  }
+  /** Jours écartés d'office : dits, et comptés si l'utilisateur le demande. */
+  _renderLeftOut(a2) {
+    const days = a2.indicators.left_out_days.map((d2) => d2.day);
+    if (days.length === 0) {
+      return A;
+    }
+    const all = [...a2.occupancy.days, ...days];
+    return b`<div class="reading">
+      <b>${t(this.hass, "heat_left_out_title", {
+      days: days.map((d2) => dayText(this.hass, d2)).join(", ")
+    })}</b>
+      ${t(this.hass, "heat_left_out_text")}
+      <div class="actions">
+        <button
+          @click=${() => this.session.choose(chooseDays(this.session.choice, a2.occupancy, all))}
+        >
+          ${t(this.hass, "heat_left_out_count")}
+        </button>
+      </div>
     </div>`;
   }
 };

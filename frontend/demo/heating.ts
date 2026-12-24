@@ -160,7 +160,7 @@ export async function demoAnalysis(mode: string | null, req: HeatingRequest): Pr
   const few = !known || days.length < 3;
   const off = window.slice(-10).filter(weekday)[1];
   const lost = window.slice(-10).filter(weekday)[3];
-  const daily = days
+  let daily = days
     .filter((d) => !few && d !== lost)
     .map((day, i) => {
       const w = ((i * 7) % 5) / 100;
@@ -188,7 +188,12 @@ export async function demoAnalysis(mode: string | null, req: HeatingRequest): Pr
   if (mode === "hot") {
     heads = heads.filter((h) => !h.reading.startsWith("short")).map((h) => ({ ...h, throttle_candidate: false }));
   }
-  const suspects = daily.filter((d) => d.full_open_share! >= 0.9).map((d) => d.day);
+  // Comme l'intégration : un jour de chaudière arrêtée est écarté, sauf si les jours sont demandés.
+  const stopped = daily.filter((d) => d.full_open_share! >= 0.9);
+  const leftOut = req.days || 2 * stopped.length >= daily.length ? [] : stopped;
+  const suspects = leftOut.length ? [] : stopped.map((d) => d.day);
+  const isLeftOut = (day: string): boolean => leftOut.some((d) => d.day === day);
+  daily = daily.filter((d) => !isLeftOut(d.day));
   const short = heads.filter((h) => h.reading.startsWith("short")).map((h) => h.head_id);
   const excluded = heads
     .filter((h) => ["unknown", "not_heated", "closed_setpoint_unknown"].includes(h.reading))
@@ -216,7 +221,7 @@ export async function demoAnalysis(mode: string | null, req: HeatingRequest): Pr
       recorder_keep_days: 10,
     },
     occupancy: {
-      days,
+      days: days.filter((d) => !isLeftOut(d)),
       start_hour: req.start_hour ?? (mode === "unknown" ? null : 8),
       end_hour: req.end_hour ?? (mode === "unknown" ? null : 17),
       days_source: req.days ? "request" : days.length ? "setpoints" : "unknown",
@@ -258,6 +263,7 @@ export async function demoAnalysis(mode: string | null, req: HeatingRequest): Pr
           }),
       days: daily,
       suspect_days: suspects,
+      left_out_days: leftOut,
     },
     heads,
   };

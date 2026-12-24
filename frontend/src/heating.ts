@@ -143,7 +143,7 @@ export class DanfossAllyHeating extends LitElement {
 
   private _renderAnalysis(a: HeatingAnalysis): TemplateResult {
     return html`
-      ${this._renderSettings(a)} ${this._renderSuspects(a)}
+      ${this._renderSettings(a)} ${this._renderSuspects(a)} ${this._renderLeftOut(a)}
       ${this.tab === "curve"
         ? renderCurve(this.hass, this.nav, a)
         : html`<danfoss-ally-balancing
@@ -295,7 +295,10 @@ export class DanfossAllyHeating extends LitElement {
     const known = occ.days.length > 0 && occ.start_hour !== null && occ.end_hour !== null;
     const { calendar, choice } = this.session;
     const draft = this._currentDraft(a);
-    const suspects = new Set(a.indicators.suspect_days);
+    const suspects = new Set([
+      ...a.indicators.suspect_days,
+      ...a.indicators.left_out_days.map((d) => d.day),
+    ]);
     const edit = (change: Partial<Draft>): void => {
       this._draft = { ...this._currentDraft(a), ...change };
     };
@@ -457,6 +460,28 @@ export class DanfossAllyHeating extends LitElement {
             </button>
           </div>`
         : nothing}
+    </div>`;
+  }
+
+  /** Jours écartés d'office : dits, et comptés si l'utilisateur le demande. */
+  private _renderLeftOut(a: HeatingAnalysis): TemplateResult | typeof nothing {
+    const days = a.indicators.left_out_days.map((d) => d.day);
+    if (days.length === 0) {
+      return nothing;
+    }
+    const all = [...a.occupancy.days, ...days];
+    return html`<div class="reading">
+      <b>${t(this.hass, "heat_left_out_title", {
+        days: days.map((d) => dayText(this.hass, d)).join(", "),
+      })}</b>
+      ${t(this.hass, "heat_left_out_text")}
+      <div class="actions">
+        <button
+          @click=${() => this.session.choose(chooseDays(this.session.choice, a.occupancy, all))}
+        >
+          ${t(this.hass, "heat_left_out_count")}
+        </button>
+      </div>
     </div>`;
   }
 
