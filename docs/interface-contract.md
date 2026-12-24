@@ -1353,7 +1353,7 @@ The past of one room, **read only**: it shows and states facts, it advises and s
   90 % or more, over the instants where every measured valve is known; share of the time with the relay on. A fact with less than one hour of measurements
   is left out. Beyond 3 days the shares rest on hourly means, and the reading says so. Then what is not measured, and what is measured less than 98 % of the period.
 
-### 8.5 Balancing (panel tab "Balancing", unreleased)
+### 8.5 Balancing (panel tab "Balancing", 2.8.0)
 
 Which radiators of a circuit are short of heat, and what to check on site. **Read only**: it shows and
 explains, the user decides, nothing is set. Address `/balancing`. Reads `heating/circuits` and
@@ -1399,7 +1399,7 @@ explains, the user decides, nothing is set. Address `/balancing`. Reads `heating
 - **Errors**: each code of §5.4 this command can return has its sentence, as do a refusal of rights
   and an older integration that does not know the command.
 
-### 8.6 Heating curve (panel tab "Heating curve", unreleased)
+### 8.6 Heating curve (panel tab "Heating curve", 2.8.0)
 
 Is the water of the circuit too hot or not hot enough, from what the valves do. **Read only**, address
 `/heating-curve`, with the choices, days, suspect days and errors of §8.5.

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.8.0 — Balancing and heating curve tabs
 
 **Added**
 
