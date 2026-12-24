@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+**Added**
+
+- Two read-only WebSocket commands for the coming heating-tuning tabs of the side panel, not used by
+  it yet: `heating/circuits` lists the rooms each boiler relay serves, `heating/analysis` reads the
+  recorder and returns, per radiator, the lack of heat, the ample supply and the warm-up speed, and
+  per circuit, the valves day by day and a reading (water too hot, too cold, imbalance, no clear
+  sign). Every reading comes with a confidence and its reasons, never high; without enough data it is
+  "unknown". Nothing is written to a head or a relay (contract §3.7).
+
+Known limits: setpoints are in no long-term statistics, so an analysis goes back no further than the
+recorder's retention (10 days by default).
+
+The computation was compared with a study of the reference install's history; the commands are
+covered by the test suite only, not yet validated on that install.
+
 ## 2.6.0 — Valve history of the Zigbee2MQTT heads
 
 **Added**

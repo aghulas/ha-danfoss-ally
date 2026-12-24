@@ -368,6 +368,152 @@ cached state** — no extra cloud call (added in 0.6.0, axis D).
   is the whole fleet's head count (building-wide health at a glance); `relays_on` counts relays
   that are on **and online** (an offline relay's state is stale). Everything is **read only**.
 
+### 3.7 Heating indicators (`HeatingAnalysis`, read only)
+
+Figures and codes to help balance the radiators and choose the heating curve, from the heads, the
+room sensors and the boiler relays only. They say where to look; they command nothing, and give no
+sentence (the frontend translates the codes). Computation: `heating_indicators.py` (pure); circuits
+and history: `heating_history.py`.
+
+**What the heads cannot tell**: the flow and water temperatures, the outdoor temperature, the flow
+in a radiator, the cause of a lack of heat. Hence no confidence above `medium`: only a check on site
+can raise it.
+
+**Circuit** (`heating/circuits`):
+
+```json
+{
+  "id": "relay:<device id>",
+  "kind": "relay",
+  "source": "cloud",
+  "name": "Boiler relay",
+  "rooms": [{"target": {"type": "room", "id": "…"}, "name": "Room 1", "head_ids": ["…"]}],
+  "unresolved_rooms": [{"room_id": "…", "name": "Room 2"}]
+}
+```
+
+- `source` `"cloud"`: the rooms **linked** to the relay in the Danfoss account. That link carries
+  Tuya room ids (type 4); the heads are found by the room id `danfoss2mqtt` publishes for each head
+  (`danfoss.room_id`, `pydanfoss-cloud` ≥ 0.12.0), never by name.
+- `source` `"coordinator"`: the rooms a room coordinator attaches to the relay on `bridge/relays`,
+  already schedule-group ids. A relay only it knows has the id `coordinator:<opaque id>`.
+- `unresolved_rooms`: linked rooms in which no head was found. In direct-cloud mode (1.x) no head
+  carries its Tuya room, so all of them are: pass `targets` instead.
+- Without a relay, `heating/analysis` takes `targets` (rooms and isolated heads); the circuit it
+  returns then has `kind` `"rooms"`, `source` `"request"` and a null `id`.
+
+**Request** (`heating/analysis`): exactly one of `circuit` (an id above) or `targets`, and:
+
+| Field | Default | Meaning |
+|---|---|---|
+| `step` | `"15min"` | `"15min"` or `"hour"` (see below) |
+| `period_days` | 14 | days read, 1 to 35, today excluded |
+| `days` | — | `YYYY-MM-DD` days to keep instead of the occupied days found, all past and at most 35 days old; replaces `period_days` |
+| `exclude_days` | `[]` | days to leave out (holidays, boiler off) |
+| `start_hour`, `end_hour` | — | occupied hours (local, end excluded) instead of those found; both or neither |
+
+**Response** (`HeatingAnalysis`):
+
+```json
+{
+  "circuit": {"…": "Circuit"},
+  "window": {"first_day": "2026-01-05", "last_day": "2026-01-18", "step": "15min", "recorder_keep_days": 10},
+  "occupancy": {"days": ["2026-01-05"], "start_hour": 9, "end_hour": 17, "days_source": "setpoints", "hours_source": "setpoints"},
+  "indicators": {
+    "reading": "imbalance",
+    "confidence": {"level": "medium", "reasons": ["outdoor_and_water_temperature_unknown", "not_verified_on_site"]},
+    "judged_heads": 12,
+    "excluded": [{"head_id": "…", "reason": "setpoint_not_read"}],
+    "short_heads": ["…"],
+    "readings": 3360,
+    "nearly_closed_share": 0.14, "regulating_share": 0.55, "full_open_share": 0.31,
+    "valve_median": 52.0, "cold_share": 0.09,
+    "days": [{"day": "2026-01-05", "readings": 336, "nearly_closed_share": 0.12, "regulating_share": 0.58, "full_open_share": 0.3, "valve_median": 50.0, "cold_share": 0.1}],
+    "suspect_days": []
+  },
+  "heads": [{
+    "head_id": "…", "name": "Room 1 #1", "target": {"type": "room", "id": "…"},
+    "temperature_source": "head",
+    "reading": "short_net", "confidence": {"level": "medium", "reasons": ["no_room_sensor", "not_verified_on_site"]},
+    "days": 9, "coverage": 0.98,
+    "setpoint": 21.0, "temperature": 19.6, "gap": -1.4, "valve_mean": 93.0,
+    "full_open_share": 0.8, "nearly_closed_share": 0.0, "short_share": 0.65,
+    "rise": {"c_per_h": 1.1, "mornings": 8, "relay_checked": true},
+    "throttle_candidate": false
+  }]
+}
+```
+
+Shares are 0–1, temperatures °C, speeds °C/h; a figure that cannot be computed is null.
+
+**Occupied days and hours.** Unless given, they are read in the setpoints: an hour is occupied when
+at least half of the rooms that have a setback were at their comfort setpoint, a day when it has 3
+such hours, and the hours kept are those occupied on at least half of the occupied days (a partial
+hour is dropped). A weekend or a holiday drops out only if the setpoints were really kept low;
+otherwise the day is kept (and may be flagged in `suspect_days`): pass it in `exclude_days`. The
+weekly programme is not used: it gives today's week, not that of the past days. `*_source` is `"request"`,
+`"setpoints"` or `"unknown"`; when unknown, no reading is made.
+
+**Readings of a head**, over the occupied hours at its comfort setpoint:
+
+| `reading` | Rule |
+|---|---|
+| `short_net` | valve ≥ 90 % and more than 0.5 °C under the setpoint for ≥ 50 % of the time |
+| `short_sometimes` | the same for ≥ 20 % of the time |
+| `always_open` | valve ≥ 90 % for ≥ 75 % of the time without lacking heat, or with the setpoint not read (see `setpoint_not_read`) |
+| `well_served` | mean opening < 25 %, at the setpoint (within 0.5 °C) |
+| `normal` | none of these |
+| `closed_setpoint_unknown` | setpoint not read, valve ≤ 10 % for ≥ 95 % of the time |
+| `not_heated` | comfort setpoint under 15 °C |
+| `unknown` | not enough data: the reasons say what is missing |
+
+`throttle_candidate`: `well_served` in a circuit where another radiator is short of heat. `rise` is
+the median over the mornings (3 at least) of the warm-up speed in the 3 hours before occupancy, valve
+above 70 %, steps with the boiler relay off left out; `relay_checked` says whether the relay's
+history was available.
+
+**Readings of a circuit**, over all the readings of the heads judged, in this order:
+
+| `reading` | Rule |
+|---|---|
+| `water_too_cold` | > 30 % of the readings fully open and > 15 % cold (more than 1 °C under the setpoint), on at least half of the radiators |
+| `imbalance` | ≥ 10 % of the radiators short of heat while ≥ 10 % of the readings are nearly closed (≤ 10 %); to be corrected before the heating curve |
+| `water_too_hot` | < 15 % fully open, median opening < 45 %, ≤ 15 % cold |
+| `no_clear_sign` | none of these |
+| `unknown` | fewer than 3 heads judged, fewer than 3 days, or occupancy unknown |
+
+The 90 / 0.5 / 50 / 20 / 25 / 70 % and 15 / 45 / 30 / 15 % thresholds come from the heating study of
+the reference install. The others (half of the radiators, 10 % and 10 % for the imbalance, 75 %, 95 %,
+15 °C, and the minimum data) are choices of this integration, made with that single install's
+figures in view: they are not proven elsewhere.
+
+**Confidence.** `level` is `none` (reading `unknown`), `low` or `medium`. Reasons that lower it to
+`low`: `few_days` (< 5), `gaps` (< 80 % of the expected readings), `setpoint_not_read`,
+`suspect_temperature` (≥ 30 °C: head covered or badly placed), `temperature_near_radiator` (amply
+served or too hot, judged without room sensors), `many_heads_excluded`, `hourly_means`,
+`suspect_days` (days with ≥ 90 % of the readings both fully open and cold, listed in `suspect_days`:
+boiler probably off; left in the figures until the user excludes them; the reason is given on the
+circuit and on every head read on such a day). For information:
+`no_room_sensor`, `outdoor_and_water_temperature_unknown`, `not_verified_on_site`. With `none`:
+`occupancy_unknown`, `no_valve_history`, `no_temperature_history`, `not_enough_data`,
+`too_few_heads`.
+
+**Where the history comes from.**
+
+- Valve and temperature: the recorder's statistics. `"15min"` averages the 5-minute ones, which the
+  recorder purges with the states (`recorder_keep_days`, 10 by default); `"hour"` reads the long-term
+  ones, kept for good.
+- Hourly means are not enough for every indicator. A valve open 45 minutes out of 60 is never "fully
+  open" in an hourly mean, so the lack of heat is underestimated, and the warm-up speed is blurred.
+  Mean opening, median and temperatures are reliable. Hence the default step and the `hourly_means`
+  reason.
+- Setpoint: **no statistics hold it**. It is read in the recorded states of the room thermostats, so
+  no further back than `recorder_keep_days`; beyond, the reason is `setpoint_not_read`. The heads of
+  a room share its setpoint.
+- With a room sensor linked to the room, its temperature replaces the head's when its history is
+  about as complete (`temperature_source`). The link is today's: a sensor moved during the period is
+  not detected.
+
 ## 4. Cloud calls (`api/` layer)
 
 All go through `CloudClient._request(api, version, body)`. Shapes observed on the app and replayed
@@ -914,6 +1060,8 @@ on for a supervised real-hardware validation session. Values are validated befor
 | `danfoss_ally_cloud/holiday` | `entry_id` (optional) | `{"holidays": [Holiday]}` | all |
 | `danfoss_ally_cloud/relays` | `entry_id` (optional) | `{"relays": [Relay]}` | all |
 | `danfoss_ally_cloud/overview` | `entry_id` (optional) | `FleetOverview` (§3.6) | all |
+| `danfoss_ally_cloud/heating/circuits` | `entry_id` (optional) | `{"circuits": [Circuit]}` (§3.7) | all |
+| `danfoss_ally_cloud/heating/analysis` | `circuit` or `targets`, `step`?, `period_days`?, `days`?, `exclude_days`?, `start_hour`?, `end_hour`? | `HeatingAnalysis` (§3.7) | all |
 | `danfoss_ally_cloud/room/get` | `target` | `{"room": Room, "schedule": Schedule}` | all |
 | `danfoss_ally_cloud/room/create` | `name`, `devices` | `{"room_id": "…"}` | administrator |
 | `danfoss_ally_cloud/room/rename` | `target`, `name` | `{"room_id": "…"}` | administrator |
@@ -931,7 +1079,7 @@ The WebSocket commands and the actions share the same implementation: one functi
 **Which account a command applies to.** Every command accepts an optional `entry_id`, which always
 decides. With a single account it is not needed. With several accounts and no `entry_id` (the
 Lovelace cards), the account is the one that owns what the command addresses: its `target` (room
-or head), `relay`, `devices` (all of them) or `home`. When that does not resolve:
+or head), `targets` (all of them), `circuit`, `relay`, `devices` (all of them) or `home`. When that does not resolve:
 
 - a **read** is answered from the first account;
 - a **write** (every command reserved for administrators) is refused with `ambiguous_entry` and
@@ -962,6 +1110,8 @@ stable.
 | `unknown_home` | `create_room`: none of the given heads found in any home |
 | `ambiguous_home` | `create_room`: the given heads span several homes |
 | `unknown_head` | head devId not found when attaching/detaching |
+| `invalid_period` | `heating/analysis`: days not in the past or too old, or hours incomplete or reversed |
+| `recorder_unavailable` | `heating/analysis`: Home Assistant's recorder is not loaded |
 | `empty_devices` | a room create/attach was given no head |
 | `no_members_left` | detaching would leave the room with no head (use `delete_room`) |
 

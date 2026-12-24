@@ -54,6 +54,8 @@ fetched by the integration itself and serve both the local tunnel and the cloud-
 - `custom_components/danfoss_ally_cloud/` — the integration.
   - `install_material.py`: the app's installation material (`docs/install-material.md`).
   - v2 Companion: `mqtt_companion.py`, `companion_rooms.py`, `companion_adapter.py`.
+  - heating indicators (read only): `heating_indicators.py` (pure computation), `heating_history.py`
+    (circuits, recorder), contract §3.7.
   - v1 Direct Cloud (frozen): `coordinator.py` (cloud polling + local overlay),
     `mqtt_publisher.py`, `mqtt_write.py`, `local_write.py`.
   - shared platforms & ops: `climate`, `sensor`, `binary_sensor`, `number`, `switch`, `select`,

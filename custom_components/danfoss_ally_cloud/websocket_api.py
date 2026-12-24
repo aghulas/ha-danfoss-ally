@@ -12,8 +12,10 @@ from typing import Any
 import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import config_validation as cv
 from homeassistant.loader import async_get_integration
 
+from . import heating_history as heating
 from . import operations as ops
 from .const import DATA_COORDINATOR, DATA_JOBS, DATA_LOCAL, DOMAIN
 
@@ -31,14 +33,21 @@ def _owners(entries: dict[str, dict], msg: dict) -> list[dict]:
         coord = store[DATA_COORDINATOR]
         rooms = getattr(coord, "rooms", {})
         data = getattr(coord, "data", {})
-        target = msg.get("target")
-        if isinstance(target, dict):
-            t_type = target.get("type")
+
+        def owns_target(target: Any) -> bool:
+            if not isinstance(target, dict):
+                return False
             t_id = str(target.get("id") or "")
-            if t_type == "room" and t_id in rooms:
-                return True
-            if t_type == "device" and t_id in data:
-                return True
+            return t_id in {"room": rooms, "device": data}.get(str(target.get("type")), {})
+
+        if owns_target(msg.get("target")):
+            return True
+        targets = msg.get("targets")
+        if targets and all(owns_target(t) for t in targets):
+            return True
+        circuit = msg.get("circuit")
+        if circuit is not None and heating.has_circuit(store, str(circuit)):
+            return True
         relay = msg.get("relay")
         if relay is not None and str(relay) in data:
             return True
@@ -126,6 +135,8 @@ def async_register(hass: HomeAssistant) -> None:
     reg(hass, ws_relays)
     reg(hass, ws_overview)
     reg(hass, ws_local_survey)
+    reg(hass, ws_heating_circuits)
+    reg(hass, ws_heating_analysis)
     reg(hass, ws_set_descaling)
     reg(hass, ws_set_override)
     reg(hass, ws_clear_override)
@@ -250,6 +261,52 @@ async def ws_local_survey(hass: HomeAssistant, connection, msg: dict) -> None:
         connection.send_error(msg["id"], "unknown_target", "no account configured")
         return
     await _ws_read(hass, connection, msg, ops.local_survey, hass, store)
+
+
+@_command(
+    {vol.Required("type"): "danfoss_ally_cloud/heating/circuits", vol.Optional("entry_id"): str}
+)
+@callback
+def ws_heating_circuits(hass: HomeAssistant, connection, msg: dict) -> None:
+    _ws_read_sync(hass, connection, msg, heating.circuits_payload)
+
+
+@_command(
+    {
+        vol.Required("type"): "danfoss_ally_cloud/heating/analysis",
+        vol.Optional("circuit"): str,
+        vol.Optional("targets"): [dict],
+        vol.Optional("step", default="15min"): vol.In(list(heating.STEPS)),
+        vol.Optional("period_days", default=heating.DEFAULT_PERIOD_DAYS): vol.All(
+            int, vol.Range(min=1, max=heating.MAX_PERIOD_DAYS)
+        ),
+        vol.Optional("days"): [cv.date],
+        vol.Optional("exclude_days", default=list): [cv.date],
+        vol.Optional("start_hour"): vol.All(int, vol.Range(min=0, max=23)),
+        vol.Optional("end_hour"): vol.All(int, vol.Range(min=1, max=24)),
+        vol.Optional("entry_id"): str,
+    }
+)
+@websocket_api.async_response
+async def ws_heating_analysis(hass: HomeAssistant, connection, msg: dict) -> None:
+    async def run() -> dict[str, Any]:
+        store = _store(hass, msg)
+        if store is None:
+            raise ops.OperationError("unknown_target", "no account configured")
+        return await heating.analysis(
+            hass,
+            store,
+            circuit_id=msg.get("circuit"),
+            targets=msg.get("targets"),
+            step=msg["step"],
+            period_days=msg["period_days"],
+            days=msg.get("days"),
+            exclude_days=msg["exclude_days"],
+            start_hour=msg.get("start_hour"),
+            end_hour=msg.get("end_hour"),
+        )
+
+    await _ws_read(hass, connection, msg, run)
 
 
 @websocket_api.require_admin

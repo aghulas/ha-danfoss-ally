@@ -88,7 +88,8 @@ Since `pydanfoss-cloud` 0.12.0, a head's `danfoss` block also carries `room_id`:
 room id (from the cloud's device → room map, last known value kept; absent when unknown), the same
 id space as the relay rooms on `bridge/relays` (§3). It is read only, and used by the
 `danfoss-room-coordinator` add-on's boiler relay shadow mode (`bridge/relay_shadow`) so that isolated heads (in no schedule group) count
-for their room; the Companion does not read it.
+for their room; the Companion uses it to tell which heads a boiler relay's linked rooms hold
+(heating circuits, `docs/interface-contract.md` §3.7).
 
 **Firmware (`software_build_id`, `date_code`).** Since `pydanfoss-cloud` 0.13.0 (firmware
 tracking on, its default), each head, sensor and relay entry of `danfoss2mqtt/bridge/devices`
