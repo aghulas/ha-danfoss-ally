@@ -211,6 +211,6 @@ export function renderRelayTile(
     relay.name,
     t(hass, label),
     offline,
-    t(hass, "rooms_linked", { n: relay.linked_rooms }),
+    relay.linked_rooms === null ? null : t(hass, "rooms_linked", { n: relay.linked_rooms }),
   );
 }

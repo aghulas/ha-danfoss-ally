@@ -741,7 +741,11 @@ export class DanfossAllyPanel extends LitElement {
               >${t(this.hass, el.relay.on ? "relay_on" : "relay_off")}</span
             >`
           : nothing}
-        <span class="flag">${t(this.hass, "rooms_linked", { n: el.relay.linked_rooms })}</span>`;
+        ${el.relay.linked_rooms !== null
+          ? html`<span class="flag"
+              >${t(this.hass, "rooms_linked", { n: el.relay.linked_rooms })}</span
+            >`
+          : nothing}`;
     }
     if (el.kind === "gateway") {
       const gw = el.gateway;

@@ -22,7 +22,7 @@ cached for about a minute).
 
 | Consumer | How it depends on the library |
 |---|---|
-| This integration | `pydanfoss-cloud>=0.15.1,<0.16` in `manifest.json` (Home Assistant installs it from PyPI); same range in `requirements*.txt` |
+| This integration | `pydanfoss-cloud>=0.15.2,<0.16` in `manifest.json` (Home Assistant installs it from PyPI); same range in `requirements*.txt` |
 | MCP connector `danfoss-ally-mcp` | `pydanfoss-cloud` from PyPI, with the `mqtt` extra |
 | `danfoss2mqtt` add-on | Pins an exact `pydanfoss-cloud[mqtt]` version in its image |
 

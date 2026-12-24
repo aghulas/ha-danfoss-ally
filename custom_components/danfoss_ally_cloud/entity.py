@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Iterable
 from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
@@ -27,6 +27,9 @@ from .local_write import (
 )
 from .mqtt_write import CONFIRMED_BY_CLOUD, CONFIRMED_BY_TUNNEL, UNCHANGED, WriteNotConfirmed
 
+if TYPE_CHECKING:
+    from .mqtt_companion import MqttCompanionCoordinator
+
 # Write paths shown in the ``write_path`` attribute of the trial entities.
 TRIAL_PATH_MQTT = "cloud_mqtt"
 TRIAL_PATH_NONE = "none"
@@ -48,6 +51,16 @@ def remove_registry_entries(
         registered = registry.async_get(entity_id)
         if registered is not None and registered.config_entry_id == entry.entry_id:
             registry.async_remove(entity_id)
+
+
+def is_cloud_relay(dev: DanfossDevice, companion: MqttCompanionCoordinator | None) -> bool:
+    """True for a boiler relay read through the Danfoss cloud (direct, or ``danfoss2mqtt``).
+
+    Only such a relay has a linkage in the account (``room_link``) and no entity of its own
+    elsewhere. A relay paired to Zigbee2MQTT has no linkage to count, and its state is already
+    shown by Zigbee2MQTT and by the room coordinator's entities (``companion_relays``).
+    """
+    return dev.is_relay and (companion is None or companion.is_cloud_bridge_device(dev.id))
 
 
 def companion_write_attrs(coordinator: DanfossCoordinator, dev: DanfossDevice) -> dict[str, Any]:

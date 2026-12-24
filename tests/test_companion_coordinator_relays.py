@@ -40,6 +40,7 @@ from custom_components.danfoss_ally_cloud.const import (
     DOMAIN,
 )
 from custom_components.danfoss_ally_cloud.mqtt_companion import MqttCompanionCoordinator
+from custom_components.danfoss_ally_cloud.operations import overview_payload
 from custom_components.danfoss_ally_cloud.repairs import (
     RELAY_STATUS_LOST_GRACE_S,
     sync_coordinator_relays,
@@ -455,3 +456,91 @@ async def test_entities_go_unavailable_when_the_coordinator_falls_silent(
 
     assert await hass.config_entries.async_unload(entry.entry_id)
     assert _relay_issues(hass) == {}
+
+
+# --- a relay on Zigbee2MQTT gets no cloud-relay entity -------------------------------------------
+
+Z2M_RELAY = {
+    "friendly_name": RELAY_NAME,
+    "ieee_address": RELAY_KEY,
+    "type": "Router",
+    "supported": False,
+    "manufacturer": "Danfoss",
+    "model_id": "BRL01",
+    "definition": {
+        "vendor": "Danfoss",
+        "model": "BRL01",
+        "description": "Automatically generated definition",
+        "source": "generated",
+        "exposes": [{"type": "switch", "features": [{"property": "state"}]}],
+    },
+}
+CLOUD_RELAY_ID = "bf_relay_test"
+CLOUD_RELAY = {
+    "friendly_name": "Relais Cloud",
+    "ieee_address": f"0x{CLOUD_RELAY_ID}",
+    "definition": {"vendor": "Danfoss", "model": "014G2479"},
+    "danfoss": {"dev_id": CLOUD_RELAY_ID, "category": "relay"},
+}
+
+
+@pytest.mark.parametrize("reload", [False, True])
+async def test_zigbee2mqtt_relay_has_only_the_coordinator_entities(
+    hass: HomeAssistant, published: AsyncMock, reload: bool
+) -> None:
+    """No false "0 linked rooms" and no second on/off for a relay on Zigbee2MQTT; the relay read
+    through ``danfoss2mqtt`` keeps both. Whether the fleet is known before the platforms or not."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_CONNECTION_MODE: CONNECTION_MODE_MQTT_COMPANION,
+            CONF_MQTT_PREFIXES: ["zigbee2mqtt", "danfoss2mqtt", COORD],
+        },
+        title="t",
+    )
+    entry.add_to_hass(hass)
+
+    def _feed(comp: MqttCompanionCoordinator) -> None:
+        for prefix in ("zigbee2mqtt", "danfoss2mqtt", COORD):
+            comp.process_mqtt_message(f"{prefix}/bridge/state", "online")
+        comp.process_mqtt_message("zigbee2mqtt/bridge/devices", json.dumps([Z2M_RELAY]))
+        comp.process_mqtt_message(f"zigbee2mqtt/{RELAY_NAME}", json.dumps({"state": "OFF"}))
+        comp.process_mqtt_message("danfoss2mqtt/bridge/devices", json.dumps([CLOUD_RELAY]))
+        homes = {"h1": {"name": "Home", "active": False}}
+        comp.process_mqtt_message("danfoss2mqtt/bridge/holidays", json.dumps(homes))
+        linkage = {CLOUD_RELAY_ID: [{"room_id": "t-1", "name": "Room A", "linked": True}]}
+        comp.process_mqtt_message("danfoss2mqtt/bridge/relays", json.dumps(linkage))
+        comp.process_mqtt_message(f"{COORD}/bridge/relays", json.dumps(_status()))
+
+    if reload:
+        # Fleet already known when the platforms are set up.
+        start = MqttCompanionCoordinator.async_start
+
+        async def _start(self: MqttCompanionCoordinator) -> None:
+            await start(self)
+            _feed(self)
+
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr(MqttCompanionCoordinator, "async_start", _start)
+            assert await hass.config_entries.async_setup(entry.entry_id)
+    else:
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        _feed(hass.data[DOMAIN][entry.entry_id]["companion"])
+    await hass.async_block_till_done()
+
+    store = hass.data[DOMAIN][entry.entry_id]
+    z2m = next(d for d in store["companion"].data.values() if d.name == RELAY_NAME)
+    assert z2m.is_relay and not z2m.is_head
+
+    registry = er.async_get(hass)
+    unique_ids = {e.unique_id for e in er.async_entries_for_config_entry(registry, entry.entry_id)}
+    assert not [u for u in unique_ids if u.startswith(z2m.id)]
+    assert {f"{CLOUD_RELAY_ID}_boiler_relay", f"{CLOUD_RELAY_ID}_relay_rooms"} <= unique_ids
+    assert _eid(hass, entry, "binary_sensor", "reported")
+
+    relays = {r["name"]: r for h in overview_payload(store)["homes"] for r in h["relays"]}
+    assert relays[RELAY_NAME]["linked_rooms"] is None
+    assert relays["Relais Cloud"]["linked_rooms"] == 1
+
+    assert await hass.config_entries.async_unload(entry.entry_id)

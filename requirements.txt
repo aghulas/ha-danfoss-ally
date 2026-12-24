@@ -6,4 +6,4 @@ requests
 # tunnel Zigbee local (DP 198/199), utilisé à partir de la v0.3.
 tinytuya
 # Bibliothèque Danfoss Ally (voie 1a, tunnel, bridge, contrat Z2M).
-pydanfoss-cloud>=0.15.1,<0.16
+pydanfoss-cloud>=0.15.2,<0.16

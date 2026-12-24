@@ -266,7 +266,8 @@ export interface FleetRelay {
   name: string;
   on: boolean | null;
   online: boolean;
-  linked_rooms: number;
+  /** `null` : relais sur Zigbee2MQTT, sans liaison de pièces dans le compte (rien à compter). */
+  linked_rooms: number | null;
   /** Noms des pièces liées (optionnel : absent d'un backend plus ancien). Texte seulement. */
   linked_room_names?: string[];
   /** Toutes les pièces éligibles, liées ou non, telles que le pont les a relues (optionnel). */

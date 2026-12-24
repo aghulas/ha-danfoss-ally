@@ -33,7 +33,7 @@ from pydanfoss_cloud.local.tunnel import DESCALE_DAYS
 from .companion_relays import SENSOR_CLASSES, async_track_relay_entities
 from .const import DATA_COORDINATOR, DATA_LOCAL, DATA_MESSAGES, DOMAIN, MESSAGES_RECENT
 from .coordinator import DanfossCoordinator, DanfossLocalCoordinator, DanfossMessageCoordinator
-from .entity import DanfossEntity, DanfossHomeEntity, DanfossLocalEntity
+from .entity import DanfossEntity, DanfossHomeEntity, DanfossLocalEntity, is_cloud_relay
 
 if TYPE_CHECKING:
     from .mqtt_companion import MqttCompanionCoordinator
@@ -234,9 +234,12 @@ async def async_setup_entry(
         DanfossHolidaySetpoint(coordinator, gid, holiday.get("name"))
         for gid, holiday in coordinator.holidays.items()
     )
-    # Boiler relay: rooms driving it (read only, contract §4.6): one per relay device.
+    # Boiler relay: rooms driving it (read only, contract §4.6): one per relay the
+    # cloud reads (a relay on Zigbee2MQTT has no linkage in the account: a 0 would be false).
     entities.extend(
-        DanfossRelayRooms(coordinator, dev.id) for dev in coordinator.data.values() if dev.is_relay
+        DanfossRelayRooms(coordinator, dev.id)
+        for dev in coordinator.data.values()
+        if is_cloud_relay(dev, companion)
     )
     # Read through the local tunnel: the same heads as the preheat switch (addressable ones).
     if local is not None:
@@ -287,7 +290,9 @@ async def async_setup_entry(
         # appear, like the climate / number / switch platforms do for heads. Heads served by a
         # cloud-only bridge get their readings the same way (``COMPANION_HEAD_SENSORS``).
         known_devices: set[str] = {
-            dev.id for dev in coordinator.data.values() if dev.is_sensor or dev.is_relay
+            dev.id
+            for dev in coordinator.data.values()
+            if dev.is_sensor or is_cloud_relay(dev, companion)
         }
 
         @callback
@@ -298,7 +303,7 @@ async def async_setup_entry(
                     continue
                 if dev.is_sensor:
                     added.extend(DanfossSensor(coordinator, dev.id, desc) for desc in ROOM_SENSORS)
-                elif dev.is_relay:
+                elif is_cloud_relay(dev, companion):
                     added.append(DanfossRelayRooms(coordinator, dev.id))
                 elif dev.is_head and companion.is_cloud_bridge_device(dev.id):
                     added.extend(

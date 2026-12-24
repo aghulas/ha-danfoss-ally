@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+**Fixed**
+
+- A boiler relay paired to Zigbee2MQTT (`014G2479`, reported there as `BRL01`) is no longer taken
+  for a radiator head: `pydanfoss-cloud` 0.15.2 is now required.
+- That relay does not get the two entities of a relay read through the Danfoss cloud: a "linked
+  rooms" count, which would read a false 0 (it has no linkage in the account), and a second on/off
+  state. Its state comes from Zigbee2MQTT and from the room coordinator's entities. The side panel
+  shows no linked-rooms count for it either (`linked_rooms: null` in `overview`). Relays read
+  directly from the cloud or through `danfoss2mqtt` are unchanged.
+
 ## 2.5.0 — Depends on the `pydanfoss-cloud` library
 
 **Changed**

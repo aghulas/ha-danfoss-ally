@@ -19,7 +19,7 @@ from pydanfoss_cloud.mqtt_client import CloudMqttLink
 from .companion_relays import BINARY_SENSOR_CLASSES, async_track_relay_entities
 from .const import DATA_COORDINATOR, DATA_LOCAL, DATA_MQTT_LINK, DOMAIN
 from .coordinator import DanfossCoordinator, DanfossLocalCoordinator
-from .entity import DanfossEntity, DanfossHomeEntity, DanfossLocalEntity
+from .entity import DanfossEntity, DanfossHomeEntity, DanfossLocalEntity, is_cloud_relay
 from .mqtt_companion import MqttCompanionCoordinator
 
 
@@ -38,9 +38,10 @@ async def async_setup_entry(
         entities.append(DanfossWindow(coordinator, dev.id))
         entities.append(DanfossHeatRequired(coordinator, dev.id))
         entities.append(DanfossMountingMode(coordinator, dev.id))
-    # Boiler relay on/off (read only, contract §4.6): one per relay device.
+    # Boiler relay on/off (read only, contract §4.6): one per relay the cloud reads. A relay on
+    # Zigbee2MQTT already has its state from there and from the room coordinator (below).
     for dev in coordinator.data.values():
-        if dev.is_relay:
+        if is_cloud_relay(dev, companion):
             entities.append(DanfossRelay(coordinator, dev.id))
     # Holiday (read only, contract §4.5): one per home.
     for gid, holiday in coordinator.holidays.items():
@@ -74,7 +75,9 @@ async def async_setup_entry(
         # availability, and mounting mode stays on the side panel. Its heat request (DP 162,
         # diagnostic) is added as well, so Home Assistant's history records it: it is the signal
         # the boiler-relay observation needs (docs/relay-zigbee.md, stage A).
-        known: set[str] = {dev.id for dev in coordinator.data.values() if dev.is_relay}
+        known: set[str] = {
+            dev.id for dev in coordinator.data.values() if is_cloud_relay(dev, companion)
+        }
 
         @callback
         def _sync_companion_devices() -> None:
@@ -82,7 +85,7 @@ async def async_setup_entry(
             for dev in list(coordinator.data.values()):
                 if dev.id in known:
                     continue
-                if dev.is_relay:
+                if is_cloud_relay(dev, companion):
                     added.append(DanfossRelay(coordinator, dev.id))
                 elif dev.is_head and companion.is_cloud_bridge_device(dev.id):
                     added.append(DanfossWindow(coordinator, dev.id))
