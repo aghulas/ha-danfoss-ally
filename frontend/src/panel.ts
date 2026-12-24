@@ -36,7 +36,9 @@
  * Onglets (§8.2, §8.4) : « Bâtiment » (tout ce qui précède) et « Pièce » (`/history/<id>`,
  * élément `danfoss-ally-room-history`) : l'historique d'une pièce, en lecture seule. Puis
  * « Équilibrage » et « Loi d'eau » (§8.5, §8.6, élément `danfoss-ally-heating`) : indicateurs
- * de chauffage, en lecture seule, lus seulement quand un de ces onglets est ouvert.
+ * de chauffage, en lecture seule, lus seulement quand un de ces onglets est ouvert. Enfin
+ * « Journal » (§8.7, élément `danfoss-ally-journal`) : les réglages faits à la main, notés par
+ * un administrateur dans Home Assistant ; rien n'est envoyé à un appareil.
  *
  * Sous les pièces de l'intégration, une section « autres zones » (§8.3, affichable
  * ou non par un bouton, affichée par défaut) résume, zone HA par zone, les `climate`
@@ -69,6 +71,7 @@ import {
   BALANCING_PATH,
   CURVE_PATH,
   FLEET_PATH,
+  JOURNAL_PATH,
   PANEL_TABS,
   type PanelNav,
   type PanelRoute,
@@ -82,7 +85,10 @@ import {
   tabOf,
 } from "./nav";
 import "./heating";
+import "./heating-journal";
 import { HeatingSession } from "./heating-session";
+import { type NoteDetail, newDraft } from "./journal";
+import { JournalSession } from "./journal-session";
 import { headMode, heldByHoliday } from "./room";
 import { type RelayPending, pendingConfirmed, relayRoomRows } from "./relay";
 import {
@@ -131,10 +137,14 @@ export class DanfossAllyPanel extends LitElement {
   @state() private _ready = false;
   /** Appuis sur « Actualiser » : l'onglet « Pièce » relit alors son historique. */
   @state() private _refreshes = 0;
+  /** Onglet déjà amené à l'écran. */
+  private _shownTab: string | null = null;
   /** Dernière pièce vue dans l'onglet « Pièce », retrouvée en y revenant. */
   private _historyRoom?: string;
   /** Choix et dernière analyse des onglets « Équilibrage » et « Loi d'eau ». */
   private readonly _heating = new HeatingSession();
+  /** Journal des réglages : liste, saisie en cours et comparaisons. */
+  private readonly _journal = new JournalSession();
   /** Un seul objet : les onglets ne se redessinent pas parce que le panneau l'a fait. */
   private readonly _nav: PanelNav = {
     href: (path) => this._href(path),
@@ -169,6 +179,14 @@ export class DanfossAllyPanel extends LitElement {
   }
 
   protected updated(changed: Map<string, unknown>): void {
+    const tab = tabOf(parsePath(this._path));
+    if (tab !== this._shownTab) {
+      // Écran étroit : la rangée d'onglets défile, l'onglet ouvert doit rester visible.
+      this._shownTab = tab;
+      this.renderRoot
+        .querySelector('.tab[aria-current="page"]')
+        ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
     if (changed.has("hass") && this.hass && !this._loaded) {
       this._loaded = true;
       void this._load();
@@ -304,6 +322,8 @@ export class DanfossAllyPanel extends LitElement {
           ? this._renderHistoryPage(overview, view.roomId ?? this._historyRoom)
           : view.view === "balancing" || view.view === "curve"
           ? this._renderHeating(overview, view.view)
+          : view.view === "journal"
+          ? this._renderJournal(overview)
           : view.view === "room"
           ? this._renderRoomPage(overview, view.roomId)
           : view.view === "element"
@@ -325,6 +345,7 @@ export class DanfossAllyPanel extends LitElement {
       history: historyPath(room),
       balancing: BALANCING_PATH,
       curve: CURVE_PATH,
+      journal: JOURNAL_PATH,
     };
     return html`
       <nav class="tabs" aria-label=${t(this.hass, "tabs_label")}>
@@ -379,7 +400,32 @@ export class DanfossAllyPanel extends LitElement {
       .nav=${this._nav}
       .tab=${tab}
       .refreshKey=${this._refreshes}
+      @note-change=${this._noteChange}
     ></danfoss-ally-heating>`;
+  }
+
+  /** Depuis un radiateur ou la loi d'eau : le journal s'ouvre sur une saisie déjà remplie. */
+  private _noteChange(ev: CustomEvent<NoteDetail>): void {
+    const { kind, head } = ev.detail;
+    this._journal.edit(newDraft(this._journal.changes ?? [], this._heating, kind, head));
+    this._navigate(JOURNAL_PATH);
+  }
+
+  /** Onglet « Journal » (§8.7) : réglages faits à la main, et comparaison avant / après. */
+  private _renderJournal(overview: FleetOverview | null): TemplateResult {
+    if (!overview) {
+      return this._ready
+        ? this._renderUnavailable()
+        : html`<div class="unavailable">${t(this.hass, "loading")}</div>`;
+    }
+    return html`<danfoss-ally-journal
+      .hass=${this.hass}
+      .overview=${overview}
+      .rooms=${this._rooms}
+      .session=${this._journal}
+      .heating=${this._heating}
+      .refreshKey=${this._refreshes}
+    ></danfoss-ally-journal>`;
   }
 
   private _renderUnavailable(): TemplateResult {

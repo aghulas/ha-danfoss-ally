@@ -3,7 +3,8 @@
  *
  * Partie commune : choix du circuit ou des pièces, de la période, des jours et des heures, états
  * de chargement et d'erreur. Les choix et l'analyse sont dans la `HeatingSession` du panneau. Les
- * écrans montrent et expliquent ; aucun réglage n'est fait ni proposé à l'envoi.
+ * écrans montrent et expliquent ; aucun réglage n'est fait ni proposé à l'envoi. Un administrateur
+ * peut partir d'ici pour noter dans le journal un réglage fait à la main (§8.7).
  */
 import { LitElement, type TemplateResult, html, nothing } from "lit";
 import { property, state } from "lit/decorators.js";
@@ -11,7 +12,7 @@ import { property, state } from "lit/decorators.js";
 import { customElement } from "./define";
 import "./heating-balancing";
 import { renderCurve } from "./heating-curve";
-import { beyondKept } from "./heating-reading";
+import { beyondKept, errorKey } from "./heating-reading";
 import {
   HEATING_PERIODS,
   type HeatingChoice,
@@ -27,17 +28,8 @@ import { dayText } from "./heating-text";
 import { type StringKey, t } from "./localize";
 import type { PanelNav } from "./nav";
 import { roomHistoryStyles } from "./room-history-styles";
+import { noteChange } from "./journal";
 import type { FleetOverview, HassLike, HeatingAnalysis } from "./types";
-
-const ERROR_TEXT: Record<string, StringKey> = {
-  unknown_command: "heat_err_old",
-  unauthorized: "heat_err_rights",
-  not_admin: "heat_err_rights",
-  recorder_unavailable: "heat_err_recorder",
-  invalid_period: "heat_err_period",
-  unknown_target: "heat_err_target",
-  grouped_device: "heat_err_target",
-};
 
 /** Valeur de la liste des circuits qui veut dire « pièces choisies à la main ». */
 const BY_HAND = "";
@@ -70,7 +62,7 @@ export class DanfossAllyHeating extends LitElement {
 
   /** `hass` change à chaque état de la maison : seuls sa langue et son thème comptent ici. */
   protected shouldUpdate(changed: Map<string, unknown>): boolean {
-    if (changed.size > 1 || !changed.has("hass")) {
+    if (this._dirty || changed.size > 1 || !changed.has("hass")) {
       return true;
     }
     const old = changed.get("hass") as HassLike | undefined;
@@ -95,7 +87,13 @@ export class DanfossAllyHeating extends LitElement {
     }
   }
 
-  private _changed = (): void => this.requestUpdate();
+  /** La session a changé : à dessiner même si `hass` arrive au même moment. */
+  private _dirty = false;
+
+  private _changed = (): void => {
+    this._dirty = true;
+    this.requestUpdate();
+  };
 
   private _attach(): void {
     this.session.onChange = this._changed;
@@ -105,6 +103,7 @@ export class DanfossAllyHeating extends LitElement {
   }
 
   protected willUpdate(changed: Map<string, unknown>): void {
+    this._dirty = false;
     this.dark =
       this.hass?.themes?.darkMode ??
       globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches ??
@@ -145,21 +144,27 @@ export class DanfossAllyHeating extends LitElement {
     return html`
       ${this._renderSettings(a)} ${this._renderSuspects(a)} ${this._renderLeftOut(a)}
       ${this.tab === "curve"
-        ? renderCurve(this.hass, this.nav, a)
+        ? renderCurve(this.hass, this.nav, a, this._canNote() ? () => noteChange(this, "curve") : null)
         : html`<danfoss-ally-balancing
             .hass=${this.hass}
             .overview=${this.overview}
             .nav=${this.nav}
             .analysis=${a}
             .dark=${this.dark}
+            .canNote=${this._canNote()}
           ></danfoss-ally-balancing>`}
     `;
+  }
+
+  /** Noter un réglage dans le journal (§8.7) est réservé aux administrateurs. */
+  private _canNote(): boolean {
+    return this.hass?.user?.is_admin === true;
   }
 
   private _renderError(code: string): TemplateResult {
     return html`<div class="reading alert" role="alert">
       <b>${t(this.hass, "heat_error")}</b>
-      ${t(this.hass, ERROR_TEXT[code] ?? "heat_err_other")}
+      ${t(this.hass, errorKey(code))}
       <div class="actions">
         <button @click=${() => this.session.retry()}>${t(this.hass, "heat_retry")}</button>
       </div>

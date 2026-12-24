@@ -103,7 +103,7 @@ const CIRCUIT: HeatingCircuit = {
   name: "Relais chaudière",
   rooms: [...new Set(ROWS.map((r) => r[2]))].map((id) => ({
     target: { type: id.startsWith("dev-") ? ("device" as const) : ("room" as const), id },
-    name: id,
+    name: ROWS.find((r) => r[2] === id)![1].split(" #")[0]!,
     head_ids: ROWS.filter((r) => r[2] === id).map((r) => r[0]),
   })),
   unresolved_rooms: [{ room_id: "72", name: "Local technique" }],

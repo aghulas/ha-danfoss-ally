@@ -28,6 +28,7 @@ from pydanfoss_cloud.mqtt_client import (
     build_credentials,
 )
 
+from . import heating_journal
 from .companion_relays import RELAY_STATUS_RECHECK_S
 from .const import (
     CLOUD_MQTT_PROBE_MAX_SECONDS,
@@ -220,6 +221,7 @@ async def _async_setup_companion_entry(hass: HomeAssistant, entry: ConfigEntry) 
     store = build_companion_store(companion, room_manager)
     view = store[DATA_COORDINATOR]
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = store
+    await heating_journal.async_setup(hass, store, entry.entry_id)
     entry.runtime_data = DanfossRuntimeData(
         coordinator=view,
         local_coordinator=None,
@@ -367,6 +369,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         DATA_MQTT_COVERAGE: mqtt_coverage,
         DATA_MESSAGES: messages,
     }
+    await heating_journal.async_setup(hass, hass.data[DOMAIN][entry.entry_id], entry.entry_id)
     await er.async_migrate_entries(hass, entry.entry_id, _migrate_unique_id)
     _cleanup_orphaned_head_climates(hass, entry, coordinator)
     await _async_cleanup_stale_entities(
@@ -887,5 +890,6 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     await _homes_store(hass, entry).async_remove()
     # Message-center high-water mark (coordinator.DanfossMessageCoordinator).
     await Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.messages").async_remove()
+    await heating_journal.async_remove(hass, entry.entry_id)
     if not hass.config_entries.async_entries(DOMAIN):
         await async_unregister_frontend(hass)

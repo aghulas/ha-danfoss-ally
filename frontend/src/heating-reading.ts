@@ -123,10 +123,39 @@ const REASON_TEXT: Record<string, StringKey> = {
   not_enough_data: "heat_why_not_enough",
   too_few_heads: "heat_why_too_few_heads",
   not_heated: "heat_read_not_heated",
+  weather_not_corrected: "jrn_why_weather",
+  setpoint_changed: "jrn_why_setpoint",
+  sensor_changed: "jrn_why_sensor",
+  heads_changed: "jrn_why_heads",
+  other_change: "jrn_why_other",
+  days_left_out: "jrn_why_left_out",
+  too_early: "jrn_why_early",
+  before_unknown: "jrn_why_before",
+  after_unknown: "jrn_why_after",
 };
 
 export function reasonText(reason: string): StringKey {
   return REASON_TEXT[reason] ?? "heat_why_other";
+}
+
+const ERROR_TEXT: Record<string, StringKey> = {
+  unknown_command: "heat_err_old",
+  unauthorized: "heat_err_rights",
+  not_admin: "heat_err_rights",
+  recorder_unavailable: "heat_err_recorder",
+  invalid_period: "heat_err_period",
+  unknown_target: "heat_err_target",
+  grouped_device: "heat_err_target",
+  journal_unavailable: "jrn_err_file",
+  journal_not_saved: "jrn_err_disk",
+  unknown_change: "jrn_err_gone",
+  invalid_date: "jrn_problem_date",
+  missing_value: "jrn_problem_value",
+};
+
+/** Phrase d'un code d'erreur (§5.4) des commandes `heating/*`. */
+export function errorKey(code: string): StringKey {
+  return ERROR_TEXT[code] ?? "heat_err_other";
 }
 
 const LEVEL_TEXT: Record<HeatingConfidence["level"], StringKey> = {

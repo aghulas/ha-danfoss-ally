@@ -16,8 +16,9 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.loader import async_get_integration
 
 from . import heating_history as heating
+from . import heating_journal as journal
 from . import operations as ops
-from .const import DATA_COORDINATOR, DATA_JOBS, DATA_LOCAL, DOMAIN
+from .const import DATA_COORDINATOR, DATA_HEATING_JOURNAL, DATA_JOBS, DATA_LOCAL, DOMAIN
 
 
 def _command(schema: dict[Any, Any]) -> Callable[[Any], Any]:
@@ -47,6 +48,10 @@ def _owners(entries: dict[str, dict], msg: dict) -> list[dict]:
             return True
         circuit = msg.get("circuit")
         if circuit is not None and heating.has_circuit(store, str(circuit)):
+            return True
+        change = msg.get("change")
+        book = store.get(DATA_HEATING_JOURNAL)
+        if change is not None and book is not None and change in book.changes:
             return True
         relay = msg.get("relay")
         if relay is not None and str(relay) in data:
@@ -96,6 +101,14 @@ def _store(hass: HomeAssistant, msg: dict, *, write: bool = False) -> dict | Non
     return owners[0] if owners else next(iter(entries.values()))
 
 
+def _read_store(hass: HomeAssistant, msg: dict) -> dict:
+    """Store for a command that reads, or the error to send."""
+    store = _store(hass, msg)
+    if store is None:
+        raise ops.OperationError("unknown_target", "no account configured")
+    return store
+
+
 def _account_count(hass: HomeAssistant) -> int:
     return sum(
         1
@@ -137,6 +150,11 @@ def async_register(hass: HomeAssistant) -> None:
     reg(hass, ws_local_survey)
     reg(hass, ws_heating_circuits)
     reg(hass, ws_heating_analysis)
+    reg(hass, ws_heating_journal)
+    reg(hass, ws_heating_journal_compare)
+    reg(hass, ws_heating_journal_add)
+    reg(hass, ws_heating_journal_update)
+    reg(hass, ws_heating_journal_delete)
     reg(hass, ws_set_descaling)
     reg(hass, ws_set_override)
     reg(hass, ws_clear_override)
@@ -290,12 +308,9 @@ def ws_heating_circuits(hass: HomeAssistant, connection, msg: dict) -> None:
 @websocket_api.async_response
 async def ws_heating_analysis(hass: HomeAssistant, connection, msg: dict) -> None:
     async def run() -> dict[str, Any]:
-        store = _store(hass, msg)
-        if store is None:
-            raise ops.OperationError("unknown_target", "no account configured")
         return await heating.analysis(
             hass,
-            store,
+            _read_store(hass, msg),
             circuit_id=msg.get("circuit"),
             targets=msg.get("targets"),
             step=msg["step"],
@@ -307,6 +322,93 @@ async def ws_heating_analysis(hass: HomeAssistant, connection, msg: dict) -> Non
         )
 
     await _ws_read(hass, connection, msg, run)
+
+
+# --- Journal of the adjustments made by hand (§3.8): a note book, nothing is set by it ------------
+
+
+@_command(
+    {vol.Required("type"): "danfoss_ally_cloud/heating/journal", vol.Optional("entry_id"): str}
+)
+@websocket_api.async_response
+async def ws_heating_journal(hass: HomeAssistant, connection, msg: dict) -> None:
+    async def run() -> dict[str, Any]:
+        return journal.of(_read_store(hass, msg)).payload()
+
+    await _ws_read(hass, connection, msg, run)
+
+
+@_command(
+    {
+        vol.Required("type"): "danfoss_ally_cloud/heating/journal/compare",
+        vol.Required("change"): str,
+        vol.Optional("entry_id"): str,
+    }
+)
+@websocket_api.async_response
+async def ws_heating_journal_compare(hass: HomeAssistant, connection, msg: dict) -> None:
+    async def run() -> dict[str, Any]:
+        return await journal.of(_read_store(hass, msg)).compare(msg["change"])
+
+    await _ws_read(hass, connection, msg, run)
+
+
+_CHANGE_FIELDS = {
+    vol.Required("kind"): vol.In(journal.KINDS),
+    vol.Required("at"): str,
+    vol.Optional("circuit"): str,
+    vol.Optional("targets"): [dict],
+    vol.Optional("head"): str,
+    vol.Optional("value_before", default=""): vol.All(
+        str, vol.Length(max=journal.MAX_VALUE_LENGTH)
+    ),
+    vol.Required("value_after"): vol.All(str, vol.Length(max=journal.MAX_VALUE_LENGTH)),
+    vol.Optional("note", default=""): vol.All(str, vol.Length(max=journal.MAX_NOTE_LENGTH)),
+    vol.Optional("exclude_days", default=list): [cv.date],
+    vol.Optional("entry_id"): str,
+}
+
+
+@websocket_api.require_admin
+@_command({vol.Required("type"): "danfoss_ally_cloud/heating/journal/add", **_CHANGE_FIELDS})
+@websocket_api.async_response
+async def ws_heating_journal_add(hass: HomeAssistant, connection, msg: dict) -> None:
+    async def run(_hass: HomeAssistant, store: dict) -> dict[str, Any]:
+        return await journal.of(store).async_add(msg)
+
+    await _ws_write(hass, connection, msg, run)
+
+
+@websocket_api.require_admin
+@_command(
+    {
+        vol.Required("type"): "danfoss_ally_cloud/heating/journal/update",
+        vol.Required("change"): str,
+        **_CHANGE_FIELDS,
+    }
+)
+@websocket_api.async_response
+async def ws_heating_journal_update(hass: HomeAssistant, connection, msg: dict) -> None:
+    async def run(_hass: HomeAssistant, store: dict) -> dict[str, Any]:
+        return await journal.of(store).async_update(msg["change"], msg)
+
+    await _ws_write(hass, connection, msg, run)
+
+
+@websocket_api.require_admin
+@_command(
+    {
+        vol.Required("type"): "danfoss_ally_cloud/heating/journal/delete",
+        vol.Required("change"): str,
+        vol.Optional("entry_id"): str,
+    }
+)
+@websocket_api.async_response
+async def ws_heating_journal_delete(hass: HomeAssistant, connection, msg: dict) -> None:
+    async def run(_hass: HomeAssistant, store: dict) -> dict[str, Any]:
+        return await journal.of(store).async_delete(msg["change"])
+
+    await _ws_write(hass, connection, msg, run)
 
 
 @websocket_api.require_admin

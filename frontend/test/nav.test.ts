@@ -1,7 +1,7 @@
 /** Navigation du panneau (contrat §8.2) : logique pure. Données synthétiques. */
 import { describe, expect, it } from "vitest";
 
-import { BALANCING_PATH, CURVE_PATH, FLEET_PATH, PANEL_TABS, elementPath, findRoom, historyPath, parsePath, roomPath, showMenuButton, tabOf } from "../src/nav";
+import { BALANCING_PATH, CURVE_PATH, FLEET_PATH, JOURNAL_PATH, PANEL_TABS, elementPath, findRoom, historyPath, parsePath, roomPath, showMenuButton, tabOf } from "../src/nav";
 import type { FleetOverview, FleetRoom } from "../src/types";
 
 const room = (id: string, name: string): FleetRoom => ({
@@ -70,8 +70,10 @@ describe("navigation du panneau", () => {
     expect(tabOf(parsePath("/history/g1"))).toBe("history");
     expect(tabOf(parsePath(BALANCING_PATH))).toBe("balancing");
     expect(tabOf(parsePath(CURVE_PATH))).toBe("curve");
+    expect(tabOf(parsePath(JOURNAL_PATH))).toBe("journal");
+    expect(tabOf(parsePath("/room/g1"))).toBe("building");
     expect(parsePath("/balancing/x")).toEqual({ view: "fleet" });
-    expect(PANEL_TABS).toEqual(["building", "history", "balancing", "curve"]);
+    expect(PANEL_TABS).toEqual(["building", "history", "balancing", "curve", "journal"]);
   });
 
   it("retrouve une pièce et sa maison dans la vue d'ensemble", () => {

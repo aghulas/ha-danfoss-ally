@@ -94,8 +94,12 @@ export const panelStyles = css`
     white-space: nowrap;
   }
   @media (max-width: 480px) {
+    .tabs {
+      gap: 2px;
+    }
     .tab {
-      padding: 12px 9px;
+      padding: 12px 5px;
+      font-size: 0.9rem;
     }
   }
   .tab[aria-current="page"] {
