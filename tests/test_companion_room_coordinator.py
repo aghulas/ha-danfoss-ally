@@ -441,6 +441,22 @@ async def test_coordinator_room_entities_number_switch_select_and_services(
         t == f"{COORD}/bridge/request/room/set-mode" and p["mode"] == "pause" for t, p in sent
     )
 
+    # On holiday the select says so, lists it only then, and never writes it.
+    assert room_sel[0].options == ["schedule", "manual", "pause"]
+    desired = comp.native_rooms[ROOM_ID].setdefault("desired", {})
+    before_mode = desired.get("mode")
+    desired["mode"] = "holiday"
+    room_sel[0].hass = hass
+    room_sel[0].entity_id = "select.room_mode"
+    assert room_sel[0].state == "holiday"
+    assert room_sel[0].options == ["schedule", "manual", "pause", "holiday"]
+    count = len(sent)
+    with pytest.raises(HomeAssistantError, match="needs dates"):
+        await room_sel[0].async_select_option("holiday")
+    assert len(sent) == count
+    desired["mode"] = before_mode or "schedule"
+    assert room_sel[0].options == ["schedule", "manual", "pause"]
+
     # Services: register & invoke all 5 coordinator services
     monkeypatch.setattr(services_mod.ops, "ensure_admin", AsyncMock())
     services_mod.async_register_services(hass)
