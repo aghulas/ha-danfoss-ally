@@ -333,7 +333,12 @@ export interface FleetSensorRoom {
 export interface FleetHome {
   gid: string;
   name: string;
+  /** Vacances en cours : celles du compte, ou d'au moins une pièce d'un coordinateur. */
   holiday_active: boolean;
+  /** Pièces en vacances par un coordinateur ; `null` si le compte y met toute la maison. */
+  holiday_rooms?: number | null;
+  /** Fin des vacances (ISO), si elle est la même pour toutes ces pièces. */
+  holiday_end?: string | null;
   gateways: FleetGateway[];
   rooms: FleetRoom[];
   relays: FleetRelay[];

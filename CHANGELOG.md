@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+**Fixed**
+
+- The side panel shows the holiday of a home whose rooms are put on holiday by a room coordinator.
+  The tag came only from the Danfoss account, so it was missing for a home that has left it. When
+  only some rooms are on holiday, the tag counts them ("Holiday 5/24").
+
+**Added**
+
+- That tag gives the end of the holiday, when it is the same for all the rooms.
+
+Covered by the test suite and the demo only; not yet validated on the reference install.
+
 ## 2.5.3 — Side panel: name of a home that has left the account
 
 **Fixed**

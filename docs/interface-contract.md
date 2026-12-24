@@ -247,6 +247,8 @@ cached state** — no extra cloud call (added in 0.6.0, axis D).
       "gid": "13000000",
       "name": "Home",
       "holiday_active": false,
+      "holiday_rooms": null,
+      "holiday_end": null,
       "gateways": [
         { "device_id": "<devId>", "name": "Gateway", "online": true, "head_count": 3, "relay_count": 1 }
       ],
@@ -321,6 +323,11 @@ cached state** — no extra cloud call (added in 0.6.0, axis D).
   are those of an isolated head (§4.2, §5.2, `target.type = device`).
 - **Name of a home**: the account's (read with the holidays), else the `home_name` a room
   coordinator records with its rooms (Companion), else `Home <gid>`.
+- **Holiday of a home**: the account's when it is in progress (`holiday_rooms` is then `null`: the
+  whole home), else the holidays a room coordinator applies to its rooms (Companion).
+  `holiday_rooms` counts the rooms it holds on holiday, and `holiday_active` is true from the first
+  one. A room that has left the holiday on its own is not counted. `holiday_end` (ISO 8601) is given
+  only when these rooms all end at the same time.
 - **Home of a gateway**: the home of the sub-devices it carries (a sub-device's `meshId` is its
   gateway, and its home is exact). Heads, relays and sensors all vote, a tie going to the earlier
   home: a gateway may carry a boiler relay and no head (seen on real hardware, 2026-11-20: a

@@ -124,3 +124,91 @@ async def test_home_gone_from_the_account_is_named_by_its_rooms(hass: HomeAssist
 
 async def test_account_name_wins_over_the_rooms(hass: HomeAssistant) -> None:
     assert _homes(_store(hass, "home-2", "Autre nom"))["home-2"]["name"] == "Batiment 2"
+
+
+def _holiday_store(
+    hass: HomeAssistant, modes: dict[str, str], ends: dict[str, str], active: bool = True
+) -> dict:
+    """Home "home-3", unknown to the account, whose rooms are held by a room coordinator."""
+    comp = MqttCompanionCoordinator(hass, ("zigbee2mqtt", "danfoss_rooms"))
+
+    def push(topic: str, payload: Any) -> None:
+        comp.process_mqtt_message(topic, json.dumps(payload))
+
+    push("zigbee2mqtt/bridge/devices", [_device(f"0x{r}", f"Tete {r}", "014G2461") for r in modes])
+    for room in modes:
+        push(f"zigbee2mqtt/Tete {room}", {"local_temperature": 12.0})
+    push(
+        "danfoss_rooms/bridge/rooms",
+        [
+            {
+                "group_id": room,
+                "name": room,
+                "home_id": "home-3",
+                "members": [f"0x{room}"],
+                "desired": {"mode": mode},
+            }
+            for room, mode in modes.items()
+        ],
+    )
+    push(
+        "danfoss_rooms/bridge/holidays",
+        {
+            f"vacances-{room}": {
+                "name": room,
+                "active": active,
+                "applied_rooms": [room],
+                "detail": {"end": end},
+            }
+            for room, end in ends.items()
+        },
+    )
+    return build_companion_store(comp, CompanionRoomManager(comp))
+
+
+def _holiday(store: dict, gid: str = "home-3") -> tuple:
+    home = _homes(store)[gid]
+    return home["holiday_active"], home["holiday_rooms"], home["holiday_end"]
+
+
+async def test_home_holiday_from_the_coordinator_rooms(hass: HomeAssistant) -> None:
+    await hass.config.async_set_time_zone("Europe/Paris")
+    both = {"a": "holiday", "b": "holiday"}
+    # The coordinator's two ways to write the same end.
+    ends = {"a": "2027-01-03T00:00:00+01:00", "b": "2027-01-03T00:00"}
+    active, count, end = _holiday(_holiday_store(hass, both, ends))
+    assert (active, count, end) == (True, 2, "2027-01-03T00:00:00+01:00")
+    # Different ends: none is shown.
+    assert _holiday(_holiday_store(hass, both, {**ends, "b": "2027-01-04T00:00"})) == (
+        True,
+        2,
+        None,
+    )
+    # A room that left the holiday on its own, or whose holiday has not started, is not counted.
+    left = _holiday(_holiday_store(hass, {"a": "holiday", "b": "manual"}, ends))
+    assert left == (True, 1, "2027-01-03T00:00:00+01:00")
+    assert _holiday(_holiday_store(hass, both, ends, active=False)) == (False, None, None)
+
+
+async def test_home_holiday_with_an_unreadable_end(hass: HomeAssistant) -> None:
+    assert _holiday(_holiday_store(hass, {"a": "holiday"}, {"a": "?"})) == (True, 1, None)
+
+
+async def test_home_holiday_from_the_account_covers_the_home(hass: HomeAssistant) -> None:
+    await hass.config.async_set_time_zone("Europe/Paris")
+    store = _store(hass, "home-2")
+    assert _holiday(store, "home-2") == (True, None, None)
+    assert _holiday(store, "home-1") == (False, None, None)
+    store["companion"].process_mqtt_message(
+        "danfoss2mqtt/bridge/holidays",
+        json.dumps(
+            {
+                "home-2": {
+                    "name": "Batiment 2",
+                    "active": True,
+                    "detail": {"endDate": "20270103", "endTime": "00:00"},
+                }
+            }
+        ),
+    )
+    assert _holiday(store, "home-2") == (True, None, "2027-01-03T00:00:00+01:00")
