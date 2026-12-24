@@ -27,6 +27,7 @@ HEADS_CHANGED_SHARE = 0.10
 COMPARABLE = "comparable"
 NOT_ATTRIBUTABLE = "not_attributable"
 UNKNOWN = "unknown"
+NOT_HEATED = "not_heated"
 
 Days = tuple[date, date]  # first day, day after the last one
 
@@ -162,6 +163,9 @@ def compare(
     ``others``: another adjustment of the circuit falls in the days compared, or on the same day.
     """
     own = (_subject(before, kind), _subject(after, kind))
+    if any(side is not None and side["reading"] == NOT_HEATED for side in own):
+        # A valve kept closed says nothing of a lockshield valve.
+        return {"status": UNKNOWN, "confidence": {"level": "none", "reasons": [NOT_HEATED]}}
     unread = [side is None or side["reading"] == UNKNOWN for side in own]
     if any(unread):
         reasons = ["before_unknown"] if unread[0] else []
@@ -171,6 +175,9 @@ def compare(
 
     assert after is not None and own[0] is not None and own[1] is not None
     changed = _differences(before, after, (own[0], own[1]), kind)
+    if len(after["left_out_days"]) > len(before["left_out_days"]):
+        # Boiler off, or an adjustment that leaves every room cold: the figures are the same.
+        changed.append("days_left_out")
     told = dict.fromkeys(r for side in own if side for r in side["confidence"]["reasons"])
     reasons = ["weather_not_corrected", *changed, *told]
     if others:

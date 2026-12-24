@@ -128,6 +128,12 @@ export function editDraft(change: JournalChange): Draft {
   };
 }
 
+/** Sans relais, les pièces choisies entre-temps dans « Équilibrage » deviennent le circuit. */
+export function withTargets(draft: Draft, heating: HeatingContext): Draft {
+  const targets = heating.request()?.targets;
+  return draft.circuit === null && !draft.targets && targets ? { ...draft, targets } : draft;
+}
+
 /** Ce qui manque à la saisie, ou `null`. */
 export function draftProblem(draft: Draft, now = new Date()): StringKey | null {
   if (draft.circuit === null && !draft.targets?.length) {
@@ -136,8 +142,9 @@ export function draftProblem(draft: Draft, now = new Date()): StringKey | null {
   if (draft.kind === "radiator" && !draft.head) {
     return "jrn_problem_radiator";
   }
-  const at = new Date(draft.when).getTime();
-  if (Number.isNaN(at) || at > now.getTime()) {
+  const at = new Date(draft.when);
+  // Même borne que l'intégration : une année plus ancienne est une faute de frappe.
+  if (Number.isNaN(at.getTime()) || at > now || at.getFullYear() < 2000) {
     return "jrn_problem_date";
   }
   return draft.after.trim() === "" ? "jrn_problem_value" : null;

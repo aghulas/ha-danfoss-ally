@@ -5,6 +5,7 @@ Same synthetic fleet and in-memory recorder as the heating indicators.
 
 from __future__ import annotations
 
+import asyncio
 from datetime import date, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
@@ -14,8 +15,13 @@ import pytest
 import voluptuous as vol
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import Unauthorized
+from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from homeassistant.util.file import WriteError
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
 
 from custom_components.danfoss_ally_cloud import async_remove_entry
 from custom_components.danfoss_ally_cloud import heating_history as heating
@@ -260,6 +266,10 @@ async def test_writing_is_for_administrators(hass: HomeAssistant, handler: Any) 
         (_curve(value_after="  "), "missing_value"),
         (_curve(at="yesterday"), "invalid_date"),
         (_curve(at="2999-01-01T00:00:00+00:00"), "invalid_date"),
+        (_curve(at="2026-13-45T10:00:00"), "invalid_date"),
+        (_curve(at="0001-01-01T00:00:00+05:00"), "invalid_date"),
+        (_curve(at="0001-01-01T00:00:00+00:00"), "invalid_date"),
+        (_curve(at="0206-01-01T00:00:00+00:00"), "invalid_date"),
     ],
 )
 async def test_refused_notes(hass: HomeAssistant, fields: dict[str, Any], code: str) -> None:
@@ -430,9 +440,15 @@ async def test_the_summary_of_a_deleted_note_is_dropped(hass: HomeAssistant, rec
     recorded(_improved(0))
     book = hj.of(store)
     added = await _add(hass, _radiator(1))
-    change = book.changes[added]
-    await book.async_delete(change["id"])
-    await book._keep_before({**change, "before": None})
+    book.changes[added]["before"] = None
+    real = heating.analysis
+
+    async def deleted_meanwhile(*args: Any, **kwargs: Any) -> Any:
+        await book.async_delete(added)
+        return await real(*args, **kwargs)
+
+    with patch.object(heating, "analysis", deleted_meanwhile):
+        await book._keep_before(added)
     assert book.changes == {}
 
 
@@ -484,3 +500,105 @@ async def test_compare_reports_what_cannot_be_read(hass: HomeAssistant) -> None:
     with patch.object(hass.config, "components", set()), pytest.raises(OperationError) as err:
         await hj.of(store).compare(change)
     assert err.value.code == "recorder_unavailable"
+
+
+# --- Kept for good, and in time -----------------------------------------------------------------
+
+
+async def test_a_write_the_disk_refuses_is_said(
+    hass: HomeAssistant, hass_storage: dict[str, Any]
+) -> None:
+    store = await _setup(hass)
+    kept = await _add(hass, _radiator())
+    before = dict(hj.of(store).changes)
+    with patch.object(Store, "_async_write_data", side_effect=WriteError("no space left")):
+        for handler, fields in (
+            (ws.ws_heating_journal_add, _curve()),
+            (ws.ws_heating_journal_update, {"change": kept, **_radiator(note="lost")}),
+            (ws.ws_heating_journal_delete, {"change": kept}),
+        ):
+            connection = await _call(hass, handler, **fields)
+            assert connection.errors[1][0] == "journal_not_saved"
+            assert hj.of(store).changes == before
+    # What is on screen is what a restart gives back.
+    assert hj.of(await _setup(hass)).changes == before
+
+
+async def test_a_summary_the_disk_refuses_leaves_the_note(
+    hass: HomeAssistant, recorded: Any
+) -> None:
+    store = await _setup(hass)
+    with patch.object(heating, "analysis", side_effect=OperationError("recorder_unavailable")):
+        change = await _add(hass, _radiator(1))
+    recorded(_improved(0))
+    with patch.object(Store, "_async_write_data", side_effect=WriteError("no space left")):
+        await hj.of(store)._keep_before(change)
+    assert hj.of(store).changes[change]["before"] is None
+
+
+async def test_a_note_dated_earlier_renews_the_summary_of_the_others(
+    hass: HomeAssistant, recorded: Any
+) -> None:
+    store = await _setup(hass)
+    recorded(_improved(11))
+    change = await _add_then(hass, _radiator(12), 12)
+    first = hj.of(store).changes[change]["before"]["summary"]["first_day"]
+    await _add_then(hass, _curve(19), 11)
+    again = hj.of(store).changes[change]["before"]["summary"]["first_day"]
+    assert first < again == _midnight(18).date().isoformat()
+    out = await _compare(hass, change)
+    assert out["cut"] and out["step"] == "15min" and out["confidence"]["level"] == "medium"
+
+
+async def test_a_missing_summary_is_taken_after_the_start(
+    hass: HomeAssistant, recorded: Any
+) -> None:
+    entry = MockConfigEntry(domain=DOMAIN, entry_id=ENTRY)
+    entry.add_to_hass(hass)
+    store = await _setup(hass)
+    with patch.object(heating, "analysis", side_effect=OperationError("recorder_unavailable")):
+        change = await _add(hass, _radiator(1))
+    recorded(_improved(0))
+    delay = timedelta(seconds=hj.CATCH_UP_DELAY_S + 1)
+
+    # Unloaded before the delay is over: nothing is read any more.
+    hj.of(store).stop()
+    async_fire_time_changed(hass, dt_util.utcnow() + delay)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert hj.of(store).changes[change]["before"] is None
+
+    store = await _setup(hass)
+    assert hj.of(store).changes[change]["before"] is None
+    async_fire_time_changed(hass, dt_util.utcnow() + delay)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert hj.of(store).changes[change]["before"] is not None
+
+
+async def test_unloading_stops_the_reading(hass: HomeAssistant) -> None:
+    store = await _setup(hass)
+    book = hj.of(store)
+    started = asyncio.Event()
+
+    async def endless(*_args: Any, **_kwargs: Any) -> None:
+        started.set()
+        await asyncio.Event().wait()
+
+    with patch.object(heating, "analysis", endless):
+        await book.async_add(_radiator())
+        await started.wait()
+        book.stop()
+        with pytest.raises(asyncio.CancelledError):
+            await book._task
+
+
+async def test_too_early_keeps_the_detail_of_the_days_before(
+    hass: HomeAssistant, recorded: Any
+) -> None:
+    await _setup(hass)
+    recorded(_improved(2))
+    change = await _add_then(hass, _radiator(3), 3)
+    with patch.object(heating, "analysis", wraps=heating.analysis) as read:
+        out = await _compare(hass, change)
+    assert read.call_count == 1  # the days after only
+    assert out["step"] == "15min" and out["confidence"]["reasons"] == ["too_early"]
+    assert len(out["before"]["days"]) == 9

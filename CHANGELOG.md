@@ -14,12 +14,18 @@
   impossible to attribute. The weather is not corrected, and the page says so.
 - `heating/journal` commands (list, compare, add, update, delete) and the journal's storage in Home
   Assistant (contract §3.8). A summary of the days before is kept when an adjustment is noted: the
-  detailed comparison then works for about two weeks. Later, it is made on hourly means and says so. Nothing is written to a head, a relay or a
+  detailed comparison then works for about two weeks. Later, it is made on hourly means and says so.
+- A note is announced as saved only once it is really on the disk. Nothing is written to a head, a relay or a
   boiler.
 
 **Changed**
 
 - Side panel: on a phone, the tabs are closer together and the open one is always brought into view.
+
+**Fixed**
+
+- "Balancing" and "Heating curve" tabs: a result that arrived at the same moment as a new state of the
+  house could stay hidden until the next click.
 
 Covered by the test suite and the demo, with synthetic data only; not yet validated on the reference
 install.

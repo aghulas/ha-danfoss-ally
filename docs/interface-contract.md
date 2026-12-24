@@ -543,15 +543,22 @@ head, relay or boiler is ever sent anything. Storage: `heating_journal.py`; comp
 
 **Storage.** Home Assistant's `Store`, one versioned file per config entry
 (`danfoss_ally_cloud.<entry_id>.heating_journal`), kept over restarts and updates, included in Home
-Assistant's backups, deleted with the config entry. It is not in the diagnostics. A file that cannot
-be read, or written by a newer version, is left untouched and the commands answer
-`journal_unavailable`.
+Assistant's backups, deleted with the config entry. It is not in the diagnostics.
+
+- Every write is read back: when the disk refuses it, the command answers `journal_not_saved` and the
+  journal in memory stays as it was. (While Home Assistant is stopping, it writes at the very end and
+  this check is not possible.)
+- A file written by a newer version, or that cannot be read, is left untouched and the commands answer
+  `journal_unavailable`. A file with invalid JSON is handled by Home Assistant itself: it is renamed
+  `….corrupt.<timestamp>`, a repair is opened, and the journal starts again empty.
 
 **Summary of the days before.** The recorder purges the detail after about 10 days, so three days
 after an adjustment too little is left of the 14 days before it. The 15-minute figures of the days before (not the history
 itself) are therefore stored with the change when it is noted, in the background; a failure does not
 lose the change. The summary is used only while it still answers: same object, same days, same
-`exclude_days` among them. Correcting one of these takes it again if the detail is still there.
+`exclude_days` among them. A summary that is missing or no longer answers is taken again, as long as the detail is still
+there: after every write to the journal, for all the changes (noting an older one can shorten the
+days of another), and one minute after Home Assistant has started or the entry was reloaded.
 No such summary is kept of the days after. With the default 10 days of recorder and no `cut`, the
 detailed comparison therefore works until the 17th day; later both sides are read on hourly means.
 
@@ -565,7 +572,8 @@ detailed comparison therefore works until the 17th day; later both sides are rea
   each side (`left_out_days`, §3.7).
 - The same `step` on both sides: shares read on 15-minute and on hourly means cannot be compared.
   `"15min"` when the summary above or enough detail exists (the whole side, or 7 days of it), else
-  `"hour"`.
+  `"hour"`. When the detail gives no reading, `"hour"` is tried only if it can bring more days, and
+  kept only if it gives one.
 
 **Response**: `change_id`, `step`, `status`, `confidence` (`level`, `reasons`), `before`, `after`
 (`null` when no whole day has passed), `other_changes` (ids), `cut`, `more_until`,
@@ -577,14 +585,15 @@ and `head` (the radiator's figures, `rise` in °C/h; `null` for a `curve`).
 |---|---|
 | `comparable` | both sides are read |
 | `not_attributable` | another adjustment of the circuit falls in the days compared or on the same day: confidence `none`, the figures are still given |
-| `unknown` | a side has no reading: `before_unknown`, `too_early` (days can still be added) or `after_unknown` |
+| `unknown` | a side has no reading: `before_unknown`, `too_early` (days can still be added) or `after_unknown`. Or the radiator is not heated on one side: `not_heated` alone |
 
 There is **no "better" or "worse"**: the outdoor temperature is not known and **the weather is not
 corrected**. `weather_not_corrected` is always among the reasons of a comparison. A milder week closes the
 valves of a circuit exactly as a lower curve does, so a `curve` is never above `low`. For a radiator,
 `medium` at most: the rest of the circuit over the same days shows what the weather did. Reasons that lower it
 to `low`: `setpoint_changed` (≥ 0.5 °C), `sensor_changed` (head on one side, room sensor on the
-other), `heads_changed` (curve: more than 10 % of the radiators counted differ), and those of §3.7. The
+other), `heads_changed` (curve: more than 10 % of the radiators counted differ), `days_left_out` (more days left out after than before: boiler off, or an
+adjustment that leaves every room cold, the figures being the same), and those of §3.7. The
 14, 5 and 7 days, 0.5 °C and 10 % are choices of this integration, not proven on site.
 
 ## 4. Cloud calls (`api/` layer)
@@ -1198,7 +1207,8 @@ stable.
 | `invalid_period` | `heating/analysis`: days not in the past or too old, or hours incomplete or reversed |
 | `recorder_unavailable` | `heating/analysis`, `heating/journal/compare`: Home Assistant's recorder is not loaded |
 | `unknown_change` | `heating/journal/*`: no such adjustment in the journal |
-| `invalid_date` | `heating/journal/add`, `update`: `at` malformed or in the future |
+| `invalid_date` | `heating/journal/add`, `update`: `at` malformed, impossible, before 2000 or in the future |
+| `journal_not_saved` | `heating/journal/add`, `update`, `delete`: the disk refused the write, nothing is changed (§3.8) |
 | `missing_value` | `heating/journal/add`, `update`: `value_after` empty |
 | `journal_unavailable` | `heating/journal*`: the journal file cannot be read (§3.8) |
 | `empty_devices` | a room create/attach was given no head |
@@ -1511,7 +1521,7 @@ journal** (§3.8): nothing is sent to a device.
 - **Form**: what was adjusted, circuit, radiator, date and time (not in the future), value before, value
   after, note. Without a relay, the circuit is the rooms picked in "Balancing"; without either, the form says
   to pick them there. What is missing is said before anything is sent; a refusal keeps the form as
-  it is. It is kept while the panel is open. Deleting asks for confirmation.
+  it is, and is told next to the button used. The form is locked while it is being saved. It is kept while the panel is open. Deleting asks for confirmation.
 - **Comparison**: read only on demand, as it is slow, one at a time. It always states the days, their
   number and the hours of each side, the days left out (boiler probably off, or by the user) and those
   counted in spite of a doubt (`suspect_days`), the confidence and its reasons, and that the
@@ -1519,4 +1529,4 @@ journal** (§3.8): nothing is sent to a device.
   whole circuit over the same days. The other adjustments that fall in the days compared are named, and
   the heading then says that no effect can be attributed. Shares differ in points.
 - **Days left out**: an administrator can untick days in the comparison; the choice is stored with the
-  change (`exclude_days`).
+  change (`exclude_days`), and in the form when it is open on that change.

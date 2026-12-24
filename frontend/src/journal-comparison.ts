@@ -57,6 +57,13 @@ function readingKey(kind: ChangeKind, side: JournalSide): StringKey {
   return kind === "radiator" ? headText(side.head ?? { reading: "unknown" }) : circuitText(side.circuit.reading).title;
 }
 
+/** Attendre ne sert à rien si c'est l'avant qui manque : ses jours ne changeront plus. */
+export function waitingHelps(c: JournalComparison): boolean {
+  return (
+    !c.confidence.reasons.includes("before_unknown") && c.before.head?.reading !== "not_heated"
+  );
+}
+
 function renderHeadline(
   hass: HassLike | undefined,
   kind: ChangeKind,
@@ -74,7 +81,7 @@ function renderHeadline(
       why.push(...own(c.after));
     }
     return html`<div class="reading">
-      <b>${t(hass, c.confidence.reasons.includes("too_early") ? "jrn_early" : "jrn_unknown")}</b>
+      <b>${t(hass, c.confidence.reasons.includes("too_early") && waitingHelps(c) ? "jrn_early" : "jrn_unknown")}</b>
       <ul>
         ${[...new Set(why)].map((r) => html`<li>${t(hass, reasonText(r), { code: r })}</li>`)}
       </ul>
@@ -189,7 +196,7 @@ export function renderComparison(
     <p class="note">
       ${t(hass, "jrn_day_itself")}
       ${c.cut ? t(hass, "jrn_cut") : nothing}
-      ${c.more_until ? oneStop(t(hass, "jrn_more", { day: dayText(hass, c.more_until) })) : nothing}
+      ${c.more_until && waitingHelps(c) ? oneStop(t(hass, "jrn_more", { day: dayText(hass, c.more_until) })) : nothing}
       ${c.step === "hour" ? t(hass, "jrn_hourly", { n: c.recorder_keep_days }) : nothing}
     </p>
     ${head.length > 0 ? renderRows(hass, "jrn_table_head", head) : nothing}

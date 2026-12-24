@@ -5,17 +5,18 @@
  * Écrire dans le journal est réservé aux administrateurs, et n'écrit que là : rien n'est envoyé à
  * une tête, un relais ou une chaudière.
  */
-import { LitElement, type TemplateResult, css, html, nothing } from "lit";
+import { LitElement, type TemplateResult, css, html, noChange, nothing } from "lit";
 import { property } from "lit/decorators.js";
+import { live } from "lit/directives/live.js";
 
 import { customElement } from "./define";
 import { errorKey } from "./heating-reading";
 import type { HeatingSession } from "./heating-session";
 import { heatingStyles } from "./heating-styles";
 import { dayText } from "./heating-text";
-import { type Draft, changeDraft, editDraft, newDraft, radiators, usableCircuits } from "./journal";
+import { type Draft, changeDraft, editDraft, newDraft, radiators, usableCircuits, withTargets } from "./journal";
 import { renderComparison } from "./journal-comparison";
-import type { JournalSession } from "./journal-session";
+import type { JournalSession, WritePlace } from "./journal-session";
 import { language, t } from "./localize";
 import { roomHistoryStyles } from "./room-history-styles";
 import type { FleetOverview, HassLike, JournalChange, JournalComparison, Room } from "./types";
@@ -40,7 +41,7 @@ export class DanfossAllyJournal extends LitElement {
 
   /** `hass` change à chaque état de la maison : seuls langue, thème et droits comptent ici. */
   protected shouldUpdate(changed: Map<string, unknown>): boolean {
-    if (changed.size !== 1 || !changed.has("hass")) {
+    if (this._dirty || changed.size !== 1 || !changed.has("hass")) {
       return true;
     }
     const old = changed.get("hass") as HassLike | undefined;
@@ -66,7 +67,13 @@ export class DanfossAllyJournal extends LitElement {
     }
   }
 
-  private _changed = (): void => this.requestUpdate();
+  /** La session a changé : à dessiner même si `hass` arrive au même moment. */
+  private _dirty = false;
+
+  private _changed = (): void => {
+    this._dirty = true;
+    this.requestUpdate();
+  };
 
   private _attach(): void {
     this.session.onChange = this._changed;
@@ -76,6 +83,7 @@ export class DanfossAllyJournal extends LitElement {
   }
 
   protected willUpdate(changed: Map<string, unknown>): void {
+    this._dirty = false;
     this.dark =
       this.hass?.themes?.darkMode ??
       globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches ??
@@ -86,6 +94,9 @@ export class DanfossAllyJournal extends LitElement {
     if (this.session.comparison !== this._excludedOf) {
       this._excludedOf = this.session.comparison;
       this._excluded = null;
+    }
+    if (this.session.draft) {
+      this.session.draft = withTargets(this.session.draft, this.heating);
     }
   }
 
@@ -107,11 +118,7 @@ export class DanfossAllyJournal extends LitElement {
             ? html`<p class="note" role="status">${t(this.hass, "loading")}</p>`
             : nothing}
         ${this._admin ? this._renderEditor() : html`<p class="note">${t(this.hass, "jrn_admin")}</p>`}
-        ${s.writeError !== null
-          ? html`<p class="problem" role="alert">
-              ${t(this.hass, "jrn_write_error")} ${t(this.hass, errorKey(s.writeError))}
-            </p>`
-          : nothing}
+        ${this._renderWriteError(null)}
         ${s.changes?.length === 0
           ? html`<p class="note">${t(this.hass, "jrn_empty")}</p>`
           : nothing}
@@ -120,6 +127,16 @@ export class DanfossAllyJournal extends LitElement {
         </ol>
       </section>
     `;
+  }
+
+  /** Refus d'une écriture, à côté du bouton qui l'a demandée. */
+  private _renderWriteError(at: WritePlace | null): TemplateResult | typeof nothing {
+    const { writeError, writeErrorAt } = this.session;
+    return writeError !== null && writeErrorAt === at
+      ? html`<p class="problem" role="alert">
+          ${t(this.hass, "jrn_write_error")} ${t(this.hass, errorKey(writeError))}
+        </p>`
+      : nothing;
   }
 
   private _renderError(
@@ -191,6 +208,7 @@ export class DanfossAllyJournal extends LitElement {
               </button>`
           : nothing}
       </div>
+      ${this._renderWriteError(`delete:${change.id}`)}
       ${open ? this._renderOpen(change) : nothing}
     </li>`;
   }
@@ -248,10 +266,15 @@ export class DanfossAllyJournal extends LitElement {
         class="primary"
         ?disabled=${this._excluded === null || this.session.saving}
         @click=${() =>
-          void this.session.put({ ...editDraft(change), exclude: [...excluded].sort() })}
+          void this.session.put({
+            ...editDraft(change),
+            id: change.id,
+            exclude: [...excluded].sort(),
+          })}
       >
         ${t(this.hass, "heat_apply")}
       </button>
+      ${this._renderWriteError(`days:${change.id}`)}
     </details>`;
   }
 
@@ -314,6 +337,7 @@ export class DanfossAllyJournal extends LitElement {
       }}
     >
       <h3>${t(this.hass, draft.id ? "jrn_form_edit" : "jrn_form_new")}</h3>
+      <fieldset class="all" ?disabled=${s.saving}>
       <p class="note">${t(this.hass, "jrn_form_help")}</p>
       <fieldset>
         <legend>${t(this.hass, "jrn_what")}</legend>
@@ -350,7 +374,10 @@ export class DanfossAllyJournal extends LitElement {
           ${t(this.hass, "jrn_when")}
           <input
             type="datetime-local"
-            .value=${draft.when}
+            .value=${
+              // Champ incomplet : y réécrire « vide » effacerait toute la date.
+              draft.when ? live(draft.when) : noChange
+            }
             @change=${(ev: Event) => this._set({ when: text(ev) })}
           />
         </label>
@@ -390,6 +417,7 @@ export class DanfossAllyJournal extends LitElement {
         </button>
         <button type="button" @click=${() => s.edit(null)}>${t(this.hass, "jrn_cancel")}</button>
       </div>
+      </fieldset>
     </form>`;
   }
 
@@ -440,6 +468,9 @@ export class DanfossAllyJournal extends LitElement {
         margin-top: 10px;
         font-size: 1rem;
         color: var(--ink);
+      }
+      form .all {
+        margin: 0;
       }
       form legend {
         padding-top: 8px;

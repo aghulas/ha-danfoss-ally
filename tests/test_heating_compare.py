@@ -58,6 +58,7 @@ def _side(reading: str = "normal", level: str = "medium", **own: Any) -> dict[st
         "circuit": {**base, **own},
         "head": {**base, "temperature_source": "head", **own},
         "judged": own.get("judged", ["a", "b", "c"]),
+        "left_out_days": own.get("left_out_days", []),
     }
 
 
@@ -111,3 +112,26 @@ def test_without_enough_on_a_side_nothing_is_said(before, after, more, reasons):
     out = _compare("radiator", before, after, more_to_come=more, others=True)
     assert out["status"] == "unknown" and out["confidence"]["level"] == "none"
     assert out["confidence"]["reasons"] == (reasons or ["before_unknown", "after_unknown"])
+
+
+@pytest.mark.parametrize("kind", ["radiator", "curve"])
+def test_more_days_left_out_after_the_adjustment_are_told(kind):
+    """An adjustment that leaves every room cold looks like a stopped boiler."""
+    cold = _side(left_out_days=["2026-01-25"])
+    out = _compare(kind, _side(), cold)
+    assert "days_left_out" in out["confidence"]["reasons"] and out["confidence"]["level"] == "low"
+    for before in (cold, _side(left_out_days=["2026-01-10", "2026-01-11"])):
+        assert "days_left_out" not in _compare(kind, before, cold)["confidence"]["reasons"]
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        (_side("not_heated"), _side("not_heated")),
+        (_side(), _side("not_heated")),
+        (_side("not_heated"), None),
+    ],
+)
+def test_nothing_is_said_of_a_radiator_that_is_not_heated(before, after):
+    out = _compare("radiator", before, after, more_to_come=True)
+    assert out == {"status": "unknown", "confidence": {"level": "none", "reasons": ["not_heated"]}}

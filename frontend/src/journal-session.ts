@@ -17,6 +17,9 @@ import {
 
 const codeOf = (err: unknown): string => (err instanceof ScheduleCommandError ? err.code : "unknown");
 
+/** Bouton d'un réglage de la liste : le refus se dit à côté de lui. */
+export type WritePlace = `${"days" | "delete"}:${string}`;
+
 export class JournalSession {
   /** `null` tant que le journal n'est pas lu. */
   public changes: JournalChange[] | null = null;
@@ -27,6 +30,8 @@ export class JournalSession {
   /** Code d'erreur (§5.4) de la dernière lecture, puis de la dernière écriture. */
   public error: string | null = null;
   public writeError: string | null = null;
+  /** Où l'écriture refusée a été demandée ; `null` : dans la saisie. */
+  public writeErrorAt: WritePlace | null = null;
   public saving = false;
   /** Réglage dont la comparaison est ouverte. */
   public open: string | null = null;
@@ -96,7 +101,8 @@ export class JournalSession {
     this.problem = draftProblem(draft);
     if (this.problem === null) {
       const saved = await this._write((hass) => saveChange(hass, draftFields(draft), draft.id ?? undefined));
-      if (saved) {
+      // Une autre saisie a pu être ouverte pendant l'envoi : elle reste.
+      if (saved && this.draft === draft) {
         this.draft = null;
       }
     }
@@ -104,7 +110,7 @@ export class JournalSession {
   }
 
   public async remove(id: string): Promise<void> {
-    if (await this._write((hass) => deleteChange(hass, id))) {
+    if (await this._write((hass) => deleteChange(hass, id), `delete:${id}`)) {
       if (this.draft?.id === id) {
         this.draft = null;
       }
@@ -113,18 +119,30 @@ export class JournalSession {
   }
 
   /** Corrige un réglage sans passer par la saisie (jours écartés). */
-  public async put(draft: Draft): Promise<void> {
-    await this._write((hass) => saveChange(hass, draftFields(draft), draft.id ?? undefined));
+  public async put(draft: Draft & { id: string }): Promise<void> {
+    const { id, exclude } = draft;
+    const saved = await this._write(
+      (hass) => saveChange(hass, draftFields(draft), id),
+      `days:${id}`,
+    );
+    if (saved && this.draft?.id === id) {
+      // La saisie ouverte sur ce réglage ne doit pas remettre les jours écartés.
+      this.draft = { ...this.draft, exclude };
+    }
     this.onChange?.();
   }
 
   /** Une écriture à la fois ; vrai si elle est faite. La liste est alors relue. */
-  private async _write(send: (hass: HassLike) => Promise<unknown>): Promise<boolean> {
+  private async _write(
+    send: (hass: HassLike) => Promise<unknown>,
+    at: WritePlace | null = null,
+  ): Promise<boolean> {
     if (!this._hass || this.saving) {
       return false;
     }
     this.saving = true;
     this.writeError = null;
+    this.writeErrorAt = at;
     this.onChange?.();
     try {
       await send(this._hass);

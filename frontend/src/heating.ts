@@ -62,7 +62,7 @@ export class DanfossAllyHeating extends LitElement {
 
   /** `hass` change à chaque état de la maison : seuls sa langue et son thème comptent ici. */
   protected shouldUpdate(changed: Map<string, unknown>): boolean {
-    if (changed.size > 1 || !changed.has("hass")) {
+    if (this._dirty || changed.size > 1 || !changed.has("hass")) {
       return true;
     }
     const old = changed.get("hass") as HassLike | undefined;
@@ -87,7 +87,13 @@ export class DanfossAllyHeating extends LitElement {
     }
   }
 
-  private _changed = (): void => this.requestUpdate();
+  /** La session a changé : à dessiner même si `hass` arrive au même moment. */
+  private _dirty = false;
+
+  private _changed = (): void => {
+    this._dirty = true;
+    this.requestUpdate();
+  };
 
   private _attach(): void {
     this.session.onChange = this._changed;
@@ -97,6 +103,7 @@ export class DanfossAllyHeating extends LitElement {
   }
 
   protected willUpdate(changed: Map<string, unknown>): void {
+    this._dirty = false;
     this.dark =
       this.hass?.themes?.darkMode ??
       globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches ??

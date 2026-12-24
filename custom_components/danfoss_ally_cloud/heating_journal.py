@@ -16,7 +16,9 @@ import uuid
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.helpers.event import async_call_later
+from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
@@ -32,6 +34,9 @@ KINDS = (hc.KIND_RADIATOR, hc.KIND_CURVE)
 MAX_VALUE_LENGTH = 60
 MAX_NOTE_LENGTH = 2000
 _CLOCK_SKEW = timedelta(minutes=5)
+_OLDEST_YEAR = 2000  # an older date is a typing mistake
+# After a start or a reload, the time for the recorder and the bridges' devices to be there.
+CATCH_UP_DELAY_S = 60
 # What an adjustment was made on.
 _SCOPE = ("kind", "circuit", "targets", "head_id")
 _INTERNAL = ("scope_heads", "before")
@@ -54,11 +59,16 @@ async def async_setup(hass: HomeAssistant, store: dict, entry_id: str) -> None:
     try:
         await journal.async_load()
     except Exception:
-        # Written by a newer version, or unreadable. Without the journal in the store every command
-        # is refused, so the file is never overwritten with an empty one.
+        # Written by a newer version, or a read error. Without the journal in the store every
+        # command is refused, so the file is never overwritten with an empty one. (Invalid JSON does
+        # not come here: Home Assistant sets the file aside, opens a repair and starts empty.)
         _LOGGER.exception("The heating journal could not be read; it is left as it is")
         return
     store[DATA_HEATING_JOURNAL] = journal
+    entry = hass.config_entries.async_get_entry(entry_id)
+    if entry is not None:
+        entry.async_on_unload(journal.stop)
+        entry.async_on_unload(async_at_started(hass, journal.catch_up_later))
 
 
 def of(store: dict) -> HeatingJournal:
@@ -73,10 +83,13 @@ def _day(change: Change) -> date:
 
 
 def _instant(value: str) -> str:
-    at = dt_util.parse_datetime(value)
-    if at is None:
-        raise OperationError("invalid_date", "at must be an ISO date and time")
-    at = dt_util.as_utc(at)
+    try:
+        at = dt_util.parse_datetime(value)
+        at = None if at is None else dt_util.as_utc(at)
+    except (ValueError, OverflowError):  # well formed, but no such day
+        at = None
+    if at is None or at.year < _OLDEST_YEAR:
+        raise OperationError("invalid_date", "at must be an ISO date and time, from 2000 on")
     if at > dt_util.utcnow() + _CLOCK_SKEW:
         raise OperationError("invalid_date", "an adjustment cannot be in the future")
     return at.isoformat()
@@ -102,6 +115,9 @@ class HeatingJournal:
         self._storage = _storage(hass, entry_id)
         self._entry_id = entry_id
         self._lock = asyncio.Lock()
+        self._task: asyncio.Task[None] | None = None
+        self._to_check = False
+        self._cancel_delay: CALLBACK_TYPE | None = None
         self.changes: dict[str, Change] = {}
 
     async def async_load(self) -> None:
@@ -109,7 +125,18 @@ class HeatingJournal:
         self.changes = {change["id"]: change for change in (data or {}).get("changes", [])}
 
     async def _save(self, changes: dict[str, Change]) -> None:
-        await self._storage.async_save({"changes": list(changes.values())})
+        data = {"changes": list(changes.values())}
+        await self._storage.async_save(data)
+        # A write that fails (disk full or read-only) is only logged by ``Store``: read it back.
+        # While Home Assistant stops, the write is put off to its very end and cannot be checked.
+        if not self._hass.is_stopping:
+            try:
+                written = await _storage(self._hass, self._entry_id).async_load() == data
+            except Exception:
+                _LOGGER.exception("The heating journal could not be read back")
+                written = False
+            if not written:
+                raise OperationError("journal_not_saved", "the heating journal was not written")
         self.changes = changes
 
     def _get(self, change_id: str) -> Change:
@@ -168,10 +195,7 @@ class HeatingJournal:
             old = None if change_id is None else self._get(change_id)
             change = self._build(fields, old)
             await self._save({**self.changes, change["id"]: change})
-        # Slow (the recorder is read), and allowed to fail: the adjustment is already kept.
-        self._hass.async_create_background_task(
-            self._keep_before(change), name=f"{DOMAIN} heating journal summary"
-        )
+        self._keep_summaries()
         return {"change": _public(change)}
 
     async def async_delete(self, change_id: str) -> dict[str, Any]:
@@ -230,8 +254,49 @@ class HeatingJournal:
         )
         return hc.summary(analysis, change["head_id"])
 
-    async def _keep_before(self, change: Change) -> None:
+    @callback
+    def catch_up_later(self, _hass: HomeAssistant) -> None:
+        """Take the summaries that a restart, a reload or a recorder error left out."""
+
+        @callback
+        def _now(_at: datetime) -> None:
+            self._cancel_delay = None
+            self._keep_summaries()
+
+        self._cancel_delay = async_call_later(self._hass, CATCH_UP_DELAY_S, _now)
+
+    @callback
+    def stop(self) -> None:
+        if self._cancel_delay is not None:
+            self._cancel_delay()
+            self._cancel_delay = None
+        if self._task is not None:
+            self._task.cancel()
+
+    @callback
+    def _keep_summaries(self) -> None:
+        """In the background: slow (the recorder is read), and allowed to fail.
+
+        Every adjustment is checked, as each one can change the days read for the others; those
+        whose summary still answers, or whose detail is gone, cost nothing.
+        """
+        self._to_check = True
+        if self._task is None or self._task.done():
+            self._task = self._hass.async_create_background_task(
+                self._keep_all(), name=f"{DOMAIN} heating journal summaries"
+            )
+
+    async def _keep_all(self) -> None:
+        while self._to_check:
+            self._to_check = False
+            for change_id in list(self.changes):
+                await self._keep_before(change_id)
+
+    async def _keep_before(self, change_id: str) -> None:
         """Take the summary now if the detail is still there; else keep whatever was stored."""
+        change = self.changes.get(change_id)
+        if change is None:
+            return
         try:
             days = self._windows(change).before
             if self._kept_before(change, days) is not None:
@@ -258,7 +323,10 @@ class HeatingJournal:
                 return
             if self._hass.data.get(DOMAIN, {}).get(self._entry_id) is not self._store:
                 return
-            await self._save({**self.changes, change["id"]: {**change, "before": kept}})
+            try:
+                await self._save({**self.changes, change["id"]: {**change, "before": kept}})
+            except OperationError as err:
+                _LOGGER.warning("Summary of the days before not kept: %s", err.code)
 
     # --- Comparison ------------------------------------------------------------------------------
 
@@ -305,12 +373,14 @@ class HeatingJournal:
 
         # Shares read on 15-minute and on hourly means cannot be compared: one step for both sides.
         detail = near_before if kept is None else windows.before
+        fine = None
         if detail is not None and (windows.after is None or near_after is not None):
-            result = await attempt("15min", detail, near_after, kept)
-            read_all = (
-                result["before"]["first_day"] == windows.before[0].isoformat()
-                and near_after == windows.after
-            )
-            if result["status"] != hc.UNKNOWN or windows.after is None or read_all:
-                return result
-        return await attempt("hour", windows.before, windows.after, None)
+            fine = await attempt("15min", detail, near_after, kept)
+            # Hourly means go further back: of use only if days are missing in detail.
+            all_after = near_after == windows.after
+            if fine["status"] != hc.UNKNOWN or (
+                all_after and "before_unknown" not in fine["confidence"]["reasons"]
+            ):
+                return fine
+        hourly = await attempt("hour", windows.before, windows.after, None)
+        return fine if fine is not None and hourly["status"] == hc.UNKNOWN else hourly

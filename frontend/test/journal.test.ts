@@ -14,8 +14,11 @@ import {
   localTime,
   newDraft,
   radiators,
+  withTargets,
 } from "../src/journal";
-import { changeText, daysTold } from "../src/journal-comparison";
+import { changeText, daysTold, waitingHelps } from "../src/journal-comparison";
+import "../src/heating";
+import { DanfossAllyJournal } from "../src/heating-journal";
 import { JournalSession } from "../src/journal-session";
 import { t } from "../src/localize";
 import type {
@@ -98,7 +101,19 @@ describe("saisie d'un réglage", () => {
     expect(draftProblem({ ...ok, kind: "curve", head: null }, NOW)).toBeNull();
     expect(draftProblem({ ...ok, when: "" }, NOW)).toBe("jrn_problem_date");
     expect(draftProblem({ ...ok, when: "2026-01-12T10:31" }, NOW)).toBe("jrn_problem_date");
+    expect(draftProblem({ ...ok, when: "0206-01-12T10:00" }, NOW)).toBe("jrn_problem_date");
     expect(draftProblem({ ...ok, after: "  " }, NOW)).toBe("jrn_problem_value");
+  });
+
+  it("sans relais, prend les pièces choisies pendant que la saisie était ouverte", () => {
+    const targets = [{ type: "room" as const, id: "g1" }];
+    const draft = newDraft([], context({}), "radiator", "h1", NOW);
+    expect(draftProblem({ ...draft, after: "2" }, NOW)).toBe("jrn_problem_circuit");
+    const filled = withTargets(draft, context({}, targets));
+    expect(filled.targets).toEqual(targets);
+    expect(withTargets(filled, context({}, [{ type: "room", id: "g2" }]))).toBe(filled);
+    const relay = { ...draft, circuit: "c1" };
+    expect(withTargets(relay, context({}, targets))).toBe(relay);
   });
 
   it("corriger rend les mêmes champs ; une loi d'eau n'a pas de radiateur", () => {
@@ -168,6 +183,17 @@ describe("comparaison", () => {
     expect(changeText(fr, row("part", null))).toBe("–");
   });
 
+  it("ne dit pas d'attendre quand ce sont les jours d'avant qui manquent", () => {
+    const compared = (reasons: string[], reading = "normal"): JournalComparison =>
+      ({
+        confidence: { level: "none", reasons },
+        before: { ...side(19, 0.8), head: { reading } },
+      }) as unknown as JournalComparison;
+    expect(waitingHelps(compared(["too_early"]))).toBe(true);
+    expect(waitingHelps(compared(["before_unknown", "too_early"]))).toBe(false);
+    expect(waitingHelps(compared(["not_heated"], "not_heated"))).toBe(false);
+  });
+
   it("nomme les jours écartés à la main de ce côté, et ceux qui sont douteux", () => {
     const one = {
       ...side(19, 0.8),
@@ -185,10 +211,10 @@ describe("comparaison", () => {
   });
 
   it("a une phrase pour chaque raison et chaque erreur du journal", () => {
-    for (const r of ["weather_not_corrected", "setpoint_changed", "sensor_changed", "heads_changed", "other_change", "too_early", "before_unknown", "after_unknown"]) {
+    for (const r of ["weather_not_corrected", "setpoint_changed", "sensor_changed", "heads_changed", "other_change", "days_left_out", "too_early", "before_unknown", "after_unknown"]) {
       expect(reasonText(r)).not.toBe("heat_why_other");
     }
-    for (const code of ["journal_unavailable", "unknown_change", "invalid_date", "missing_value"]) {
+    for (const code of ["journal_unavailable", "journal_not_saved", "unknown_change", "invalid_date", "missing_value"]) {
       expect(errorKey(code)).not.toBe("heat_err_other");
     }
     expect(t(fr, "jrn_weather")).toContain("n'est pas corrigée");
@@ -284,4 +310,89 @@ describe("session du journal", () => {
     await settle();
     expect(session.draft?.before).toBe("4");
   });
+
+  it("les jours écartés restent écartés quand on enregistre la saisie restée ouverte", async () => {
+    const sent: unknown[] = [];
+    const { hass, session } = setup((type, msg) => {
+      if (type === "journal/update") {
+        sent.push(msg.exclude_days);
+        return { change: change("a") };
+      }
+      return { changes: [change("a")] };
+    });
+    session.update(hass, 0);
+    await settle();
+    session.edit({ ...editDraft(change("a")), note: "en cours" });
+    await session.put({ ...editDraft(change("a")), id: "a", exclude: ["2026-01-02"] });
+    expect(session.draft).toMatchObject({ note: "en cours", exclude: ["2026-01-02"] });
+    await session.save();
+    expect(sent).toEqual([["2026-01-02"], ["2026-01-02"]]);
+  });
+
+  it("une saisie ouverte pendant l'enregistrement d'une autre n'est pas effacée", async () => {
+    let done = (): void => undefined;
+    const { hass, session } = setup((type) =>
+      type === "journal"
+        ? { changes: [change("a"), change("b")] }
+        : new Promise((res) => (done = () => res({ change: change("a") }))),
+    );
+    session.update(hass, 0);
+    await settle();
+    session.edit(editDraft(change("a")));
+    const saving = session.save();
+    session.edit(editDraft(change("b")));
+    done();
+    await saving;
+    expect(session.draft?.id).toBe("b");
+  });
+
+  /** Textes et valeurs d'un gabarit Lit, à plat. */
+  function flat(part: unknown): string {
+    if (Array.isArray(part)) {
+      return part.map(flat).join("");
+    }
+    const { strings, values } = (part ?? {}) as { strings?: string[]; values?: unknown[] };
+    if (strings && values) {
+      return strings.map((s, i) => s + flat(values[i])).join("");
+    }
+    return typeof part === "string" ? part : "";
+  }
+
+  it("un refus se dit dans le réglage concerné, pas en haut de la page", async () => {
+    const { hass, session } = setup((type) => {
+      if (type === "journal") {
+        return { changes: [change("a"), change("b", { head_name: "Salle 9" })] };
+      }
+      throw { code: "journal_not_saved", message: "" };
+    });
+    session.update(hass, 0);
+    await settle();
+    await session.remove("b");
+    const page = new DanfossAllyJournal();
+    Object.assign(page, { session, heating: context({}), hass: { user: { is_admin: true } } });
+    const text = flat((page as unknown as { render(): unknown }).render());
+    const error = t(undefined, "jrn_err_disk");
+    expect(text.split(error)).toHaveLength(2);
+    expect(text.indexOf(error)).toBeGreaterThan(text.indexOf("Salle 9"));
+    await session.put({ ...editDraft(change("a")), id: "a" });
+    expect(session.writeErrorAt).toBe("days:a");
+  });
+
+  it.each(["danfoss-ally-journal", "danfoss-ally-heating"])(
+    "%s dessine un changement de session arrivé avec un nouvel état de la maison",
+    (tag) => {
+      type Inside = {
+        hass: unknown;
+        _changed(): void;
+        shouldUpdate(changed: Map<string, unknown>): boolean;
+      };
+      const page = new (customElements.get(tag)!)() as unknown as Inside;
+      const hass = { language: "fr", user: { is_admin: true } };
+      page.hass = { ...hass };
+      const states = new Map([["hass", hass]]);
+      expect(page.shouldUpdate(states)).toBe(false);
+      page._changed();
+      expect(page.shouldUpdate(states)).toBe(true);
+    },
+  );
 });

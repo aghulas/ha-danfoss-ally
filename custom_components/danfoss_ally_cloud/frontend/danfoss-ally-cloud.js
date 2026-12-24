@@ -3,7 +3,7 @@
  * Copyright 2019 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const t$2 = globalThis, e$2 = t$2.ShadowRoot && (void 0 === t$2.ShadyCSS || t$2.ShadyCSS.nativeShadow) && "adoptedStyleSheets" in Document.prototype && "replace" in CSSStyleSheet.prototype, s$2 = Symbol(), o$4 = /* @__PURE__ */ new WeakMap();
+const t$3 = globalThis, e$3 = t$3.ShadowRoot && (void 0 === t$3.ShadyCSS || t$3.ShadyCSS.nativeShadow) && "adoptedStyleSheets" in Document.prototype && "replace" in CSSStyleSheet.prototype, s$2 = Symbol(), o$4 = /* @__PURE__ */ new WeakMap();
 let n$3 = class n {
   constructor(t2, e2, o2) {
     if (this._$cssResult$ = true, o2 !== s$2) throw Error("CSSResult is not constructable. Use `unsafeCSS` or `css` instead.");
@@ -12,7 +12,7 @@ let n$3 = class n {
   get styleSheet() {
     let t2 = this.o;
     const s2 = this.t;
-    if (e$2 && void 0 === t2) {
+    if (e$3 && void 0 === t2) {
       const e2 = void 0 !== s2 && 1 === s2.length;
       e2 && (t2 = o$4.get(s2)), void 0 === t2 && ((this.o = t2 = new CSSStyleSheet()).replaceSync(this.cssText), e2 && o$4.set(s2, t2));
     }
@@ -22,7 +22,7 @@ let n$3 = class n {
     return this.cssText;
   }
 };
-const r$4 = (t2) => new n$3("string" == typeof t2 ? t2 : t2 + "", void 0, s$2), i$3 = (t2, ...e2) => {
+const r$5 = (t2) => new n$3("string" == typeof t2 ? t2 : t2 + "", void 0, s$2), i$4 = (t2, ...e2) => {
   const o2 = 1 === t2.length ? t2[0] : e2.reduce((e3, s2, o3) => e3 + ((t3) => {
     if (true === t3._$cssResult$) return t3.cssText;
     if ("number" == typeof t3) return t3;
@@ -30,25 +30,25 @@ const r$4 = (t2) => new n$3("string" == typeof t2 ? t2 : t2 + "", void 0, s$2), 
   })(s2) + t2[o3 + 1], t2[0]);
   return new n$3(o2, t2, s$2);
 }, S$1 = (s2, o2) => {
-  if (e$2) s2.adoptedStyleSheets = o2.map((t2) => t2 instanceof CSSStyleSheet ? t2 : t2.styleSheet);
+  if (e$3) s2.adoptedStyleSheets = o2.map((t2) => t2 instanceof CSSStyleSheet ? t2 : t2.styleSheet);
   else for (const e2 of o2) {
-    const o3 = document.createElement("style"), n3 = t$2.litNonce;
+    const o3 = document.createElement("style"), n3 = t$3.litNonce;
     void 0 !== n3 && o3.setAttribute("nonce", n3), o3.textContent = e2.cssText, s2.appendChild(o3);
   }
-}, c$2 = e$2 ? (t2) => t2 : (t2) => t2 instanceof CSSStyleSheet ? ((t3) => {
+}, c$2 = e$3 ? (t2) => t2 : (t2) => t2 instanceof CSSStyleSheet ? ((t3) => {
   let e2 = "";
   for (const s2 of t3.cssRules) e2 += s2.cssText;
-  return r$4(e2);
+  return r$5(e2);
 })(t2) : t2;
 /**
  * @license
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const { is: i$2, defineProperty: e$1, getOwnPropertyDescriptor: h$1, getOwnPropertyNames: r$3, getOwnPropertySymbols: o$3, getPrototypeOf: n$2 } = Object, a$1 = globalThis, c$1 = a$1.trustedTypes, l$1 = c$1 ? c$1.emptyScript : "", p$2 = a$1.reactiveElementPolyfillSupport, d$1 = (t2, s2) => t2, u$1 = { toAttribute(t2, s2) {
+const { is: i$3, defineProperty: e$2, getOwnPropertyDescriptor: h$1, getOwnPropertyNames: r$4, getOwnPropertySymbols: o$3, getPrototypeOf: n$2 } = Object, a$1 = globalThis, c$1 = a$1.trustedTypes, l$2 = c$1 ? c$1.emptyScript : "", p$3 = a$1.reactiveElementPolyfillSupport, d$1 = (t2, s2) => t2, u$1 = { toAttribute(t2, s2) {
   switch (s2) {
     case Boolean:
-      t2 = t2 ? l$1 : null;
+      t2 = t2 ? l$2 : null;
       break;
     case Object:
     case Array:
@@ -56,24 +56,24 @@ const { is: i$2, defineProperty: e$1, getOwnPropertyDescriptor: h$1, getOwnPrope
   }
   return t2;
 }, fromAttribute(t2, s2) {
-  let i2 = t2;
+  let i3 = t2;
   switch (s2) {
     case Boolean:
-      i2 = null !== t2;
+      i3 = null !== t2;
       break;
     case Number:
-      i2 = null === t2 ? null : Number(t2);
+      i3 = null === t2 ? null : Number(t2);
       break;
     case Object:
     case Array:
       try {
-        i2 = JSON.parse(t2);
+        i3 = JSON.parse(t2);
       } catch (t3) {
-        i2 = null;
+        i3 = null;
       }
   }
-  return i2;
-} }, f$1 = (t2, s2) => !i$2(t2, s2), b$1 = { attribute: true, type: String, converter: u$1, reflect: false, useDefault: false, hasChanged: f$1 };
+  return i3;
+} }, f$1 = (t2, s2) => !i$3(t2, s2), b$1 = { attribute: true, type: String, converter: u$1, reflect: false, useDefault: false, hasChanged: f$1 };
 Symbol.metadata ??= Symbol("metadata"), a$1.litPropertyMetadata ??= /* @__PURE__ */ new WeakMap();
 let y$1 = class y extends HTMLElement {
   static addInitializer(t2) {
@@ -84,11 +84,11 @@ let y$1 = class y extends HTMLElement {
   }
   static createProperty(t2, s2 = b$1) {
     if (s2.state && (s2.attribute = false), this._$Ei(), this.prototype.hasOwnProperty(t2) && ((s2 = Object.create(s2)).wrapped = true), this.elementProperties.set(t2, s2), !s2.noAccessor) {
-      const i2 = Symbol(), h2 = this.getPropertyDescriptor(t2, i2, s2);
-      void 0 !== h2 && e$1(this.prototype, t2, h2);
+      const i3 = Symbol(), h2 = this.getPropertyDescriptor(t2, i3, s2);
+      void 0 !== h2 && e$2(this.prototype, t2, h2);
     }
   }
-  static getPropertyDescriptor(t2, s2, i2) {
+  static getPropertyDescriptor(t2, s2, i3) {
     const { get: e2, set: r2 } = h$1(this.prototype, t2) ?? { get() {
       return this[s2];
     }, set(t3) {
@@ -96,7 +96,7 @@ let y$1 = class y extends HTMLElement {
     } };
     return { get: e2, set(s3) {
       const h2 = e2?.call(this);
-      r2?.call(this, s3), this.requestUpdate(t2, h2, i2);
+      r2?.call(this, s3), this.requestUpdate(t2, h2, i3);
     }, configurable: true, enumerable: true };
   }
   static getPropertyOptions(t2) {
@@ -110,32 +110,32 @@ let y$1 = class y extends HTMLElement {
   static finalize() {
     if (this.hasOwnProperty(d$1("finalized"))) return;
     if (this.finalized = true, this._$Ei(), this.hasOwnProperty(d$1("properties"))) {
-      const t3 = this.properties, s2 = [...r$3(t3), ...o$3(t3)];
-      for (const i2 of s2) this.createProperty(i2, t3[i2]);
+      const t3 = this.properties, s2 = [...r$4(t3), ...o$3(t3)];
+      for (const i3 of s2) this.createProperty(i3, t3[i3]);
     }
     const t2 = this[Symbol.metadata];
     if (null !== t2) {
       const s2 = litPropertyMetadata.get(t2);
-      if (void 0 !== s2) for (const [t3, i2] of s2) this.elementProperties.set(t3, i2);
+      if (void 0 !== s2) for (const [t3, i3] of s2) this.elementProperties.set(t3, i3);
     }
     this._$Eh = /* @__PURE__ */ new Map();
     for (const [t3, s2] of this.elementProperties) {
-      const i2 = this._$Eu(t3, s2);
-      void 0 !== i2 && this._$Eh.set(i2, t3);
+      const i3 = this._$Eu(t3, s2);
+      void 0 !== i3 && this._$Eh.set(i3, t3);
     }
     this.elementStyles = this.finalizeStyles(this.styles);
   }
   static finalizeStyles(s2) {
-    const i2 = [];
+    const i3 = [];
     if (Array.isArray(s2)) {
       const e2 = new Set(s2.flat(1 / 0).reverse());
-      for (const s3 of e2) i2.unshift(c$2(s3));
-    } else void 0 !== s2 && i2.push(c$2(s2));
-    return i2;
+      for (const s3 of e2) i3.unshift(c$2(s3));
+    } else void 0 !== s2 && i3.push(c$2(s2));
+    return i3;
   }
   static _$Eu(t2, s2) {
-    const i2 = s2.attribute;
-    return false === i2 ? void 0 : "string" == typeof i2 ? i2 : "string" == typeof t2 ? t2.toLowerCase() : void 0;
+    const i3 = s2.attribute;
+    return false === i3 ? void 0 : "string" == typeof i3 ? i3 : "string" == typeof t2 ? t2.toLowerCase() : void 0;
   }
   constructor() {
     super(), this._$Ep = void 0, this.isUpdatePending = false, this.hasUpdated = false, this._$Em = null, this._$Ev();
@@ -151,7 +151,7 @@ let y$1 = class y extends HTMLElement {
   }
   _$E_() {
     const t2 = /* @__PURE__ */ new Map(), s2 = this.constructor.elementProperties;
-    for (const i2 of s2.keys()) this.hasOwnProperty(i2) && (t2.set(i2, this[i2]), delete this[i2]);
+    for (const i3 of s2.keys()) this.hasOwnProperty(i3) && (t2.set(i3, this[i3]), delete this[i3]);
     t2.size > 0 && (this._$Ep = t2);
   }
   createRenderRoot() {
@@ -166,35 +166,35 @@ let y$1 = class y extends HTMLElement {
   disconnectedCallback() {
     this._$EO?.forEach((t2) => t2.hostDisconnected?.());
   }
-  attributeChangedCallback(t2, s2, i2) {
-    this._$AK(t2, i2);
+  attributeChangedCallback(t2, s2, i3) {
+    this._$AK(t2, i3);
   }
   _$ET(t2, s2) {
-    const i2 = this.constructor.elementProperties.get(t2), e2 = this.constructor._$Eu(t2, i2);
-    if (void 0 !== e2 && true === i2.reflect) {
-      const h2 = (void 0 !== i2.converter?.toAttribute ? i2.converter : u$1).toAttribute(s2, i2.type);
+    const i3 = this.constructor.elementProperties.get(t2), e2 = this.constructor._$Eu(t2, i3);
+    if (void 0 !== e2 && true === i3.reflect) {
+      const h2 = (void 0 !== i3.converter?.toAttribute ? i3.converter : u$1).toAttribute(s2, i3.type);
       this._$Em = t2, null == h2 ? this.removeAttribute(e2) : this.setAttribute(e2, h2), this._$Em = null;
     }
   }
   _$AK(t2, s2) {
-    const i2 = this.constructor, e2 = i2._$Eh.get(t2);
+    const i3 = this.constructor, e2 = i3._$Eh.get(t2);
     if (void 0 !== e2 && this._$Em !== e2) {
-      const t3 = i2.getPropertyOptions(e2), h2 = "function" == typeof t3.converter ? { fromAttribute: t3.converter } : void 0 !== t3.converter?.fromAttribute ? t3.converter : u$1;
+      const t3 = i3.getPropertyOptions(e2), h2 = "function" == typeof t3.converter ? { fromAttribute: t3.converter } : void 0 !== t3.converter?.fromAttribute ? t3.converter : u$1;
       this._$Em = e2;
       const r2 = h2.fromAttribute(s2, t3.type);
       this[e2] = r2 ?? this._$Ej?.get(e2) ?? r2, this._$Em = null;
     }
   }
-  requestUpdate(t2, s2, i2, e2 = false, h2) {
+  requestUpdate(t2, s2, i3, e2 = false, h2) {
     if (void 0 !== t2) {
       const r2 = this.constructor;
-      if (false === e2 && (h2 = this[t2]), i2 ??= r2.getPropertyOptions(t2), !((i2.hasChanged ?? f$1)(h2, s2) || i2.useDefault && i2.reflect && h2 === this._$Ej?.get(t2) && !this.hasAttribute(r2._$Eu(t2, i2)))) return;
-      this.C(t2, s2, i2);
+      if (false === e2 && (h2 = this[t2]), i3 ??= r2.getPropertyOptions(t2), !((i3.hasChanged ?? f$1)(h2, s2) || i3.useDefault && i3.reflect && h2 === this._$Ej?.get(t2) && !this.hasAttribute(r2._$Eu(t2, i3)))) return;
+      this.C(t2, s2, i3);
     }
     false === this.isUpdatePending && (this._$ES = this._$EP());
   }
-  C(t2, s2, { useDefault: i2, reflect: e2, wrapped: h2 }, r2) {
-    i2 && !(this._$Ej ??= /* @__PURE__ */ new Map()).has(t2) && (this._$Ej.set(t2, r2 ?? s2 ?? this[t2]), true !== h2 || void 0 !== r2) || (this._$AL.has(t2) || (this.hasUpdated || i2 || (s2 = void 0), this._$AL.set(t2, s2)), true === e2 && this._$Em !== t2 && (this._$Eq ??= /* @__PURE__ */ new Set()).add(t2));
+  C(t2, s2, { useDefault: i3, reflect: e2, wrapped: h2 }, r2) {
+    i3 && !(this._$Ej ??= /* @__PURE__ */ new Map()).has(t2) && (this._$Ej.set(t2, r2 ?? s2 ?? this[t2]), true !== h2 || void 0 !== r2) || (this._$AL.has(t2) || (this.hasUpdated || i3 || (s2 = void 0), this._$AL.set(t2, s2)), true === e2 && this._$Em !== t2 && (this._$Eq ??= /* @__PURE__ */ new Set()).add(t2));
   }
   async _$EP() {
     this.isUpdatePending = true;
@@ -217,9 +217,9 @@ let y$1 = class y extends HTMLElement {
         this._$Ep = void 0;
       }
       const t3 = this.constructor.elementProperties;
-      if (t3.size > 0) for (const [s3, i2] of t3) {
-        const { wrapped: t4 } = i2, e2 = this[s3];
-        true !== t4 || this._$AL.has(s3) || void 0 === e2 || this.C(s3, void 0, i2, e2);
+      if (t3.size > 0) for (const [s3, i3] of t3) {
+        const { wrapped: t4 } = i3, e2 = this[s3];
+        true !== t4 || this._$AL.has(s3) || void 0 === e2 || this.C(s3, void 0, i3, e2);
       }
     }
     let t2 = false;
@@ -256,52 +256,52 @@ let y$1 = class y extends HTMLElement {
   firstUpdated(t2) {
   }
 };
-y$1.elementStyles = [], y$1.shadowRootOptions = { mode: "open" }, y$1[d$1("elementProperties")] = /* @__PURE__ */ new Map(), y$1[d$1("finalized")] = /* @__PURE__ */ new Map(), p$2?.({ ReactiveElement: y$1 }), (a$1.reactiveElementVersions ??= []).push("2.1.2");
+y$1.elementStyles = [], y$1.shadowRootOptions = { mode: "open" }, y$1[d$1("elementProperties")] = /* @__PURE__ */ new Map(), y$1[d$1("finalized")] = /* @__PURE__ */ new Map(), p$3?.({ ReactiveElement: y$1 }), (a$1.reactiveElementVersions ??= []).push("2.1.2");
 /**
  * @license
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const t$1 = globalThis, i$1 = (t2) => t2, s$1 = t$1.trustedTypes, e = s$1 ? s$1.createPolicy("lit-html", { createHTML: (t2) => t2 }) : void 0, h = "$lit$", o$2 = `lit$${Math.random().toFixed(9).slice(2)}$`, n$1 = "?" + o$2, r$2 = `<${n$1}>`, l = document, c = () => l.createComment(""), a = (t2) => null === t2 || "object" != typeof t2 && "function" != typeof t2, u = Array.isArray, d = (t2) => u(t2) || "function" == typeof t2?.[Symbol.iterator], f = "[ 	\n\f\r]", v = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, _ = /-->/g, m = />/g, p$1 = RegExp(`>|${f}(?:([^\\s"'>=/]+)(${f}*=${f}*(?:[^ 	
-\f\r"'\`<>=]|("|')|))|$)`, "g"), g = /'/g, $ = /"/g, y2 = /^(?:script|style|textarea|title)$/i, x = (t2) => (i2, ...s2) => ({ _$litType$: t2, strings: i2, values: s2 }), b = x(1), w = x(2), E = Symbol.for("lit-noChange"), A = Symbol.for("lit-nothing"), C = /* @__PURE__ */ new WeakMap(), P = l.createTreeWalker(l, 129);
-function V(t2, i2) {
+const t$2 = globalThis, i$2 = (t2) => t2, s$1 = t$2.trustedTypes, e$1 = s$1 ? s$1.createPolicy("lit-html", { createHTML: (t2) => t2 }) : void 0, h = "$lit$", o$2 = `lit$${Math.random().toFixed(9).slice(2)}$`, n$1 = "?" + o$2, r$3 = `<${n$1}>`, l$1 = document, c = () => l$1.createComment(""), a = (t2) => null === t2 || "object" != typeof t2 && "function" != typeof t2, u = Array.isArray, d = (t2) => u(t2) || "function" == typeof t2?.[Symbol.iterator], f = "[ 	\n\f\r]", v = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, _ = /-->/g, m$1 = />/g, p$2 = RegExp(`>|${f}(?:([^\\s"'>=/]+)(${f}*=${f}*(?:[^ 	
+\f\r"'\`<>=]|("|')|))|$)`, "g"), g = /'/g, $ = /"/g, y2 = /^(?:script|style|textarea|title)$/i, x = (t2) => (i3, ...s2) => ({ _$litType$: t2, strings: i3, values: s2 }), b = x(1), w = x(2), E = Symbol.for("lit-noChange"), A = Symbol.for("lit-nothing"), C = /* @__PURE__ */ new WeakMap(), P = l$1.createTreeWalker(l$1, 129);
+function V(t2, i3) {
   if (!u(t2) || !t2.hasOwnProperty("raw")) throw Error("invalid template strings array");
-  return void 0 !== e ? e.createHTML(i2) : i2;
+  return void 0 !== e$1 ? e$1.createHTML(i3) : i3;
 }
-const N = (t2, i2) => {
+const N = (t2, i3) => {
   const s2 = t2.length - 1, e2 = [];
-  let n3, l2 = 2 === i2 ? "<svg>" : 3 === i2 ? "<math>" : "", c2 = v;
-  for (let i3 = 0; i3 < s2; i3++) {
-    const s3 = t2[i3];
+  let n3, l2 = 2 === i3 ? "<svg>" : 3 === i3 ? "<math>" : "", c2 = v;
+  for (let i4 = 0; i4 < s2; i4++) {
+    const s3 = t2[i4];
     let a2, u2, d2 = -1, f2 = 0;
-    for (; f2 < s3.length && (c2.lastIndex = f2, u2 = c2.exec(s3), null !== u2); ) f2 = c2.lastIndex, c2 === v ? "!--" === u2[1] ? c2 = _ : void 0 !== u2[1] ? c2 = m : void 0 !== u2[2] ? (y2.test(u2[2]) && (n3 = RegExp("</" + u2[2], "g")), c2 = p$1) : void 0 !== u2[3] && (c2 = p$1) : c2 === p$1 ? ">" === u2[0] ? (c2 = n3 ?? v, d2 = -1) : void 0 === u2[1] ? d2 = -2 : (d2 = c2.lastIndex - u2[2].length, a2 = u2[1], c2 = void 0 === u2[3] ? p$1 : '"' === u2[3] ? $ : g) : c2 === $ || c2 === g ? c2 = p$1 : c2 === _ || c2 === m ? c2 = v : (c2 = p$1, n3 = void 0);
-    const x2 = c2 === p$1 && t2[i3 + 1].startsWith("/>") ? " " : "";
-    l2 += c2 === v ? s3 + r$2 : d2 >= 0 ? (e2.push(a2), s3.slice(0, d2) + h + s3.slice(d2) + o$2 + x2) : s3 + o$2 + (-2 === d2 ? i3 : x2);
+    for (; f2 < s3.length && (c2.lastIndex = f2, u2 = c2.exec(s3), null !== u2); ) f2 = c2.lastIndex, c2 === v ? "!--" === u2[1] ? c2 = _ : void 0 !== u2[1] ? c2 = m$1 : void 0 !== u2[2] ? (y2.test(u2[2]) && (n3 = RegExp("</" + u2[2], "g")), c2 = p$2) : void 0 !== u2[3] && (c2 = p$2) : c2 === p$2 ? ">" === u2[0] ? (c2 = n3 ?? v, d2 = -1) : void 0 === u2[1] ? d2 = -2 : (d2 = c2.lastIndex - u2[2].length, a2 = u2[1], c2 = void 0 === u2[3] ? p$2 : '"' === u2[3] ? $ : g) : c2 === $ || c2 === g ? c2 = p$2 : c2 === _ || c2 === m$1 ? c2 = v : (c2 = p$2, n3 = void 0);
+    const x2 = c2 === p$2 && t2[i4 + 1].startsWith("/>") ? " " : "";
+    l2 += c2 === v ? s3 + r$3 : d2 >= 0 ? (e2.push(a2), s3.slice(0, d2) + h + s3.slice(d2) + o$2 + x2) : s3 + o$2 + (-2 === d2 ? i4 : x2);
   }
-  return [V(t2, l2 + (t2[s2] || "<?>") + (2 === i2 ? "</svg>" : 3 === i2 ? "</math>" : "")), e2];
+  return [V(t2, l2 + (t2[s2] || "<?>") + (2 === i3 ? "</svg>" : 3 === i3 ? "</math>" : "")), e2];
 };
 class S {
-  constructor({ strings: t2, _$litType$: i2 }, e2) {
+  constructor({ strings: t2, _$litType$: i3 }, e2) {
     let r2;
     this.parts = [];
     let l2 = 0, a2 = 0;
-    const u2 = t2.length - 1, d2 = this.parts, [f2, v2] = N(t2, i2);
-    if (this.el = S.createElement(f2, e2), P.currentNode = this.el.content, 2 === i2 || 3 === i2) {
+    const u2 = t2.length - 1, d2 = this.parts, [f2, v2] = N(t2, i3);
+    if (this.el = S.createElement(f2, e2), P.currentNode = this.el.content, 2 === i3 || 3 === i3) {
       const t3 = this.el.content.firstChild;
       t3.replaceWith(...t3.childNodes);
     }
     for (; null !== (r2 = P.nextNode()) && d2.length < u2; ) {
       if (1 === r2.nodeType) {
         if (r2.hasAttributes()) for (const t3 of r2.getAttributeNames()) if (t3.endsWith(h)) {
-          const i3 = v2[a2++], s2 = r2.getAttribute(t3).split(o$2), e3 = /([.?@])?(.*)/.exec(i3);
+          const i4 = v2[a2++], s2 = r2.getAttribute(t3).split(o$2), e3 = /([.?@])?(.*)/.exec(i4);
           d2.push({ type: 1, index: l2, name: e3[2], strings: s2, ctor: "." === e3[1] ? I : "?" === e3[1] ? L : "@" === e3[1] ? z : H }), r2.removeAttribute(t3);
         } else t3.startsWith(o$2) && (d2.push({ type: 6, index: l2 }), r2.removeAttribute(t3));
         if (y2.test(r2.tagName)) {
-          const t3 = r2.textContent.split(o$2), i3 = t3.length - 1;
-          if (i3 > 0) {
+          const t3 = r2.textContent.split(o$2), i4 = t3.length - 1;
+          if (i4 > 0) {
             r2.textContent = s$1 ? s$1.emptyScript : "";
-            for (let s2 = 0; s2 < i3; s2++) r2.append(t3[s2], c()), P.nextNode(), d2.push({ type: 2, index: ++l2 });
-            r2.append(t3[i3], c());
+            for (let s2 = 0; s2 < i4; s2++) r2.append(t3[s2], c()), P.nextNode(), d2.push({ type: 2, index: ++l2 });
+            r2.append(t3[i4], c());
           }
         }
       } else if (8 === r2.nodeType) if (r2.data === n$1) d2.push({ type: 2, index: l2 });
@@ -312,20 +312,20 @@ class S {
       l2++;
     }
   }
-  static createElement(t2, i2) {
-    const s2 = l.createElement("template");
+  static createElement(t2, i3) {
+    const s2 = l$1.createElement("template");
     return s2.innerHTML = t2, s2;
   }
 }
-function M(t2, i2, s2 = t2, e2) {
-  if (i2 === E) return i2;
+function M(t2, i3, s2 = t2, e2) {
+  if (i3 === E) return i3;
   let h2 = void 0 !== e2 ? s2._$Co?.[e2] : s2._$Cl;
-  const o2 = a(i2) ? void 0 : i2._$litDirective$;
-  return h2?.constructor !== o2 && (h2?._$AO?.(false), void 0 === o2 ? h2 = void 0 : (h2 = new o2(t2), h2._$AT(t2, s2, e2)), void 0 !== e2 ? (s2._$Co ??= [])[e2] = h2 : s2._$Cl = h2), void 0 !== h2 && (i2 = M(t2, h2._$AS(t2, i2.values), h2, e2)), i2;
+  const o2 = a(i3) ? void 0 : i3._$litDirective$;
+  return h2?.constructor !== o2 && (h2?._$AO?.(false), void 0 === o2 ? h2 = void 0 : (h2 = new o2(t2), h2._$AT(t2, s2, e2)), void 0 !== e2 ? (s2._$Co ??= [])[e2] = h2 : s2._$Cl = h2), void 0 !== h2 && (i3 = M(t2, h2._$AS(t2, i3.values), h2, e2)), i3;
 }
 class R {
-  constructor(t2, i2) {
-    this._$AV = [], this._$AN = void 0, this._$AD = t2, this._$AM = i2;
+  constructor(t2, i3) {
+    this._$AV = [], this._$AN = void 0, this._$AD = t2, this._$AM = i3;
   }
   get parentNode() {
     return this._$AM.parentNode;
@@ -334,34 +334,34 @@ class R {
     return this._$AM._$AU;
   }
   u(t2) {
-    const { el: { content: i2 }, parts: s2 } = this._$AD, e2 = (t2?.creationScope ?? l).importNode(i2, true);
+    const { el: { content: i3 }, parts: s2 } = this._$AD, e2 = (t2?.creationScope ?? l$1).importNode(i3, true);
     P.currentNode = e2;
     let h2 = P.nextNode(), o2 = 0, n3 = 0, r2 = s2[0];
     for (; void 0 !== r2; ) {
       if (o2 === r2.index) {
-        let i3;
-        2 === r2.type ? i3 = new k(h2, h2.nextSibling, this, t2) : 1 === r2.type ? i3 = new r2.ctor(h2, r2.name, r2.strings, this, t2) : 6 === r2.type && (i3 = new Z(h2, this, t2)), this._$AV.push(i3), r2 = s2[++n3];
+        let i4;
+        2 === r2.type ? i4 = new k(h2, h2.nextSibling, this, t2) : 1 === r2.type ? i4 = new r2.ctor(h2, r2.name, r2.strings, this, t2) : 6 === r2.type && (i4 = new Z(h2, this, t2)), this._$AV.push(i4), r2 = s2[++n3];
       }
       o2 !== r2?.index && (h2 = P.nextNode(), o2++);
     }
-    return P.currentNode = l, e2;
+    return P.currentNode = l$1, e2;
   }
   p(t2) {
-    let i2 = 0;
-    for (const s2 of this._$AV) void 0 !== s2 && (void 0 !== s2.strings ? (s2._$AI(t2, s2, i2), i2 += s2.strings.length - 2) : s2._$AI(t2[i2])), i2++;
+    let i3 = 0;
+    for (const s2 of this._$AV) void 0 !== s2 && (void 0 !== s2.strings ? (s2._$AI(t2, s2, i3), i3 += s2.strings.length - 2) : s2._$AI(t2[i3])), i3++;
   }
 }
 class k {
   get _$AU() {
     return this._$AM?._$AU ?? this._$Cv;
   }
-  constructor(t2, i2, s2, e2) {
-    this.type = 2, this._$AH = A, this._$AN = void 0, this._$AA = t2, this._$AB = i2, this._$AM = s2, this.options = e2, this._$Cv = e2?.isConnected ?? true;
+  constructor(t2, i3, s2, e2) {
+    this.type = 2, this._$AH = A, this._$AN = void 0, this._$AA = t2, this._$AB = i3, this._$AM = s2, this.options = e2, this._$Cv = e2?.isConnected ?? true;
   }
   get parentNode() {
     let t2 = this._$AA.parentNode;
-    const i2 = this._$AM;
-    return void 0 !== i2 && 11 === t2?.nodeType && (t2 = i2.parentNode), t2;
+    const i3 = this._$AM;
+    return void 0 !== i3 && 11 === t2?.nodeType && (t2 = i3.parentNode), t2;
   }
   get startNode() {
     return this._$AA;
@@ -369,8 +369,8 @@ class k {
   get endNode() {
     return this._$AB;
   }
-  _$AI(t2, i2 = this) {
-    t2 = M(this, t2, i2), a(t2) ? t2 === A || null == t2 || "" === t2 ? (this._$AH !== A && this._$AR(), this._$AH = A) : t2 !== this._$AH && t2 !== E && this._(t2) : void 0 !== t2._$litType$ ? this.$(t2) : void 0 !== t2.nodeType ? this.T(t2) : d(t2) ? this.k(t2) : this._(t2);
+  _$AI(t2, i3 = this) {
+    t2 = M(this, t2, i3), a(t2) ? t2 === A || null == t2 || "" === t2 ? (this._$AH !== A && this._$AR(), this._$AH = A) : t2 !== this._$AH && t2 !== E && this._(t2) : void 0 !== t2._$litType$ ? this.$(t2) : void 0 !== t2.nodeType ? this.T(t2) : d(t2) ? this.k(t2) : this._(t2);
   }
   O(t2) {
     return this._$AA.parentNode.insertBefore(t2, this._$AB);
@@ -379,31 +379,31 @@ class k {
     this._$AH !== t2 && (this._$AR(), this._$AH = this.O(t2));
   }
   _(t2) {
-    this._$AH !== A && a(this._$AH) ? this._$AA.nextSibling.data = t2 : this.T(l.createTextNode(t2)), this._$AH = t2;
+    this._$AH !== A && a(this._$AH) ? this._$AA.nextSibling.data = t2 : this.T(l$1.createTextNode(t2)), this._$AH = t2;
   }
   $(t2) {
-    const { values: i2, _$litType$: s2 } = t2, e2 = "number" == typeof s2 ? this._$AC(t2) : (void 0 === s2.el && (s2.el = S.createElement(V(s2.h, s2.h[0]), this.options)), s2);
-    if (this._$AH?._$AD === e2) this._$AH.p(i2);
+    const { values: i3, _$litType$: s2 } = t2, e2 = "number" == typeof s2 ? this._$AC(t2) : (void 0 === s2.el && (s2.el = S.createElement(V(s2.h, s2.h[0]), this.options)), s2);
+    if (this._$AH?._$AD === e2) this._$AH.p(i3);
     else {
       const t3 = new R(e2, this), s3 = t3.u(this.options);
-      t3.p(i2), this.T(s3), this._$AH = t3;
+      t3.p(i3), this.T(s3), this._$AH = t3;
     }
   }
   _$AC(t2) {
-    let i2 = C.get(t2.strings);
-    return void 0 === i2 && C.set(t2.strings, i2 = new S(t2)), i2;
+    let i3 = C.get(t2.strings);
+    return void 0 === i3 && C.set(t2.strings, i3 = new S(t2)), i3;
   }
   k(t2) {
     u(this._$AH) || (this._$AH = [], this._$AR());
-    const i2 = this._$AH;
+    const i3 = this._$AH;
     let s2, e2 = 0;
-    for (const h2 of t2) e2 === i2.length ? i2.push(s2 = new k(this.O(c()), this.O(c()), this, this.options)) : s2 = i2[e2], s2._$AI(h2), e2++;
-    e2 < i2.length && (this._$AR(s2 && s2._$AB.nextSibling, e2), i2.length = e2);
+    for (const h2 of t2) e2 === i3.length ? i3.push(s2 = new k(this.O(c()), this.O(c()), this, this.options)) : s2 = i3[e2], s2._$AI(h2), e2++;
+    e2 < i3.length && (this._$AR(s2 && s2._$AB.nextSibling, e2), i3.length = e2);
   }
   _$AR(t2 = this._$AA.nextSibling, s2) {
     for (this._$AP?.(false, true, s2); t2 !== this._$AB; ) {
-      const s3 = i$1(t2).nextSibling;
-      i$1(t2).remove(), t2 = s3;
+      const s3 = i$2(t2).nextSibling;
+      i$2(t2).remove(), t2 = s3;
     }
   }
   setConnected(t2) {
@@ -417,17 +417,17 @@ class H {
   get _$AU() {
     return this._$AM._$AU;
   }
-  constructor(t2, i2, s2, e2, h2) {
-    this.type = 1, this._$AH = A, this._$AN = void 0, this.element = t2, this.name = i2, this._$AM = e2, this.options = h2, s2.length > 2 || "" !== s2[0] || "" !== s2[1] ? (this._$AH = Array(s2.length - 1).fill(new String()), this.strings = s2) : this._$AH = A;
+  constructor(t2, i3, s2, e2, h2) {
+    this.type = 1, this._$AH = A, this._$AN = void 0, this.element = t2, this.name = i3, this._$AM = e2, this.options = h2, s2.length > 2 || "" !== s2[0] || "" !== s2[1] ? (this._$AH = Array(s2.length - 1).fill(new String()), this.strings = s2) : this._$AH = A;
   }
-  _$AI(t2, i2 = this, s2, e2) {
+  _$AI(t2, i3 = this, s2, e2) {
     const h2 = this.strings;
     let o2 = false;
-    if (void 0 === h2) t2 = M(this, t2, i2, 0), o2 = !a(t2) || t2 !== this._$AH && t2 !== E, o2 && (this._$AH = t2);
+    if (void 0 === h2) t2 = M(this, t2, i3, 0), o2 = !a(t2) || t2 !== this._$AH && t2 !== E, o2 && (this._$AH = t2);
     else {
       const e3 = t2;
       let n3, r2;
-      for (t2 = h2[0], n3 = 0; n3 < h2.length - 1; n3++) r2 = M(this, e3[s2 + n3], i2, n3), r2 === E && (r2 = this._$AH[n3]), o2 ||= !a(r2) || r2 !== this._$AH[n3], r2 === A ? t2 = A : t2 !== A && (t2 += (r2 ?? "") + h2[n3 + 1]), this._$AH[n3] = r2;
+      for (t2 = h2[0], n3 = 0; n3 < h2.length - 1; n3++) r2 = M(this, e3[s2 + n3], i3, n3), r2 === E && (r2 = this._$AH[n3]), o2 ||= !a(r2) || r2 !== this._$AH[n3], r2 === A ? t2 = A : t2 !== A && (t2 += (r2 ?? "") + h2[n3 + 1]), this._$AH[n3] = r2;
     }
     o2 && !e2 && this.j(t2);
   }
@@ -452,11 +452,11 @@ class L extends H {
   }
 }
 class z extends H {
-  constructor(t2, i2, s2, e2, h2) {
-    super(t2, i2, s2, e2, h2), this.type = 5;
+  constructor(t2, i3, s2, e2, h2) {
+    super(t2, i3, s2, e2, h2), this.type = 5;
   }
-  _$AI(t2, i2 = this) {
-    if ((t2 = M(this, t2, i2, 0) ?? A) === E) return;
+  _$AI(t2, i3 = this) {
+    if ((t2 = M(this, t2, i3, 0) ?? A) === E) return;
     const s2 = this._$AH, e2 = t2 === A && s2 !== A || t2.capture !== s2.capture || t2.once !== s2.once || t2.passive !== s2.passive, h2 = t2 !== A && (s2 === A || e2);
     e2 && this.element.removeEventListener(this.name, this, s2), h2 && this.element.addEventListener(this.name, this, t2), this._$AH = t2;
   }
@@ -465,8 +465,8 @@ class z extends H {
   }
 }
 class Z {
-  constructor(t2, i2, s2) {
-    this.element = t2, this.type = 6, this._$AN = void 0, this._$AM = i2, this.options = s2;
+  constructor(t2, i3, s2) {
+    this.element = t2, this.type = 6, this._$AN = void 0, this._$AM = i3, this.options = s2;
   }
   get _$AU() {
     return this._$AM._$AU;
@@ -475,14 +475,14 @@ class Z {
     M(this, t2);
   }
 }
-const B = t$1.litHtmlPolyfillSupport;
-B?.(S, k), (t$1.litHtmlVersions ??= []).push("3.3.3");
-const D = (t2, i2, s2) => {
-  const e2 = s2?.renderBefore ?? i2;
+const B = t$2.litHtmlPolyfillSupport;
+B?.(S, k), (t$2.litHtmlVersions ??= []).push("3.3.3");
+const D = (t2, i3, s2) => {
+  const e2 = s2?.renderBefore ?? i3;
   let h2 = e2._$litPart$;
   if (void 0 === h2) {
     const t3 = s2?.renderBefore ?? null;
-    e2._$litPart$ = h2 = new k(i2.insertBefore(c(), t3), t3, void 0, s2 ?? {});
+    e2._$litPart$ = h2 = new k(i3.insertBefore(c(), t3), t3, void 0, s2 ?? {});
   }
   return h2._$AI(t2), h2;
 };
@@ -492,7 +492,7 @@ const D = (t2, i2, s2) => {
  * SPDX-License-Identifier: BSD-3-Clause
  */
 const s = globalThis;
-class i extends y$1 {
+let i$1 = class i extends y$1 {
   constructor() {
     super(...arguments), this.renderOptions = { host: this }, this._$Do = void 0;
   }
@@ -513,20 +513,20 @@ class i extends y$1 {
   render() {
     return E;
   }
-}
-i._$litElement$ = true, i["finalized"] = true, s.litElementHydrateSupport?.({ LitElement: i });
+};
+i$1._$litElement$ = true, i$1["finalized"] = true, s.litElementHydrateSupport?.({ LitElement: i$1 });
 const o$1 = s.litElementPolyfillSupport;
-o$1?.({ LitElement: i });
+o$1?.({ LitElement: i$1 });
 (s.litElementVersions ??= []).push("4.2.2");
 /**
  * @license
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const o = { attribute: true, type: String, converter: u$1, reflect: false, hasChanged: f$1 }, r$1 = (t2 = o, e2, r2) => {
-  const { kind: n3, metadata: i2 } = r2;
-  let s2 = globalThis.litPropertyMetadata.get(i2);
-  if (void 0 === s2 && globalThis.litPropertyMetadata.set(i2, s2 = /* @__PURE__ */ new Map()), "setter" === n3 && ((t2 = Object.create(t2)).wrapped = true), s2.set(r2.name, t2), "accessor" === n3) {
+const o = { attribute: true, type: String, converter: u$1, reflect: false, hasChanged: f$1 }, r$2 = (t2 = o, e2, r2) => {
+  const { kind: n3, metadata: i3 } = r2;
+  let s2 = globalThis.litPropertyMetadata.get(i3);
+  if (void 0 === s2 && globalThis.litPropertyMetadata.set(i3, s2 = /* @__PURE__ */ new Map()), "setter" === n3 && ((t2 = Object.create(t2)).wrapped = true), s2.set(r2.name, t2), "accessor" === n3) {
     const { name: o2 } = r2;
     return { set(r3) {
       const n4 = e2.get.call(this);
@@ -545,7 +545,7 @@ const o = { attribute: true, type: String, converter: u$1, reflect: false, hasCh
   throw Error("Unsupported decorator location: " + n3);
 };
 function n2(t2) {
-  return (e2, o2) => "object" == typeof o2 ? r$1(t2, e2, o2) : ((t3, e3, o3) => {
+  return (e2, o2) => "object" == typeof o2 ? r$2(t2, e2, o2) : ((t3, e3, o3) => {
     const r2 = e3.hasOwnProperty(o3);
     return e3.constructor.createProperty(o3, t3), r2 ? Object.getOwnPropertyDescriptor(e3, o3) : void 0;
   })(t2, e2, o2);
@@ -555,7 +555,7 @@ function n2(t2) {
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-function r(r2) {
+function r$1(r2) {
   return n2({ ...r2, state: true, attribute: false });
 }
 function defineOnce(tagName, cls) {
@@ -909,6 +909,7 @@ const STRINGS = {
     jrn_error: "The journal could not be read.",
     jrn_write_error: "This was not saved.",
     jrn_err_file: "The journal file cannot be read, or comes from a newer version of the integration. It is left as it is; the Home Assistant log says why.",
+    jrn_err_disk: "Home Assistant could not write to its disk: it may be full or faulty.",
     jrn_err_gone: "This adjustment is no longer in the journal. Refresh the page.",
     jrn_curve_of: "Heating curve, {circuit}",
     jrn_by_hand: "rooms picked by hand",
@@ -947,7 +948,7 @@ const STRINGS = {
     jrn_mixed: "No way to tell which adjustment had which effect.",
     jrn_mixed_text: "Another adjustment of the same circuit falls in the days compared, or on the same day:",
     jrn_early: "Too early to compare.",
-    jrn_unknown: "Not known: data are missing.",
+    jrn_unknown: "Not known: the comparison is not possible.",
     jrn_weather: "The weather is not corrected.",
     jrn_weather_text: "This tool does not know the outdoor temperature. It shows what changed, not why.",
     jrn_before: "Before",
@@ -987,6 +988,7 @@ const STRINGS = {
     jrn_why_sensor: "The temperature is not read in the same place before and after (thermostat or room sensor).",
     jrn_why_heads: "The radiators counted are not the same before and after.",
     jrn_why_other: "Another adjustment of the same circuit falls in the days compared.",
+    jrn_why_left_out: "Days with every valve open and the rooms cold were left out after the adjustment: boiler off, or not enough heat since the adjustment.",
     jrn_why_early: "At least 3 occupied days are needed after the adjustment; 5 are better.",
     jrn_why_before: "There are not enough days before.",
     jrn_why_after: "There are not enough days after.",
@@ -1445,6 +1447,7 @@ const STRINGS = {
     jrn_error: "Le journal n'a pas pu être lu.",
     jrn_write_error: "Ce n'est pas enregistré.",
     jrn_err_file: "Le fichier du journal est illisible, ou vient d'une version plus récente de l'intégration. Il est laissé tel quel ; le journal de Home Assistant dit pourquoi.",
+    jrn_err_disk: "Home Assistant n'a pas pu écrire sur son disque : il est peut-être plein ou en panne.",
     jrn_err_gone: "Ce réglage n'est plus dans le journal. Actualisez la page.",
     jrn_curve_of: "Loi d'eau, {circuit}",
     jrn_by_hand: "pièces choisies à la main",
@@ -1483,7 +1486,7 @@ const STRINGS = {
     jrn_mixed: "On ne peut pas dire quel réglage a eu quel effet.",
     jrn_mixed_text: "Un autre réglage du même circuit tombe dans les jours comparés, ou le même jour :",
     jrn_early: "Trop tôt pour comparer.",
-    jrn_unknown: "On ne sait pas : il manque des données.",
+    jrn_unknown: "On ne sait pas : la comparaison n'est pas possible.",
     jrn_weather: "La météo n'est pas corrigée.",
     jrn_weather_text: "Cet outil ne connaît pas la température du dehors. Il montre ce qui a changé, pas pourquoi.",
     jrn_before: "Avant",
@@ -1523,6 +1526,7 @@ const STRINGS = {
     jrn_why_sensor: "La température n'est pas lue au même endroit avant et après (tête ou sonde de pièce).",
     jrn_why_heads: "Les radiateurs comptés ne sont pas les mêmes avant et après.",
     jrn_why_other: "Un autre réglage du même circuit tombe dans les jours comparés.",
+    jrn_why_left_out: "Des jours où toutes les vannes étaient ouvertes et les pièces froides ont été écartés après le réglage : chaudière arrêtée, ou plus assez de chaleur depuis le réglage.",
     jrn_why_early: "Il faut au moins 3 jours occupés après le réglage ; 5 valent mieux.",
     jrn_why_before: "Les jours d'avant ne suffisent pas.",
     jrn_why_after: "Les jours d'après ne suffisent pas.",
@@ -1644,7 +1648,7 @@ function lang(hass) {
   const code = (hass?.language ?? "en").toLowerCase();
   return code.startsWith("fr") ? "fr" : "en";
 }
-function t(hass, key, vars = {}) {
+function t$1(hass, key, vars = {}) {
   const dict = STRINGS[lang(hass)];
   let text = dict[key] ?? STRINGS.en[key] ?? String(key);
   for (const [name, value] of Object.entries(vars)) {
@@ -1662,7 +1666,7 @@ const DAY_LABEL_KEYS = {
   sun: "day_sun"
 };
 function dayLabel(hass, day) {
-  return t(hass, DAY_LABEL_KEYS[day]);
+  return t$1(hass, DAY_LABEL_KEYS[day]);
 }
 function language(hass) {
   return lang(hass);
@@ -1680,7 +1684,7 @@ const MODE_KEYS = {
 };
 function modeLabel(hass, mode) {
   const key = mode ? MODE_KEYS[mode] : void 0;
-  return key ? t(hass, key) : mode ?? "—";
+  return key ? t$1(hass, key) : mode ?? "—";
 }
 const ACTION_KEYS = {
   heating: "action_heating",
@@ -1690,7 +1694,7 @@ const ACTION_KEYS = {
 };
 function actionLabel(hass, action) {
   const key = ACTION_KEYS[action];
-  return key ? t(hass, key) : action;
+  return key ? t$1(hass, key) : action;
 }
 const ERROR_KEYS = /* @__PURE__ */ new Set([
   "err_invalid_time",
@@ -1706,7 +1710,7 @@ const ERROR_KEYS = /* @__PURE__ */ new Set([
 ]);
 function errorText(hass, code, vars = {}) {
   const key = `err_${code}`;
-  return t(hass, ERROR_KEYS.has(key) ? key : "err_unknown", vars);
+  return t$1(hass, ERROR_KEYS.has(key) ? key : "err_unknown", vars);
 }
 const DAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const MINUTES_PER_DAY = 24 * 60;
@@ -1785,14 +1789,14 @@ function needsReload(cardVersion, serverVersion) {
   return cardVersion !== serverVersion;
 }
 function renderSetpoints(hass, comfort, setback) {
-  const fmt = (v2) => v2 === null ? "—" : t(hass, "degree", { value: v2 });
+  const fmt = (v2) => v2 === null ? "—" : t$1(hass, "degree", { value: v2 });
   return b`
     <div class="setpoints">
       <span class="chip comfort">
-        <span class="swatch comfort"></span>${t(hass, "comfort")} ${fmt(comfort)}
+        <span class="swatch comfort"></span>${t$1(hass, "comfort")} ${fmt(comfort)}
       </span>
       <span class="chip setback">
-        <span class="swatch setback"></span>${t(hass, "setback")} ${fmt(setback)}
+        <span class="swatch setback"></span>${t$1(hass, "setback")} ${fmt(setback)}
       </span>
     </div>
   `;
@@ -1807,9 +1811,9 @@ function renderScale() {
 function dayAriaLabel(hass, day, bars, setbackOnly) {
   const name = dayLabel(hass, day);
   if (setbackOnly) {
-    return `${name} — ${t(hass, "setback_all_day")}`;
+    return `${name} — ${t$1(hass, "setback_all_day")}`;
   }
-  const parts = bars.map((bar) => t(hass, "range_label", { start: bar.start, end: bar.end }));
+  const parts = bars.map((bar) => t$1(hass, "range_label", { start: bar.start, end: bar.end }));
   return `${name} — ${parts.join(", ")}`;
 }
 function renderReadDay(hass, day, ranges) {
@@ -1824,7 +1828,7 @@ function renderReadDay(hass, day, ranges) {
             <div
               class="bar"
               style="left:${bar.leftPct}%;width:${bar.widthPct}%"
-              title=${t(hass, "range_label", { start: bar.start, end: bar.end })}
+              title=${t$1(hass, "range_label", { start: bar.start, end: bar.end })}
             ></div>
           `
   )}
@@ -1864,38 +1868,38 @@ function renderJobBanner(hass, job) {
   const key = `job_status_${job.status}`;
   return b`
     <div class="job">
-      <span class="job-title">${t(hass, "job_heading")}</span>
-      <span class="pill ${jobStatusKind(job.status)}">${t(hass, key)}</span>
+      <span class="job-title">${t$1(hass, "job_heading")}</span>
+      <span class="pill ${jobStatusKind(job.status)}">${t$1(hass, key)}</span>
     </div>
   `;
 }
 function renderCardFooter(hass, schedule, canRefresh, refreshing, onRefresh) {
   const when = formatReadAt(schedule?.read_at, language(hass));
-  const lastRead = when ? t(hass, "last_read", { when }) : t(hass, "never_read");
+  const lastRead = when ? t$1(hass, "last_read", { when }) : t$1(hass, "never_read");
   return b`
     <div class="footer">
       <button
         class="refresh"
         @click=${onRefresh}
         ?disabled=${!canRefresh || refreshing}
-        aria-label=${t(hass, "refresh")}
+        aria-label=${t$1(hass, "refresh")}
       >
-        ${ICON_REFRESH}<span>${t(hass, "refresh")}</span>
+        ${ICON_REFRESH}<span>${t$1(hass, "refresh")}</span>
       </button>
       <span class="read-at">${lastRead}</span>
-      <span class="version">${t(hass, "version", { version: CARD_VERSION })}</span>
+      <span class="version">${t$1(hass, "version", { version: CARD_VERSION })}</span>
     </div>
   `;
 }
 function renderReloadBanner(hass, onReload) {
   return b`
     <div class="reload">
-      <span>${t(hass, "reload_available")}</span>
-      <button @click=${onReload}>${t(hass, "reload")}</button>
+      <span>${t$1(hass, "reload_available")}</span>
+      <button @click=${onReload}>${t$1(hass, "reload")}</button>
     </div>
   `;
 }
-const cardSharedStyles = i$3`
+const cardSharedStyles = i$4`
   :host {
     display: block;
   }
@@ -2220,7 +2224,7 @@ const ICON_WINDOW = w`<svg viewBox="0 0 24 24"><path d="M4 3h16a1 1 0 0 1 1 1v16
 const ICON_FLAME = w`<svg viewBox="0 0 24 24"><path d="M17.66 11.2c-.23-.3-.51-.56-.77-.82-.67-.6-1.43-1.03-2.07-1.66C13.33 7.26 13 4.85 13.95 3c-.95.23-1.78.75-2.49 1.32-2.59 2.08-3.61 5.75-2.39 8.9.04.1.08.2.08.33 0 .22-.15.42-.35.5-.23.1-.47.04-.66-.12a.6.6 0 0 1-.14-.17c-1.13-1.43-1.31-3.48-.55-5.12C5.78 10 4.87 12.3 5 14.47c.06.5.12 1 .29 1.5.14.6.41 1.2.71 1.73 1.08 1.73 2.95 2.97 4.96 3.22 2.14.27 4.43-.12 6.07-1.6 1.83-1.66 2.47-4.32 1.53-6.6l-.13-.26c-.21-.46-.77-1.26-.77-1.26" /></svg>`;
 const ICON_THERMOMETER = w`<svg viewBox="0 0 24 24"><path d="M15 13V5a3 3 0 0 0-6 0v8a5 5 0 1 0 6 0m-3-9a1 1 0 0 1 1 1v3h-2V5a1 1 0 0 1 1-1" /></svg>`;
 const ICON_LOCK = w`<svg viewBox="0 0 24 24"><path d="M12 17a2 2 0 0 0 2-2 2 2 0 0 0-2-2 2 2 0 0 0-2 2 2 2 0 0 0 2 2m6-9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2h1V6a5 5 0 0 1 10 0v2zM12 3a3 3 0 0 0-3 3v2h6V6a3 3 0 0 0-3-3" /></svg>`;
-const scheduleCardStyles = i$3`
+const scheduleCardStyles = i$4`
   .setpoints {
     margin: 12px 0;
   }
@@ -2560,13 +2564,13 @@ var __defProp$8 = Object.defineProperty;
 var __getOwnPropDesc$8 = Object.getOwnPropertyDescriptor;
 var __decorateClass$8 = (decorators, target, key, kind) => {
   var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$8(target, key) : target;
-  for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
-    if (decorator = decorators[i2])
+  for (var i3 = decorators.length - 1, decorator; i3 >= 0; i3--)
+    if (decorator = decorators[i3])
       result = (kind ? decorator(target, key, result) : decorator(result)) || result;
   if (kind && result) __defProp$8(target, key, result);
   return result;
 };
-let DanfossAllyScheduleCardEditor = class extends i {
+let DanfossAllyScheduleCardEditor = class extends i$1 {
   constructor() {
     super(...arguments);
     this._config = {};
@@ -2602,7 +2606,7 @@ let DanfossAllyScheduleCardEditor = class extends i {
   render() {
     return b`
       <div class="editor">
-        <label for="room">${t(this.hass, "pick_room")}</label>
+        <label for="room">${t$1(this.hass, "pick_room")}</label>
         <select id="room" @change=${this._roomChanged}>
           <option value="" ?selected=${!this._config.room_id}>—</option>
           ${this._rooms.map(
@@ -2613,12 +2617,12 @@ let DanfossAllyScheduleCardEditor = class extends i {
             `
     )}
         </select>
-        ${this._rooms.length === 0 ? b`<div class="hint">${t(this.hass, "rooms_unavailable")}</div>` : A}
+        ${this._rooms.length === 0 ? b`<div class="hint">${t$1(this.hass, "rooms_unavailable")}</div>` : A}
       </div>
     `;
   }
 };
-DanfossAllyScheduleCardEditor.styles = i$3`
+DanfossAllyScheduleCardEditor.styles = i$4`
     :host {
       display: block;
     }
@@ -2649,13 +2653,13 @@ __decorateClass$8([
   n2({ attribute: false })
 ], DanfossAllyScheduleCardEditor.prototype, "hass", 2);
 __decorateClass$8([
-  r()
+  r$1()
 ], DanfossAllyScheduleCardEditor.prototype, "_config", 2);
 __decorateClass$8([
-  r()
+  r$1()
 ], DanfossAllyScheduleCardEditor.prototype, "_rooms", 2);
 __decorateClass$8([
-  r()
+  r$1()
 ], DanfossAllyScheduleCardEditor.prototype, "_loaded", 2);
 DanfossAllyScheduleCardEditor = __decorateClass$8([
   customElement("danfoss-ally-schedule-card-editor")
@@ -2673,7 +2677,7 @@ function snapMinutes(minutes) {
   return Math.max(0, Math.min(LAST_MINUTE, snapped));
 }
 function replace(ranges, index, next) {
-  return ranges.map((r2, i2) => i2 === index ? next : r2);
+  return ranges.map((r2, i3) => i3 === index ? next : r2);
 }
 function sortRanges(ranges) {
   return [...ranges].sort(
@@ -2715,7 +2719,7 @@ function addRange(ranges) {
   ]);
 }
 function deleteRange(ranges, index) {
-  return ranges.filter((_2, i2) => i2 !== index);
+  return ranges.filter((_2, i3) => i3 !== index);
 }
 function moveRange(ranges, index, deltaMin) {
   const r2 = ranges[index];
@@ -2846,8 +2850,8 @@ function validateDay(ranges, day = null) {
     parsed.push({ start, end });
   }
   parsed.sort((a2, b2) => a2.start - b2.start);
-  for (let i2 = 1; i2 < parsed.length; i2 += 1) {
-    if (parsed[i2].start < parsed[i2 - 1].end) {
+  for (let i3 = 1; i3 < parsed.length; i3 += 1) {
+    if (parsed[i3].start < parsed[i3 - 1].end) {
       errors.push({ code: "overlap", day });
       break;
     }
@@ -2867,13 +2871,13 @@ var __defProp$7 = Object.defineProperty;
 var __getOwnPropDesc$7 = Object.getOwnPropertyDescriptor;
 var __decorateClass$7 = (decorators, target, key, kind) => {
   var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$7(target, key) : target;
-  for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
-    if (decorator = decorators[i2])
+  for (var i3 = decorators.length - 1, decorator; i3 >= 0; i3--)
+    if (decorator = decorators[i3])
       result = (kind ? decorator(target, key, result) : decorator(result)) || result;
   if (kind && result) __defProp$7(target, key, result);
   return result;
 };
-let DanfossAllyScheduleCard = class extends i {
+let DanfossAllyScheduleCard = class extends i$1 {
   constructor() {
     super(...arguments);
     this.embedded = false;
@@ -2899,7 +2903,7 @@ let DanfossAllyScheduleCard = class extends i {
     this._onBeforeUnload = (ev) => {
       if (this._editing && this._modified.length > 0) {
         ev.preventDefault();
-        ev.returnValue = t(this.hass, "beforeunload");
+        ev.returnValue = t$1(this.hass, "beforeunload");
       }
     };
     this._onDragMove = (ev) => {
@@ -3103,7 +3107,7 @@ let DanfossAllyScheduleCard = class extends i {
   }
   _cancelEdit() {
     if (this._modified.length > 0) {
-      const ok = globalThis.confirm?.(t(this.hass, "leave_confirm"));
+      const ok = globalThis.confirm?.(t$1(this.hass, "leave_confirm"));
       if (ok === false) {
         return;
       }
@@ -3297,7 +3301,7 @@ let DanfossAllyScheduleCard = class extends i {
             <div class="room">${this._roomTitle(room)}</div>
             ${this._renderActions(room)}
           </div>
-          ${readOnly ? b`<div class="hint">${t(this.hass, "read_only")}</div>` : A}
+          ${readOnly ? b`<div class="hint">${t$1(this.hass, "read_only")}</div>` : A}
           ${this._error ? b`<div class="banner error" role="alert">${this._error}</div>` : A}
           ${this._renderBody(room)}
         </div>
@@ -3312,7 +3316,7 @@ let DanfossAllyScheduleCard = class extends i {
         ${this._editing && this._draft ? b`
               <div class="embedded-bar">
                 <span class="read-at">
-                  ${this._modified.length > 0 ? t(this.hass, "unsaved_hint") : t(this.hass, "no_changes")}
+                  ${this._modified.length > 0 ? t$1(this.hass, "unsaved_hint") : t$1(this.hass, "no_changes")}
                 </span>
                 ${this._renderEditButtons()}
               </div>
@@ -3320,11 +3324,11 @@ let DanfossAllyScheduleCard = class extends i {
             ` : b`
               <div class="embedded-bar">
                 <span class="read-at">
-                  ${this._ready ? t(this.hass, "schedule_unavailable") : A}
+                  ${this._ready ? t$1(this.hass, "schedule_unavailable") : A}
                 </span>
                 <div class="actions">
                   <button class="btn ghost" @click=${this._cancelEdit}>
-                    ${t(this.hass, "cancel")}
+                    ${t$1(this.hass, "cancel")}
                   </button>
                 </div>
               </div>
@@ -3337,10 +3341,10 @@ let DanfossAllyScheduleCard = class extends i {
     return b`
       <div class="actions">
         <button class="btn ghost" @click=${this._cancelEdit} ?disabled=${this._saving}>
-          ${t(this.hass, "cancel")}
+          ${t$1(this.hass, "cancel")}
         </button>
         <button class="btn primary" @click=${this._save} ?disabled=${!canSave}>
-          ${ICON_SAVE}<span>${this._saving ? t(this.hass, "saving") : t(this.hass, "save")}</span>
+          ${ICON_SAVE}<span>${this._saving ? t$1(this.hass, "saving") : t$1(this.hass, "save")}</span>
         </button>
       </div>
     `;
@@ -3359,26 +3363,26 @@ let DanfossAllyScheduleCard = class extends i {
               class="btn ghost"
               @click=${this._restore}
               ?disabled=${this._restoring}
-              title=${t(this.hass, "restore_hint")}
+              title=${t$1(this.hass, "restore_hint")}
             >
-              ${ICON_RESTORE}<span>${t(this.hass, "restore_schedule")}</span>
+              ${ICON_RESTORE}<span>${t$1(this.hass, "restore_schedule")}</span>
             </button>` : A}
         <button class="btn primary" @click=${this._beginEdit}>
-          ${ICON_EDIT}<span>${t(this.hass, "edit")}</span>
+          ${ICON_EDIT}<span>${t$1(this.hass, "edit")}</span>
         </button>
       </div>
     `;
   }
   _renderBody(room) {
     if (this._rooms.length === 0 && !this._config?.room_id) {
-      return b`<div class="hint">${t(this.hass, "rooms_unavailable")}</div>`;
+      return b`<div class="hint">${t$1(this.hass, "rooms_unavailable")}</div>`;
     }
     const schedule = this._schedule;
     const comfort = schedule?.comfort ?? room?.comfort ?? null;
     const setback = schedule?.setback ?? room?.setback ?? null;
     return b`
       ${renderSetpoints(this.hass, comfort, setback)}
-      ${this._editing && this._draft ? this._renderEditor() : schedule ? renderReadGrid(this.hass, schedule) : b`<div class="hint">${t(this.hass, "schedule_unavailable")}</div>`}
+      ${this._editing && this._draft ? this._renderEditor() : schedule ? renderReadGrid(this.hass, schedule) : b`<div class="hint">${t$1(this.hass, "schedule_unavailable")}</div>`}
       ${this._renderHeads(room)}
       ${renderJobBanner(this.hass, this._job)}
       ${this._editing ? this._renderUnsavedHint() : renderCardFooter(
@@ -3398,9 +3402,9 @@ let DanfossAllyScheduleCard = class extends i {
       return this._schedule.name;
     }
     if (this._config?.room_id) {
-      return t(this.hass, "unknown_room", { id: this._config.room_id });
+      return t$1(this.hass, "unknown_room", { id: this._config.room_id });
     }
-    return t(this.hass, "no_room");
+    return t$1(this.hass, "no_room");
   }
   // --- Grille d'édition (lot 5) ---
   _renderEditor() {
@@ -3427,13 +3431,13 @@ let DanfossAllyScheduleCard = class extends i {
           </div>
           <span
             class=${counterClass}
-            aria-label=${t(this.hass, "transitions_aria", {
+            aria-label=${t$1(this.hass, "transitions_aria", {
       day: dayLabel(this.hass, day),
       n: result.transitions,
       max: MAX_TRANSITIONS_PER_DAY
     })}
           >
-            ${t(this.hass, "transitions_count", {
+            ${t$1(this.hass, "transitions_count", {
       n: result.transitions,
       max: MAX_TRANSITIONS_PER_DAY
     })}
@@ -3447,7 +3451,7 @@ let DanfossAllyScheduleCard = class extends i {
               @click=${() => this._addRange(day)}
               ?disabled=${this._saving}
             >
-              ${ICON_PLUS}<span>${t(this.hass, "add_range")}</span>
+              ${ICON_PLUS}<span>${t$1(this.hass, "add_range")}</span>
             </button>
             <button
               class="btn tiny"
@@ -3455,7 +3459,7 @@ let DanfossAllyScheduleCard = class extends i {
               ?disabled=${ranges.length === 0 || this._saving}
               aria-expanded=${this._copyFrom === day ? "true" : "false"}
             >
-              ${ICON_COPY}<span>${t(this.hass, "copy_day")}</span>
+              ${ICON_COPY}<span>${t$1(this.hass, "copy_day")}</span>
             </button>
           </div>
         </div>
@@ -3465,7 +3469,7 @@ let DanfossAllyScheduleCard = class extends i {
         max: MAX_TRANSITIONS_PER_DAY
       })}</span>`
     )}
-            </div>` : result.impliedMidnight && result.transitions === MAX_TRANSITIONS_PER_DAY ? b`<div class="note">${t(this.hass, "midnight_note")}</div>` : A}
+            </div>` : result.impliedMidnight && result.transitions === MAX_TRANSITIONS_PER_DAY ? b`<div class="note">${t$1(this.hass, "midnight_note")}</div>` : A}
         ${this._copyFrom === day ? this._renderCopyPanel(day) : A}
       </div>
     `;
@@ -3491,7 +3495,7 @@ let DanfossAllyScheduleCard = class extends i {
         <span
           class="grip body"
           @pointerdown=${(ev) => this._onBarPointerDown(day, index, "move", ev)}
-          title=${t(this.hass, "range_label", { start: bar.start, end: bar.end })}
+          title=${t$1(this.hass, "range_label", { start: bar.start, end: bar.end })}
         ></span>
         <span
           class="grip end"
@@ -3504,7 +3508,7 @@ let DanfossAllyScheduleCard = class extends i {
     return b`
       <div class="range">
         <label class="field">
-          <span class="field-label">${t(this.hass, "range_start")}</span>
+          <span class="field-label">${t$1(this.hass, "range_start")}</span>
           <input
             type="time"
             step="300"
@@ -3515,7 +3519,7 @@ let DanfossAllyScheduleCard = class extends i {
         </label>
         <span class="dash">–</span>
         <label class="field">
-          <span class="field-label">${t(this.hass, "range_end")}</span>
+          <span class="field-label">${t$1(this.hass, "range_end")}</span>
           <input
             type="time"
             step="300"
@@ -3528,8 +3532,8 @@ let DanfossAllyScheduleCard = class extends i {
           class="btn icon"
           @click=${() => this._deleteRange(day, index)}
           ?disabled=${this._saving}
-          aria-label=${t(this.hass, "delete_range")}
-          title=${t(this.hass, "delete_range")}
+          aria-label=${t$1(this.hass, "delete_range")}
+          title=${t$1(this.hass, "delete_range")}
         >
           ${ICON_TRASH}
         </button>
@@ -3541,11 +3545,11 @@ let DanfossAllyScheduleCard = class extends i {
     const allSelected = this._copyTargets.size === others.length;
     return b`
       <div class="copy-panel">
-        <div class="copy-head">${t(this.hass, "copy_heading", { day: dayLabel(this.hass, day) })}</div>
+        <div class="copy-head">${t$1(this.hass, "copy_heading", { day: dayLabel(this.hass, day) })}</div>
         <div class="copy-days">
           <label class="copy-opt all">
             <input type="checkbox" .checked=${allSelected} @change=${this._toggleCopyAll} />
-            <span>${t(this.hass, "copy_select_all")}</span>
+            <span>${t$1(this.hass, "copy_select_all")}</span>
           </label>
           ${others.map(
       (d2) => b`
@@ -3562,14 +3566,14 @@ let DanfossAllyScheduleCard = class extends i {
         </div>
         <div class="copy-actions">
           <button class="btn ghost tiny" @click=${() => this._openCopy(day)}>
-            ${t(this.hass, "copy_cancel")}
+            ${t$1(this.hass, "copy_cancel")}
           </button>
           <button
             class="btn primary tiny"
             @click=${this._applyCopy}
             ?disabled=${this._copyTargets.size === 0 || this._saving}
           >
-            ${t(this.hass, "copy_apply")}
+            ${t$1(this.hass, "copy_apply")}
           </button>
         </div>
       </div>
@@ -3579,8 +3583,8 @@ let DanfossAllyScheduleCard = class extends i {
     const dirty = this._modified.length > 0;
     return b`
       <div class="footer edit-footer">
-        <span class="read-at">${dirty ? t(this.hass, "unsaved_hint") : t(this.hass, "no_changes")}</span>
-        <span class="version">${t(this.hass, "version", { version: CARD_VERSION })}</span>
+        <span class="read-at">${dirty ? t$1(this.hass, "unsaved_hint") : t$1(this.hass, "no_changes")}</span>
+        <span class="version">${t$1(this.hass, "version", { version: CARD_VERSION })}</span>
       </div>
     `;
   }
@@ -3589,8 +3593,8 @@ let DanfossAllyScheduleCard = class extends i {
     const heads = room?.heads ?? [];
     return b`
       <div class="heads">
-        <div class="heads-title">${t(this.hass, "heads_heading")}</div>
-        ${heads.length === 0 ? b`<div class="hint">${t(this.hass, "heads_none")}</div>` : b`<div class="heads-list">${heads.map((head) => this._renderHead(head, room))}</div>`}
+        <div class="heads-title">${t$1(this.hass, "heads_heading")}</div>
+        ${heads.length === 0 ? b`<div class="hint">${t$1(this.hass, "heads_none")}</div>` : b`<div class="heads-list">${heads.map((head) => this._renderHead(head, room))}</div>`}
       </div>
     `;
   }
@@ -3604,15 +3608,15 @@ let DanfossAllyScheduleCard = class extends i {
           ${renderBadge(
       head.online ? "ok" : "off",
       head.online ? ICON_WIFI : ICON_WIFI_OFF,
-      t(this.hass, head.online ? "head_online" : "head_offline")
+      t$1(this.hass, head.online ? "head_online" : "head_offline")
     )}
           ${head.schedule_active !== null && !heldByHoliday(head, room) ? renderBadge(
       head.schedule_active ? "ok" : "muted",
       head.schedule_active ? ICON_CHECK : ICON_MINUS,
-      t(this.hass, head.schedule_active ? "head_schedule_on" : "head_schedule_off")
+      t$1(this.hass, head.schedule_active ? "head_schedule_on" : "head_schedule_off")
     ) : A}
-          ${head.inconsistent ? renderBadge("warn", ICON_ALERT, t(this.hass, "head_inconsistent")) : A}
-          ${head.mounting ? renderBadge("muted", ICON_WRENCH, t(this.hass, "head_mounting")) : A}
+          ${head.inconsistent ? renderBadge("warn", ICON_ALERT, t$1(this.hass, "head_inconsistent")) : A}
+          ${head.mounting ? renderBadge("muted", ICON_WRENCH, t$1(this.hass, "head_mounting")) : A}
         </span>
       </div>
     `;
@@ -3626,7 +3630,7 @@ let DanfossAllyScheduleCard = class extends i {
       unverified: { kind: "muted", key: "head_job_unverified" }
     };
     const m2 = map[status] ?? map.pending;
-    const label = t(this.hass, m2.key);
+    const label = t$1(this.hass, m2.key);
     return b`<span class="pill ${m2.kind}" title=${label}>${label}</span>`;
   }
 };
@@ -3638,52 +3642,52 @@ __decorateClass$7([
   n2({ type: Boolean })
 ], DanfossAllyScheduleCard.prototype, "embedded", 2);
 __decorateClass$7([
-  r()
+  r$1()
 ], DanfossAllyScheduleCard.prototype, "_config", 2);
 __decorateClass$7([
-  r()
+  r$1()
 ], DanfossAllyScheduleCard.prototype, "_rooms", 2);
 __decorateClass$7([
-  r()
+  r$1()
 ], DanfossAllyScheduleCard.prototype, "_info", 2);
 __decorateClass$7([
-  r()
+  r$1()
 ], DanfossAllyScheduleCard.prototype, "_schedule", 2);
 __decorateClass$7([
-  r()
+  r$1()
 ], DanfossAllyScheduleCard.prototype, "_loaded", 2);
 __decorateClass$7([
-  r()
+  r$1()
 ], DanfossAllyScheduleCard.prototype, "_refreshing", 2);
 __decorateClass$7([
-  r()
+  r$1()
 ], DanfossAllyScheduleCard.prototype, "_ready", 2);
 __decorateClass$7([
-  r()
+  r$1()
 ], DanfossAllyScheduleCard.prototype, "_editing", 2);
 __decorateClass$7([
-  r()
+  r$1()
 ], DanfossAllyScheduleCard.prototype, "_draft", 2);
 __decorateClass$7([
-  r()
+  r$1()
 ], DanfossAllyScheduleCard.prototype, "_saving", 2);
 __decorateClass$7([
-  r()
+  r$1()
 ], DanfossAllyScheduleCard.prototype, "_error", 2);
 __decorateClass$7([
-  r()
+  r$1()
 ], DanfossAllyScheduleCard.prototype, "_job", 2);
 __decorateClass$7([
-  r()
+  r$1()
 ], DanfossAllyScheduleCard.prototype, "_restoring", 2);
 __decorateClass$7([
-  r()
+  r$1()
 ], DanfossAllyScheduleCard.prototype, "_copyFrom", 2);
 __decorateClass$7([
-  r()
+  r$1()
 ], DanfossAllyScheduleCard.prototype, "_copyTargets", 2);
 __decorateClass$7([
-  r()
+  r$1()
 ], DanfossAllyScheduleCard.prototype, "_serverValidation", 2);
 DanfossAllyScheduleCard = __decorateClass$7([
   customElement("danfoss-ally-schedule-card")
@@ -3978,7 +3982,7 @@ function areaClimateLine(summary) {
   const right = lo === hi ? degrees$1(lo) : `${Number.isInteger(lo) ? lo : lo.toFixed(1)}–${degrees$1(hi)}`;
   return `${left} → ${right}`;
 }
-const roomCardStyles = i$3`
+const roomCardStyles = i$4`
   .climate {
     display: flex;
     align-items: center;
@@ -4121,13 +4125,13 @@ var __defProp$6 = Object.defineProperty;
 var __getOwnPropDesc$6 = Object.getOwnPropertyDescriptor;
 var __decorateClass$6 = (decorators, target, key, kind) => {
   var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$6(target, key) : target;
-  for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
-    if (decorator = decorators[i2])
+  for (var i3 = decorators.length - 1, decorator; i3 >= 0; i3--)
+    if (decorator = decorators[i3])
       result = (kind ? decorator(target, key, result) : decorator(result)) || result;
   if (kind && result) __defProp$6(target, key, result);
   return result;
 };
-let DanfossAllyRoomCardEditor = class extends i {
+let DanfossAllyRoomCardEditor = class extends i$1 {
   constructor() {
     super(...arguments);
     this._config = {};
@@ -4184,8 +4188,8 @@ let DanfossAllyRoomCardEditor = class extends i {
     const roomId = this._config.area_id ? "" : this._config.room_id;
     return b`
       <div class="editor">
-        <div class="hint">${t(this.hass, "pick_hint")}</div>
-        <label for="room">${t(this.hass, "pick_room")}</label>
+        <div class="hint">${t$1(this.hass, "pick_hint")}</div>
+        <label for="room">${t$1(this.hass, "pick_room")}</label>
         <select id="room" @change=${this._roomChanged}>
           <option value="" ?selected=${!roomId}>—</option>
           ${this._rooms.map(
@@ -4194,8 +4198,8 @@ let DanfossAllyRoomCardEditor = class extends i {
             `
     )}
         </select>
-        ${this._rooms.length === 0 ? b`<div class="hint">${t(this.hass, "rooms_unavailable")}</div>` : A}
-        <label for="area">${t(this.hass, "pick_area")}</label>
+        ${this._rooms.length === 0 ? b`<div class="hint">${t$1(this.hass, "rooms_unavailable")}</div>` : A}
+        <label for="area">${t$1(this.hass, "pick_area")}</label>
         <select id="area" @change=${this._areaChanged}>
           <option value="" ?selected=${!this._config.area_id}>—</option>
           ${areas.map(
@@ -4206,7 +4210,7 @@ let DanfossAllyRoomCardEditor = class extends i {
             `
     )}
         </select>
-        ${areas.length === 0 ? b`<div class="hint">${t(this.hass, "areas_unavailable")}</div>` : A}
+        ${areas.length === 0 ? b`<div class="hint">${t$1(this.hass, "areas_unavailable")}</div>` : A}
         ${this._config.area_id ? b`
               <label class="check">
                 <input
@@ -4215,15 +4219,15 @@ let DanfossAllyRoomCardEditor = class extends i {
                   .checked=${this._config.allow_foreign_writes === true}
                   @change=${this._writesChanged}
                 />
-                ${t(this.hass, "allow_foreign_writes")}
+                ${t$1(this.hass, "allow_foreign_writes")}
               </label>
-              <div class="hint">${t(this.hass, "allow_foreign_writes_hint")}</div>
+              <div class="hint">${t$1(this.hass, "allow_foreign_writes_hint")}</div>
             ` : A}
       </div>
     `;
   }
 };
-DanfossAllyRoomCardEditor.styles = i$3`
+DanfossAllyRoomCardEditor.styles = i$4`
     :host {
       display: block;
     }
@@ -4261,13 +4265,13 @@ __decorateClass$6([
   n2({ attribute: false })
 ], DanfossAllyRoomCardEditor.prototype, "hass", 2);
 __decorateClass$6([
-  r()
+  r$1()
 ], DanfossAllyRoomCardEditor.prototype, "_config", 2);
 __decorateClass$6([
-  r()
+  r$1()
 ], DanfossAllyRoomCardEditor.prototype, "_rooms", 2);
 __decorateClass$6([
-  r()
+  r$1()
 ], DanfossAllyRoomCardEditor.prototype, "_loaded", 2);
 DanfossAllyRoomCardEditor = __decorateClass$6([
   customElement("danfoss-ally-room-card-editor")
@@ -4276,13 +4280,13 @@ var __defProp$5 = Object.defineProperty;
 var __getOwnPropDesc$5 = Object.getOwnPropertyDescriptor;
 var __decorateClass$5 = (decorators, target, key, kind) => {
   var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$5(target, key) : target;
-  for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
-    if (decorator = decorators[i2])
+  for (var i3 = decorators.length - 1, decorator; i3 >= 0; i3--)
+    if (decorator = decorators[i3])
       result = (kind ? decorator(target, key, result) : decorator(result)) || result;
   if (kind && result) __defProp$5(target, key, result);
   return result;
 };
-let DanfossAllyRoomCard = class extends i {
+let DanfossAllyRoomCard = class extends i$1 {
   constructor() {
     super(...arguments);
     this._rooms = [];
@@ -4522,7 +4526,7 @@ let DanfossAllyRoomCard = class extends i {
         temperature: next
       });
     } catch {
-      this._error = t(this.hass, "climate_write_failed", { name: view.name });
+      this._error = t$1(this.hass, "climate_write_failed", { name: view.name });
     } finally {
       this._busyClimate = null;
     }
@@ -4586,12 +4590,12 @@ let DanfossAllyRoomCard = class extends i {
         <div class="content">
           ${showReload ? renderReloadBanner(this.hass, () => this._reload()) : A}
           <div class="titlebar">
-            <div class="room">${loading ? t(this.hass, "loading") : this._title(room)}</div>
+            <div class="room">${loading ? t$1(this.hass, "loading") : this._title(room)}</div>
             ${this._renderActions(room)}
           </div>
           ${areaMode ? this._renderRoomSensors() : A}
-          ${areaMode && room ? b`<div class="hint">${t(this.hass, "area_ally_room", { name: room.name })}</div>` : A}
-          ${readOnly ? b`<div class="hint">${t(this.hass, "read_only")}</div>` : A}
+          ${areaMode && room ? b`<div class="hint">${t$1(this.hass, "area_ally_room", { name: room.name })}</div>` : A}
+          ${readOnly ? b`<div class="hint">${t$1(this.hass, "read_only")}</div>` : A}
           ${this._error ? b`<div class="banner error" role="alert">${this._error}</div>` : A}
           ${loading ? A : room || !areaMode ? this._renderAllyBody(room, comfort, setback) : A}
           ${areaMode ? this._renderAreaClimates(room) : A}
@@ -4602,7 +4606,7 @@ let DanfossAllyRoomCard = class extends i {
       this._refreshing,
       () => void this._refresh()
     ) : b`<div class="footer">
-                <span class="version">${t(this.hass, "version", { version: CARD_VERSION })}</span>
+                <span class="version">${t$1(this.hass, "version", { version: CARD_VERSION })}</span>
               </div>`}
         </div>
       </ha-card>
@@ -4613,7 +4617,7 @@ let DanfossAllyRoomCard = class extends i {
     return b`
       ${room ? this._renderClimate(room) : A}
       ${renderSetpoints(this.hass, comfort, setback)}
-      ${this._editing && this._schedCard ? this._schedCard : this._schedule ? renderReadGrid(this.hass, this._schedule) : b`<div class="hint">${t(this.hass, "schedule_unavailable")}</div>`}
+      ${this._editing && this._schedCard ? this._schedCard : this._schedule ? renderReadGrid(this.hass, this._schedule) : b`<div class="hint">${t$1(this.hass, "schedule_unavailable")}</div>`}
       ${this._renderHeads(room)}
       ${renderJobBanner(this.hass, this._job)}
     `;
@@ -4622,15 +4626,15 @@ let DanfossAllyRoomCard = class extends i {
     const areaId = this._config?.area_id;
     if (areaId) {
       const area = this.hass?.areas?.[areaId];
-      return area ? area.name : t(this.hass, "unknown_area", { id: areaId });
+      return area ? area.name : t$1(this.hass, "unknown_area", { id: areaId });
     }
     if (room) {
       return room.name;
     }
     if (this._config?.room_id) {
-      return t(this.hass, "unknown_room", { id: this._config.room_id });
+      return t$1(this.hass, "unknown_room", { id: this._config.room_id });
     }
-    return t(this.hass, "no_room");
+    return t$1(this.hass, "no_room");
   }
   _renderActions(room) {
     if (!this._isAdmin || !room) {
@@ -4642,22 +4646,22 @@ let DanfossAllyRoomCard = class extends i {
               class="btn ghost"
               @click=${this._restore}
               ?disabled=${this._busy}
-              title=${t(this.hass, "restore_hint")}
+              title=${t$1(this.hass, "restore_hint")}
             >
-              ${ICON_RESTORE}<span>${t(this.hass, "restore_schedule")}</span>
+              ${ICON_RESTORE}<span>${t$1(this.hass, "restore_schedule")}</span>
             </button>` : A}
         ${!this._editing ? b`<button
               class="btn primary"
               @click=${this._toggleEdit}
               aria-expanded="false"
             >
-              ${ICON_EDIT}<span>${t(this.hass, "edit_schedule")}</span>
+              ${ICON_EDIT}<span>${t$1(this.hass, "edit_schedule")}</span>
             </button>` : A}
       </div>
     `;
   }
   _renderClimate(room) {
-    const deg = (v2) => v2 === null || v2 === void 0 ? "—" : t(this.hass, "degree", { value: v2 });
+    const deg = (v2) => v2 === null || v2 === void 0 ? "—" : t$1(this.hass, "degree", { value: v2 });
     const canAdjust = this._isAdmin && Boolean(this.hass?.callService) && canAdjustSetpoint(room);
     return b`
       <div class="climate">
@@ -4670,8 +4674,8 @@ let DanfossAllyRoomCard = class extends i {
                 class="step"
                 @click=${() => this._adjust(-1)}
                 ?disabled=${this._busy}
-                aria-label=${t(this.hass, "cooler")}
-                title=${t(this.hass, "cooler")}
+                aria-label=${t$1(this.hass, "cooler")}
+                title=${t$1(this.hass, "cooler")}
               >
                 ${ICON_MINUS}
               </button>` : A}
@@ -4680,8 +4684,8 @@ let DanfossAllyRoomCard = class extends i {
                 class="step"
                 @click=${() => this._adjust(1)}
                 ?disabled=${this._busy}
-                aria-label=${t(this.hass, "warmer")}
-                title=${t(this.hass, "warmer")}
+                aria-label=${t$1(this.hass, "warmer")}
+                title=${t$1(this.hass, "warmer")}
               >
                 ${ICON_PLUS}
               </button>` : A}
@@ -4693,8 +4697,8 @@ let DanfossAllyRoomCard = class extends i {
     const heads = room?.heads ?? [];
     return b`
       <div class="heads">
-        <div class="heads-title">${t(this.hass, "heads_heading")}</div>
-        ${heads.length === 0 ? b`<div class="hint">${t(this.hass, "heads_none")}</div>` : b`<div class="heads-list">${heads.map((head) => this._renderHead(head))}</div>`}
+        <div class="heads-title">${t$1(this.hass, "heads_heading")}</div>
+        ${heads.length === 0 ? b`<div class="hint">${t$1(this.hass, "heads_none")}</div>` : b`<div class="heads-list">${heads.map((head) => this._renderHead(head))}</div>`}
       </div>
     `;
   }
@@ -4713,17 +4717,17 @@ let DanfossAllyRoomCard = class extends i {
     }
     const parts = [];
     if (s2.temperature !== null) {
-      parts.push(t(this.hass, "degree", { value: s2.temperature }));
+      parts.push(t$1(this.hass, "degree", { value: s2.temperature }));
     }
     if (s2.humidity !== null) {
-      parts.push(t(this.hass, "humidity", { value: s2.humidity }));
+      parts.push(t$1(this.hass, "humidity", { value: s2.humidity }));
     }
     const n3 = Math.max(s2.temperature_count, s2.humidity_count);
-    const caption = n3 <= 1 ? t(this.hass, "area_room_sensor") : s2.temperature_count > 1 && s2.temperature_min !== s2.temperature_max ? t(this.hass, "area_room_sensors_range", {
+    const caption = n3 <= 1 ? t$1(this.hass, "area_room_sensor") : s2.temperature_count > 1 && s2.temperature_min !== s2.temperature_max ? t$1(this.hass, "area_room_sensors_range", {
       n: n3,
       min: s2.temperature_min ?? "",
       max: s2.temperature_max ?? ""
-    }) : t(this.hass, "area_room_sensors", { n: n3 });
+    }) : t$1(this.hass, "area_room_sensors", { n: n3 });
     return b`
       <div class="room-sensor">
         ${ICON_THERMOMETER}
@@ -4744,14 +4748,14 @@ let DanfossAllyRoomCard = class extends i {
     return b`
       <div class="heads">
         <div class="heads-title">
-          ${t(this.hass, room ? "area_other_climates" : "area_climates")}
+          ${t$1(this.hass, room ? "area_other_climates" : "area_climates")}
         </div>
-        ${views.length === 0 ? b`<div class="hint">${t(this.hass, "area_no_climate")}</div>` : b`<div class="heads-list">${views.map((v2) => this._renderClimateRow(v2))}</div>`}
+        ${views.length === 0 ? b`<div class="hint">${t$1(this.hass, "area_no_climate")}</div>` : b`<div class="heads-list">${views.map((v2) => this._renderClimateRow(v2))}</div>`}
       </div>
     `;
   }
   _renderClimateRow(view) {
-    const deg = (v2) => v2 === null ? "—" : t(this.hass, "degree", { value: v2 });
+    const deg = (v2) => v2 === null ? "—" : t$1(this.hass, "degree", { value: v2 });
     const canAdjust = this._canWriteForeign && Boolean(this.hass?.callService) && canAdjustClimate(view);
     const busy = this._busyClimate !== null;
     const down = canAdjust ? steppedClimateTarget(view, -1) : null;
@@ -4770,7 +4774,7 @@ let DanfossAllyRoomCard = class extends i {
           </span>
         </div>
         ${external !== null ? b`<div class="row-note">
-              ${t(this.hass, "head_external_note", {
+              ${t$1(this.hass, "head_external_note", {
       head: deg(view.current)
     })}
             </div>` : A}
@@ -4779,37 +4783,37 @@ let DanfossAllyRoomCard = class extends i {
             ${renderBadge(
       view.available ? "ok" : "off",
       view.available ? ICON_WIFI : ICON_WIFI_OFF,
-      t(this.hass, view.available ? "head_online" : "head_offline")
+      t$1(this.hass, view.available ? "head_online" : "head_offline")
     )}
             ${x2.battery !== null || x2.low_battery ? renderBadge(
       x2.low_battery ? "warn" : "muted",
       ICON_BATTERY,
-      x2.battery === null ? t(this.hass, "head_low_battery") : t(this.hass, x2.low_battery ? "head_low_battery" : "head_battery", {
+      x2.battery === null ? t$1(this.hass, "head_low_battery") : t$1(this.hass, x2.low_battery ? "head_low_battery" : "head_battery", {
         value: x2.battery
       })
     ) : A}
             ${x2.valve_opening !== null ? renderBadge(
       x2.valve_opening > 0 ? "ok" : "muted",
       ICON_VALVE,
-      t(this.hass, "head_valve", { value: x2.valve_opening })
+      t$1(this.hass, "head_valve", { value: x2.valve_opening })
     ) : A}
             ${external !== null ? renderBadge(
       "ok",
       ICON_THERMOMETER,
-      t(this.hass, "head_external_sensor", { value: deg(external) })
+      t$1(this.hass, "head_external_sensor", { value: deg(external) })
     ) : A}
-            ${x2.window_open ? renderBadge("warn", ICON_WINDOW, t(this.hass, "head_window_open")) : A}
-            ${x2.heat_required ? renderBadge("ok", ICON_FLAME, t(this.hass, "head_heat_required")) : A}
-            ${x2.linkquality !== null ? renderBadge("muted", ICON_WIFI, t(this.hass, "head_linkquality", { value: x2.linkquality })) : A}
-            ${view.ally ? renderBadge("muted", ICON_LOCK, t(this.hass, "area_ally_climate")) : A}
+            ${x2.window_open ? renderBadge("warn", ICON_WINDOW, t$1(this.hass, "head_window_open")) : A}
+            ${x2.heat_required ? renderBadge("ok", ICON_FLAME, t$1(this.hass, "head_heat_required")) : A}
+            ${x2.linkquality !== null ? renderBadge("muted", ICON_WIFI, t$1(this.hass, "head_linkquality", { value: x2.linkquality })) : A}
+            ${view.ally ? renderBadge("muted", ICON_LOCK, t$1(this.hass, "area_ally_climate")) : A}
           </span>
           <span class="setpoint">
             ${canAdjust ? b`<button
                   class="step small"
                   @click=${() => this._adjustClimate(view.entity_id, -1)}
                   ?disabled=${busy || down === null}
-                  aria-label=${t(this.hass, "cooler")}
-                  title=${t(this.hass, "cooler")}
+                  aria-label=${t$1(this.hass, "cooler")}
+                  title=${t$1(this.hass, "cooler")}
                 >
                   ${ICON_MINUS}
                 </button>` : A}
@@ -4818,8 +4822,8 @@ let DanfossAllyRoomCard = class extends i {
                   class="step small"
                   @click=${() => this._adjustClimate(view.entity_id, 1)}
                   ?disabled=${busy || up === null}
-                  aria-label=${t(this.hass, "warmer")}
-                  title=${t(this.hass, "warmer")}
+                  aria-label=${t$1(this.hass, "warmer")}
+                  title=${t$1(this.hass, "warmer")}
                 >
                   ${ICON_PLUS}
                 </button>` : A}
@@ -4837,24 +4841,24 @@ let DanfossAllyRoomCard = class extends i {
           ${renderBadge(
       head.online ? "ok" : "off",
       head.online ? ICON_WIFI : ICON_WIFI_OFF,
-      t(this.hass, head.online ? "head_online" : "head_offline")
+      t$1(this.hass, head.online ? "head_online" : "head_offline")
     )}
           ${head.battery != null ? renderBadge(
       low ? "warn" : "muted",
       ICON_BATTERY,
-      t(this.hass, low ? "head_low_battery" : "head_battery", { value: head.battery })
+      t$1(this.hass, low ? "head_low_battery" : "head_battery", { value: head.battery })
     ) : A}
           ${head.valve_opening != null ? renderBadge(
       head.valve_opening > 0 ? "ok" : "muted",
       ICON_VALVE,
-      t(this.hass, "head_valve", { value: head.valve_opening })
+      t$1(this.hass, "head_valve", { value: head.valve_opening })
     ) : A}
-          ${head.window_open ? renderBadge("warn", ICON_WINDOW, t(this.hass, "head_window_open")) : A}
-          ${head.child_lock ? renderBadge("muted", ICON_LOCK, t(this.hass, "head_child_lock")) : A}
-          ${head.inconsistent ? renderBadge("warn", ICON_ALERT, t(this.hass, "head_inconsistent")) : A}
-          ${head.mounting ? renderBadge("muted", ICON_WRENCH, t(this.hass, "head_mounting")) : A}
+          ${head.window_open ? renderBadge("warn", ICON_WINDOW, t$1(this.hass, "head_window_open")) : A}
+          ${head.child_lock ? renderBadge("muted", ICON_LOCK, t$1(this.hass, "head_child_lock")) : A}
+          ${head.inconsistent ? renderBadge("warn", ICON_ALERT, t$1(this.hass, "head_inconsistent")) : A}
+          ${head.mounting ? renderBadge("muted", ICON_WRENCH, t$1(this.hass, "head_mounting")) : A}
           ${(head.faults ?? []).map(
-      (f2) => renderBadge("warn", ICON_ALERT, t(this.hass, "head_fault", { code: f2.code }))
+      (f2) => renderBadge("warn", ICON_ALERT, t$1(this.hass, "head_fault", { code: f2.code }))
     )}
         </span>
       </div>
@@ -4866,40 +4870,40 @@ __decorateClass$5([
   n2({ attribute: false })
 ], DanfossAllyRoomCard.prototype, "hass", 2);
 __decorateClass$5([
-  r()
+  r$1()
 ], DanfossAllyRoomCard.prototype, "_config", 2);
 __decorateClass$5([
-  r()
+  r$1()
 ], DanfossAllyRoomCard.prototype, "_rooms", 2);
 __decorateClass$5([
-  r()
+  r$1()
 ], DanfossAllyRoomCard.prototype, "_info", 2);
 __decorateClass$5([
-  r()
+  r$1()
 ], DanfossAllyRoomCard.prototype, "_schedule", 2);
 __decorateClass$5([
-  r()
+  r$1()
 ], DanfossAllyRoomCard.prototype, "_loaded", 2);
 __decorateClass$5([
-  r()
+  r$1()
 ], DanfossAllyRoomCard.prototype, "_pending", 2);
 __decorateClass$5([
-  r()
+  r$1()
 ], DanfossAllyRoomCard.prototype, "_refreshing", 2);
 __decorateClass$5([
-  r()
+  r$1()
 ], DanfossAllyRoomCard.prototype, "_busy", 2);
 __decorateClass$5([
-  r()
+  r$1()
 ], DanfossAllyRoomCard.prototype, "_error", 2);
 __decorateClass$5([
-  r()
+  r$1()
 ], DanfossAllyRoomCard.prototype, "_editing", 2);
 __decorateClass$5([
-  r()
+  r$1()
 ], DanfossAllyRoomCard.prototype, "_job", 2);
 __decorateClass$5([
-  r()
+  r$1()
 ], DanfossAllyRoomCard.prototype, "_busyClimate", 2);
 DanfossAllyRoomCard = __decorateClass$5([
   customElement("danfoss-ally-room-card")
@@ -5060,11 +5064,11 @@ function withHeadReadings(hass, groups, head) {
     const text = key === "window" ? WINDOW_LABELS[st.state] : void 0;
     out[group].push({
       entity_id: entityId,
-      name: t(hass, label),
+      name: t$1(hass, label),
       state: st.state,
       unit: typeof unit === "string" && unit ? unit : null,
       available: !UNAVAILABLE.has(st.state),
-      ...text ? { text: t(hass, text) } : {}
+      ...text ? { text: t$1(hass, text) } : {}
     });
   }
   for (const group of ENTITY_GROUPS) {
@@ -5088,7 +5092,7 @@ function tabOf(view) {
 function parsePath(path) {
   const parts = (path ?? "").split("/").filter((p2) => p2 !== "");
   try {
-    const ids = parts.map((p2, i2) => i2 % 2 === 1 ? decodeURIComponent(p2) : p2);
+    const ids = parts.map((p2, i3) => i3 % 2 === 1 ? decodeURIComponent(p2) : p2);
     if (ids.length === 2 && ids[0] === "room" && ids[1]) {
       return { view: "room", roomId: ids[1] };
     }
@@ -5147,9 +5151,9 @@ function renderStat(value, label, kind) {
 }
 function homeHolidayLabel(hass, home) {
   const count = home.holiday_rooms ?? null;
-  const label = count !== null && count < home.rooms.length ? t(hass, "holiday_some", { n: `${count}/${home.rooms.length}` }) : t(hass, "holiday_active");
+  const label = count !== null && count < home.rooms.length ? t$1(hass, "holiday_some", { n: `${count}/${home.rooms.length}` }) : t$1(hass, "holiday_active");
   const date = formatDayTime(home.holiday_end, language(hass));
-  return date === null ? label : `${label} ${t(hass, "holiday_until", { date })}`;
+  return date === null ? label : `${label} ${t$1(hass, "holiday_until", { date })}`;
 }
 function renderHome(hass, nav, home) {
   const onlineGw = home.gateways.filter((g2) => g2.online).length;
@@ -5160,7 +5164,7 @@ function renderHome(hass, nav, home) {
         <span class="tags">
           ${home.holiday_active ? b`<span class="tag holiday">${homeHolidayLabel(hass, home)}</span>` : A}
           ${home.gateways.length > 0 ? b`<span class="tag ${onlineGw === home.gateways.length ? "" : "warn"}">
-                ${t(hass, "gateway_online", {
+                ${t$1(hass, "gateway_online", {
     n: `${onlineGw}/${home.gateways.length}`
   })}
               </span>` : A}
@@ -5175,7 +5179,7 @@ function renderHome(hass, nav, home) {
       gw.device_id,
       gw.online ? "on-ok" : "offline",
       gw.name,
-      t(hass, gw.online ? "head_online" : "head_offline"),
+      t$1(hass, gw.online ? "head_online" : "head_offline"),
       !gw.online
     )
   )}
@@ -5187,9 +5191,9 @@ function renderHome(hass, nav, home) {
       sensor.device_id,
       sensor.online ? "on-ok" : "offline",
       sensor.name,
-      sensor.online && sensor.temperature !== null ? t(hass, "el_temperature", { value: roundedReading(sensor.temperature) }) : t(hass, sensor.online ? "head_online" : "head_offline"),
+      sensor.online && sensor.temperature !== null ? t$1(hass, "el_temperature", { value: roundedReading(sensor.temperature) }) : t$1(hass, sensor.online ? "head_online" : "head_offline"),
       !sensor.online,
-      t(hass, "el_kind_sensor")
+      t$1(hass, "el_kind_sensor")
     )
   )}
           </div>` : A}
@@ -5215,7 +5219,7 @@ function renderRoomTile(hass, nav, room) {
       </div>
       ${hint ? b`<div class="room-sub" title=${hint}>${hint}</div>` : A}
       ${single ? b`<div class="room-sub kind">
-            ${namedAfterHead(room) ? t(hass, "room_named_after_head") : t(hass, "room_single_head")}
+            ${namedAfterHead(room) ? t$1(hass, "room_named_after_head") : t$1(hass, "room_single_head")}
           </div>` : A}
       ${climate ? b`<div class="room-climate">${climate}</div>` : A}
       ${renderRoomFlags(hass, room)}
@@ -5225,12 +5229,12 @@ function renderRoomTile(hass, nav, room) {
 function renderRoomFlags(hass, room) {
   return b`
     <div class="flags">
-      ${room.heating ? b`<span class="flag hot">${t(hass, "room_calling")}</span>` : A}
-      ${room.window_open ? b`<span class="flag warn">${t(hass, "room_window")}</span>` : A}
-      ${room.offline ? b`<span class="flag warn">${t(hass, "room_offline_n", { n: room.offline })}</span>` : A}
-      ${room.low_battery ? b`<span class="flag warn">${t(hass, "room_low_battery_n", { n: room.low_battery })}</span>` : A}
-      ${room.faults ? b`<span class="flag bad">${t(hass, "room_faults_n", { n: room.faults })}</span>` : A}
-      ${isHealthy(room) ? b`<span class="flag ok">${t(hass, "room_ok")}</span>` : A}
+      ${room.heating ? b`<span class="flag hot">${t$1(hass, "room_calling")}</span>` : A}
+      ${room.window_open ? b`<span class="flag warn">${t$1(hass, "room_window")}</span>` : A}
+      ${room.offline ? b`<span class="flag warn">${t$1(hass, "room_offline_n", { n: room.offline })}</span>` : A}
+      ${room.low_battery ? b`<span class="flag warn">${t$1(hass, "room_low_battery_n", { n: room.low_battery })}</span>` : A}
+      ${room.faults ? b`<span class="flag bad">${t$1(hass, "room_faults_n", { n: room.faults })}</span>` : A}
+      ${isHealthy(room) ? b`<span class="flag ok">${t$1(hass, "room_ok")}</span>` : A}
     </div>
   `;
 }
@@ -5254,10 +5258,10 @@ function renderOtherAreas(hass, rooms) {
   return b`
     <section class="home other-areas">
       <div class="home-head">
-        <h2>${t(hass, "panel_other_areas")}</h2>
+        <h2>${t$1(hass, "panel_other_areas")}</h2>
       </div>
-      <div class="room-sub wrap">${t(hass, "panel_other_areas_hint")}</div>
-      ${areas.length === 0 ? b`<div class="unavailable">${t(hass, "panel_no_other_areas")}</div>` : b`<div class="rooms">${areas.map((area) => renderArea(hass, area))}</div>`}
+      <div class="room-sub wrap">${t$1(hass, "panel_other_areas_hint")}</div>
+      ${areas.length === 0 ? b`<div class="unavailable">${t$1(hass, "panel_no_other_areas")}</div>` : b`<div class="rooms">${areas.map((area) => renderArea(hass, area))}</div>`}
     </section>
   `;
 }
@@ -5273,11 +5277,11 @@ function renderArea(hass, area) {
       </div>
       ${line ? b`<div class="room-climate">${line}</div>` : A}
       <div class="flags">
-        ${sum.heating ? b`<span class="flag hot">${t(hass, "area_heating_n", { n: sum.heating })}</span>` : A}
-        ${sum.window_open ? b`<span class="flag warn">${t(hass, "room_window")}</span>` : A}
-        ${sum.offline ? b`<span class="flag warn">${t(hass, "room_offline_n", { n: sum.offline })}</span>` : A}
-        ${sum.low_battery ? b`<span class="flag warn">${t(hass, "room_low_battery_n", { n: sum.low_battery })}</span>` : A}
-        ${healthy ? b`<span class="flag ok">${t(hass, "room_ok")}</span>` : A}
+        ${sum.heating ? b`<span class="flag hot">${t$1(hass, "area_heating_n", { n: sum.heating })}</span>` : A}
+        ${sum.window_open ? b`<span class="flag warn">${t$1(hass, "room_window")}</span>` : A}
+        ${sum.offline ? b`<span class="flag warn">${t$1(hass, "room_offline_n", { n: sum.offline })}</span>` : A}
+        ${sum.low_battery ? b`<span class="flag warn">${t$1(hass, "room_low_battery_n", { n: sum.low_battery })}</span>` : A}
+        ${healthy ? b`<span class="flag ok">${t$1(hass, "room_ok")}</span>` : A}
       </div>
     </div>
   `;
@@ -5292,12 +5296,12 @@ function renderRelayTile(hass, nav, relay) {
     relay.device_id,
     state,
     relay.name,
-    t(hass, label),
+    t$1(hass, label),
     offline,
-    relay.linked_rooms === null ? null : t(hass, "rooms_linked", { n: relay.linked_rooms })
+    relay.linked_rooms === null ? null : t$1(hass, "rooms_linked", { n: relay.linked_rooms })
   );
 }
-const panelStyles = i$3`
+const panelStyles = i$4`
   :host {
     display: block;
     background: var(--primary-background-color, #f2f3f5);
@@ -5818,27 +5822,27 @@ function timeTicks(win, width) {
   }
   return out;
 }
-const p = (n3) => String(Math.round(n3 * 10) / 10);
+const p$1 = (n3) => String(Math.round(n3 * 10) / 10);
 function linePath(spans, x2, y3) {
   let d2 = "";
   let prev = null;
   for (const s2 of spans) {
     if (s2.value === null) {
       if (prev?.avg) {
-        d2 += `H${p(x2(prev.end))}`;
+        d2 += `H${p$1(x2(prev.end))}`;
       }
       prev = null;
       continue;
     }
     const joined = prev !== null && prev.end === s2.start;
     if (prev?.avg && (!joined || !s2.avg)) {
-      d2 += `H${p(x2(prev.end))}`;
+      d2 += `H${p$1(x2(prev.end))}`;
     }
-    d2 += joined && s2.avg && prev?.avg ? "" : `${joined ? "L" : "M"}${p(x2(s2.start))} ${p(y3(s2.value))}`;
-    d2 += s2.avg ? `L${p(x2((s2.start + s2.end) / 2))} ${p(y3(s2.value))}` : `H${p(x2(s2.end))}`;
+    d2 += joined && s2.avg && prev?.avg ? "" : `${joined ? "L" : "M"}${p$1(x2(s2.start))} ${p$1(y3(s2.value))}`;
+    d2 += s2.avg ? `L${p$1(x2((s2.start + s2.end) / 2))} ${p$1(y3(s2.value))}` : `H${p$1(x2(s2.end))}`;
     prev = s2;
   }
-  return prev?.avg ? `${d2}H${p(x2(prev.end))}` : d2;
+  return prev?.avg ? `${d2}H${p$1(x2(prev.end))}` : d2;
 }
 function bandBlocks(spans, win) {
   const out = [];
@@ -6000,6 +6004,7 @@ const REASON_TEXT = {
   sensor_changed: "jrn_why_sensor",
   heads_changed: "jrn_why_heads",
   other_change: "jrn_why_other",
+  days_left_out: "jrn_why_left_out",
   too_early: "jrn_why_early",
   before_unknown: "jrn_why_before",
   after_unknown: "jrn_why_after"
@@ -6016,6 +6021,7 @@ const ERROR_TEXT = {
   unknown_target: "heat_err_target",
   grouped_device: "heat_err_target",
   journal_unavailable: "jrn_err_file",
+  journal_not_saved: "jrn_err_disk",
   unknown_change: "jrn_err_gone",
   invalid_date: "jrn_problem_date",
   missing_value: "jrn_problem_value"
@@ -6065,7 +6071,7 @@ function excludedHeads(analysis) {
 function beyondKept(window2, days) {
   return days > window2.recorder_keep_days;
 }
-const heatingStyles = i$3`
+const heatingStyles = i$4`
   :host {
     --net: #dc3c3d;
     --sometimes: #fbb315;
@@ -6468,8 +6474,8 @@ function toNumber(raw) {
 function spansFromHistory(states, win, read) {
   const sorted = [...states].sort((a2, b2) => a2.lu - b2.lu);
   const out = [];
-  sorted.forEach((st, i2) => {
-    const next = sorted[i2 + 1];
+  sorted.forEach((st, i3) => {
+    const next = sorted[i3 + 1];
     const start = Math.max(win.start, st.lu * 1e3);
     const end = Math.min(win.until, next ? next.lu * 1e3 : win.until);
     if (end <= start) {
@@ -6527,9 +6533,9 @@ function combine(series, fn) {
   );
   const at = series.map(() => 0);
   const out = [];
-  for (let i2 = 0; i2 + 1 < cuts.length; i2 += 1) {
-    const start = cuts[i2];
-    const end = cuts[i2 + 1];
+  for (let i3 = 0; i3 + 1 < cuts.length; i3 += 1) {
+    const start = cuts[i3];
+    const end = cuts[i3 + 1];
     const values = series.map((s2, k2) => {
       while (at[k2] < s2.length && s2[at[k2]].end <= start) {
         at[k2] += 1;
@@ -6641,9 +6647,9 @@ function partText(value) {
 }
 function renderConfidence(hass, confidence, open = false) {
   return b`<details class="why" ?open=${open}>
-    <summary>${t(hass, levelText(confidence.level))}</summary>
+    <summary>${t$1(hass, levelText(confidence.level))}</summary>
     ${confidence.reasons.length > 0 ? b`<ul>
-          ${confidence.reasons.map((r2) => b`<li>${t(hass, reasonText(r2), { code: r2 })}</li>`)}
+          ${confidence.reasons.map((r2) => b`<li>${t$1(hass, reasonText(r2), { code: r2 })}</li>`)}
         </ul>` : A}
   </details>`;
 }
@@ -6700,6 +6706,10 @@ function editDraft(change) {
     exclude: change.exclude_days
   };
 }
+function withTargets(draft, heating) {
+  const targets = heating.request()?.targets;
+  return draft.circuit === null && !draft.targets && targets ? { ...draft, targets } : draft;
+}
 function draftProblem(draft, now = /* @__PURE__ */ new Date()) {
   if (draft.circuit === null && !draft.targets?.length) {
     return "jrn_problem_circuit";
@@ -6707,8 +6717,8 @@ function draftProblem(draft, now = /* @__PURE__ */ new Date()) {
   if (draft.kind === "radiator" && !draft.head) {
     return "jrn_problem_radiator";
   }
-  const at = new Date(draft.when).getTime();
-  if (Number.isNaN(at) || at > now.getTime()) {
+  const at = new Date(draft.when);
+  if (Number.isNaN(at.getTime()) || at > now || at.getFullYear() < 2e3) {
     return "jrn_problem_date";
   }
   return draft.after.trim() === "" ? "jrn_problem_value" : null;
@@ -6734,8 +6744,8 @@ function radiators(draft, circuits, overview, rooms) {
   const heads = [];
   if (draft.circuit !== null) {
     for (const room of circuits.find((c2) => c2.id === draft.circuit)?.rooms ?? []) {
-      room.head_ids.forEach((id, i2) => {
-        const own = room.head_ids.length > 1 ? `${room.name} #${i2 + 1}` : room.name;
+      room.head_ids.forEach((id, i3) => {
+        const own = room.head_ids.length > 1 ? `${room.name} #${i3 + 1}` : room.name;
         heads.push({ id, name: names.get(id) ?? own });
       });
     }
@@ -6775,7 +6785,7 @@ function comparisonRows(what, before, after) {
     return { label, format, before: one, after: two, change };
   }).filter((row) => row.before !== null || row.after !== null);
 }
-const roomHistoryStyles = i$3`
+const roomHistoryStyles = i$4`
   :host {
     display: block;
     --s0: #257de0;
@@ -7055,8 +7065,8 @@ var __defProp$4 = Object.defineProperty;
 var __getOwnPropDesc$4 = Object.getOwnPropertyDescriptor;
 var __decorateClass$4 = (decorators, target, key, kind) => {
   var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$4(target, key) : target;
-  for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
-    if (decorator = decorators[i2])
+  for (var i3 = decorators.length - 1, decorator; i3 >= 0; i3--)
+    if (decorator = decorators[i3])
       result = (kind ? decorator(target, key, result) : decorator(result)) || result;
   if (kind && result) __defProp$4(target, key, result);
   return result;
@@ -7074,7 +7084,7 @@ function shape(group, x2, y3, cls = `mark-${group}`) {
       return w`<circle class=${cls} cx=${x2} cy=${y3} r="5"></circle>`;
   }
 }
-let DanfossAllyBalancing = class extends i {
+let DanfossAllyBalancing = class extends i$1 {
   constructor() {
     super(...arguments);
     this.overview = null;
@@ -7124,28 +7134,28 @@ let DanfossAllyBalancing = class extends i {
     const everywhere = this.analysis.indicators.reading === "water_too_cold";
     return b`
       <div class="reading ${counts.net > 0 ? "net" : counts.sometimes > 0 ? "alert" : ""}">
-        <b>${t(this.hass, headline, { n: counts.net + counts.sometimes })}</b>
-        ${t(this.hass, `${headline}_text`)}
+        <b>${t$1(this.hass, headline, { n: counts.net + counts.sometimes })}</b>
+        ${t$1(this.hass, `${headline}_text`)}
         ${everywhere ? b`<p>
-              ${t(this.hass, "heat_bal_everywhere")}
+              ${t$1(this.hass, "heat_bal_everywhere")}
               <a
                 href=${this.nav.href(CURVE_PATH)}
                 @click=${(ev) => this.nav.navigate(CURVE_PATH, ev)}
-                >${t(this.hass, "tab_curve")}</a
+                >${t$1(this.hass, "tab_curve")}</a
               >
             </p>` : A}
       </div>
-      <ul class="counts" aria-label=${t(this.hass, "heat_groups")}>
+      <ul class="counts" aria-label=${t$1(this.hass, "heat_groups")}>
         ${HEAD_GROUPS.filter((g2) => counts[g2] > 0).map(
       (g2) => b`<li class="tag">
-            ${this._renderShape(g2)}<span>${t(this.hass, `heat_group_${g2}`)}</span><b>${counts[g2]}</b>
+            ${this._renderShape(g2)}<span>${t$1(this.hass, `heat_group_${g2}`)}</span><b>${counts[g2]}</b>
           </li>`
     )}
       </ul>
       <div class="measure"></div>
-      ${drawn ? b`<h3>${t(this.hass, "heat_chart_title")}</h3>
+      ${drawn ? b`<h3>${t$1(this.hass, "heat_chart_title")}</h3>
             ${this._renderPlot(drawn)} ${this._renderDetail(heads)}` : A}
-      ${absent > 0 ? b`<p class="note">${t(this.hass, "heat_not_drawn", { n: absent })}</p>` : A}
+      ${absent > 0 ? b`<p class="note">${t$1(this.hass, "heat_not_drawn", { n: absent })}</p>` : A}
       ${heads.length > 0 ? this._renderTable(heads) : A}
       ${counts.net + counts.sometimes > 0 ? this._renderCauses() : A} ${this._renderMethod()}
     `;
@@ -7165,7 +7175,7 @@ let DanfossAllyBalancing = class extends i {
       viewBox="0 0 ${p2.width} ${p2.height}"
       role="img"
       tabindex="0"
-      aria-label=${t(this.hass, "heat_chart_aria")}
+      aria-label=${t$1(this.hass, "heat_chart_aria")}
       @pointermove=${(ev) => this._onMove(ev, p2)}
       @click=${(ev) => this._onClick(ev, p2)}
       @keydown=${(ev) => this._onKey(ev, p2)}
@@ -7174,14 +7184,14 @@ let DanfossAllyBalancing = class extends i {
       ({ value, y: y3 }) => w`<line class=${value === 0 ? "zero" : "grid"} x1=${p2.left} x2=${p2.right}
             y1=${y3} y2=${y3}></line>
           <text x=${p2.left - 6} y=${y3 + 4} text-anchor="end">${value > 0 ? `+${value}` : value}</text>
-          ${value === 0 ? w`<text x=${p2.right} y=${y3 - 5} text-anchor="end">${t(this.hass, "heat_at_setpoint")}</text>` : A}`
+          ${value === 0 ? w`<text x=${p2.right} y=${y3 - 5} text-anchor="end">${t$1(this.hass, "heat_at_setpoint")}</text>` : A}`
     )}
       ${p2.columns.map(
       ({ value, x: x2 }) => w`<line class="grid" x1=${x2} x2=${x2} y1="12" y2=${p2.bottom}></line>
           <text x=${x2} y=${p2.bottom + 15} text-anchor="middle">${value}</text>`
     )}
       <text x=${(p2.left + p2.right) / 2} y=${p2.height - 4} text-anchor="middle">
-        ${t(this.hass, "heat_axis_valve")}
+        ${t$1(this.hass, "heat_axis_valve")}
       </text>
       ${order.map(({ head, x: x2, y: y3 }) => {
       const group = groupOf(head);
@@ -7224,15 +7234,15 @@ let DanfossAllyBalancing = class extends i {
     const head = heads.find((h2) => h2.head_id === this._shown);
     return b`<div class="detail" role="status">
       ${head ? b`<p><b>${this._renderName(head)}</b></p>
-            <p class="tag">${this._renderShape(groupOf(head))}${t(this.hass, headText(head))}</p>
+            <p class="tag">${this._renderShape(groupOf(head))}${t$1(this.hass, headText(head))}</p>
             <p>
-              ${t(this.hass, "heat_detail", {
+              ${t$1(this.hass, "heat_detail", {
       temperature: degreesText(this.hass, head.temperature),
       setpoint: degreesText(this.hass, head.setpoint),
       gap: gapText(this.hass, head.gap),
       valve: openingText(head.valve_mean)
     })}
-            </p>` : b`<p class="note">${t(this.hass, "heat_detail_none")}</p>`}
+            </p>` : b`<p class="note">${t$1(this.hass, "heat_detail_none")}</p>`}
     </div>`;
   }
   // --- Tableau ---------------------------------------------------------------------------------
@@ -7245,7 +7255,7 @@ let DanfossAllyBalancing = class extends i {
     const path = historyPath(found.room.id);
     return b`<a
       href=${this.nav.href(path)}
-      title=${t(this.hass, "heat_open_room", { room: found.room.name })}
+      title=${t$1(this.hass, "heat_open_room", { room: found.room.name })}
       @click=${(ev) => this.nav.navigate(path, ev)}
       >${head.name}</a
     >`;
@@ -7253,20 +7263,20 @@ let DanfossAllyBalancing = class extends i {
   _riseText(head) {
     const { c_per_h, mornings, relay_checked } = head.rise;
     if (c_per_h === null) {
-      return b`–<span class="sub">${t(this.hass, "heat_rise_none")}</span>`;
+      return b`–<span class="sub">${t$1(this.hass, "heat_rise_none")}</span>`;
     }
     return b`${numberText(this.hass, c_per_h)} °C/h<span class="sub"
-        >${t(this.hass, "heat_rise_mornings", { n: mornings })}${relay_checked ? A : ` ${t(this.hass, "heat_rise_unchecked")}`}</span
+        >${t$1(this.hass, "heat_rise_mornings", { n: mornings })}${relay_checked ? A : ` ${t$1(this.hass, "heat_rise_unchecked")}`}</span
       >`;
   }
   _renderTable(heads) {
     const cols = ["radiator", "reading", "setpoint", "measured", "valve", "full", "rise"];
-    const label = (c2) => t(this.hass, `heat_col_${c2}`);
+    const label = (c2) => t$1(this.hass, `heat_col_${c2}`);
     const median = medianRise(heads);
     return b`
-      <h3>${t(this.hass, "heat_table_title")}</h3>
+      <h3>${t$1(this.hass, "heat_table_title")}</h3>
       ${median === null ? A : b`<p class="note">
-            ${t(this.hass, "heat_rise_median", { value: `${numberText(this.hass, median)} °C/h` })}
+            ${t$1(this.hass, "heat_rise_median", { value: `${numberText(this.hass, median)} °C/h` })}
           </p>`}
       <div class="table heads">
         <table>
@@ -7284,7 +7294,7 @@ let DanfossAllyBalancing = class extends i {
                 <th scope="row">${this._renderName(head)}</th>
                 <td class="what">
                   <span class="tag"
-                    >${this._renderShape(groupOf(head))}${t(this.hass, headText(head))}</span
+                    >${this._renderShape(groupOf(head))}${t$1(this.hass, headText(head))}</span
                   >
                 </td>
                 <td data-label=${label("setpoint")}>${degreesText(this.hass, head.setpoint)}</td>
@@ -7295,14 +7305,14 @@ let DanfossAllyBalancing = class extends i {
               </tr>
               <tr class="more">
                 <td colspan=${cols.length}>
-                  ${check ? b`<p><b>${t(this.hass, "heat_to_check")}</b> ${t(this.hass, check)}</p>` : A}
+                  ${check ? b`<p><b>${t$1(this.hass, "heat_to_check")}</b> ${t$1(this.hass, check)}</p>` : A}
                   ${renderConfidence(this.hass, head.confidence, head.reading === "unknown")}
                   ${this.canNote ? b`<button
                         class="link"
-                        aria-label=${`${t(this.hass, "jrn_note_one")} – ${head.name}`}
+                        aria-label=${`${t$1(this.hass, "jrn_note_one")} – ${head.name}`}
                         @click=${() => noteChange(this, "radiator", head.head_id)}
                       >
-                        ${t(this.hass, "jrn_note_one")}
+                        ${t$1(this.hass, "jrn_note_one")}
                       </button>` : A}
                 </td>
               </tr>
@@ -7315,19 +7325,19 @@ let DanfossAllyBalancing = class extends i {
   /** Ce que la main sent sur le radiateur : les données ne donnent pas la cause. */
   _renderCauses() {
     return b`<div class="reading">
-      <b>${t(this.hass, "heat_cause_title")}</b>
-      ${t(this.hass, "heat_cause_text")}
+      <b>${t$1(this.hass, "heat_cause_title")}</b>
+      ${t$1(this.hass, "heat_cause_text")}
       <ul>
-        ${[1, 2, 3].map((n3) => b`<li>${t(this.hass, `heat_cause_${n3}`)}</li>`)}
+        ${[1, 2, 3].map((n3) => b`<li>${t$1(this.hass, `heat_cause_${n3}`)}</li>`)}
       </ul>
     </div>`;
   }
   /** Marche à suivre avant de tourner un té, toujours la même. */
   _renderMethod() {
     return b`<div class="reading">
-      <b>${t(this.hass, "heat_method_title")}</b>
+      <b>${t$1(this.hass, "heat_method_title")}</b>
       <ol>
-        ${[1, 2, 3, 4].map((n3) => b`<li>${t(this.hass, `heat_method_${n3}`)}</li>`)}
+        ${[1, 2, 3, 4].map((n3) => b`<li>${t$1(this.hass, `heat_method_${n3}`)}</li>`)}
       </ol>
     </div>`;
   }
@@ -7352,10 +7362,10 @@ __decorateClass$4([
   n2({ attribute: false })
 ], DanfossAllyBalancing.prototype, "canNote", 2);
 __decorateClass$4([
-  r()
+  r$1()
 ], DanfossAllyBalancing.prototype, "_width", 2);
 __decorateClass$4([
-  r()
+  r$1()
 ], DanfossAllyBalancing.prototype, "_shown", 2);
 DanfossAllyBalancing = __decorateClass$4([
   customElement("danfoss-ally-balancing")
@@ -7373,10 +7383,10 @@ function renderCurve(hass, nav, a2, note) {
   const tone = { water_too_hot: "ample", water_too_cold: "net", imbalance: "alert" };
   return b`
     <div class="reading ${tone[c2.reading] ?? ""}">
-      <b>${t(hass, text.title)}</b>
-      ${t(hass, text.text)}
+      <b>${t$1(hass, text.title)}</b>
+      ${t$1(hass, text.text)}
       ${c2.valve_median !== null ? b`<p>
-            ${t(hass, "heat_curve_figures", {
+            ${t$1(hass, "heat_curve_figures", {
     n: c2.judged_heads,
     median: openingText(c2.valve_median),
     closed: partText(c2.nearly_closed_share),
@@ -7385,33 +7395,33 @@ function renderCurve(hass, nav, a2, note) {
   })}
           </p>` : A}
       ${short > 0 ? b`<p>
-            ${t(hass, "heat_curve_short", { n: short })}
+            ${t$1(hass, "heat_curve_short", { n: short })}
             <a href=${nav.href(BALANCING_PATH)} @click=${(ev) => nav.navigate(BALANCING_PATH, ev)}
-              >${t(hass, "heat_curve_to_balancing")}</a
+              >${t$1(hass, "heat_curve_to_balancing")}</a
             >
           </p>` : A}
       ${renderConfidence(hass, c2.confidence, c2.reading === "unknown")}
     </div>
     <div class="reading">
-      <b>${t(hass, "heat_rule_title")}</b>
+      <b>${t$1(hass, "heat_rule_title")}</b>
       <ul>
-        <li>${t(hass, "heat_rule_order")}</li>
-        <li>${t(hass, "heat_rule_direction")}</li>
-        <li>${t(hass, "heat_rule_step")}</li>
+        <li>${t$1(hass, "heat_rule_order")}</li>
+        <li>${t$1(hass, "heat_rule_direction")}</li>
+        <li>${t$1(hass, "heat_rule_step")}</li>
       </ul>
       ${note ? b`<div class="actions">
-            <button @click=${note}>${t(hass, "jrn_note_curve")}</button>
+            <button @click=${note}>${t$1(hass, "jrn_note_curve")}</button>
           </div>` : A}
     </div>
     ${renderDays(hass, a2)}
     ${excluded.length > 0 ? b`<details>
           <summary>
-            ${t(hass, "heat_excluded_n", { n: c2.excluded.length, total: a2.heads.length })}
+            ${t$1(hass, "heat_excluded_n", { n: c2.excluded.length, total: a2.heads.length })}
           </summary>
           <ul>
             ${excluded.map(
     ({ reason, names }) => b`<li>
-                ${t(hass, reasonText(reason), { code: reason })} ${names.join(", ")}
+                ${t$1(hass, reasonText(reason), { code: reason })} ${names.join(", ")}
               </li>`
   )}
           </ul>
@@ -7424,12 +7434,12 @@ function renderDays(hass, a2) {
     return A;
   }
   return b`
-    <h3>${t(hass, "heat_days_title")}</h3>
+    <h3>${t$1(hass, "heat_days_title")}</h3>
     <div class="legend">
       ${PARTS.map(
     (p2) => b`<span
           ><svg class="swatch" aria-hidden="true"><rect class=${p2.cls} width="14" height="10"></rect></svg
-          >${t(hass, p2.label)}</span
+          >${t$1(hass, p2.label)}</span
         >`
   )}
     </div>
@@ -7437,10 +7447,10 @@ function renderDays(hass, a2) {
       <table>
         <thead>
           <tr>
-            <th scope="col">${t(hass, "hist_day")}</th>
-            <th scope="col" class="split">${t(hass, "heat_col_split")}</th>
-            <th scope="col">${t(hass, "heat_col_median")}</th>
-            <th scope="col">${t(hass, "heat_col_cold")}</th>
+            <th scope="col">${t$1(hass, "hist_day")}</th>
+            <th scope="col" class="split">${t$1(hass, "heat_col_split")}</th>
+            <th scope="col">${t$1(hass, "heat_col_median")}</th>
+            <th scope="col">${t$1(hass, "heat_col_cold")}</th>
           </tr>
         </thead>
         <tbody>
@@ -7448,21 +7458,21 @@ function renderDays(hass, a2) {
     ({ day, figures, suspect }) => b`<tr>
               <th scope="row">
                 ${dayText(hass, day)}
-                ${suspect ? b`<span class="sub suspect">⚠ ${t(hass, "heat_suspect")}</span>` : A}
+                ${suspect ? b`<span class="sub suspect">⚠ ${t$1(hass, "heat_suspect")}</span>` : A}
               </th>
               <td class="split">
-                ${figures ? renderSplit(figures) : t(hass, "hist_unknown")}
+                ${figures ? renderSplit(figures) : t$1(hass, "hist_unknown")}
               </td>
-              <td data-label=${t(hass, "heat_col_median")}>
+              <td data-label=${t$1(hass, "heat_col_median")}>
                 ${openingText(figures?.valve_median ?? null)}
               </td>
-              <td data-label=${t(hass, "heat_col_cold")}>${partText(figures?.cold_share ?? null)}</td>
+              <td data-label=${t$1(hass, "heat_col_cold")}>${partText(figures?.cold_share ?? null)}</td>
             </tr>`
   )}
         </tbody>
       </table>
     </div>
-    <p class="note">${t(hass, "heat_cold_note")}</p>
+    <p class="note">${t$1(hass, "heat_cold_note")}</p>
   `;
 }
 function renderSplit(f2) {
@@ -7477,14 +7487,14 @@ var __defProp$3 = Object.defineProperty;
 var __getOwnPropDesc$3 = Object.getOwnPropertyDescriptor;
 var __decorateClass$3 = (decorators, target, key, kind) => {
   var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$3(target, key) : target;
-  for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
-    if (decorator = decorators[i2])
+  for (var i3 = decorators.length - 1, decorator; i3 >= 0; i3--)
+    if (decorator = decorators[i3])
       result = (kind ? decorator(target, key, result) : decorator(result)) || result;
   if (kind && result) __defProp$3(target, key, result);
   return result;
 };
 const BY_HAND$1 = "";
-let DanfossAllyHeating = class extends i {
+let DanfossAllyHeating = class extends i$1 {
   constructor() {
     super(...arguments);
     this.overview = null;
@@ -7495,11 +7505,15 @@ let DanfossAllyHeating = class extends i {
     this._problem = null;
     this._rooms = null;
     this._draftOf = null;
-    this._changed = () => this.requestUpdate();
+    this._dirty = false;
+    this._changed = () => {
+      this._dirty = true;
+      this.requestUpdate();
+    };
   }
   /** `hass` change à chaque état de la maison : seuls sa langue et son thème comptent ici. */
   shouldUpdate(changed) {
-    if (changed.size > 1 || !changed.has("hass")) {
+    if (this._dirty || changed.size > 1 || !changed.has("hass")) {
       return true;
     }
     const old = changed.get("hass");
@@ -7524,6 +7538,7 @@ let DanfossAllyHeating = class extends i {
     }
   }
   willUpdate(changed) {
+    this._dirty = false;
     this.dark = this.hass?.themes?.darkMode ?? globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
     if (["hass", "overview", "refreshKey", "session"].some((k2) => changed.has(k2))) {
       this._attach();
@@ -7539,13 +7554,13 @@ let DanfossAllyHeating = class extends i {
     const s2 = this.session;
     return b`
       <section>
-        <h2>${t(this.hass, this.tab === "curve" ? "heat_curve_title" : "heat_bal_title")}</h2>
-        <p class="lead">${t(this.hass, this.tab === "curve" ? "heat_curve_lead" : "heat_bal_lead")}</p>
+        <h2>${t$1(this.hass, this.tab === "curve" ? "heat_curve_title" : "heat_bal_title")}</h2>
+        <p class="lead">${t$1(this.hass, this.tab === "curve" ? "heat_curve_lead" : "heat_bal_lead")}</p>
         ${s2.circuits ? this._renderFilters() : A}
         ${s2.circuits && s2.choice.circuit === null ? this._renderRooms() : A}
         ${s2.circuits ? this._renderUnresolved() : A}
         ${s2.error !== null && !s2.busy ? this._renderError(s2.error) : A}
-        ${s2.busy ? b`<p class="note" role="status">${t(this.hass, "heat_loading")}</p>` : A}
+        ${s2.busy ? b`<p class="note" role="status">${t$1(this.hass, "heat_loading")}</p>` : A}
         ${s2.analysis ? b`<div class=${s2.busy ? "busy" : ""} aria-busy=${s2.busy}>
               ${this._renderAnalysis(s2.analysis)}
             </div>` : A}
@@ -7571,10 +7586,10 @@ let DanfossAllyHeating = class extends i {
   }
   _renderError(code) {
     return b`<div class="reading alert" role="alert">
-      <b>${t(this.hass, "heat_error")}</b>
-      ${t(this.hass, errorKey(code))}
+      <b>${t$1(this.hass, "heat_error")}</b>
+      ${t$1(this.hass, errorKey(code))}
       <div class="actions">
-        <button @click=${() => this.session.retry()}>${t(this.hass, "heat_retry")}</button>
+        <button @click=${() => this.session.retry()}>${t$1(this.hass, "heat_retry")}</button>
       </div>
     </div>`;
   }
@@ -7583,33 +7598,33 @@ let DanfossAllyHeating = class extends i {
     return b`
       <div class="filters">
         <select
-          aria-label=${t(this.hass, "heat_circuit")}
+          aria-label=${t$1(this.hass, "heat_circuit")}
           @change=${(ev) => this._pickCircuit(ev.target.value)}
         >
           ${(circuits ?? []).map(
       (c2) => b`<option value=${c2.id ?? BY_HAND$1} .selected=${c2.id === choice.circuit}>
-              ${t(this.hass, "heat_circuit_n", {
-        name: c2.name ?? t(this.hass, "hist_relay"),
+              ${t$1(this.hass, "heat_circuit_n", {
+        name: c2.name ?? t$1(this.hass, "hist_relay"),
         n: c2.rooms.length
       })}
             </option>`
     )}
           <option value=${BY_HAND$1} .selected=${choice.circuit === null}>
-            ${t(this.hass, "heat_by_hand")}
+            ${t$1(this.hass, "heat_by_hand")}
           </option>
         </select>
-        <span class="group" role="group" aria-label=${t(this.hass, "hist_period")}>
+        <span class="group" role="group" aria-label=${t$1(this.hass, "hist_period")}>
           ${HEATING_PERIODS.map(
       (days) => b`<button
               aria-pressed=${days === choice.period ? "true" : "false"}
               @click=${() => this._pickPeriod(days)}
             >
-              ${t(this.hass, "hist_days_n", { n: days })}
+              ${t$1(this.hass, "hist_days_n", { n: days })}
             </button>`
     )}
         </span>
       </div>
-      ${(circuits ?? []).length === 0 ? b`<p class="note">${t(this.hass, "heat_no_relay")}</p>` : A}
+      ${(circuits ?? []).length === 0 ? b`<p class="note">${t$1(this.hass, "heat_no_relay")}</p>` : A}
     `;
   }
   _pickCircuit(value) {
@@ -7629,11 +7644,11 @@ let DanfossAllyHeating = class extends i {
     }
     const names = circuit.unresolved_rooms.map((r2) => r2.name ?? "?").join(", ");
     return b`<div class=${usable(circuit) ? "note" : "reading alert"}>
-      ${usable(circuit) ? t(this.hass, "heat_unresolved", { names }) : b`<b>${t(this.hass, "heat_no_rooms")}</b>
-            ${names ? t(this.hass, "heat_unresolved", { names }) : A}
+      ${usable(circuit) ? t$1(this.hass, "heat_unresolved", { names }) : b`<b>${t$1(this.hass, "heat_no_rooms")}</b>
+            ${names ? t$1(this.hass, "heat_unresolved", { names }) : A}
             <div class="actions">
               <button @click=${() => this._pickCircuit(BY_HAND$1)}>
-                ${t(this.hass, "heat_by_hand")}
+                ${t$1(this.hass, "heat_by_hand")}
               </button>
             </div>`}
     </div>`;
@@ -7642,12 +7657,12 @@ let DanfossAllyHeating = class extends i {
     const homes = (this.overview?.homes ?? []).filter((h2) => h2.rooms.length > 0);
     const picked = this._rooms ?? new Set(this.session.choice.rooms);
     if (homes.length === 0) {
-      return b`<p class="note">${t(this.hass, "hist_no_rooms")}</p>`;
+      return b`<p class="note">${t$1(this.hass, "hist_no_rooms")}</p>`;
     }
     return b`
       <details class="settings" ?open=${this.session.choice.rooms.length === 0}>
-        <summary>${t(this.hass, "heat_rooms_n", { n: picked.size })}</summary>
-        <p class="note">${t(this.hass, "heat_rooms_help")}</p>
+        <summary>${t$1(this.hass, "heat_rooms_n", { n: picked.size })}</summary>
+        <p class="note">${t$1(this.hass, "heat_rooms_help")}</p>
         ${homes.map(
       (home) => b`<fieldset>
             <legend>${home.name}</legend>
@@ -7669,7 +7684,7 @@ let DanfossAllyHeating = class extends i {
           </fieldset>`
     )}
         <button class="primary" ?disabled=${picked.size === 0} @click=${() => this._applyRooms(picked)}>
-          ${t(this.hass, "heat_analyse")}
+          ${t$1(this.hass, "heat_analyse")}
         </button>
       </details>
     `;
@@ -7703,26 +7718,26 @@ let DanfossAllyHeating = class extends i {
     const given = choice.days !== null || choice.exclude.length > 0 || choice.hours !== null;
     return b`
       ${known ? A : b`<div class="reading alert">
-            <b>${t(this.hass, "heat_no_occupancy")}</b> ${t(this.hass, "heat_no_occupancy_help")}
+            <b>${t$1(this.hass, "heat_no_occupancy")}</b> ${t$1(this.hass, "heat_no_occupancy_help")}
           </div>`}
       <details class="settings" ?open=${!known}>
         <summary>
-          ${known ? t(this.hass, occ.days.length === 1 ? "heat_window_one" : "heat_window", {
+          ${known ? t$1(this.hass, occ.days.length === 1 ? "heat_window_one" : "heat_window", {
       n: occ.days.length,
       from: dayText(this.hass, occ.days[0]),
       to: dayText(this.hass, occ.days[occ.days.length - 1]),
       start: occ.start_hour,
       end: occ.end_hour
-    }) : t(this.hass, "heat_settings")}
+    }) : t$1(this.hass, "heat_settings")}
         </summary>
         <p class="note">
-          ${given ? t(this.hass, "heat_source_given") : known ? t(this.hass, "heat_source_setpoints") : A}
-          ${beyondKept(a2.window, choice.period) ? t(this.hass, a2.window.step === "hour" ? "heat_kept_hour" : "heat_kept", {
+          ${given ? t$1(this.hass, "heat_source_given") : known ? t$1(this.hass, "heat_source_setpoints") : A}
+          ${beyondKept(a2.window, choice.period) ? t$1(this.hass, a2.window.step === "hour" ? "heat_kept_hour" : "heat_kept", {
       n: a2.window.recorder_keep_days
     }) : A}
         </p>
         <fieldset>
-          <legend>${t(this.hass, "heat_days")}</legend>
+          <legend>${t$1(this.hass, "heat_days")}</legend>
           <div class="choices">
             ${calendar.map(
       (day) => b`<label>
@@ -7733,45 +7748,45 @@ let DanfossAllyHeating = class extends i {
                 />
                 <span
                   >${dayText(this.hass, day)}
-                  ${suspects.has(day) ? b`<span class="mark">⚠ ${t(this.hass, "heat_suspect")}</span>` : A}</span
+                  ${suspects.has(day) ? b`<span class="mark">⚠ ${t$1(this.hass, "heat_suspect")}</span>` : A}</span
                 >
               </label>`
     )}
           </div>
           <button @click=${() => edit({ days: new Set(calendar.filter(isWeekday)) })}>
-            ${t(this.hass, "heat_weekdays")}
+            ${t$1(this.hass, "heat_weekdays")}
           </button>
         </fieldset>
         <fieldset>
-          <legend>${t(this.hass, "heat_hours")}</legend>
+          <legend>${t$1(this.hass, "heat_hours")}</legend>
           <span class="hours">
             ${this._renderHour("heat_from", draft.start, 0, (start) => edit({ start }))}
             ${this._renderHour("heat_to", draft.end, 1, (end) => edit({ end }))}
           </span>
         </fieldset>
         <fieldset>
-          <legend>${t(this.hass, "heat_step")}</legend>
+          <legend>${t$1(this.hass, "heat_step")}</legend>
           <select
-            aria-label=${t(this.hass, "heat_step")}
+            aria-label=${t$1(this.hass, "heat_step")}
             @change=${(ev) => edit({ step: ev.target.value })}
           >
             <option value="15min" .selected=${draft.step === "15min"}>
-              ${t(this.hass, "heat_step_15min")}
+              ${t$1(this.hass, "heat_step_15min")}
             </option>
             <option value="hour" .selected=${draft.step === "hour"}>
-              ${t(this.hass, "heat_step_hour")}
+              ${t$1(this.hass, "heat_step_hour")}
             </option>
           </select>
         </fieldset>
-        ${this._problem ? b`<p class="problem" role="alert">${t(this.hass, this._problem)}</p>` : A}
+        ${this._problem ? b`<p class="problem" role="alert">${t$1(this.hass, this._problem)}</p>` : A}
         <div class="actions">
           <button class="primary" @click=${() => this._applySettings(a2, draft)}>
-            ${t(this.hass, "heat_apply")}
+            ${t$1(this.hass, "heat_apply")}
           </button>
           ${given ? b`<button
                 @click=${() => this.session.choose({ ...choice, days: null, exclude: [], hours: null })}
               >
-                ${t(this.hass, "heat_auto")}
+                ${t$1(this.hass, "heat_auto")}
               </button>` : A}
         </div>
       </details>
@@ -7779,17 +7794,17 @@ let DanfossAllyHeating = class extends i {
   }
   _renderHour(label, value, first, pick2) {
     return b`<label>
-      ${t(this.hass, label)}
+      ${t$1(this.hass, label)}
       <select
         @change=${(ev) => {
       const v2 = ev.target.value;
       pick2(v2 === "" ? null : Number(v2));
     }}
       >
-        <option value="" .selected=${value === null}>${t(this.hass, "heat_hour_auto")}</option>
-        ${Array.from({ length: 24 }, (_2, i2) => i2 + first).map(
+        <option value="" .selected=${value === null}>${t$1(this.hass, "heat_hour_auto")}</option>
+        ${Array.from({ length: 24 }, (_2, i3) => i3 + first).map(
       (h2) => b`<option value=${h2} .selected=${h2 === value}>
-            ${t(this.hass, "heat_hour", { h: h2 })}
+            ${t$1(this.hass, "heat_hour", { h: h2 })}
           </option>`
     )}
       </select>
@@ -7817,15 +7832,15 @@ let DanfossAllyHeating = class extends i {
     }
     const kept = a2.occupancy.days.filter((d2) => !days.includes(d2));
     return b`<div class="reading alert">
-      <b>⚠ ${t(this.hass, "heat_suspect_title", {
+      <b>⚠ ${t$1(this.hass, "heat_suspect_title", {
       days: days.map((d2) => dayText(this.hass, d2)).join(", ")
     })}</b>
-      ${t(this.hass, "heat_suspect_text")}
+      ${t$1(this.hass, "heat_suspect_text")}
       ${kept.length > 0 ? b`<div class="actions">
             <button
               @click=${() => this.session.choose(chooseDays(this.session.choice, a2.occupancy, kept))}
             >
-              ${t(this.hass, "heat_suspect_exclude")}
+              ${t$1(this.hass, "heat_suspect_exclude")}
             </button>
           </div>` : A}
     </div>`;
@@ -7838,15 +7853,15 @@ let DanfossAllyHeating = class extends i {
     }
     const all = [...a2.occupancy.days, ...days];
     return b`<div class="reading">
-      <b>${t(this.hass, "heat_left_out_title", {
+      <b>${t$1(this.hass, "heat_left_out_title", {
       days: days.map((d2) => dayText(this.hass, d2)).join(", ")
     })}</b>
-      ${t(this.hass, "heat_left_out_text")}
+      ${t$1(this.hass, "heat_left_out_text")}
       <div class="actions">
         <button
           @click=${() => this.session.choose(chooseDays(this.session.choice, a2.occupancy, all))}
         >
-          ${t(this.hass, "heat_left_out_count")}
+          ${t$1(this.hass, "heat_left_out_count")}
         </button>
       </div>
     </div>`;
@@ -7875,13 +7890,13 @@ __decorateClass$3([
   n2({ type: Boolean, reflect: true })
 ], DanfossAllyHeating.prototype, "dark", 2);
 __decorateClass$3([
-  r()
+  r$1()
 ], DanfossAllyHeating.prototype, "_draft", 2);
 __decorateClass$3([
-  r()
+  r$1()
 ], DanfossAllyHeating.prototype, "_problem", 2);
 __decorateClass$3([
-  r()
+  r$1()
 ], DanfossAllyHeating.prototype, "_rooms", 2);
 DanfossAllyHeating = __decorateClass$3([
   customElement("danfoss-ally-heating")
@@ -7893,6 +7908,58 @@ function toggled(set, item) {
   }
   return out;
 }
+/**
+ * @license
+ * Copyright 2017 Google LLC
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+const t = { ATTRIBUTE: 1, PROPERTY: 3, BOOLEAN_ATTRIBUTE: 4 }, e = (t2) => (...e2) => ({ _$litDirective$: t2, values: e2 });
+class i2 {
+  constructor(t2) {
+  }
+  get _$AU() {
+    return this._$AM._$AU;
+  }
+  _$AT(t2, e2, i3) {
+    this._$Ct = t2, this._$AM = e2, this._$Ci = i3;
+  }
+  _$AS(t2, e2) {
+    return this.update(t2, e2);
+  }
+  update(t2, e2) {
+    return this.render(...e2);
+  }
+}
+/**
+ * @license
+ * Copyright 2020 Google LLC
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+const r = (o2) => void 0 === o2.strings, m = {}, p = (o2, t2 = m) => o2._$AH = t2;
+/**
+ * @license
+ * Copyright 2020 Google LLC
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+const l = e(class extends i2 {
+  constructor(r$12) {
+    if (super(r$12), r$12.type !== t.PROPERTY && r$12.type !== t.ATTRIBUTE && r$12.type !== t.BOOLEAN_ATTRIBUTE) throw Error("The `live` directive is not allowed on child or event bindings");
+    if (!r(r$12)) throw Error("`live` bindings can only contain a single expression");
+  }
+  render(r2) {
+    return r2;
+  }
+  update(i3, [t$12]) {
+    if (t$12 === E || t$12 === A) return t$12;
+    const o2 = i3.element, l2 = i3.name;
+    if (i3.type === t.PROPERTY) {
+      if (t$12 === o2[l2]) return E;
+    } else if (i3.type === t.BOOLEAN_ATTRIBUTE) {
+      if (!!t$12 === o2.hasAttribute(l2)) return E;
+    } else if (i3.type === t.ATTRIBUTE && o2.getAttribute(l2) === t$12 + "") return E;
+    return p(i3), t$12;
+  }
+});
 const NB = " ";
 function valueText(hass, row, value) {
   switch (row.format) {
@@ -7920,12 +7987,15 @@ function changeText(hass, row) {
   const scale = 10 ** digits;
   const value = Math.round((format === "part" ? change * 100 : change) * scale) / scale;
   const sign = value > 0 ? "+" : value < 0 ? "−" : "";
-  const unit = format === "count" || format === "rise" ? "" : `${NB}${t(hass, "jrn_points")}`;
+  const unit = format === "count" || format === "rise" ? "" : `${NB}${t$1(hass, "jrn_points")}`;
   return `${sign}${numberText(hass, Math.abs(value), digits)}${unit}`;
 }
 const oneStop = (sentence) => sentence.replace(/\.\.$/, ".");
 function readingKey(kind, side) {
   return kind === "radiator" ? headText(side.head ?? { reading: "unknown" }) : circuitText(side.circuit.reading).title;
+}
+function waitingHelps(c2) {
+  return !c2.confidence.reasons.includes("before_unknown") && c2.before.head?.reading !== "not_heated";
 }
 function renderHeadline(hass, kind, c2, others) {
   if (c2.status === "unknown") {
@@ -7938,19 +8008,19 @@ function renderHeadline(hass, kind, c2, others) {
       why.push(...own(c2.after));
     }
     return b`<div class="reading">
-      <b>${t(hass, c2.confidence.reasons.includes("too_early") ? "jrn_early" : "jrn_unknown")}</b>
+      <b>${t$1(hass, c2.confidence.reasons.includes("too_early") && waitingHelps(c2) ? "jrn_early" : "jrn_unknown")}</b>
       <ul>
-        ${[...new Set(why)].map((r2) => b`<li>${t(hass, reasonText(r2), { code: r2 })}</li>`)}
+        ${[...new Set(why)].map((r2) => b`<li>${t$1(hass, reasonText(r2), { code: r2 })}</li>`)}
       </ul>
     </div>`;
   }
-  const one = t(hass, readingKey(kind, c2.before)).replace(/\.$/, "");
-  const two = t(hass, readingKey(kind, c2.after)).replace(/\.$/, "");
-  const sentence = one === two ? t(hass, "jrn_same", { reading: one }) : t(hass, "jrn_changed", { before: one, after: two });
+  const one = t$1(hass, readingKey(kind, c2.before)).replace(/\.$/, "");
+  const two = t$1(hass, readingKey(kind, c2.after)).replace(/\.$/, "");
+  const sentence = one === two ? t$1(hass, "jrn_same", { reading: one }) : t$1(hass, "jrn_changed", { before: one, after: two });
   const alone = c2.status === "comparable";
   return b`<div class="reading ${alone ? "ample" : "alert"}">
-    <b>${alone ? sentence : t(hass, "jrn_mixed")}</b>
-    ${alone ? t(hass, kind === "radiator" ? "jrn_witness" : "jrn_no_witness") : b`${t(hass, "jrn_mixed_text")}
+    <b>${alone ? sentence : t$1(hass, "jrn_mixed")}</b>
+    ${alone ? t$1(hass, kind === "radiator" ? "jrn_witness" : "jrn_no_witness") : b`${t$1(hass, "jrn_mixed_text")}
           <ul>
             ${others.map((other) => b`<li>${other}</li>`)}
           </ul>
@@ -7969,38 +8039,38 @@ function daysTold(side, exclude) {
 function renderSide(hass, label, side, exclude) {
   const days = side?.days ?? [];
   return b`<li>
-    <b>${t(hass, label)}</b>
-    ${side && days.length > 0 && side.start_hour !== null && side.end_hour !== null ? t(hass, days.length === 1 ? "jrn_side_one" : "jrn_side", {
+    <b>${t$1(hass, label)}</b>
+    ${side && days.length > 0 && side.start_hour !== null && side.end_hour !== null ? t$1(hass, days.length === 1 ? "jrn_side_one" : "jrn_side", {
     n: days.length,
     from: dayText(hass, days[0]),
     to: dayText(hass, days[days.length - 1]),
     start: side.start_hour,
     end: side.end_hour
-  }) : t(hass, side ? "jrn_side_none" : "jrn_side_empty")}
+  }) : t$1(hass, side ? "jrn_side_none" : "jrn_side_empty")}
     ${side ? daysTold(side, exclude).map(
     ([key, told]) => b`<span class="sub"
-        >${oneStop(t(hass, key, { days: told.map((d2) => dayText(hass, d2)).join(", ") }))}</span
+        >${oneStop(t$1(hass, key, { days: told.map((d2) => dayText(hass, d2)).join(", ") }))}</span
       >`
   ) : A}
   </li>`;
 }
 function renderRows(hass, title, rows) {
   return b`
-    <h3>${t(hass, title)}</h3>
+    <h3>${t$1(hass, title)}</h3>
     <div class="table compare">
       <table>
         <thead>
           <tr>
             <td></td>
             ${["jrn_before", "jrn_after", "jrn_difference"].map(
-    (key) => b`<th scope="col">${t(hass, key)}</th>`
+    (key) => b`<th scope="col">${t$1(hass, key)}</th>`
   )}
           </tr>
         </thead>
         <tbody>
           ${rows.map(
     (row) => b`<tr>
-              <th scope="row">${t(hass, row.label)}</th>
+              <th scope="row">${t$1(hass, row.label)}</th>
               <td>${valueText(hass, row, row.before)}</td>
               <td>${valueText(hass, row, row.after)}</td>
               <td>${changeText(hass, row)}</td>
@@ -8017,16 +8087,16 @@ function renderComparison(hass, { kind, exclude_days: exclude }, c2, others) {
   const circuit = comparisonRows("circuit", before, after);
   return b`
     ${renderHeadline(hass, kind, c2, others)}
-    <p class="weather"><b>${t(hass, "jrn_weather")}</b> ${t(hass, "jrn_weather_text")}</p>
+    <p class="weather"><b>${t$1(hass, "jrn_weather")}</b> ${t$1(hass, "jrn_weather_text")}</p>
     <ul class="sides">
       ${renderSide(hass, "jrn_before", before, exclude)}
       ${renderSide(hass, "jrn_after", after, exclude)}
     </ul>
     <p class="note">
-      ${t(hass, "jrn_day_itself")}
-      ${c2.cut ? t(hass, "jrn_cut") : A}
-      ${c2.more_until ? oneStop(t(hass, "jrn_more", { day: dayText(hass, c2.more_until) })) : A}
-      ${c2.step === "hour" ? t(hass, "jrn_hourly", { n: c2.recorder_keep_days }) : A}
+      ${t$1(hass, "jrn_day_itself")}
+      ${c2.cut ? t$1(hass, "jrn_cut") : A}
+      ${c2.more_until && waitingHelps(c2) ? oneStop(t$1(hass, "jrn_more", { day: dayText(hass, c2.more_until) })) : A}
+      ${c2.step === "hour" ? t$1(hass, "jrn_hourly", { n: c2.recorder_keep_days }) : A}
     </p>
     ${head.length > 0 ? renderRows(hass, "jrn_table_head", head) : A}
     ${circuit.length > 0 ? renderRows(hass, kind === "radiator" ? "jrn_table_witness" : "jrn_table_circuit", circuit) : A}
@@ -8036,14 +8106,14 @@ var __defProp$2 = Object.defineProperty;
 var __getOwnPropDesc$2 = Object.getOwnPropertyDescriptor;
 var __decorateClass$2 = (decorators, target, key, kind) => {
   var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$2(target, key) : target;
-  for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
-    if (decorator = decorators[i2])
+  for (var i3 = decorators.length - 1, decorator; i3 >= 0; i3--)
+    if (decorator = decorators[i3])
       result = (kind ? decorator(target, key, result) : decorator(result)) || result;
   if (kind && result) __defProp$2(target, key, result);
   return result;
 };
 const BY_HAND = "";
-let DanfossAllyJournal = class extends i {
+let DanfossAllyJournal = class extends i$1 {
   constructor() {
     super(...arguments);
     this.overview = null;
@@ -8052,11 +8122,15 @@ let DanfossAllyJournal = class extends i {
     this.dark = false;
     this._excluded = null;
     this._excludedOf = null;
-    this._changed = () => this.requestUpdate();
+    this._dirty = false;
+    this._changed = () => {
+      this._dirty = true;
+      this.requestUpdate();
+    };
   }
   /** `hass` change à chaque état de la maison : seuls langue, thème et droits comptent ici. */
   shouldUpdate(changed) {
-    if (changed.size !== 1 || !changed.has("hass")) {
+    if (this._dirty || changed.size !== 1 || !changed.has("hass")) {
       return true;
     }
     const old = changed.get("hass");
@@ -8081,6 +8155,7 @@ let DanfossAllyJournal = class extends i {
     }
   }
   willUpdate(changed) {
+    this._dirty = false;
     this.dark = this.hass?.themes?.darkMode ?? globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
     if (["hass", "refreshKey", "session"].some((k2) => changed.has(k2))) {
       this._attach();
@@ -8088,6 +8163,9 @@ let DanfossAllyJournal = class extends i {
     if (this.session.comparison !== this._excludedOf) {
       this._excludedOf = this.session.comparison;
       this._excluded = null;
+    }
+    if (this.session.draft) {
+      this.session.draft = withTargets(this.session.draft, this.heating);
     }
   }
   get _admin() {
@@ -8098,30 +8176,35 @@ let DanfossAllyJournal = class extends i {
     const s2 = this.session;
     return b`
       <section>
-        <h2>${t(this.hass, "jrn_title")}</h2>
-        <p class="lead">${t(this.hass, "jrn_lead")}</p>
-        ${s2.error !== null ? this._renderError("jrn_error", s2.error, () => void s2.load()) : s2.changes === null ? b`<p class="note" role="status">${t(this.hass, "loading")}</p>` : A}
-        ${this._admin ? this._renderEditor() : b`<p class="note">${t(this.hass, "jrn_admin")}</p>`}
-        ${s2.writeError !== null ? b`<p class="problem" role="alert">
-              ${t(this.hass, "jrn_write_error")} ${t(this.hass, errorKey(s2.writeError))}
-            </p>` : A}
-        ${s2.changes?.length === 0 ? b`<p class="note">${t(this.hass, "jrn_empty")}</p>` : A}
+        <h2>${t$1(this.hass, "jrn_title")}</h2>
+        <p class="lead">${t$1(this.hass, "jrn_lead")}</p>
+        ${s2.error !== null ? this._renderError("jrn_error", s2.error, () => void s2.load()) : s2.changes === null ? b`<p class="note" role="status">${t$1(this.hass, "loading")}</p>` : A}
+        ${this._admin ? this._renderEditor() : b`<p class="note">${t$1(this.hass, "jrn_admin")}</p>`}
+        ${this._renderWriteError(null)}
+        ${s2.changes?.length === 0 ? b`<p class="note">${t$1(this.hass, "jrn_empty")}</p>` : A}
         <ol class="changes">
           ${(s2.changes ?? []).map((change) => this._renderChange(change))}
         </ol>
       </section>
     `;
   }
+  /** Refus d'une écriture, à côté du bouton qui l'a demandée. */
+  _renderWriteError(at) {
+    const { writeError, writeErrorAt } = this.session;
+    return writeError !== null && writeErrorAt === at ? b`<p class="problem" role="alert">
+          ${t$1(this.hass, "jrn_write_error")} ${t$1(this.hass, errorKey(writeError))}
+        </p>` : A;
+  }
   _renderError(title, code, retry) {
     return b`<div class="reading alert" role="alert">
-      <b>${t(this.hass, title)}</b> ${t(this.hass, errorKey(code))}
-      <div class="actions"><button @click=${retry}>${t(this.hass, "heat_retry")}</button></div>
+      <b>${t$1(this.hass, title)}</b> ${t$1(this.hass, errorKey(code))}
+      <div class="actions"><button @click=${retry}>${t$1(this.hass, "heat_retry")}</button></div>
     </div>`;
   }
   /** Objet du réglage, au nom qu'il portait le jour de la saisie. */
   _object(change) {
-    const circuit = change.circuit_name ?? t(this.hass, change.circuit === null ? "jrn_by_hand" : "hist_relay");
-    return change.kind === "radiator" ? change.head_name ?? "?" : t(this.hass, "jrn_curve_of", { circuit });
+    const circuit = change.circuit_name ?? t$1(this.hass, change.circuit === null ? "jrn_by_hand" : "hist_relay");
+    return change.kind === "radiator" ? change.head_name ?? "?" : t$1(this.hass, "jrn_curve_of", { circuit });
   }
   _when(change) {
     return new Intl.DateTimeFormat(language(this.hass), {
@@ -8134,18 +8217,18 @@ let DanfossAllyJournal = class extends i {
     }).format(new Date(change.at));
   }
   _values(change) {
-    return `${change.value_before || t(this.hass, "jrn_not_noted")} → ${change.value_after}`;
+    return `${change.value_before || t$1(this.hass, "jrn_not_noted")} → ${change.value_after}`;
   }
   _renderChange(change) {
     const s2 = this.session;
     const open = s2.open === change.id;
     const named = this._object(change);
-    const about = (key) => `${t(this.hass, key)} – ${named}, ${this._when(change)}`;
+    const about = (key) => `${t$1(this.hass, key)} – ${named}, ${this._when(change)}`;
     return b`<li>
       <p class="when">${this._when(change)}</p>
       <p class="object">${named}</p>
       <p class="values">${this._values(change)}</p>
-      ${change.kind === "radiator" && change.circuit_name ? b`<p class="note">${t(this.hass, "jrn_circuit_of", { circuit: change.circuit_name })}</p>` : A}
+      ${change.kind === "radiator" && change.circuit_name ? b`<p class="note">${t$1(this.hass, "jrn_circuit_of", { circuit: change.circuit_name })}</p>` : A}
       ${change.note ? b`<p class="text">${change.note}</p>` : A}
       <div class="actions">
         <button
@@ -8153,19 +8236,20 @@ let DanfossAllyJournal = class extends i {
           aria-label=${about(open ? "jrn_close" : "jrn_compare")}
           @click=${() => s2.toggle(change.id)}
         >
-          ${t(this.hass, open ? "jrn_close" : "jrn_compare")}
+          ${t$1(this.hass, open ? "jrn_close" : "jrn_compare")}
         </button>
         ${this._admin ? b`<button aria-label=${about("jrn_edit")} @click=${() => this._edit(change)}>
-                ${t(this.hass, "jrn_edit")}
+                ${t$1(this.hass, "jrn_edit")}
               </button>
               <button
                 aria-label=${about("jrn_delete")}
                 ?disabled=${s2.saving}
                 @click=${() => this._delete(change)}
               >
-                ${t(this.hass, "jrn_delete")}
+                ${t$1(this.hass, "jrn_delete")}
               </button>` : A}
       </div>
+      ${this._renderWriteError(`delete:${change.id}`)}
       ${open ? this._renderOpen(change) : A}
     </li>`;
   }
@@ -8176,7 +8260,7 @@ let DanfossAllyJournal = class extends i {
     }
     const c2 = s2.comparison;
     if (!c2) {
-      return b`<p class="note" role="status">${t(this.hass, "heat_loading")}</p>`;
+      return b`<p class="note" role="status">${t$1(this.hass, "heat_loading")}</p>`;
     }
     const others = (s2.changes ?? []).filter((o2) => c2.other_changes.includes(o2.id)).map((o2) => `${this._when(o2)} – ${this._object(o2)}, ${this._values(o2)}`);
     return b`<div class="comparison">
@@ -8194,8 +8278,8 @@ let DanfossAllyJournal = class extends i {
     }
     const excluded = this._excluded ?? new Set(change.exclude_days);
     return b`<details class="settings">
-      <summary>${t(this.hass, "jrn_days")}</summary>
-      <p class="note">${t(this.hass, "jrn_days_help")}</p>
+      <summary>${t$1(this.hass, "jrn_days")}</summary>
+      <p class="note">${t$1(this.hass, "jrn_days_help")}</p>
       <div class="choices">
         ${days.map(
       (day) => b`<label>
@@ -8218,14 +8302,19 @@ let DanfossAllyJournal = class extends i {
       <button
         class="primary"
         ?disabled=${this._excluded === null || this.session.saving}
-        @click=${() => void this.session.put({ ...editDraft(change), exclude: [...excluded].sort() })}
+        @click=${() => void this.session.put({
+      ...editDraft(change),
+      id: change.id,
+      exclude: [...excluded].sort()
+    })}
       >
-        ${t(this.hass, "heat_apply")}
+        ${t$1(this.hass, "heat_apply")}
       </button>
+      ${this._renderWriteError(`days:${change.id}`)}
     </details>`;
   }
   _delete(change) {
-    const question = t(this.hass, "jrn_confirm_delete", {
+    const question = t$1(this.hass, "jrn_confirm_delete", {
       what: this._object(change),
       when: this._when(change)
     });
@@ -8260,7 +8349,7 @@ let DanfossAllyJournal = class extends i {
     if (!draft) {
       return b`<div class="actions">
         <button class="primary" ?disabled=${s2.changes === null} @click=${() => this._new()}>
-          ${t(this.hass, "jrn_new")}
+          ${t$1(this.hass, "jrn_new")}
         </button>
       </div>`;
     }
@@ -8276,10 +8365,11 @@ let DanfossAllyJournal = class extends i {
       void s2.save();
     }}
     >
-      <h3>${t(this.hass, draft.id ? "jrn_form_edit" : "jrn_form_new")}</h3>
-      <p class="note">${t(this.hass, "jrn_form_help")}</p>
+      <h3>${t$1(this.hass, draft.id ? "jrn_form_edit" : "jrn_form_new")}</h3>
+      <fieldset class="all" ?disabled=${s2.saving}>
+      <p class="note">${t$1(this.hass, "jrn_form_help")}</p>
       <fieldset>
-        <legend>${t(this.hass, "jrn_what")}</legend>
+        <legend>${t$1(this.hass, "jrn_what")}</legend>
         <div class="kinds">
           ${["radiator", "curve"].map(
       (kind) => b`<label>
@@ -8289,7 +8379,7 @@ let DanfossAllyJournal = class extends i {
                 .checked=${draft.kind === kind}
                 @change=${() => this._set({ kind })}
               />
-              ${t(this.hass, `jrn_kind_${kind}`)}
+              ${t$1(this.hass, `jrn_kind_${kind}`)}
             </label>`
     )}
         </div>
@@ -8297,9 +8387,9 @@ let DanfossAllyJournal = class extends i {
       <div class="fields">
         ${this._renderCircuit(draft, old)}
         ${draft.kind === "radiator" ? b`<label>
-              ${t(this.hass, "heat_col_radiator")}
+              ${t$1(this.hass, "heat_col_radiator")}
               <select @change=${(ev) => this._set({ head: text(ev) || null })}>
-                <option value="" .selected=${!draft.head}>${t(this.hass, "jrn_pick")}</option>
+                <option value="" .selected=${!draft.head}>${t$1(this.hass, "jrn_pick")}</option>
                 ${heads.map(
       (h2) => b`<option value=${h2.id} .selected=${h2.id === draft.head}>
                     ${h2.name}
@@ -8308,25 +8398,26 @@ let DanfossAllyJournal = class extends i {
               </select>
             </label>` : A}
         <label>
-          ${t(this.hass, "jrn_when")}
+          ${t$1(this.hass, "jrn_when")}
           <input
             type="datetime-local"
-            .value=${draft.when}
+            .value=${// Champ incomplet : y réécrire « vide » effacerait toute la date.
+    draft.when ? l(draft.when) : E}
             @change=${(ev) => this._set({ when: text(ev) })}
           />
         </label>
         <label>
-          ${t(this.hass, "jrn_value_before")}
+          ${t$1(this.hass, "jrn_value_before")}
           <input
             type="text"
             maxlength="60"
-            placeholder=${t(this.hass, draft.kind === "radiator" ? "jrn_example_turns" : "jrn_example_slope")}
+            placeholder=${t$1(this.hass, draft.kind === "radiator" ? "jrn_example_turns" : "jrn_example_slope")}
             .value=${draft.before}
             @input=${(ev) => this._set({ before: text(ev) })}
           />
         </label>
         <label>
-          ${t(this.hass, "jrn_value_after")}
+          ${t$1(this.hass, "jrn_value_after")}
           <input
             type="text"
             maxlength="60"
@@ -8335,7 +8426,7 @@ let DanfossAllyJournal = class extends i {
           />
         </label>
         <label class="wide">
-          ${t(this.hass, "jrn_note")}
+          ${t$1(this.hass, "jrn_note")}
           <textarea
             rows="2"
             maxlength="2000"
@@ -8344,30 +8435,31 @@ let DanfossAllyJournal = class extends i {
           ></textarea>
         </label>
       </div>
-      ${s2.problem ? b`<p class="problem" role="alert">${t(this.hass, s2.problem)}</p>` : A}
+      ${s2.problem ? b`<p class="problem" role="alert">${t$1(this.hass, s2.problem)}</p>` : A}
       <div class="actions">
         <button class="primary" type="submit" ?disabled=${s2.saving}>
-          ${t(this.hass, "jrn_save")}
+          ${t$1(this.hass, "jrn_save")}
         </button>
-        <button type="button" @click=${() => s2.edit(null)}>${t(this.hass, "jrn_cancel")}</button>
+        <button type="button" @click=${() => s2.edit(null)}>${t$1(this.hass, "jrn_cancel")}</button>
       </div>
+      </fieldset>
     </form>`;
   }
   /** Circuit d'un relais, ou les pièces choisies à la main dans l'onglet « Équilibrage ». */
   _renderCircuit(draft, old) {
     const circuits = usableCircuits(this.session.circuits).map((c2) => ({
       id: c2.id,
-      name: c2.name ?? t(this.hass, "hist_relay")
+      name: c2.name ?? t$1(this.hass, "hist_relay")
     }));
     if (draft.circuit !== null && !circuits.some((c2) => c2.id === draft.circuit)) {
       circuits.unshift({ id: draft.circuit, name: old?.circuit_name ?? "?" });
     }
     const targets = draft.targets ?? this.heating.request()?.targets ?? null;
     if (circuits.length === 0 && !targets) {
-      return b`<p class="note wide">${t(this.hass, "jrn_no_circuit")}</p>`;
+      return b`<p class="note wide">${t$1(this.hass, "jrn_no_circuit")}</p>`;
     }
     return b`<label>
-      ${t(this.hass, "heat_circuit")}
+      ${t$1(this.hass, "heat_circuit")}
       <select
         @change=${(ev) => {
       const id = ev.target.value;
@@ -8378,7 +8470,7 @@ let DanfossAllyJournal = class extends i {
       (c2) => b`<option value=${c2.id} .selected=${c2.id === draft.circuit}>${c2.name}</option>`
     )}
         ${targets ? b`<option value=${BY_HAND} .selected=${draft.circuit === null}>
-              ${t(this.hass, "heat_rooms_n", { n: targets.length })}
+              ${t$1(this.hass, "heat_rooms_n", { n: targets.length })}
             </option>` : A}
       </select>
     </label>`;
@@ -8387,7 +8479,7 @@ let DanfossAllyJournal = class extends i {
 DanfossAllyJournal.styles = [
   roomHistoryStyles,
   heatingStyles,
-  i$3`
+  i$4`
       form {
         margin: 12px 0;
         padding: 4px 14px 14px;
@@ -8398,6 +8490,9 @@ DanfossAllyJournal.styles = [
         margin-top: 10px;
         font-size: 1rem;
         color: var(--ink);
+      }
+      form .all {
+        margin: 0;
       }
       form legend {
         padding-top: 8px;
@@ -8684,6 +8779,7 @@ class JournalSession {
     this.problem = null;
     this.error = null;
     this.writeError = null;
+    this.writeErrorAt = null;
     this.saving = false;
     this.open = null;
     this.comparison = null;
@@ -8744,14 +8840,14 @@ class JournalSession {
     this.problem = draftProblem(draft);
     if (this.problem === null) {
       const saved = await this._write((hass) => saveChange(hass, draftFields(draft), draft.id ?? void 0));
-      if (saved) {
+      if (saved && this.draft === draft) {
         this.draft = null;
       }
     }
     this.onChange?.();
   }
   async remove(id) {
-    if (await this._write((hass) => deleteChange(hass, id))) {
+    if (await this._write((hass) => deleteChange(hass, id), `delete:${id}`)) {
       if (this.draft?.id === id) {
         this.draft = null;
       }
@@ -8760,16 +8856,24 @@ class JournalSession {
   }
   /** Corrige un réglage sans passer par la saisie (jours écartés). */
   async put(draft) {
-    await this._write((hass) => saveChange(hass, draftFields(draft), draft.id ?? void 0));
+    const { id, exclude } = draft;
+    const saved = await this._write(
+      (hass) => saveChange(hass, draftFields(draft), id),
+      `days:${id}`
+    );
+    if (saved && this.draft?.id === id) {
+      this.draft = { ...this.draft, exclude };
+    }
     this.onChange?.();
   }
   /** Une écriture à la fois ; vrai si elle est faite. La liste est alors relue. */
-  async _write(send) {
+  async _write(send, at = null) {
     if (!this._hass || this.saving) {
       return false;
     }
     this.saving = true;
     this.writeError = null;
+    this.writeErrorAt = at;
     this.onChange?.();
     try {
       await send(this._hass);
@@ -9057,8 +9161,8 @@ var __defProp$1 = Object.defineProperty;
 var __getOwnPropDesc$1 = Object.getOwnPropertyDescriptor;
 var __decorateClass$1 = (decorators, target, key, kind) => {
   var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$1(target, key) : target;
-  for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
-    if (decorator = decorators[i2])
+  for (var i3 = decorators.length - 1, decorator; i3 >= 0; i3--)
+    if (decorator = decorators[i3])
       result = (kind ? decorator(target, key, result) : decorator(result)) || result;
   if (kind && result) __defProp$1(target, key, result);
   return result;
@@ -9068,7 +9172,7 @@ const LEFT = 34;
 const RIGHT = 8;
 const TIP_WIDTH = 210;
 const COMPLETE = 0.98;
-let DanfossAllyRoomHistory = class extends i {
+let DanfossAllyRoomHistory = class extends i$1 {
   constructor() {
     super(...arguments);
     this.overview = null;
@@ -9205,11 +9309,11 @@ let DanfossAllyRoomHistory = class extends i {
     const history2 = this._history;
     return b`
       <section>
-        <h2>${t(this.hass, "hist_title")}</h2>
-        ${homes.length === 0 ? b`<p class="note">${t(this.hass, "hist_no_rooms")}</p>` : this._renderFilters(homes, found?.room.id)}
+        <h2>${t$1(this.hass, "hist_title")}</h2>
+        ${homes.length === 0 ? b`<p class="note">${t$1(this.hass, "hist_no_rooms")}</p>` : this._renderFilters(homes, found?.room.id)}
         <div class="measure"></div>
-        ${homes.length > 0 && !found ? b`<p class="note">${t(this.hass, "nav_room_not_found")}</p>` : A}
-        ${found && !history2 ? b`<p class="note" role="status">${t(this.hass, "hist_loading")}</p>` : A}
+        ${homes.length > 0 && !found ? b`<p class="note">${t$1(this.hass, "nav_room_not_found")}</p>` : A}
+        ${found && !history2 ? b`<p class="note" role="status">${t$1(this.hass, "hist_loading")}</p>` : A}
         ${found && history2 ? b`<div class=${this._busy ? "busy" : ""} aria-busy=${this._busy}>
               ${this._renderHistory(history2)}
             </div>` : A}
@@ -9224,7 +9328,7 @@ let DanfossAllyRoomHistory = class extends i {
     return b`
       <div class="filters">
         <select
-          aria-label=${t(this.hass, "hist_room")}
+          aria-label=${t$1(this.hass, "hist_room")}
           @change=${(ev) => this._pickRoom(ev.target.value)}
         >
           ${homes.map((home) => {
@@ -9234,21 +9338,21 @@ let DanfossAllyRoomHistory = class extends i {
       return homes.length > 1 ? b`<optgroup label=${home.name}>${options}</optgroup>` : options;
     })}
         </select>
-        <span class="group" role="group" aria-label=${t(this.hass, "hist_period")}>
+        <span class="group" role="group" aria-label=${t$1(this.hass, "hist_period")}>
           ${PERIODS.map(
       (days) => b`<button
               aria-pressed=${days === this._days ? "true" : "false"}
               @click=${() => this._pickPeriod(days)}
             >
-              ${days === 1 ? t(this.hass, "hist_day") : t(this.hass, "hist_days_n", { n: days })}
+              ${days === 1 ? t$1(this.hass, "hist_day") : t$1(this.hass, "hist_days_n", { n: days })}
             </button>`
     )}
         </span>
         <span class="group">
-          <button aria-label=${t(this.hass, "hist_previous")} @click=${() => this._back += 1}>‹</button>
+          <button aria-label=${t$1(this.hass, "hist_previous")} @click=${() => this._back += 1}>‹</button>
           <span class="dates">${from === to ? from : `${from} – ${to}`}</span>
           <button
-            aria-label=${t(this.hass, "hist_next")}
+            aria-label=${t$1(this.hass, "hist_next")}
             ?disabled=${this._back === 0}
             @click=${() => this._back -= 1}
           >
@@ -9268,14 +9372,14 @@ let DanfossAllyRoomHistory = class extends i {
   }
   _renderHistory(h2) {
     const unit = this._unit;
-    const heads = (list) => list.map((series, i2) => ({
+    const heads = (list) => list.map((series, i3) => ({
       series,
-      color: `var(--s${i2 % COLORS})`,
-      dash: i2 < COLORS ? "" : "2 4",
+      color: `var(--s${i3 % COLORS})`,
+      dash: i3 < COLORS ? "" : "2 4",
       cls: ""
     }));
     const setpoint = {
-      series: { ...h2.setpoint, name: t(this.hass, "hist_setpoint") },
+      series: { ...h2.setpoint, name: t$1(this.hass, "hist_setpoint") },
       color: "var(--ink2)",
       dash: "6 4",
       cls: "setpoint"
@@ -9283,17 +9387,17 @@ let DanfossAllyRoomHistory = class extends i {
     const temperatures = [
       setpoint,
       ...heads(h2.temperatures),
-      ...h2.sensors.map((series, i2) => ({
-        series: { ...series, name: series.name || t(this.hass, "hist_sensor") },
+      ...h2.sensors.map((series, i3) => ({
+        series: { ...series, name: series.name || t$1(this.hass, "hist_sensor") },
         color: "var(--ink)",
-        dash: i2 === 0 ? "" : "2 4",
+        dash: i3 === 0 ? "" : "2 4",
         cls: "sensor"
       }))
     ];
     const valves = heads(h2.valves);
     const demands = heads(h2.demands);
     const relays = h2.relays.map((series) => ({
-      series: { ...series, name: series.name || t(this.hass, "hist_relay") },
+      series: { ...series, name: series.name || t$1(this.hass, "hist_relay") },
       color: "var(--ink2)",
       dash: "",
       cls: ""
@@ -9304,8 +9408,8 @@ let DanfossAllyRoomHistory = class extends i {
     });
     const degrees2 = (v2) => `${this._number(v2)} ${unit}`;
     const percent = (v2) => `${Math.round(v2)} %`;
-    const onOff = (v2) => t(this.hass, v2 > 0 ? "hist_on" : "hist_off");
-    const temperatureTitle = t(this.hass, "hist_temperature", { unit });
+    const onOff = (v2) => t$1(this.hass, v2 > 0 ? "hist_on" : "hist_off");
+    const temperatureTitle = t$1(this.hass, "hist_temperature", { unit });
     return b`
       ${this._renderReading(h2, unit)}
       <div
@@ -9317,32 +9421,32 @@ let DanfossAllyRoomHistory = class extends i {
         ${this._renderLegend(temperatures)}
         ${values.length > 0 ? this._renderLines(h2, temperatures, niceAxis(Math.min(...values), Math.max(...values)), 180, temperatureTitle) : A}
         ${this._renderAbsent(temperatures)}
-        ${h2.sensors.length === 0 ? b`<p class="absent">${t(this.hass, "hist_no_sensor")}</p>` : A}
+        ${h2.sensors.length === 0 ? b`<p class="absent">${t$1(this.hass, "hist_no_sensor")}</p>` : A}
 
-        <h3>${t(this.hass, "hist_valve")}</h3>
+        <h3>${t$1(this.hass, "hist_valve")}</h3>
         ${this._renderLegend(valves)}
-        ${valves.some((m2) => m2.series.status === "ok") ? this._renderLines(h2, valves, { lo: 0, hi: 100, step: 25 }, 130, t(this.hass, "hist_valve")) : A}
+        ${valves.some((m2) => m2.series.status === "ok") ? this._renderLines(h2, valves, { lo: 0, hi: 100, step: 25 }, 130, t$1(this.hass, "hist_valve")) : A}
         ${this._renderAbsent(valves)}
 
         ${this._renderBands(h2, "hist_demand", demands)}
-        ${relays.length > 0 ? this._renderBands(h2, "hist_relay", relays) : b`<h3>${t(this.hass, "hist_relay")}</h3>
-              <p class="absent">${t(this.hass, "hist_no_relay")}</p>`}
+        ${relays.length > 0 ? this._renderBands(h2, "hist_relay", relays) : b`<h3>${t$1(this.hass, "hist_relay")}</h3>
+              <p class="absent">${t$1(this.hass, "hist_no_relay")}</p>`}
         ${this._renderTip(h2, [
       { title: "", marks: temperatures, format: degrees2 },
-      { title: t(this.hass, "hist_valve"), marks: valves, format: percent },
-      { title: t(this.hass, "hist_demand"), marks: demands, format: onOff },
-      { title: t(this.hass, "hist_relay"), marks: relays, format: onOff }
+      { title: t$1(this.hass, "hist_valve"), marks: valves, format: percent },
+      { title: t$1(this.hass, "hist_demand"), marks: demands, format: onOff },
+      { title: t$1(this.hass, "hist_relay"), marks: relays, format: onOff }
     ])}
       </div>
       ${this._days > RECENT_DAYS ? b`<p class="note">
-            ${t(this.hass, "hist_hourly")} ${t(this.hass, "hist_recent_only")}
+            ${t$1(this.hass, "hist_hourly")} ${t$1(this.hass, "hist_recent_only")}
           </p>` : A}
-      <p class="note">${t(this.hass, "hist_head_note")}</p>
+      <p class="note">${t$1(this.hass, "hist_head_note")}</p>
       ${this._renderTable(h2, [
       { title: temperatureTitle, marks: temperatures, digits: 1, binary: false },
-      { title: t(this.hass, "hist_valve"), marks: valves, digits: 0, binary: false },
-      { title: t(this.hass, "hist_demand"), marks: demands, digits: 0, binary: true },
-      { title: t(this.hass, "hist_relay"), marks: relays, digits: 0, binary: true }
+      { title: t$1(this.hass, "hist_valve"), marks: valves, digits: 0, binary: false },
+      { title: t$1(this.hass, "hist_demand"), marks: demands, digits: 0, binary: true },
+      { title: t$1(this.hass, "hist_relay"), marks: relays, digits: 0, binary: true }
     ])}
     `;
   }
@@ -9354,7 +9458,7 @@ let DanfossAllyRoomHistory = class extends i {
     const facts = [];
     if (r2.temperature) {
       facts.push(
-        t(this.hass, r2.temperature.from === "sensor" ? "hist_read_sensor" : "hist_read_heads", {
+        t$1(this.hass, r2.temperature.from === "sensor" ? "hist_read_sensor" : "hist_read_heads", {
           mean: deg(r2.temperature.mean),
           min: deg(r2.temperature.min),
           max: deg(r2.temperature.max)
@@ -9362,13 +9466,13 @@ let DanfossAllyRoomHistory = class extends i {
       );
     }
     if (r2.below !== null) {
-      facts.push(t(this.hass, "hist_read_below", { margin: deg(margin), share: this._share(r2.below) }));
+      facts.push(t$1(this.hass, "hist_read_below", { margin: deg(margin), share: this._share(r2.below) }));
     }
     if (r2.valve) {
-      facts.push(t(this.hass, "hist_read_valve", { mean: `${Math.round(r2.valve.mean)} %` }));
+      facts.push(t$1(this.hass, "hist_read_valve", { mean: `${Math.round(r2.valve.mean)} %` }));
       if (r2.valve.full !== null) {
         facts.push(
-          t(this.hass, "hist_read_full", {
+          t$1(this.hass, "hist_read_full", {
             full: `${FULL_VALVE} %`,
             share: this._share(r2.valve.full)
           })
@@ -9376,15 +9480,15 @@ let DanfossAllyRoomHistory = class extends i {
       }
     }
     if (r2.relay !== null) {
-      facts.push(t(this.hass, "hist_read_relay", { share: this._share(r2.relay) }));
+      facts.push(t$1(this.hass, "hist_read_relay", { share: this._share(r2.relay) }));
     }
     const groups = [
-      [t(this.hass, "reading_temperature"), h2.temperatures],
-      [t(this.hass, "hist_sensor"), h2.sensors],
-      [t(this.hass, "hist_setpoint"), [h2.setpoint]],
-      [t(this.hass, "reading_valve_opening"), h2.valves],
-      [t(this.hass, "hist_demand"), h2.demands],
-      [t(this.hass, "hist_relay"), h2.relays]
+      [t$1(this.hass, "reading_temperature"), h2.temperatures],
+      [t$1(this.hass, "hist_sensor"), h2.sensors],
+      [t$1(this.hass, "hist_setpoint"), [h2.setpoint]],
+      [t$1(this.hass, "reading_valve_opening"), h2.valves],
+      [t$1(this.hass, "hist_demand"), h2.demands],
+      [t$1(this.hass, "hist_relay"), h2.relays]
     ];
     const missing = groups.filter(([, list]) => !list.some((s2) => s2.status === "ok"));
     const partial = groups.flatMap(([name, list]) => {
@@ -9393,19 +9497,19 @@ let DanfossAllyRoomHistory = class extends i {
         return [];
       }
       const worst = Math.min(...list.map((s2) => coverage(s2.spans, h2.window)));
-      return worst < COMPLETE ? [t(this.hass, "hist_gap_item", { name: name.toLowerCase(), share: this._share(worst) })] : [];
+      return worst < COMPLETE ? [t$1(this.hass, "hist_gap_item", { name: name.toLowerCase(), share: this._share(worst) })] : [];
     });
     return b`
       <div class="reading">
-        <b>${t(this.hass, "hist_reading")}</b>
-        ${facts.length > 0 ? facts.join(" ") : t(this.hass, "hist_read_nothing")}
+        <b>${t$1(this.hass, "hist_reading")}</b>
+        ${facts.length > 0 ? facts.join(" ") : t$1(this.hass, "hist_read_nothing")}
         ${missing.length > 0 ? b`<p>
-              ${t(this.hass, "hist_missing", { list: missing.map(([n3]) => n3.toLowerCase()).join(", ") })}
+              ${t$1(this.hass, "hist_missing", { list: missing.map(([n3]) => n3.toLowerCase()).join(", ") })}
             </p>` : A}
-        ${partial.length > 0 ? b`<p>${t(this.hass, "hist_gaps", { list: partial.join(", ") })}</p>` : A}
+        ${partial.length > 0 ? b`<p>${t$1(this.hass, "hist_gaps", { list: partial.join(", ") })}</p>` : A}
         ${facts.length > 0 ? b`<p class="note">
-              ${t(this.hass, "hist_read_caveat")}
-              ${this._days > RECENT_DAYS ? t(this.hass, "hist_read_hourly") : A}
+              ${t$1(this.hass, "hist_read_caveat")}
+              ${this._days > RECENT_DAYS ? t$1(this.hass, "hist_read_hourly") : A}
             </p>` : A}
       </div>
     `;
@@ -9423,7 +9527,7 @@ let DanfossAllyRoomHistory = class extends i {
   /** Une ligne par mesure absente, avec sa raison. */
   _renderAbsent(marks) {
     return marks.flatMap(
-      ({ series: { status, name } }) => status === "ok" ? [] : [b`<p class="absent">${t(this.hass, `hist_status_${status}`, { name })}</p>`]
+      ({ series: { status, name } }) => status === "ok" ? [] : [b`<p class="absent">${t$1(this.hass, `hist_status_${status}`, { name })}</p>`]
     );
   }
   _x(h2) {
@@ -9454,7 +9558,7 @@ let DanfossAllyRoomHistory = class extends i {
       viewBox="0 0 ${this._width} ${height}"
       role="img"
       tabindex="0"
-      aria-label=${t(this.hass, "hist_chart_aria", { title })}
+      aria-label=${t$1(this.hass, "hist_chart_aria", { title })}
       @pointermove=${this._onPointer}
       @pointerdown=${this._onPointer}
       @keydown=${this._onKey}
@@ -9479,7 +9583,7 @@ let DanfossAllyRoomHistory = class extends i {
     const pitch = 30;
     const bottom = known.length * pitch;
     const height = bottom + 20;
-    const title = t(this.hass, titleKey);
+    const title = t$1(this.hass, titleKey);
     const id = `hatch-${titleKey}`;
     const pattern = w`<defs><pattern id=${id} width="6" height="6" patternUnits="userSpaceOnUse"
       patternTransform="rotate(45)"><line class="hatch" x1="0" x2="0" y1="0" y2="6"></line></pattern></defs>`;
@@ -9491,16 +9595,16 @@ let DanfossAllyRoomHistory = class extends i {
       (m2) => b`<svg class="swatch" aria-hidden="true">
                     <rect width="14" height="10" style="fill:${m2.color}"></rect>
                   </svg>`
-    )}${t(this.hass, "hist_on")}</span
+    )}${t$1(this.hass, "hist_on")}</span
               >
               <span
                 ><svg class="swatch" aria-hidden="true"><rect class="off" width="14" height="10"></rect></svg
-                >${t(this.hass, "hist_off")}</span
+                >${t$1(this.hass, "hist_off")}</span
               >
               <span
                 ><svg class="swatch" aria-hidden="true">
                   <rect class="hatch-box" width="14" height="10" fill="url(#${id})"></rect></svg
-                >${t(this.hass, "hist_unknown")}</span
+                >${t$1(this.hass, "hist_unknown")}</span
               >
             </div>
             <svg
@@ -9508,7 +9612,7 @@ let DanfossAllyRoomHistory = class extends i {
               viewBox="0 0 ${this._width} ${height}"
               role="img"
               tabindex="0"
-              aria-label=${t(this.hass, "hist_chart_aria", { title })}
+              aria-label=${t$1(this.hass, "hist_chart_aria", { title })}
               @pointermove=${this._onPointer}
               @pointerdown=${this._onPointer}
               @keydown=${this._onKey}
@@ -9516,9 +9620,9 @@ let DanfossAllyRoomHistory = class extends i {
             >
               ${pattern} ${this._renderTimeAxis(h2, x2, bottom, height)}
               ${known.map(
-      (m2, i2) => w`<text x=${LEFT} y=${i2 * pitch + 12}>${m2.series.name}</text>
+      (m2, i3) => w`<text x=${LEFT} y=${i3 * pitch + 12}>${m2.series.name}</text>
                   ${bandBlocks(m2.series.spans, h2.window).map(
-        (b2) => w`<rect x=${x2(b2.start)} y=${i2 * pitch + 16}
+        (b2) => w`<rect x=${x2(b2.start)} y=${i3 * pitch + 16}
                       width=${Math.max(0.5, x2(b2.end) - x2(b2.start))} height="10"
                       class=${b2.state === "off" ? "off" : b2.state === "unknown" ? "hatch-box" : ""}
                       style=${b2.state === "on" ? `fill:${m2.color}` : ""}
@@ -9569,13 +9673,13 @@ let DanfossAllyRoomHistory = class extends i {
       return binary ? ["–", "–", "–", this._share(shareOfTime(spans, (v2) => v2 > 0) ?? 0)] : [this._number(s2.mean, digits), this._number(s2.min, digits), this._number(s2.max, digits), "–"];
     };
     return b`<details>
-      <summary>${t(this.hass, "hist_table")}</summary>
+      <summary>${t$1(this.hass, "hist_table")}</summary>
       <div class="table">
         <table>
           <thead>
             <tr>
               ${["series", "mean", "min", "max", "on", "coverage"].map(
-      (c2) => b`<th scope="col">${t(this.hass, `hist_col_${c2}`)}</th>`
+      (c2) => b`<th scope="col">${t$1(this.hass, `hist_col_${c2}`)}</th>`
     )}
             </tr>
           </thead>
@@ -9615,22 +9719,22 @@ __decorateClass$1([
   n2({ type: Boolean, reflect: true })
 ], DanfossAllyRoomHistory.prototype, "dark", 2);
 __decorateClass$1([
-  r()
+  r$1()
 ], DanfossAllyRoomHistory.prototype, "_days", 2);
 __decorateClass$1([
-  r()
+  r$1()
 ], DanfossAllyRoomHistory.prototype, "_back", 2);
 __decorateClass$1([
-  r()
+  r$1()
 ], DanfossAllyRoomHistory.prototype, "_history", 2);
 __decorateClass$1([
-  r()
+  r$1()
 ], DanfossAllyRoomHistory.prototype, "_busy", 2);
 __decorateClass$1([
-  r()
+  r$1()
 ], DanfossAllyRoomHistory.prototype, "_width", 2);
 __decorateClass$1([
-  r()
+  r$1()
 ], DanfossAllyRoomHistory.prototype, "_cursor", 2);
 DanfossAllyRoomHistory = __decorateClass$1([
   customElement("danfoss-ally-room-history")
@@ -9639,15 +9743,15 @@ var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __decorateClass = (decorators, target, key, kind) => {
   var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc(target, key) : target;
-  for (var i2 = decorators.length - 1, decorator; i2 >= 0; i2--)
-    if (decorator = decorators[i2])
+  for (var i3 = decorators.length - 1, decorator; i3 >= 0; i3--)
+    if (decorator = decorators[i3])
       result = (kind ? decorator(target, key, result) : decorator(result)) || result;
   if (kind && result) __defProp(target, key, result);
   return result;
 };
 const RELAY_WATCH_MS = 3e3;
 const RELAY_WATCH_TRIES = 40;
-let DanfossAllyPanel = class extends i {
+let DanfossAllyPanel = class extends i$1 {
   constructor() {
     super(...arguments);
     this.narrow = false;
@@ -9762,13 +9866,13 @@ let DanfossAllyPanel = class extends i {
   }
   _title() {
     const tab = tabOf(parsePath(this._path));
-    return tab === "building" ? t(this.hass, "panel_title") : `Danfoss Ally — ${t(this.hass, `tab_${tab}`)}`;
+    return tab === "building" ? t$1(this.hass, "panel_title") : `Danfoss Ally — ${t$1(this.hass, `tab_${tab}`)}`;
   }
   /** Barre du haut avec le bouton de menu, comme celle des autres panneaux de HA. */
   _renderToolbar() {
     return b`
       <div class="toolbar">
-        <button class="menu" aria-label=${t(this.hass, "panel_menu")} @click=${this._toggleMenu}>
+        <button class="menu" aria-label=${t$1(this.hass, "panel_menu")} @click=${this._toggleMenu}>
           <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
             <path fill="currentColor" d="M3,6H21V8H3V6M3,11H21V13H3V11M3,16H21V18H3V16Z" />
           </svg>
@@ -9800,17 +9904,17 @@ let DanfossAllyPanel = class extends i {
                   aria-checked=${this._showOtherAreas ? "true" : "false"}
                   @click=${this._toggleOtherAreas}
                 >
-                  ${t(this.hass, "panel_show_other_areas")}
+                  ${t$1(this.hass, "panel_show_other_areas")}
                 </button>` : A}
             <button class="refresh" @click=${this._refresh} ?disabled=${this._refreshing}>
-              ${t(this.hass, "refresh")}
+              ${t$1(this.hass, "refresh")}
             </button>
           </span>
         </header>
         ${this._renderTabs(view)}
         ${view.view === "history" ? this._renderHistoryPage(overview, view.roomId ?? this._historyRoom) : view.view === "balancing" || view.view === "curve" ? this._renderHeating(overview, view.view) : view.view === "journal" ? this._renderJournal(overview) : view.view === "room" ? this._renderRoomPage(overview, view.roomId) : view.view === "element" ? this._renderElementPage(overview, view.deviceId) : b`${overview ? this._renderBody(overview) : this._renderUnavailable()}
             ${this._showOtherAreas ? this._renderOtherAreas() : A}`}
-        <footer class="foot">${t(this.hass, "version", { version: CARD_VERSION })}</footer>
+        <footer class="foot">${t$1(this.hass, "version", { version: CARD_VERSION })}</footer>
       </div>
     `;
   }
@@ -9826,14 +9930,14 @@ let DanfossAllyPanel = class extends i {
       journal: JOURNAL_PATH
     };
     return b`
-      <nav class="tabs" aria-label=${t(this.hass, "tabs_label")}>
+      <nav class="tabs" aria-label=${t$1(this.hass, "tabs_label")}>
         ${PANEL_TABS.map(
       (tab) => b`<a
             class="tab"
             href=${this._href(paths[tab])}
             aria-current=${tab === current ? "page" : A}
             @click=${(ev) => this._navigate(paths[tab], ev)}
-            >${t(this.hass, `tab_${tab}`)}</a
+            >${t$1(this.hass, `tab_${tab}`)}</a
           >`
     )}
       </nav>
@@ -9842,7 +9946,7 @@ let DanfossAllyPanel = class extends i {
   /** Onglet « Pièce » (§8.4) : historique d'une pièce, en lecture seule. */
   _renderHistoryPage(overview, roomId) {
     if (!overview) {
-      return this._ready ? this._renderUnavailable() : b`<div class="unavailable">${t(this.hass, "loading")}</div>`;
+      return this._ready ? this._renderUnavailable() : b`<div class="unavailable">${t$1(this.hass, "loading")}</div>`;
     }
     return b`<danfoss-ally-room-history
       .hass=${this.hass}
@@ -9856,7 +9960,7 @@ let DanfossAllyPanel = class extends i {
   /** Onglets « Équilibrage » et « Loi d'eau » (§8.5, §8.6) : un seul élément, une seule analyse. */
   _renderHeating(overview, tab) {
     if (!overview) {
-      return this._ready ? this._renderUnavailable() : b`<div class="unavailable">${t(this.hass, "loading")}</div>`;
+      return this._ready ? this._renderUnavailable() : b`<div class="unavailable">${t$1(this.hass, "loading")}</div>`;
     }
     return b`<danfoss-ally-heating
       .hass=${this.hass}
@@ -9877,7 +9981,7 @@ let DanfossAllyPanel = class extends i {
   /** Onglet « Journal » (§8.7) : réglages faits à la main, et comparaison avant / après. */
   _renderJournal(overview) {
     if (!overview) {
-      return this._ready ? this._renderUnavailable() : b`<div class="unavailable">${t(this.hass, "loading")}</div>`;
+      return this._ready ? this._renderUnavailable() : b`<div class="unavailable">${t$1(this.hass, "loading")}</div>`;
     }
     return b`<danfoss-ally-journal
       .hass=${this.hass}
@@ -9889,20 +9993,20 @@ let DanfossAllyPanel = class extends i {
     ></danfoss-ally-journal>`;
   }
   _renderUnavailable() {
-    return b`<div class="unavailable">${t(this.hass, "overview_unavailable")}</div>`;
+    return b`<div class="unavailable">${t$1(this.hass, "overview_unavailable")}</div>`;
   }
   _renderBody(overview) {
     const tot = overview.totals;
     return b`
       <section class="totals">
-        ${renderStat(tot.rooms, t(this.hass, "fleet_rooms"), "")}
-        ${renderStat(tot.heads, t(this.hass, "fleet_heads"), "")}
-        ${renderStat(tot.gateways, t(this.hass, "fleet_gateways"), "")}
-        ${renderStat(tot.offline, t(this.hass, "fleet_offline"), tot.offline ? "warn" : "")}
-        ${renderStat(tot.low_battery, t(this.hass, "fleet_low_battery"), tot.low_battery ? "warn" : "")}
-        ${renderStat(tot.heating, t(this.hass, "fleet_heating"), tot.heating ? "hot" : "")}
-        ${renderStat(tot.faults, t(this.hass, "fleet_faults"), tot.faults ? "bad" : "")}
-        ${renderStat(tot.relays_on, t(this.hass, "fleet_relays_on"), "")}
+        ${renderStat(tot.rooms, t$1(this.hass, "fleet_rooms"), "")}
+        ${renderStat(tot.heads, t$1(this.hass, "fleet_heads"), "")}
+        ${renderStat(tot.gateways, t$1(this.hass, "fleet_gateways"), "")}
+        ${renderStat(tot.offline, t$1(this.hass, "fleet_offline"), tot.offline ? "warn" : "")}
+        ${renderStat(tot.low_battery, t$1(this.hass, "fleet_low_battery"), tot.low_battery ? "warn" : "")}
+        ${renderStat(tot.heating, t$1(this.hass, "fleet_heating"), tot.heating ? "hot" : "")}
+        ${renderStat(tot.faults, t$1(this.hass, "fleet_faults"), tot.faults ? "bad" : "")}
+        ${renderStat(tot.relays_on, t$1(this.hass, "fleet_relays_on"), "")}
       </section>
       ${overview.homes.map((home) => renderHome(this.hass, this._nav, home))}
     `;
@@ -9910,14 +10014,14 @@ let DanfossAllyPanel = class extends i {
   /** Fil d'Ariane : bâtiment (lien) › maison › pièce. */
   _renderCrumbs(trail) {
     return b`
-      <nav class="crumbs" aria-label=${t(this.hass, "nav_breadcrumb")}>
+      <nav class="crumbs" aria-label=${t$1(this.hass, "nav_breadcrumb")}>
         <a
           class="crumb-link"
           href=${this._href(FLEET_PATH)}
           @click=${(ev) => this._navigate(FLEET_PATH, ev)}
-          >${t(this.hass, "nav_building")}</a
+          >${t$1(this.hass, "nav_building")}</a
         >
-        ${trail.map((crumb, i2) => {
+        ${trail.map((crumb, i3) => {
       const path = crumb.path;
       return b`<span class="crumb-sep" aria-hidden="true">›</span>
             ${path !== void 0 ? b`<a
@@ -9925,7 +10029,7 @@ let DanfossAllyPanel = class extends i {
                   href=${this._href(path)}
                   @click=${(ev) => this._navigate(path, ev)}
                   >${crumb.label}</a
-                >` : b`<span class="crumb" aria-current=${i2 === trail.length - 1 ? "page" : A}
+                >` : b`<span class="crumb" aria-current=${i3 === trail.length - 1 ? "page" : A}
                   >${crumb.label}</span
                 >`}`;
     })}
@@ -9940,7 +10044,7 @@ let DanfossAllyPanel = class extends i {
     const found = findRoom(overview, roomId);
     if (!found) {
       return b`${this._renderCrumbs([])}
-        <div class="unavailable">${t(this.hass, "nav_room_not_found")}</div>`;
+        <div class="unavailable">${t$1(this.hass, "nav_room_not_found")}</div>`;
     }
     const { home, room } = found;
     const single = isSingleHead(room);
@@ -9951,17 +10055,17 @@ let DanfossAllyPanel = class extends i {
       <section class="home room-page">
         <div class="home-head">
           <h2>${room.name}</h2>
-          <span class="heads-count">${t(this.hass, "nav_heads_n", { n: room.head_count })}</span>
+          <span class="heads-count">${t$1(this.hass, "nav_heads_n", { n: room.head_count })}</span>
         </div>
         ${hint ? b`<div class="room-sub">${hint}</div>` : A}
         ${climate ? b`<div class="room-climate">${climate}</div>` : A}
         ${renderRoomFlags(this.hass, room)}
-        ${single ? b`<div class="room-sub wrap note">${t(this.hass, "nav_single_head_note")}</div>` : A}
+        ${single ? b`<div class="room-sub wrap note">${t$1(this.hass, "nav_single_head_note")}</div>` : A}
         <a
           class="crumb-link history-link"
           href=${this._href(historyPath(room.id))}
           @click=${(ev) => this._navigate(historyPath(room.id), ev)}
-          >${t(this.hass, "hist_open")}</a
+          >${t$1(this.hass, "hist_open")}</a
         >
       </section>
       ${single ? A : b`<div class="room-card-slot">${this._embeddedRoomCard(room.id)}</div>`}
@@ -9972,14 +10076,14 @@ let DanfossAllyPanel = class extends i {
   /** Résumé d'un capteur de pièce : mesures (si connues), batterie. */
   _sensorFlags(sensor) {
     return b`
-      ${sensor.online ? b`<span class="flag ok">${t(this.hass, "head_online")}</span>` : b`<span class="flag warn">${t(this.hass, "head_offline")}</span>`}
+      ${sensor.online ? b`<span class="flag ok">${t$1(this.hass, "head_online")}</span>` : b`<span class="flag warn">${t$1(this.hass, "head_offline")}</span>`}
       ${sensor.temperature !== null ? b`<span class="flag"
-            >${t(this.hass, "el_temperature", { value: roundedReading(sensor.temperature) })}</span
+            >${t$1(this.hass, "el_temperature", { value: roundedReading(sensor.temperature) })}</span
           >` : A}
       ${sensor.humidity !== null ? b`<span class="flag"
-            >${t(this.hass, "el_humidity", { value: roundedReading(sensor.humidity, 0) })}</span
+            >${t$1(this.hass, "el_humidity", { value: roundedReading(sensor.humidity, 0) })}</span
           >` : A}
-      ${sensor.battery !== null ? b`<span class="flag">${t(this.hass, "head_battery", { value: sensor.battery })}</span>` : A}
+      ${sensor.battery !== null ? b`<span class="flag">${t$1(this.hass, "head_battery", { value: sensor.battery })}</span>` : A}
     `;
   }
   /** Têtes et capteurs de la pièce, chacun un lien vers sa page. */
@@ -9991,7 +10095,7 @@ let DanfossAllyPanel = class extends i {
     }
     return b`
       <section class="home">
-        <div class="home-head"><h2>${t(this.hass, "el_elements")}</h2></div>
+        <div class="home-head"><h2>${t$1(this.hass, "el_elements")}</h2></div>
         <div class="rooms">
           ${heads.map((h2) => {
       const path = elementPath(h2.id, room.id);
@@ -10005,12 +10109,12 @@ let DanfossAllyPanel = class extends i {
                 <div class="room-top">
                   <span class="room-name" title=${h2.name}>${h2.name}</span>
                 </div>
-                <div class="room-sub">${t(this.hass, "el_kind_head")}</div>
+                <div class="room-sub">${t$1(this.hass, "el_kind_head")}</div>
                 <div class="flags">
-                  ${h2.online ? b`<span class="flag ok">${t(this.hass, "head_online")}</span>` : b`<span class="flag warn">${t(this.hass, "head_offline")}</span>`}
-                  ${head && head.battery !== null ? b`<span class="flag">${t(this.hass, "head_battery", { value: head.battery })}</span>` : A}
-                  ${head?.window_open ? b`<span class="flag warn">${t(this.hass, "head_window_open")}</span>` : A}
-                  ${head && head.faults.length > 0 ? b`<span class="flag bad">${t(this.hass, "room_faults_n", { n: head.faults.length })}</span>` : A}
+                  ${h2.online ? b`<span class="flag ok">${t$1(this.hass, "head_online")}</span>` : b`<span class="flag warn">${t$1(this.hass, "head_offline")}</span>`}
+                  ${head && head.battery !== null ? b`<span class="flag">${t$1(this.hass, "head_battery", { value: head.battery })}</span>` : A}
+                  ${head?.window_open ? b`<span class="flag warn">${t$1(this.hass, "head_window_open")}</span>` : A}
+                  ${head && head.faults.length > 0 ? b`<span class="flag bad">${t$1(this.hass, "room_faults_n", { n: head.faults.length })}</span>` : A}
                 </div>
               </a>
             `;
@@ -10026,7 +10130,7 @@ let DanfossAllyPanel = class extends i {
                 <div class="room-top">
                   <span class="room-name" title=${sensor.name}>${sensor.name}</span>
                 </div>
-                <div class="room-sub">${t(this.hass, "el_kind_sensor")}</div>
+                <div class="room-sub">${t$1(this.hass, "el_kind_sensor")}</div>
                 <div class="flags">${this._sensorFlags(sensor)}</div>
               </a>
             `;
@@ -10043,7 +10147,7 @@ let DanfossAllyPanel = class extends i {
     const el = findElement(overview, this._rooms, deviceId);
     if (!el) {
       return b`${this._renderCrumbs([])}
-        <div class="unavailable">${t(this.hass, "nav_element_not_found")}</div>`;
+        <div class="unavailable">${t$1(this.hass, "nav_element_not_found")}</div>`;
     }
     const trail = [{ label: el.home.name }];
     if (el.kind === "head") {
@@ -10063,7 +10167,7 @@ let DanfossAllyPanel = class extends i {
       <section class="home room-page">
         <div class="home-head">
           <h2>${el.name}</h2>
-          <span class="heads-count">${t(this.hass, kindKey)}</span>
+          <span class="heads-count">${t$1(this.hass, kindKey)}</span>
         </div>
         <div class="flags">${this._elementFlags(el)}</div>
       </section>
@@ -10094,7 +10198,7 @@ let DanfossAllyPanel = class extends i {
     return b`
       <section class="home">
         <div class="home-head">
-          <h2>${t(this.hass, "el_relay_rooms")}</h2>
+          <h2>${t$1(this.hass, "el_relay_rooms")}</h2>
           <span class="heads-count">${names.length}</span>
         </div>
         <div class="flags">${names.map((name) => b`<span class="flag">${name}</span>`)}</div>
@@ -10111,12 +10215,12 @@ let DanfossAllyPanel = class extends i {
     return b`
       <section class="home">
         <div class="home-head">
-          <h2>${t(this.hass, "relay_rooms_all")}</h2>
+          <h2>${t$1(this.hass, "relay_rooms_all")}</h2>
           <span class="heads-count"
-            >${t(this.hass, "rooms_linked", { n: rows.filter((r2) => r2.linked).length })}</span
+            >${t$1(this.hass, "rooms_linked", { n: rows.filter((r2) => r2.linked).length })}</span
           >
         </div>
-        ${writable ? b`<div class="relay-warning" role="note">${t(this.hass, "relay_rooms_warning")}</div>` : b`<div class="room-sub wrap note">${t(this.hass, "relay_rooms_read_only")}</div>`}
+        ${writable ? b`<div class="relay-warning" role="note">${t$1(this.hass, "relay_rooms_warning")}</div>` : b`<div class="room-sub wrap note">${t$1(this.hass, "relay_rooms_read_only")}</div>`}
         ${this._relayNote ? b`<div class="relay-note" role="alert">${this._relayNote}</div>` : A}
         <ul class="relay-room-list">
           ${rows.map(
@@ -10124,15 +10228,15 @@ let DanfossAllyPanel = class extends i {
               <li class="relay-room ${row.linked ? "linked" : ""}">
                 <span class="relay-room-name">${row.name ?? row.room_id}</span>
                 <span class="flag ${row.linked ? "ok" : ""}"
-                  >${t(this.hass, row.linked ? "relay_room_linked" : "relay_room_unlinked")}</span
+                  >${t$1(this.hass, row.linked ? "relay_room_linked" : "relay_room_unlinked")}</span
                 >
-                ${row.pending ? b`<span class="flag warn">${t(this.hass, "relay_room_pending")}</span>` : A}
-                ${writable && row.last_linked ? b`<span class="room-sub">${t(this.hass, "relay_room_last")}</span>` : A}
+                ${row.pending ? b`<span class="flag warn">${t$1(this.hass, "relay_room_pending")}</span>` : A}
+                ${writable && row.last_linked ? b`<span class="room-sub">${t$1(this.hass, "relay_room_last")}</span>` : A}
                 ${row.action ? b`<button
                       class="relay-room-action"
                       @click=${() => void this._toggleRelayRoom(relay, row)}
                     >
-                      ${t(this.hass, row.action === "link" ? "relay_room_link" : "relay_room_unlink")}
+                      ${t$1(this.hass, row.action === "link" ? "relay_room_link" : "relay_room_unlink")}
                     </button>` : A}
               </li>
             `
@@ -10151,7 +10255,7 @@ let DanfossAllyPanel = class extends i {
       return;
     }
     const linked = !room.linked;
-    const question = t(this.hass, linked ? "relay_rooms_confirm_link" : "relay_rooms_confirm_unlink", {
+    const question = t$1(this.hass, linked ? "relay_rooms_confirm_link" : "relay_rooms_confirm_unlink", {
       room: room.name ?? room.room_id,
       relay: relay.name
     });
@@ -10162,7 +10266,7 @@ let DanfossAllyPanel = class extends i {
     try {
       await linkRelayRoom(this.hass, relay.device_id, room.room_id, linked);
     } catch (err) {
-      this._relayNote = t(this.hass, "relay_rooms_error", {
+      this._relayNote = t$1(this.hass, "relay_rooms_error", {
         message: err instanceof Error ? err.message : String(err)
       });
       return;
@@ -10170,7 +10274,7 @@ let DanfossAllyPanel = class extends i {
     const pending = { relay: relay.device_id, room_id: room.room_id, linked };
     this._relayPending = pending;
     try {
-      for (let i2 = 0; i2 < RELAY_WATCH_TRIES; i2 += 1) {
+      for (let i3 = 0; i3 < RELAY_WATCH_TRIES; i3 += 1) {
         await this._sleep(RELAY_WATCH_MS);
         const overview = await fetchOverview(this.hass);
         if (overview) {
@@ -10180,7 +10284,7 @@ let DanfossAllyPanel = class extends i {
           }
         }
       }
-      this._relayNote = t(this.hass, "relay_rooms_timeout");
+      this._relayNote = t$1(this.hass, "relay_rooms_timeout");
     } finally {
       this._relayPending = null;
     }
@@ -10208,29 +10312,29 @@ let DanfossAllyPanel = class extends i {
     return b`
       <section class="home">
         <div class="home-head">
-          <h2>${t(this.hass, "sensor_room_title")}</h2>
+          <h2>${t$1(this.hass, "sensor_room_title")}</h2>
           <span class="heads-count"
-            >${current ? current.name ?? current.room_id : t(this.hass, "sensor_room_none")}</span
+            >${current ? current.name ?? current.room_id : t$1(this.hass, "sensor_room_none")}</span
           >
         </div>
-        ${writable ? b`<div class="relay-warning" role="note">${t(this.hass, "sensor_room_warning")}</div>` : b`<div class="room-sub wrap note">${t(this.hass, "sensor_room_read_only")}</div>`}
+        ${writable ? b`<div class="relay-warning" role="note">${t$1(this.hass, "sensor_room_warning")}</div>` : b`<div class="room-sub wrap note">${t$1(this.hass, "sensor_room_read_only")}</div>`}
         ${this._sensorNote ? b`<div class="relay-note" role="alert">${this._sensorNote}</div>` : A}
-        ${pending ? b`<span class="flag warn">${t(this.hass, "relay_room_pending")}</span>` : A}
+        ${pending ? b`<span class="flag warn">${t$1(this.hass, "relay_room_pending")}</span>` : A}
         ${action === "remove" ? b`<button
               class="relay-room-action"
               @click=${() => void this._changeSensorRoom(sensor, null)}
             >
-              ${t(this.hass, "sensor_room_remove")}
+              ${t$1(this.hass, "sensor_room_remove")}
             </button>` : A}
         ${action !== null && choices.length > 0 ? b`<div class="sensor-room-pick">
               <select
-                aria-label=${t(this.hass, "sensor_room_title")}
+                aria-label=${t$1(this.hass, "sensor_room_title")}
                 @change=${(ev) => {
       this._sensorChoice = ev.target.value;
     }}
               >
                 <option value="" ?selected=${this._sensorChoice === ""}>
-                  ${t(this.hass, "sensor_room_choose")}
+                  ${t$1(this.hass, "sensor_room_choose")}
                 </option>
                 ${choices.map(
       (room) => b`<option value=${room.room_id} ?selected=${this._sensorChoice === room.room_id}>
@@ -10243,10 +10347,10 @@ let DanfossAllyPanel = class extends i {
                 ?disabled=${this._sensorChoice === ""}
                 @click=${() => void this._changeSensorRoom(sensor, this._sensorChoice)}
               >
-                ${t(this.hass, action === "remove" ? "sensor_room_move" : "sensor_room_assign")}
+                ${t$1(this.hass, action === "remove" ? "sensor_room_move" : "sensor_room_assign")}
               </button>
             </div>` : A}
-        ${action === "assign" && choices.length === 0 ? b`<div class="room-sub wrap note">${t(this.hass, "sensor_room_no_choice")}</div>` : A}
+        ${action === "assign" && choices.length === 0 ? b`<div class="room-sub wrap note">${t$1(this.hass, "sensor_room_no_choice")}</div>` : A}
       </section>
     `;
   }
@@ -10265,7 +10369,7 @@ let DanfossAllyPanel = class extends i {
     const target = roomId === null ? sensor.cloud_room : sensor.cloud_rooms?.find((r2) => r2.room_id === roomId);
     const roomName = target ? target.name ?? target.room_id : roomId ?? "";
     const moving = roomId !== null && sensor.cloud_room;
-    const question = t(
+    const question = t$1(
       this.hass,
       roomId === null ? "sensor_room_confirm_remove" : moving ? "sensor_room_confirm_move" : "sensor_room_confirm_assign",
       {
@@ -10281,7 +10385,7 @@ let DanfossAllyPanel = class extends i {
     try {
       await setSensorRoom(this.hass, sensor.device_id, roomId);
     } catch (err) {
-      this._sensorNote = t(this.hass, "relay_rooms_error", {
+      this._sensorNote = t$1(this.hass, "relay_rooms_error", {
         message: err instanceof Error ? err.message : String(err)
       });
       return;
@@ -10289,7 +10393,7 @@ let DanfossAllyPanel = class extends i {
     const pending = { sensor: sensor.device_id, room_id: roomId };
     this._sensorPending = pending;
     try {
-      for (let i2 = 0; i2 < RELAY_WATCH_TRIES; i2 += 1) {
+      for (let i3 = 0; i3 < RELAY_WATCH_TRIES; i3 += 1) {
         await this._sleep(RELAY_WATCH_MS);
         const overview = await fetchOverview(this.hass);
         if (overview) {
@@ -10300,31 +10404,31 @@ let DanfossAllyPanel = class extends i {
           }
         }
       }
-      this._sensorNote = t(this.hass, "sensor_room_timeout");
+      this._sensorNote = t$1(this.hass, "sensor_room_timeout");
     } finally {
       this._sensorPending = null;
     }
   }
   /** État connu d'un élément, tiré de `overview` / `rooms` (jamais supposé). */
   _elementFlags(el) {
-    const online = el.online ? b`<span class="flag ok">${t(this.hass, "head_online")}</span>` : b`<span class="flag warn">${t(this.hass, "head_offline")}</span>`;
+    const online = el.online ? b`<span class="flag ok">${t$1(this.hass, "head_online")}</span>` : b`<span class="flag warn">${t$1(this.hass, "head_offline")}</span>`;
     if (el.kind === "sensor") {
       return this._sensorFlags(el.sensor);
     }
     if (el.kind === "relay") {
       return b`${online}
         ${el.online && el.relay.on !== null ? b`<span class="flag ${el.relay.on ? "hot" : ""}"
-              >${t(this.hass, el.relay.on ? "relay_on" : "relay_off")}</span
+              >${t$1(this.hass, el.relay.on ? "relay_on" : "relay_off")}</span
             >` : A}
         ${el.relay.linked_rooms !== null ? b`<span class="flag"
-              >${t(this.hass, "rooms_linked", { n: el.relay.linked_rooms })}</span
+              >${t$1(this.hass, "rooms_linked", { n: el.relay.linked_rooms })}</span
             >` : A}`;
     }
     if (el.kind === "gateway") {
       const gw = el.gateway;
       return b`${online}
         ${gw.head_count !== void 0 || gw.relay_count !== void 0 ? b`<span class="flag"
-              >${t(this.hass, "el_carries", {
+              >${t$1(this.hass, "el_carries", {
         heads: gw.head_count ?? 0,
         relays: gw.relay_count ?? 0
       })}</span
@@ -10338,22 +10442,22 @@ let DanfossAllyPanel = class extends i {
     return b`${online}
       <span class="flag">${modeLabel(this.hass, headMode(head, room))}</span>
       ${head.schedule_active === null || heldByHoliday(head, room) ? A : b`<span class="flag ${head.schedule_active ? "" : "warn"}"
-            >${t(this.hass, head.schedule_active ? "head_schedule_on" : "head_schedule_off")}</span
+            >${t$1(this.hass, head.schedule_active ? "head_schedule_on" : "head_schedule_off")}</span
           >`}
-      ${head.inconsistent ? b`<span class="flag warn">${t(this.hass, "head_inconsistent")}</span>` : A}
-      ${head.mounting ? b`<span class="flag warn">${t(this.hass, "head_mounting")}</span>` : A}
-      ${head.battery !== null ? b`<span class="flag">${t(this.hass, "head_battery", { value: head.battery })}</span>` : A}
-      ${head.valve_opening !== null ? b`<span class="flag">${t(this.hass, "head_valve", { value: head.valve_opening })}</span>` : A}
+      ${head.inconsistent ? b`<span class="flag warn">${t$1(this.hass, "head_inconsistent")}</span>` : A}
+      ${head.mounting ? b`<span class="flag warn">${t$1(this.hass, "head_mounting")}</span>` : A}
+      ${head.battery !== null ? b`<span class="flag">${t$1(this.hass, "head_battery", { value: head.battery })}</span>` : A}
+      ${head.valve_opening !== null ? b`<span class="flag">${t$1(this.hass, "head_valve", { value: head.valve_opening })}</span>` : A}
       ${head.heat_request === null ? A : b`<span class="flag ${head.heat_request ? "hot" : ""}"
-            >${t(this.hass, head.heat_request ? "el_heat_request" : "el_no_heat_request")}</span
+            >${t$1(this.hass, head.heat_request ? "el_heat_request" : "el_no_heat_request")}</span
           >`}
       ${head.window_open === null ? A : b`<span class="flag ${head.window_open ? "warn" : ""}"
-            >${t(this.hass, head.window_open ? "head_window_open" : "el_window_closed")}</span
+            >${t$1(this.hass, head.window_open ? "head_window_open" : "el_window_closed")}</span
           >`}
-      ${head.child_lock ? b`<span class="flag">${t(this.hass, "head_child_lock")}</span>` : A}
+      ${head.child_lock ? b`<span class="flag">${t$1(this.hass, "head_child_lock")}</span>` : A}
       ${head.faults.map(
       (f2) => b`<span class="flag bad" title=${f2.action ?? ""}
-            >${t(this.hass, "head_fault", { code: f2.code })}${f2.label ? ` — ${f2.label}` : ""}</span
+            >${t$1(this.hass, "head_fault", { code: f2.code })}${f2.label ? ` — ${f2.label}` : ""}</span
           >`
     )}`;
   }
@@ -10365,17 +10469,17 @@ let DanfossAllyPanel = class extends i {
     const groups = deviceId ? withHeadReadings(this.hass, deviceEntities(this.hass, deviceId), head) : null;
     if (!groups || entityCount(groups) === 0) {
       return explain ? b`<div class="unavailable">
-            ${t(this.hass, deviceId ? "el_no_entities" : "el_no_device")}
+            ${t$1(this.hass, deviceId ? "el_no_entities" : "el_no_device")}
           </div>` : A;
     }
     const titled = titleKey === "el_room_entities";
     return b`
-      ${titled ? b`<h2 class="section-title">${t(this.hass, titleKey)}</h2>` : A}
-      <div class="room-sub wrap">${t(this.hass, "el_entities_hint")}</div>
+      ${titled ? b`<h2 class="section-title">${t$1(this.hass, titleKey)}</h2>` : A}
+      <div class="room-sub wrap">${t$1(this.hass, "el_entities_hint")}</div>
       ${ENTITY_GROUPS.filter((g2) => groups[g2].length > 0).map(
       (g2) => b`
           <section class="home">
-            <div class="home-head"><h2>${t(this.hass, `el_group_${g2}`)}</h2></div>
+            <div class="home-head"><h2>${t$1(this.hass, `el_group_${g2}`)}</h2></div>
             <div class="ent-list">${groups[g2].map((row) => this._renderEntityRow(row))}</div>
           </section>
         `
@@ -10384,7 +10488,7 @@ let DanfossAllyPanel = class extends i {
   }
   _renderEntityRow(row) {
     const stateObj = this.hass?.states?.[row.entity_id];
-    const value = !row.available ? t(this.hass, "el_unavailable") : row.text !== void 0 ? row.text : stateObj && this.hass?.formatEntityState ? this.hass.formatEntityState(stateObj) : `${row.state}${row.unit ? ` ${row.unit}` : ""}`;
+    const value = !row.available ? t$1(this.hass, "el_unavailable") : row.text !== void 0 ? row.text : stateObj && this.hass?.formatEntityState ? this.hass.formatEntityState(stateObj) : `${row.state}${row.unit ? ` ${row.unit}` : ""}`;
     return b`
       <button
         class="ent-row ${row.available ? "" : "ent-off"}"
@@ -10437,43 +10541,43 @@ __decorateClass([
   n2({ attribute: false })
 ], DanfossAllyPanel.prototype, "route", 2);
 __decorateClass([
-  r()
+  r$1()
 ], DanfossAllyPanel.prototype, "_overview", 2);
 __decorateClass([
-  r()
+  r$1()
 ], DanfossAllyPanel.prototype, "_rooms", 2);
 __decorateClass([
-  r()
+  r$1()
 ], DanfossAllyPanel.prototype, "_loaded", 2);
 __decorateClass([
-  r()
+  r$1()
 ], DanfossAllyPanel.prototype, "_refreshing", 2);
 __decorateClass([
-  r()
+  r$1()
 ], DanfossAllyPanel.prototype, "_showOtherAreas", 2);
 __decorateClass([
-  r()
+  r$1()
 ], DanfossAllyPanel.prototype, "_path", 2);
 __decorateClass([
-  r()
+  r$1()
 ], DanfossAllyPanel.prototype, "_ready", 2);
 __decorateClass([
-  r()
+  r$1()
 ], DanfossAllyPanel.prototype, "_refreshes", 2);
 __decorateClass([
-  r()
+  r$1()
 ], DanfossAllyPanel.prototype, "_relayPending", 2);
 __decorateClass([
-  r()
+  r$1()
 ], DanfossAllyPanel.prototype, "_relayNote", 2);
 __decorateClass([
-  r()
+  r$1()
 ], DanfossAllyPanel.prototype, "_sensorPending", 2);
 __decorateClass([
-  r()
+  r$1()
 ], DanfossAllyPanel.prototype, "_sensorNote", 2);
 __decorateClass([
-  r()
+  r$1()
 ], DanfossAllyPanel.prototype, "_sensorChoice", 2);
 DanfossAllyPanel = __decorateClass([
   customElement("danfoss-ally-panel")

@@ -1,7 +1,7 @@
 /**
  * Journal des réglages SYNTHÉTIQUE de la démo (contrat §3.8) : réglages et chiffres inventés, gardés
  * en mémoire. Un cas de chaque : comparable, deux réglages mêlés, trop tôt, relu en moyennes par
- * heure. `&heat=none`, `denied`, `old`, `slow` valent aussi ici ; `&user=1` : pas administrateur.
+ * heure. `&heat=none`, `denied`, `old`, `slow` valent aussi ici ; `disk` : écriture refusée ; `&user=1` : pas administrateur.
  */
 import type {
   ChangeFields,
@@ -124,6 +124,9 @@ export async function demoJournal(mode: string | null, msg: Record<string, unkno
   await demoCircuits(mode); // mêmes refus que les autres commandes
   const id = String(msg.change ?? "");
   const found = changes.find((c) => c.id === id);
+  if (mode === "disk" && /(add|update|delete)$/.test(String(msg.type))) {
+    throw { code: "journal_not_saved", message: "" };
+  }
   switch (String(msg.type).split("/journal")[1]) {
     case "":
       return { changes: mode === "none" ? changes.slice(0, 0) : changes };
