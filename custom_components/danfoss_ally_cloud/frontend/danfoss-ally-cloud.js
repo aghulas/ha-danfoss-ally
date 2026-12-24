@@ -3111,10 +3111,25 @@ function byName(hass) {
 function climatesInArea(hass, areaId) {
   return visibleClimates(hass).map((e2) => e2.entity_id).filter((id) => entityArea(hass, id) === areaId).sort(byName(hass));
 }
-function areasWithClimates(hass, foreignOnly = false) {
+function roomHeadDevices(hass, rooms) {
+  const out = /* @__PURE__ */ new Set();
+  for (const head of rooms.flatMap((room) => room.heads)) {
+    for (const entityId of Object.values(head.reading_entities ?? {})) {
+      const device = hass.entities?.[entityId]?.device_id;
+      if (device) {
+        out.add(device);
+      }
+    }
+  }
+  return out;
+}
+function areasWithClimates(hass, foreignOnly = false, shown = /* @__PURE__ */ new Set()) {
   const byArea = /* @__PURE__ */ new Map();
   for (const entry of visibleClimates(hass)) {
     if (foreignOnly && entry.platform === ALLY_PLATFORM) {
+      continue;
+    }
+    if (entry.device_id && shown.has(entry.device_id)) {
       continue;
     }
     const area = entityArea(hass, entry.entity_id);
@@ -4561,8 +4576,8 @@ function renderChip(nav, deviceId, dot, name, stateLabel, offline, extra = null)
     </a>
   `;
 }
-function renderOtherAreas(hass) {
-  const areas = hass ? areasWithClimates(hass, true) : [];
+function renderOtherAreas(hass, rooms) {
+  const areas = hass ? areasWithClimates(hass, true, roomHeadDevices(hass, rooms)) : [];
   return b`
     <section class="home other-areas">
       <div class="home-head">
@@ -5811,7 +5826,7 @@ let DanfossAllyPanel = class extends i {
     return this._roomCard;
   }
   _renderOtherAreas() {
-    return renderOtherAreas(this.hass);
+    return renderOtherAreas(this.hass, this._rooms);
   }
 };
 DanfossAllyPanel.styles = panelStyles;

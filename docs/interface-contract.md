@@ -1134,7 +1134,8 @@ read from the frontend registries; no WebSocket command is added.
     `max_temp`; the button is disabled at a bound. One send at a time per card, no optimistic
     state (Home Assistant pushes the new state).
 - **Panel, other areas**: below the homes, one tile per area holding climates of other
-  integrations (climates of this integration excluded): count, mean measured temperature, target
+  integrations (climates of this integration excluded, and those of a Zigbee2MQTT head that already
+  belongs to a room of the panel, found by the device of its `reading_entities`): count, mean measured temperature, target
   (or its range), heating / offline / low-battery / open-window counts. Read only. A toggle in the
   panel header shows or hides the section; **hidden by default** (where another integration also
   drives the Ally heads, it would list them all a second time), remembered per browser
