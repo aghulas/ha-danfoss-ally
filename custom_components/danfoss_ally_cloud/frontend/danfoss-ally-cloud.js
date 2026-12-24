@@ -1151,7 +1151,7 @@ function formatReadAt(iso, lang2) {
     timeStyle: "short"
   }).format(date);
 }
-const CARD_VERSION = "2.5.1";
+const CARD_VERSION = "2.5.2";
 function needsReload(cardVersion, serverVersion) {
   if (!serverVersion) {
     return false;
