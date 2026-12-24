@@ -19,7 +19,13 @@ from pydanfoss_cloud.mqtt_client import CloudMqttLink
 from .companion_relays import BINARY_SENSOR_CLASSES, async_track_relay_entities
 from .const import DATA_COORDINATOR, DATA_LOCAL, DATA_MQTT_LINK, DOMAIN
 from .coordinator import DanfossCoordinator, DanfossLocalCoordinator
-from .entity import DanfossEntity, DanfossHomeEntity, DanfossLocalEntity, is_cloud_relay
+from .entity import (
+    DanfossEntity,
+    DanfossHomeEntity,
+    DanfossLocalEntity,
+    home_holidays,
+    is_cloud_relay,
+)
 from .mqtt_companion import MqttCompanionCoordinator
 
 
@@ -44,7 +50,7 @@ async def async_setup_entry(
         if is_cloud_relay(dev, companion):
             entities.append(DanfossRelay(coordinator, dev.id))
     # Holiday (read only, contract §4.5): one per home.
-    for gid, holiday in coordinator.holidays.items():
+    for gid, holiday in home_holidays(coordinator).items():
         entities.append(DanfossHoliday(coordinator, gid, holiday.get("name")))
     # Cloud-MQTT link connectivity (only when the live link exists, i.e. enable_cloud_mqtt on): a
     # diagnostic so the link never fails silently.
