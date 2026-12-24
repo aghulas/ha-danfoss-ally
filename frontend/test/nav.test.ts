@@ -1,7 +1,7 @@
 /** Navigation du panneau (contrat §8.2) : logique pure. Données synthétiques. */
 import { describe, expect, it } from "vitest";
 
-import { FLEET_PATH, findRoom, parsePath, roomPath } from "../src/nav";
+import { FLEET_PATH, findRoom, parsePath, roomPath, showMenuButton } from "../src/nav";
 import type { FleetOverview, FleetRoom } from "../src/types";
 
 const room = (id: string, name: string): FleetRoom => ({
@@ -62,5 +62,20 @@ describe("navigation du panneau", () => {
     expect(found?.room.name).toBe("Hall");
     expect(findRoom(overview, "gone")).toBeNull();
     expect(findRoom(null, "g1")).toBeNull();
+  });
+});
+
+describe("showMenuButton", () => {
+  it("suit la barre latérale de Home Assistant", () => {
+    expect(showMenuButton({ dockedSidebar: "docked" }, true)).toBe(true);
+    expect(showMenuButton({ dockedSidebar: "always_hidden" }, false)).toBe(true);
+    expect(showMenuButton({ dockedSidebar: "docked" }, false)).toBe(false);
+    expect(showMenuButton({ dockedSidebar: "auto" }, false)).toBe(false);
+  });
+
+  it("reste masqué en mode kiosque, ou si l'application a son propre menu", () => {
+    expect(showMenuButton({ kioskMode: true }, true)).toBe(false);
+    expect(showMenuButton({ auth: { external: { config: { hasSidebar: true } } } }, true)).toBe(false);
+    expect(showMenuButton(undefined, true)).toBe(false);
   });
 });

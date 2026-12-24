@@ -133,6 +133,12 @@ export interface HassLike {
    * Optionnelle (absente des vieux frontends, de la démo et des tests) : repli sur l'état brut.
    */
   formatEntityState?: (stateObj: HassEntityState) => string;
+  /** Barre latérale de HA : « always_hidden » la masque même sur grand écran. */
+  dockedSidebar?: "docked" | "always_hidden" | "auto";
+  /** Mode kiosque de HA : aucun accès au menu. */
+  kioskMode?: boolean;
+  /** Application mobile qui fournit elle-même le menu (`hasSidebar`). */
+  auth?: { external?: { config?: { hasSidebar?: boolean } } };
   // Fonction de localisation du frontend HA (clé -> texte). Optionnelle : repli en dur.
   localize?: (key: string, ...args: unknown[]) => string;
   /**

@@ -8,12 +8,28 @@
  * donne au panneau sa `route` (`{ prefix, path }`) ; ce module ne fait que lire et
  * écrire le `path`, et retrouver une pièce dans la vue d'ensemble.
  */
-import type { FleetHome, FleetOverview, FleetRoom } from "./types";
+import type { FleetHome, FleetOverview, FleetRoom, HassLike } from "./types";
 
 /** Route que Home Assistant passe à un panneau personnalisé. */
 export interface PanelRoute {
   prefix: string;
   path: string;
+}
+
+/**
+ * Le panneau doit-il montrer le bouton qui ouvre le menu de Home Assistant ? Un panneau
+ * personnalisé n'a pas d'en-tête fourni par HA. Même règle que ses propres panneaux
+ * (`ha-menu-button`) : barre latérale repliée (écran étroit) ou toujours masquée, sauf en
+ * mode kiosque ou si l'application mobile a son propre menu.
+ */
+export function showMenuButton(
+  hass: Pick<HassLike, "dockedSidebar" | "kioskMode" | "auth"> | undefined,
+  narrow: boolean,
+): boolean {
+  if (!hass || hass.kioskMode || hass.auth?.external?.config?.hasSidebar) {
+    return false;
+  }
+  return narrow || hass.dockedSidebar === "always_hidden";
 }
 
 /** Niveau affiché par le panneau. */

@@ -8,6 +8,8 @@
   device or holiday entity is created for them.
 - The side panel places a boiler relay on Zigbee2MQTT in the home of the rooms its room coordinator
   attaches to it, instead of the first home.
+- On a phone (or with the sidebar always hidden), the side panel has the top bar and menu button of
+  the other Home Assistant panels: there was no way back to the menu from it.
 
 Rooms of a room coordinator are shown in their home once it is recorded there (`home_id`);
 until then they stay under "Home default".
