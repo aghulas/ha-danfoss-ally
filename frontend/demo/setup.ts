@@ -6,6 +6,7 @@
  * développer la carte sans instance HA. Démarrage : `npm run demo`.
  */
 import "../src/main";
+import { HEATING_ROOMS, demoAnalysis, demoCircuits } from "./heating";
 import { demoHistory, demoStatistics } from "./history";
 import type { DanfossAllyPanel } from "../src/panel";
 import type { DanfossAllyRoomCard } from "../src/room-card";
@@ -15,6 +16,7 @@ import type {
   DayKey,
   FleetOverview,
   HassLike,
+  HeatingRequest,
   Info,
   Room,
   Schedule,
@@ -353,6 +355,10 @@ const OVERVIEW: FleetOverview = {
   },
 };
 
+OVERVIEW.homes[0]!.rooms.push(...HEATING_ROOMS);
+OVERVIEW.totals.rooms += HEATING_ROOMS.length;
+OVERVIEW.totals.heads += HEATING_ROOMS.reduce((n, r) => n + r.head_count, 0);
+
 // Programmes d'essai synthétiques (contrat §3.2). Heures HH:MM, jours mon..sun.
 const SCHEDULES: Record<string, Schedule> = {
   "13000000": {
@@ -610,6 +616,12 @@ const fakeHass: HassLike = {
       const target = msg.target as { id?: string };
       return simulateJob(target.id!, "restore_schedule") as unknown as T;
     }
+    if (msg.type === "danfoss_ally_cloud/heating/circuits") {
+      return (await demoCircuits(params.get("heat"))) as unknown as T;
+    }
+    if (msg.type === "danfoss_ally_cloud/heating/analysis") {
+      return (await demoAnalysis(params.get("heat"), msg as unknown as HeatingRequest)) as unknown as T;
+    }
     if (msg.type === "history/history_during_period") {
       return demoHistory(msg.entity_ids as string[], String(msg.start_time), String(msg.end_time)) as unknown as T;
     }
@@ -626,7 +638,7 @@ panel.hass = fakeHass;
 // `&path=/history/13000000` : une page précise (l'adresse suit alors la navigation).
 if (params.has("panel")) {
   document.body.classList.add("panel-only");
-  const keep = ["dark", "lang"].filter((k) => params.has(k)).map((k) => `&${k}=${params.get(k)}`);
+  const keep = ["dark", "lang", "heat"].filter((k) => params.has(k)).map((k) => `&${k}=${params.get(k)}`);
   const prefix = `${location.pathname}?panel${keep.join("")}&path=`;
   const sync = (): void => {
     panel.route = { prefix, path: new URLSearchParams(location.search).get("path") ?? "" };

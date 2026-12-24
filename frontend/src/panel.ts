@@ -34,7 +34,9 @@
  * (annonce du pont, administrateur, confirmation, état relu par le pont).
  *
  * Onglets (§8.2, §8.4) : « Bâtiment » (tout ce qui précède) et « Pièce » (`/history/<id>`,
- * élément `danfoss-ally-room-history`) : l'historique d'une pièce, en lecture seule.
+ * élément `danfoss-ally-room-history`) : l'historique d'une pièce, en lecture seule. Puis
+ * « Équilibrage » et « Loi d'eau » (§8.5, §8.6, élément `danfoss-ally-heating`) : indicateurs
+ * de chauffage, en lecture seule, lus seulement quand un de ces onglets est ouvert.
  *
  * Sous les pièces de l'intégration, une section « autres zones » (§8.3, affichable
  * ou non par un bouton, affichée par défaut) résume, zone HA par zone, les `climate`
@@ -64,8 +66,11 @@ import {
 } from "./element";
 import { modeLabel, t } from "./localize";
 import {
+  BALANCING_PATH,
+  CURVE_PATH,
   FLEET_PATH,
   PANEL_TABS,
+  type PanelNav,
   type PanelRoute,
   type PanelView,
   elementPath,
@@ -76,6 +81,8 @@ import {
   showMenuButton,
   tabOf,
 } from "./nav";
+import "./heating";
+import { HeatingSession } from "./heating-session";
 import { headMode, heldByHoliday } from "./room";
 import { type RelayPending, pendingConfirmed, relayRoomRows } from "./relay";
 import {
@@ -126,6 +133,13 @@ export class DanfossAllyPanel extends LitElement {
   @state() private _refreshes = 0;
   /** Dernière pièce vue dans l'onglet « Pièce », retrouvée en y revenant. */
   private _historyRoom?: string;
+  /** Choix et dernière analyse des onglets « Équilibrage » et « Loi d'eau ». */
+  private readonly _heating = new HeatingSession();
+  /** Un seul objet : les onglets ne se redessinent pas parce que le panneau l'a fait. */
+  private readonly _nav: PanelNav = {
+    href: (path) => this._href(path),
+    navigate: (path, ev) => this._navigate(path, ev),
+  };
   /** Demande `room_link` envoyée au pont, pas encore relue (une à la fois). */
   @state() private _relayPending: RelayPending | null = null;
   /** Dernier refus ou délai dépassé d'une demande `room_link`, affiché sur la page du relais. */
@@ -288,6 +302,8 @@ export class DanfossAllyPanel extends LitElement {
         ${this._renderTabs(view)}
         ${view.view === "history"
           ? this._renderHistoryPage(overview, view.roomId ?? this._historyRoom)
+          : view.view === "balancing" || view.view === "curve"
+          ? this._renderHeating(overview, view.view)
           : view.view === "room"
           ? this._renderRoomPage(overview, view.roomId)
           : view.view === "element"
@@ -303,8 +319,13 @@ export class DanfossAllyPanel extends LitElement {
   private _renderTabs(view: PanelView): TemplateResult {
     const current = tabOf(view);
     // Depuis la page d'une pièce ou de sa tête, l'onglet « Pièce » s'ouvre sur cette pièce.
-    const room = view.view === "fleet" ? this._historyRoom : (view.roomId ?? this._historyRoom);
-    const paths = { building: FLEET_PATH, history: historyPath(room) };
+    const room = ("roomId" in view ? view.roomId : undefined) ?? this._historyRoom;
+    const paths = {
+      building: FLEET_PATH,
+      history: historyPath(room),
+      balancing: BALANCING_PATH,
+      curve: CURVE_PATH,
+    };
     return html`
       <nav class="tabs" aria-label=${t(this.hass, "tabs_label")}>
         ${PANEL_TABS.map(
@@ -341,6 +362,26 @@ export class DanfossAllyPanel extends LitElement {
     ></danfoss-ally-room-history>`;
   }
 
+  /** Onglets « Équilibrage » et « Loi d'eau » (§8.5, §8.6) : un seul élément, une seule analyse. */
+  private _renderHeating(
+    overview: FleetOverview | null,
+    tab: "balancing" | "curve",
+  ): TemplateResult {
+    if (!overview) {
+      return this._ready
+        ? this._renderUnavailable()
+        : html`<div class="unavailable">${t(this.hass, "loading")}</div>`;
+    }
+    return html`<danfoss-ally-heating
+      .hass=${this.hass}
+      .overview=${overview}
+      .session=${this._heating}
+      .nav=${this._nav}
+      .tab=${tab}
+      .refreshKey=${this._refreshes}
+    ></danfoss-ally-heating>`;
+  }
+
   private _renderUnavailable(): TemplateResult {
     return html`<div class="unavailable">${t(this.hass, "overview_unavailable")}</div>`;
   }
@@ -358,15 +399,8 @@ export class DanfossAllyPanel extends LitElement {
         ${renderStat(tot.faults, t(this.hass, "fleet_faults"), tot.faults ? "bad" : "")}
         ${renderStat(tot.relays_on, t(this.hass, "fleet_relays_on"), "")}
       </section>
-      ${overview.homes.map((home) => renderHome(this.hass, this._nav(), home))}
+      ${overview.homes.map((home) => renderHome(this.hass, this._nav, home))}
     `;
-  }
-
-  private _nav() {
-    return {
-      href: (path: string) => this._href(path),
-      navigate: (path: string, ev?: Event) => this._navigate(path, ev),
-    };
   }
 
   /** Fil d'Ariane : bâtiment (lien) › maison › pièce. */

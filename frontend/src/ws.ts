@@ -11,6 +11,9 @@ import type {
   DayKey,
   FleetOverview,
   HassLike,
+  HeatingAnalysis,
+  HeatingCircuit,
+  HeatingRequest,
   Info,
   Room,
   Schedule,
@@ -231,6 +234,36 @@ export async function linkRelayRoom(
       relay,
       room_id: roomId,
       linked,
+    });
+  } catch (err) {
+    throw toCommandError(err);
+  }
+}
+
+/**
+ * Circuits de chauffage connus par les relais (contrat §3.7). Contrairement aux autres
+ * lectures, un échec lève une `ScheduleCommandError` : l'onglet doit dire pourquoi.
+ */
+export async function fetchCircuits(hass: HassLike): Promise<HeatingCircuit[]> {
+  try {
+    const res = await hass.callWS<{ circuits?: HeatingCircuit[] }>({
+      type: "danfoss_ally_cloud/heating/circuits",
+    });
+    return res?.circuits ?? [];
+  } catch (err) {
+    throw toCommandError(err);
+  }
+}
+
+/** Indicateurs d'un circuit (contrat §3.7). Lecture lente : l'enregistreur est relu en entier. */
+export async function fetchHeatingAnalysis(
+  hass: HassLike,
+  request: HeatingRequest,
+): Promise<HeatingAnalysis> {
+  try {
+    return await hass.callWS<HeatingAnalysis>({
+      type: "danfoss_ally_cloud/heating/analysis",
+      ...request,
     });
   } catch (err) {
     throw toCommandError(err);

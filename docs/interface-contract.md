@@ -1236,11 +1236,12 @@ sidebar entry; `require_admin` is false (read-only view). Reads `overview` (§3.
     Assistant's own dialog shows it. A setting is changed there, through the entity, under that
     entity's rules (value validation, availability, proven channel only).
 - **Tabs** (unreleased): a row of links under the title, each with its own address: "Building" (all of
-  the above; its addresses are unchanged) and "Room" (§8.4). A room or element page belongs to
-  "Building". The list is `PANEL_TABS` (`frontend/src/nav.ts`); a tab is listed only once its view
-  exists.
+  the above; its addresses are unchanged), "Room" (§8.4), "Balancing" (§8.5) and "Heating curve"
+  (§8.6). A room or element page belongs to "Building". The list is `PANEL_TABS`
+  (`frontend/src/nav.ts`).
 - **No write of its own**: the panel adds no write path and calls no command beyond `overview`
-  and `rooms`, but for the read-only history commands of §8.4; the only actions reachable from it are those of the embedded room card and of the
+  and `rooms`, but for the read-only history commands of §8.4 and
+  the read-only `heating/*` commands of §8.5; the only actions reachable from it are those of the embedded room card and of the
   entities' own Home Assistant dialogs.
 
 ### 8.3 Any climate, by Home Assistant area (1.3.0)
@@ -1351,3 +1352,63 @@ The past of one room, **read only**: it shows and states facts, it advises and s
   setpoint, where both are known; mean valve opening and share of the time with at least one valve at
   90 % or more, over the instants where every measured valve is known; share of the time with the relay on. A fact with less than one hour of measurements
   is left out. Beyond 3 days the shares rest on hourly means, and the reading says so. Then what is not measured, and what is measured less than 98 % of the period.
+
+### 8.5 Balancing (panel tab "Balancing", unreleased)
+
+Which radiators of a circuit are short of heat, and what to check on site. **Read only**: it shows and
+explains, the user decides, nothing is set. Address `/balancing`. Reads `heating/circuits` and
+`heating/analysis` (§3.7) only; open to every user, like those commands.
+
+- **Shared with §8.6**: both tabs show the same analysis of the same choices, kept by the panel
+  (`HeatingSession`) while it is open: changing tab, or opening a room and coming back, reads nothing
+  again.
+- **When it reads**: the analysis is slow, so it runs only while one of the two tabs is open, when the
+  request changes, on "Refresh", or on the next day. One request at a time; a choice made meanwhile is
+  sent after it. A failure is never retried by itself: a button does it. The figures of a circuit are
+  never shown under the name of another.
+- **Choices**: the circuit (first one with a known radiator by default), or rooms picked by hand
+  (`targets`: the group, or the head of a single-head room), offered when there is no relay or no
+  radiator is known for it; the period, 7, 14 or 28 days. Linked rooms without a known radiator
+  (`unresolved_rooms`) are named.
+- **Days and hours**: the days and hours read are always stated. The user can untick a day
+  (`exclude_days`), tick one that was not found (all the days are then sent, `days`), give the hours,
+  or ask for the hourly step. Nothing is sent before "Apply". When the occupancy is unknown the form
+  opens and says that both days and hours are needed.
+- **Suspect days** (`suspect_days`) are named at the top, with one button that leaves them out.
+- **Chart**: one point per radiator, mean valve opening against the gap to the setpoint; shape and
+  colour give the group. A radiator without a gap or an opening, or in a room that is not heated, is
+  not drawn, and the number of these is stated. Selecting a point (mouse, touch, arrow keys) shows
+  its figures under the chart.
+- **Groups**, from the `reading` of §3.7 and never judged again by the frontend:
+
+| Group | `reading` |
+|---|---|
+| Clearly short of heat | `short_net` |
+| Short at times | `short_sometimes` |
+| To check | `always_open`, `closed_setpoint_unknown` |
+| Amply served | `well_served` |
+| Normal | `normal` |
+| Not heated | `not_heated` |
+| Not known | `unknown`, and any code this frontend does not know |
+
+- **Table**: every radiator, most pressing group first, with its setpoint, temperature, opening, time
+  fully open and warm-up speed (with the median of the circuit from 3 radiators up, for comparison
+  only), what to check on site, and its confidence with every reason in a plain sentence. Closing a
+  lockshield valve a little is suggested only on a `throttle_candidate`. A radiator links to its room
+  in the "Room" tab when the room is in `overview`.
+- **Errors**: each code of §5.4 this command can return has its sentence, as do a refusal of rights
+  and an older integration that does not know the command.
+
+### 8.6 Heating curve (panel tab "Heating curve", unreleased)
+
+Is the water of the circuit too hot or not hot enough, from what the valves do. **Read only**, address
+`/heating-curve`, with the choices, days, suspect days and errors of §8.5.
+
+- **Reading** of the circuit (§3.7) with its confidence and reasons. It gives a **direction, never a
+  value** for the slope, and says so: neither the water nor the outdoor temperature is known.
+- **Balance first** is always stated; when radiators are short of heat (`short_heads`), whatever the
+  reading, their number is given with a link to "Balancing".
+- **Day by day**: share of the readings nearly closed, regulating and fully open, median opening and
+  share of cold readings. An occupied day without a measurement stays in the list and says so.
+  When no radiator counts for the circuit there is no list: the reasons are given instead.
+- **Radiators not counted** (`excluded`) are listed by reason.

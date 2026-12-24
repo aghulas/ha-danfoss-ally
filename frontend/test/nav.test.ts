@@ -1,7 +1,7 @@
 /** Navigation du panneau (contrat §8.2) : logique pure. Données synthétiques. */
 import { describe, expect, it } from "vitest";
 
-import { FLEET_PATH, PANEL_TABS, elementPath, findRoom, historyPath, parsePath, roomPath, showMenuButton, tabOf } from "../src/nav";
+import { BALANCING_PATH, CURVE_PATH, FLEET_PATH, PANEL_TABS, elementPath, findRoom, historyPath, parsePath, roomPath, showMenuButton, tabOf } from "../src/nav";
 import type { FleetOverview, FleetRoom } from "../src/types";
 
 const room = (id: string, name: string): FleetRoom => ({
@@ -68,8 +68,10 @@ describe("navigation du panneau", () => {
       expect(tabOf(parsePath(path))).toBe("building");
     }
     expect(tabOf(parsePath("/history/g1"))).toBe("history");
-    // Équilibrage et Loi d'eau n'apparaissent pas tant que leurs vues n'existent pas.
-    expect(PANEL_TABS).toEqual(["building", "history"]);
+    expect(tabOf(parsePath(BALANCING_PATH))).toBe("balancing");
+    expect(tabOf(parsePath(CURVE_PATH))).toBe("curve");
+    expect(parsePath("/balancing/x")).toEqual({ view: "fleet" });
+    expect(PANEL_TABS).toEqual(["building", "history", "balancing", "curve"]);
   });
 
   it("retrouve une pièce et sa maison dans la vue d'ensemble", () => {

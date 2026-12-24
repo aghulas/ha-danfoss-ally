@@ -63,3 +63,12 @@ export function roomReading(history: RoomHistory, margin: number): RoomReading {
     relay: enough(spanStats(relay)) && shareOfTime(relay, (v) => v > 0),
   };
 }
+
+/** Part de 0 à 1 en pour cent ; presque rien n'est pas zéro, presque complet n'est pas complet. */
+export function shareText(value: number): string {
+  const pct = value * 100;
+  if (pct > 0 && pct < 1) {
+    return "< 1 %";
+  }
+  return `${pct > 99 && pct < 100 ? 99 : Math.round(pct)} %`;
+}

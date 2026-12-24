@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+**Added**
+
+- Side panel: a "Balancing" tab. For a heating circuit (the rooms of a boiler relay, or rooms picked
+  by hand), one point per radiator, which ones are short of heat, amply served or normal, their
+  warm-up speed and what to check on site. Each radiator links to its room.
+- Side panel: a "Heating curve" tab. What the valves of the circuit do day by day, the share of cold
+  readings, and whether the water seems too hot, too cold, or the circuit unbalanced. It gives a
+  direction, never a value for the slope, and says to balance first.
+- In both tabs every reading has a confidence and its reasons in plain words, missing data are said to
+  be missing, days when the boiler was probably off are flagged, and days and occupied hours can be
+  changed. Read only: nothing is set, on a head, a relay or a boiler. The figures come from the
+  `heating/circuits` and `heating/analysis` commands of 2.7.0.
+
+Covered by the test suite and the demo, with synthetic data only; not yet validated on the reference
+install.
+
 ## 2.7.0 — Room history, setpoint history and heating indicators
 
 **Added**

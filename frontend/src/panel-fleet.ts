@@ -5,14 +5,9 @@ import { type AreaClimates, areaClimateLine, areaSummary, areasWithClimates, roo
 import { roundedReading, unplacedSensors } from "./element";
 import { climateLine, headNameHint, isHealthy, isSingleHead, namedAfterHead } from "./fleet";
 import { language, t } from "./localize";
-import { elementPath, roomPath } from "./nav";
+import { type PanelNav, elementPath, roomPath } from "./nav";
 import { formatDayTime } from "./schedule";
 import type { FleetHome, FleetRelay, FleetRoom, HassLike, Room } from "./types";
-
-export interface PanelNavHandlers {
-  href: (path: string) => string;
-  navigate: (path: string, ev?: Event) => void;
-}
 
 export function renderStat(value: number, label: string, kind: string): TemplateResult {
   return html`
@@ -36,7 +31,7 @@ export function homeHolidayLabel(hass: HassLike | undefined, home: FleetHome): s
 
 export function renderHome(
   hass: HassLike | undefined,
-  nav: PanelNavHandlers,
+  nav: PanelNav,
   home: FleetHome,
 ): TemplateResult {
   const onlineGw = home.gateways.filter((g) => g.online).length;
@@ -98,7 +93,7 @@ export function renderHome(
 
 export function renderRoomTile(
   hass: HassLike | undefined,
-  nav: PanelNavHandlers,
+  nav: PanelNav,
   room: FleetRoom,
 ): TemplateResult {
   const healthy = isHealthy(room);
@@ -145,7 +140,7 @@ export function renderRoomFlags(hass: HassLike | undefined, room: FleetRoom): Te
 }
 
 export function renderChip(
-  nav: PanelNavHandlers,
+  nav: PanelNav,
   deviceId: string,
   dot: string,
   name: string,
@@ -213,7 +208,7 @@ export function renderArea(hass: HassLike | undefined, area: AreaClimates): Temp
 
 export function renderRelayTile(
   hass: HassLike | undefined,
-  nav: PanelNavHandlers,
+  nav: PanelNav,
   relay: FleetRelay,
 ): TemplateResult {
   const offline = relay.online === false;
