@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+**Fixed**
+
+- The side panel names a home that has left the Danfoss account (all its heads moved to Zigbee2MQTT)
+  after the name its room coordinator records with the rooms (`home_name`); it showed "Home" and a
+  number. The account's name still comes first when there is one. Needs a room coordinator that
+  publishes `home_name`; with an older one nothing changes.
+
+Covered by the test suite only; not yet validated on the reference install.
+
 ## 2.5.2 — Side panel: phone menu, homes and Zigbee2MQTT heads
 
 **Fixed**
