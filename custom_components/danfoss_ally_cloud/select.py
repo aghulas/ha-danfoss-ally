@@ -248,14 +248,20 @@ class DanfossOrientation(DanfossTrialEntity, SelectEntity):
 
 
 ROOM_MODES: tuple[str, ...] = ("schedule", "manual", "pause")
+# Shown while the room coordinator holds the room on a holiday, never written from here: a holiday
+# needs dates (``companion_set_holiday``).
+ROOM_MODE_HOLIDAY = "holiday"
 
 
 class DanfossRoomCoordinatorModeSelect(CoordinatorEntity[DanfossCoordinator], SelectEntity):
-    """Programming mode selector (``schedule`` / ``manual`` / ``pause``) for a coordinator room."""
+    """Programming mode selector (``schedule`` / ``manual`` / ``pause``) for a coordinator room.
+
+    A room on holiday reads ``holiday``, an option listed only during the holiday and refused as a
+    choice.
+    """
 
     _attr_has_entity_name = True
     _attr_translation_key = "room_mode"
-    _attr_options = list(ROOM_MODES)
 
     def __init__(self, coordinator: DanfossCoordinator, group_id: str) -> None:
         super().__init__(coordinator)
@@ -290,6 +296,12 @@ class DanfossRoomCoordinatorModeSelect(CoordinatorEntity[DanfossCoordinator], Se
         )
 
     @property
+    def options(self) -> list[str]:
+        if self.current_option == ROOM_MODE_HOLIDAY:
+            return [*ROOM_MODES, ROOM_MODE_HOLIDAY]
+        return list(ROOM_MODES)
+
+    @property
     def current_option(self) -> str | None:
         comp = self._companion
         if comp is None:
@@ -298,7 +310,7 @@ class DanfossRoomCoordinatorModeSelect(CoordinatorEntity[DanfossCoordinator], Se
         raw_desired = raw.get("desired")
         desired: dict[str, Any] = raw_desired if isinstance(raw_desired, dict) else {}
         raw_mode = desired.get("mode") or raw.get("mode")
-        if isinstance(raw_mode, str) and raw_mode.lower() in ROOM_MODES:
+        if isinstance(raw_mode, str) and raw_mode.lower() in (*ROOM_MODES, ROOM_MODE_HOLIDAY):
             return raw_mode.lower()
         room = self._room
         if room is not None and room.mode == "auto":
@@ -306,6 +318,10 @@ class DanfossRoomCoordinatorModeSelect(CoordinatorEntity[DanfossCoordinator], Se
         return None
 
     async def async_select_option(self, option: str) -> None:
+        if option == ROOM_MODE_HOLIDAY:
+            raise HomeAssistantError(
+                "a holiday needs dates: use the companion_set_holiday action instead"
+            )
         if option not in ROOM_MODES:
             raise HomeAssistantError(f"unknown room mode: {option!r}")
         comp = self._companion

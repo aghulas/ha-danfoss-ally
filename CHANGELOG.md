@@ -4,6 +4,9 @@
 
 **Fixed**
 
+- The "Programming mode" select of a room held by a room coordinator reads "Holiday" during a
+  holiday; it was unknown. The option is listed only during the holiday and cannot be chosen: a
+  holiday needs dates (`companion_set_holiday`).
 - The "Other areas" section of the side panel no longer lists a Zigbee2MQTT head that already belongs
   to a room of the panel: it appeared twice when its device had a Home Assistant area.
 
