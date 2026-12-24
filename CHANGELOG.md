@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.6.0 — Valve history of the Zigbee2MQTT heads
 
 **Added**
 
