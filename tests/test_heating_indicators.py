@@ -307,16 +307,64 @@ def test_circuit_unknown():
     assert circuit["days"] == [] and circuit["valve_median"] is None
 
 
-def test_circuit_reports_a_day_the_boiler_was_probably_off():
-    off = WEEK[4]
-    heads = [
+FOUND = hi.Occupancy(tuple(WEEK), 9, 16, "setpoints", "setpoints")
+
+
+def _heads_with_boiler_off(*off):
+    """Four radiators, amply heated except on the days ``off``."""
+    return [
         _head(
             f"h{i}",
-            valve=lambda d, _h: 100 if d == off else 30,
-            temperature=lambda d, _h: 12 if d == off else 20,
+            valve=lambda d, _h: 100 if d in off else 30,
+            temperature=lambda d, _h: 12 if d in off else 20,
         )
         for i in range(4)
     ]
+
+
+def test_circuit_leaves_out_a_day_the_boiler_was_probably_off():
+    off = WEEK[4]
+    # An iterator: the series are read twice.
+    result = _circuit(iter(_heads_with_boiler_off(off)), FOUND)
+    circuit = result["circuit"]
+    assert circuit["reading"] == hi.CIRCUIT_TOO_HOT
+    assert circuit["cold_share"] == 0
+    assert circuit["suspect_days"] == []
+    assert [d["day"] for d in circuit["days"]] == [d.isoformat() for d in WEEK[:4]]
+    [left_out] = circuit["left_out_days"]
+    assert left_out["day"] == off.isoformat()
+    assert left_out["full_open_share"] == 1 and left_out["cold_share"] == 1
+    assert result["occupancy"].days == tuple(WEEK[:4])
+    assert result["occupancy"].days_source == "setpoints"
+    assert "suspect_days" not in circuit["confidence"]["reasons"]
+    for head in result["heads"].values():
+        assert head["days"] == 4 and head["coverage"] == 1
+        assert head["reading"] == hi.HEAD_NORMAL
+        assert "suspect_days" not in head["confidence"]["reasons"]
+
+
+def test_circuit_with_too_few_days_left_is_unknown():
+    days = hi.Occupancy(tuple(WEEK[:3]), 9, 16, "setpoints", "setpoints")
+    circuit = _circuit(_heads_with_boiler_off(WEEK[0]), days)["circuit"]
+    assert circuit["reading"] == hi.UNKNOWN
+    assert circuit["confidence"] == {"level": "none", "reasons": ["not_enough_data"]}
+    assert len(circuit["left_out_days"]) == 1
+
+
+def test_circuit_never_hides_a_lasting_lack_of_heat():
+    # Three days out of five, then every day: no longer an odd day, the reading must say it.
+    for off in (WEEK[:3], WEEK):
+        result = _circuit(_heads_with_boiler_off(*off), FOUND)
+        circuit = result["circuit"]
+        assert circuit["reading"] == hi.CIRCUIT_TOO_COLD
+        assert circuit["suspect_days"] == [d.isoformat() for d in off]
+        assert circuit["left_out_days"] == []
+        assert result["occupancy"] == FOUND
+
+
+def test_circuit_counts_a_suspect_day_the_user_asked_for():
+    off = WEEK[4]
+    heads = _heads_with_boiler_off(off)
     heads.append(_head("idle", valve=lambda d, _h: None if d == off else 30))
     result = _circuit(heads)
     circuit = result["circuit"]
@@ -327,6 +375,8 @@ def test_circuit_reports_a_day_the_boiler_was_probably_off():
         assert ("few_days" in head["confidence"]["reasons"]) is not told
         assert head["confidence"]["reasons"][-1] == "not_verified_on_site"
     assert circuit["suspect_days"] == [off.isoformat()]
+    assert circuit["left_out_days"] == []
+    assert result["occupancy"] == OCCUPANCY
     assert circuit["confidence"]["level"] == "low"
     assert "suspect_days" in circuit["confidence"]["reasons"]
 

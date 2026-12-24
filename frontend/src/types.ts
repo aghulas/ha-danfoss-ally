@@ -458,7 +458,10 @@ export interface HeatingAnalysis {
     excluded: { head_id: string; reason: string }[];
     short_heads: string[];
     days: (ValveFigures & { day: string })[];
+    /** Jours où la chaudière était sans doute arrêtée, mais comptés. */
     suspect_days: string[];
+    /** Les mêmes, écartés d'office : absents de `occupancy.days` et des chiffres. */
+    left_out_days: (ValveFigures & { day: string })[];
   };
   heads: HeatingHead[];
 }

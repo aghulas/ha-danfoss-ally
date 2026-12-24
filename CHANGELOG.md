@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+**Changed**
+
+- `heating/analysis` leaves out the days the boiler was probably off (nearly all the valves fully
+  open and nearly all the rooms cold): one such day was enough to turn "imbalance" into "water too
+  cold" over ten days. They are listed in `left_out_days` with their figures. They still count, with
+  a low confidence, when the request names its days or when they are at least half of the days read,
+  as a circuit that never heats enough looks the same (contract §3.7).
+- The "Balancing" and "Heating curve" tabs name the days left out this way, with a button to count them
+  anyway.
+
+Covered by the test suite and the demo, with synthetic data only; not yet validated on the reference
+install.
+
 ## 2.8.0 — Balancing and heating curve tabs
 
 **Added**

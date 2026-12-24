@@ -16,7 +16,7 @@ accepted, with the reason ``hourly_means`` and a low confidence.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, tzinfo
 from statistics import fmean, median
 from typing import Any
@@ -524,7 +524,41 @@ def analyse_circuit(
     Only the radiators whose setpoint is read and whose room is heated count for the circuit; the
     others are listed in ``excluded``. Order of the readings: cold everywhere, then imbalance (to be
     corrected before the heating curve), then too hot.
+
+    A day the boiler was probably off is left out and listed in ``left_out_days`` with its figures;
+    ``occupancy`` is the one really used. It is kept, and reported in ``suspect_days``, when the
+    caller asked for that very day, or when such days are not a minority: a circuit that never heats
+    enough looks the same, and that must not be hidden.
     """
+    heads = list(heads)
+    result = _analyse(heads, occupancy, tz, step_s, relay_on)
+    result["circuit"]["left_out_days"] = []
+    result["occupancy"] = occupancy
+    suspect = set(result["circuit"]["suspect_days"])
+    if (
+        not suspect
+        or occupancy.days_source == "request"
+        or 2 * len(suspect) >= len(result["circuit"]["days"])
+    ):
+        return result
+    left_out = [own for own in result["circuit"]["days"] if own["day"] in suspect]
+    occupancy = replace(
+        occupancy, days=tuple(d for d in occupancy.days if d.isoformat() not in suspect)
+    )
+    result = _analyse(heads, occupancy, tz, step_s, relay_on)
+    result["circuit"]["left_out_days"] = left_out
+    result["occupancy"] = occupancy
+    return result
+
+
+def _analyse(
+    heads: list[HeadSeries],
+    occupancy: Occupancy,
+    tz: tzinfo,
+    step_s: float,
+    relay_on: Series | None,
+) -> dict[str, Any]:
+    """``analyse_circuit`` over exactly the days of ``occupancy``."""
     results: dict[str, dict[str, Any]] = {}
     readings: list[_Reading] = []
     head_readings: dict[str, list[_Reading]] = {}
@@ -553,7 +587,6 @@ def analyse_circuit(
 
     figures = _circuit_figures(readings)
     daily = {day: _circuit_figures(by_day[day]) for day in sorted(by_day)}
-    # Kept in the figures: whether to leave such a day out is the user's call (``exclude_dates``).
     suspect_days = [
         day
         for day, own in daily.items()
@@ -580,7 +613,9 @@ def analyse_circuit(
         circuit["confidence"] = _no_confidence(["occupancy_unknown"])
         return {"heads": results, "circuit": circuit}
     if judged < MIN_JUDGED_HEADS or len(by_day) < MIN_DAYS:
-        reason = "too_few_heads" if judged < MIN_JUDGED_HEADS else "not_enough_data"
+        # With too few days no head can be judged either: the days are then what is missing.
+        enough_days = len(occupancy.days) >= MIN_DAYS
+        reason = "too_few_heads" if judged < MIN_JUDGED_HEADS and enough_days else "not_enough_data"
         circuit["confidence"] = _no_confidence([reason])
         return {"heads": results, "circuit": circuit}
 

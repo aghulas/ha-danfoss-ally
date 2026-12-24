@@ -131,6 +131,7 @@ function analysis(heads: HeatingHead[] = [], id: string | null = "c1"): HeatingA
         { day: "2026-01-07", ...figures },
       ],
       suspect_days: ["2026-01-07"],
+      left_out_days: [],
     },
     heads,
   };
@@ -189,6 +190,12 @@ describe("demande d'analyse", () => {
     const out = chooseDays(DEFAULT_CHOICE, analysis().occupancy, picked);
     expect(out).toMatchObject({ days: ["2026-01-05", "2026-01-08"], exclude: [] });
     expect(chooseDays(out, analysis().occupancy, ["2026-01-05"]).days).toEqual(["2026-01-05"]);
+  });
+
+  it("compter un jour écarté d'office donne les jours un par un : l'intégration le garde alors", () => {
+    const occ = analysis().occupancy;
+    const out = chooseDays(DEFAULT_CHOICE, occ, [...occ.days, "2026-01-08"]);
+    expect(out).toMatchObject({ days: [...occ.days, "2026-01-08"], exclude: [] });
   });
 
   it("dit ce qui manque à une saisie", () => {
