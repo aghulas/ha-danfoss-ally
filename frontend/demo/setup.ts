@@ -162,6 +162,49 @@ const ROOMS: Room[] = [
       },
     ],
   },
+  {
+    // Pièce Zigbee2MQTT d'un coordinateur, en vacances : tête en consigne fixe, voulu.
+    id: "salle_5",
+    name: "Salle 5",
+    home: "Maison",
+    product_id: "",
+    comfort: 21.0,
+    setback: 14.0,
+    temperature: 11.1,
+    setpoint: 5.0,
+    mode: "holiday",
+    heating: false,
+    online: true,
+    writable: true,
+    climate_entity_id: "climate.salle_5",
+    heads: [
+      {
+        device_id: "head-synth-z2m",
+        name: "Salle 5 #1",
+        room_id: "salle_5",
+        online: true,
+        mode_displayed: null,
+        schedule_active: false,
+        preheat: false,
+        mounting: false,
+        inconsistent: false,
+        battery: 64,
+        valve_opening: 1,
+        heat_request: false,
+        window_open: false,
+        window_detection: true,
+        child_lock: true,
+        faults: [],
+        reading_entities: {
+          temperature: "sensor.salle_5_1_temperature_2",
+          valve_opening: "sensor.salle_5_1_pi_heating_demand",
+          window: "sensor.salle_5_1_window_open_internal",
+          battery: "sensor.salle_5_1_battery_2",
+          heat_required: "binary_sensor.salle_5_1_heat_required_2",
+        },
+      },
+    ],
+  },
 ];
 
 // Vue d'ensemble synthétique (contrat §3.6).
@@ -197,6 +240,21 @@ const OVERVIEW: FleetOverview = {
           heating: false,
           window_open: false,
           inconsistent: 1,
+          faults: 0,
+        },
+        {
+          id: "salle_5",
+          name: "Salle 5",
+          kind: "group",
+          head_count: 1,
+          online: true,
+          temperature: 11.1,
+          setpoint: 5,
+          offline: 0,
+          low_battery: 0,
+          heating: false,
+          window_open: false,
+          inconsistent: 0,
           faults: 0,
         },
         {
@@ -279,8 +337,8 @@ const OVERVIEW: FleetOverview = {
   totals: {
     homes: 1,
     gateways: 1,
-    rooms: 4,
-    heads: 6,
+    rooms: 5,
+    heads: 7,
     offline: 1,
     low_battery: 2,
     heating: 2,
@@ -410,6 +468,13 @@ const DEMO_ENTITIES = [
   demoEntity("switch.salle_1_1_preheat", "dev-h1", "Salle 1 #1 Préchauffe", "unavailable", null, "config"),
   demoEntity("climate.salle_1", "dev-room", "Salle 1", "heat", null, null),
   demoEntity("select.salle_1_mode", "dev-room", "Salle 1 Mode", "at_home", null, "config"),
+  demoEntity("switch.salle_5_1_child_lock", "dev-h5", "Salle 5 #1 Verrouillage enfant", "on", null, "config"),
+  // Appareil de Zigbee2MQTT (pas celui de cette intégration) : les mesures de la tête.
+  demoEntity("sensor.salle_5_1_temperature_2", "dev-z5", "Salle 5 #1 Temperature", "11.1", "°C", null),
+  demoEntity("sensor.salle_5_1_pi_heating_demand", "dev-z5", "Salle 5 #1 PI heating demand", "1", "%", "diagnostic"),
+  demoEntity("sensor.salle_5_1_window_open_internal", "dev-z5", "Salle 5 #1 Window open internal", "closed", null, "diagnostic"),
+  demoEntity("sensor.salle_5_1_battery_2", "dev-z5", "Salle 5 #1 Battery", "64", "%", "diagnostic"),
+  demoEntity("binary_sensor.salle_5_1_heat_required_2", "dev-z5", "Salle 5 #1 Heat required", "off", null, "diagnostic"),
 ];
 
 const fakeHass: HassLike = {
@@ -417,6 +482,7 @@ const fakeHass: HassLike = {
   user: { is_admin: true },
   devices: {
     "dev-h1": { id: "dev-h1", name: "Salle 1 #1", identifiers: [["danfoss_ally_cloud", "head-synth-1"]] },
+    "dev-h5": { id: "dev-h5", name: "Salle 5 #1", identifiers: [["danfoss_ally_cloud", "head-synth-z2m"]] },
     "dev-room": { id: "dev-room", name: "Salle 1", identifiers: [["danfoss_ally_cloud", "group_13000000"]] },
   },
   entities: Object.fromEntries(DEMO_ENTITIES.map((e) => [e.entry.entity_id, e.entry])),

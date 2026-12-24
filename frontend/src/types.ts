@@ -23,7 +23,8 @@ export interface HeadState {
   name: string;
   room_id: string | null;
   online: boolean;
-  mode_displayed: string;
+  /** Mode propre à la tête (DP 2) ; `null` pour une tête Zigbee2MQTT, qui n'en a pas. */
+  mode_displayed: string | null;
   schedule_active: boolean | null;
   preheat: boolean | null;
   mounting: boolean;
@@ -36,7 +37,15 @@ export interface HeadState {
   window_detection: boolean | null;
   child_lock: boolean | null;
   faults: Fault[];
+  /**
+   * Entités de mesure créées par Zigbee2MQTT pour cette tête (contrat §3.3) ; absent pour
+   * une tête d'une autre source, dont les mesures sont des entités de cette intégration.
+   */
+  reading_entities?: Partial<Record<ReadingKey, string>>;
 }
+
+/** Mesures d'une tête (contrat §3.3, `reading_entities`). */
+export type ReadingKey = "temperature" | "valve_opening" | "window" | "battery" | "heat_required";
 
 /** Pièce (contrat §3.4). */
 export interface Room {

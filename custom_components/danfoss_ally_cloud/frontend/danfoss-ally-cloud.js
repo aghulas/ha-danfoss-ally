@@ -667,6 +667,14 @@ const STRINGS = {
     mode_manual: "Manual",
     mode_pause: "Pause",
     mode_holiday: "Holiday",
+    mode_schedule: "Schedule",
+    reading_temperature: "Temperature",
+    reading_valve_opening: "Valve opening",
+    reading_window: "Window",
+    reading_window_open: "Open",
+    reading_window_closed: "Closed",
+    reading_battery: "Battery",
+    reading_heat_required: "Heat required",
     warmer: "Warmer",
     cooler: "Cooler",
     edit_schedule: "Edit schedule",
@@ -887,6 +895,14 @@ const STRINGS = {
     mode_manual: "Manuel",
     mode_pause: "Pause",
     mode_holiday: "Vacances",
+    mode_schedule: "Programme",
+    reading_temperature: "Température",
+    reading_valve_opening: "Ouverture de vanne",
+    reading_window: "Fenêtre",
+    reading_window_open: "Ouverte",
+    reading_window_closed: "Fermée",
+    reading_battery: "Batterie",
+    reading_heat_required: "Demande de chauffe",
     warmer: "Plus chaud",
     cooler: "Plus froid",
     edit_schedule: "Modifier le programme",
@@ -1043,7 +1059,10 @@ const MODE_KEYS = {
   manual: "mode_manual",
   pause: "mode_pause",
   holiday: "mode_holiday",
-  holiday_sat: "mode_holiday"
+  holiday_sat: "mode_holiday",
+  // Pièce d'un coordinateur : suit son programme.
+  schedule: "mode_schedule",
+  auto: "mode_schedule"
 };
 function modeLabel(hass, mode) {
   const key = mode ? MODE_KEYS[mode] : void 0;
@@ -2101,6 +2120,34 @@ function rangesEqual(a2, b2) {
 function modifiedDays(original, draft, dayKeys) {
   return dayKeys.filter((day) => !rangesEqual(original[day] ?? [], draft[day] ?? []));
 }
+const ADJUSTABLE_MODES = /* @__PURE__ */ new Set(["at_home", "leaving_home"]);
+const SETPOINT_STEP = 0.5;
+const LOW_BATTERY_PERCENT = 10;
+function isLowBattery(head) {
+  if ((head.faults ?? []).some((f2) => f2.code === "E14" || f2.code === "E15")) {
+    return true;
+  }
+  return head.battery != null && head.battery <= LOW_BATTERY_PERCENT;
+}
+function canAdjustSetpoint(room) {
+  return Boolean(
+    room.writable && room.climate_entity_id && room.mode && ADJUSTABLE_MODES.has(room.mode) && room.setpoint != null
+  );
+}
+function steppedSetpoint(current, direction) {
+  const next = current + direction * SETPOINT_STEP;
+  return Math.round(next / SETPOINT_STEP) * SETPOINT_STEP;
+}
+const HOLIDAY_MODES = /* @__PURE__ */ new Set(["holiday", "holiday_sat"]);
+function headMode(head, room) {
+  return head.mode_displayed ?? room?.mode ?? null;
+}
+function heldByHoliday(head, room) {
+  return head.schedule_active === false && head.mode_displayed === null && HOLIDAY_MODES.has(room?.mode ?? "");
+}
+function roomNeedsRestore(room) {
+  return room.heads.some((h2) => h2.schedule_active === false && !heldByHoliday(h2, room));
+}
 const MAX_TRANSITIONS_PER_DAY = 6;
 function countTransitions(ranges) {
   const starts = new Set(ranges.map((r2) => r2.start));
@@ -2638,7 +2685,7 @@ let DanfossAllyScheduleCard = class extends i {
     if (this._editing) {
       return this._renderEditButtons();
     }
-    const needsRestore = (room?.heads ?? []).some((h2) => h2.schedule_active === false);
+    const needsRestore = room !== void 0 && roomNeedsRestore(room);
     return b`
       <div class="actions">
         ${needsRestore ? b`<button
@@ -2876,11 +2923,11 @@ let DanfossAllyScheduleCard = class extends i {
     return b`
       <div class="heads">
         <div class="heads-title">${t(this.hass, "heads_heading")}</div>
-        ${heads.length === 0 ? b`<div class="hint">${t(this.hass, "heads_none")}</div>` : b`<div class="heads-list">${heads.map((head) => this._renderHead(head))}</div>`}
+        ${heads.length === 0 ? b`<div class="hint">${t(this.hass, "heads_none")}</div>` : b`<div class="heads-list">${heads.map((head) => this._renderHead(head, room))}</div>`}
       </div>
     `;
   }
-  _renderHead(head) {
+  _renderHead(head, room) {
     const jobHead = this._job?.heads.find((h2) => h2.device_id === head.device_id);
     return b`
       <div class="head">
@@ -2892,7 +2939,7 @@ let DanfossAllyScheduleCard = class extends i {
       head.online ? ICON_WIFI : ICON_WIFI_OFF,
       t(this.hass, head.online ? "head_online" : "head_offline")
     )}
-          ${head.schedule_active !== null ? renderBadge(
+          ${head.schedule_active !== null && !heldByHoliday(head, room) ? renderBadge(
       head.schedule_active ? "ok" : "muted",
       head.schedule_active ? ICON_CHECK : ICON_MINUS,
       t(this.hass, head.schedule_active ? "head_schedule_on" : "head_schedule_off")
@@ -2974,27 +3021,6 @@ __decorateClass$3([
 DanfossAllyScheduleCard = __decorateClass$3([
   customElement("danfoss-ally-schedule-card")
 ], DanfossAllyScheduleCard);
-const ADJUSTABLE_MODES = /* @__PURE__ */ new Set(["at_home", "leaving_home"]);
-const SETPOINT_STEP = 0.5;
-const LOW_BATTERY_PERCENT = 10;
-function isLowBattery(head) {
-  if ((head.faults ?? []).some((f2) => f2.code === "E14" || f2.code === "E15")) {
-    return true;
-  }
-  return head.battery != null && head.battery <= LOW_BATTERY_PERCENT;
-}
-function canAdjustSetpoint(room) {
-  return Boolean(
-    room.writable && room.climate_entity_id && room.mode && ADJUSTABLE_MODES.has(room.mode) && room.setpoint != null
-  );
-}
-function steppedSetpoint(current, direction) {
-  const next = current + direction * SETPOINT_STEP;
-  return Math.round(next / SETPOINT_STEP) * SETPOINT_STEP;
-}
-function roomNeedsRestore(room) {
-  return room.heads.some((h2) => h2.schedule_active === false);
-}
 const ALLY_PLATFORM = "danfoss_ally_cloud";
 const DUPLICATE_PLATFORMS = /* @__PURE__ */ new Set(["danfoss_ally"]);
 const FEATURE_TARGET_TEMPERATURE = 1;
@@ -4328,6 +4354,42 @@ function deviceEntities(hass, deviceId) {
   }
   return out;
 }
+const READINGS = [
+  { key: "temperature", group: "controls", label: "reading_temperature" },
+  { key: "valve_opening", group: "controls", label: "reading_valve_opening" },
+  { key: "window", group: "controls", label: "reading_window" },
+  { key: "battery", group: "diagnostic", label: "reading_battery" },
+  { key: "heat_required", group: "diagnostic", label: "reading_heat_required" }
+];
+const WINDOW_LABELS = {
+  open: "reading_window_open",
+  external_open: "reading_window_open",
+  closed: "reading_window_closed"
+};
+function withHeadReadings(hass, groups, head) {
+  const out = { controls: [...groups.controls], config: [...groups.config], diagnostic: [...groups.diagnostic] };
+  for (const { key, group, label } of READINGS) {
+    const entityId = head?.reading_entities?.[key];
+    const st = entityId ? hass?.states?.[entityId] : void 0;
+    if (!entityId || !st || hass?.entities?.[entityId]?.hidden) {
+      continue;
+    }
+    const unit = st.attributes.unit_of_measurement;
+    const text = key === "window" ? WINDOW_LABELS[st.state] : void 0;
+    out[group].push({
+      entity_id: entityId,
+      name: t(hass, label),
+      state: st.state,
+      unit: typeof unit === "string" && unit ? unit : null,
+      available: !UNAVAILABLE.has(st.state),
+      ...text ? { text: t(hass, text) } : {}
+    });
+  }
+  for (const group of ENTITY_GROUPS) {
+    out[group].sort((a2, b2) => a2.name.localeCompare(b2.name) || a2.entity_id.localeCompare(b2.entity_id));
+  }
+  return out;
+}
 function entityCount(groups) {
   return ENTITY_GROUPS.reduce((n3, g2) => n3 + groups[g2].length, 0);
 }
@@ -5370,7 +5432,12 @@ let DanfossAllyPanel = class extends i {
       </section>
       ${el.kind === "relay" ? this._renderRelayRooms(el.relay) : A}
       ${el.kind === "sensor" ? this._renderSensorRoom(el.sensor) : A}
-      ${this._renderEntities(haDeviceId(this.hass, el.id), "el_state", true)}
+      ${this._renderEntities(
+      haDeviceId(this.hass, el.id),
+      "el_state",
+      true,
+      el.kind === "head" ? el.head : null
+    )}
     `;
   }
   /**
@@ -5630,9 +5697,10 @@ let DanfossAllyPanel = class extends i {
     if (!head) {
       return b`${online}`;
     }
+    const room = this._rooms.find((r2) => r2.id === el.room.id);
     return b`${online}
-      <span class="flag">${modeLabel(this.hass, head.mode_displayed)}</span>
-      ${head.schedule_active === null ? A : b`<span class="flag ${head.schedule_active ? "" : "warn"}"
+      <span class="flag">${modeLabel(this.hass, headMode(head, room))}</span>
+      ${head.schedule_active === null || heldByHoliday(head, room) ? A : b`<span class="flag ${head.schedule_active ? "" : "warn"}"
             >${t(this.hass, head.schedule_active ? "head_schedule_on" : "head_schedule_off")}</span
           >`}
       ${head.inconsistent ? b`<span class="flag warn">${t(this.hass, "head_inconsistent")}</span>` : A}
@@ -5656,8 +5724,8 @@ let DanfossAllyPanel = class extends i {
    * Entités d'un appareil HA, par groupe. `explain` : dit pourquoi il n'y a rien (pas
    * d'appareil, pas d'entité) ; sinon la section est simplement absente.
    */
-  _renderEntities(deviceId, titleKey, explain) {
-    const groups = deviceId ? deviceEntities(this.hass, deviceId) : null;
+  _renderEntities(deviceId, titleKey, explain, head = null) {
+    const groups = deviceId ? withHeadReadings(this.hass, deviceEntities(this.hass, deviceId), head) : null;
     if (!groups || entityCount(groups) === 0) {
       return explain ? b`<div class="unavailable">
             ${t(this.hass, deviceId ? "el_no_entities" : "el_no_device")}
@@ -5679,7 +5747,7 @@ let DanfossAllyPanel = class extends i {
   }
   _renderEntityRow(row) {
     const stateObj = this.hass?.states?.[row.entity_id];
-    const value = !row.available ? t(this.hass, "el_unavailable") : stateObj && this.hass?.formatEntityState ? this.hass.formatEntityState(stateObj) : `${row.state}${row.unit ? ` ${row.unit}` : ""}`;
+    const value = !row.available ? t(this.hass, "el_unavailable") : row.text !== void 0 ? row.text : stateObj && this.hass?.formatEntityState ? this.hass.formatEntityState(stateObj) : `${row.state}${row.unit ? ` ${row.unit}` : ""}`;
     return b`
       <button
         class="ent-row ${row.available ? "" : "ent-off"}"

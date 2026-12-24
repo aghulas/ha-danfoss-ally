@@ -59,6 +59,7 @@ import {
   sortRanges,
 } from "./edit";
 import { dayLabel, errorText, t } from "./localize";
+import { heldByHoliday, roomNeedsRestore } from "./room";
 import { DAY_KEYS, type IndexedBar, indexedDayBars } from "./schedule";
 import type {
   DayKey,
@@ -658,7 +659,7 @@ export class DanfossAllyScheduleCard extends LitElement {
     if (this._editing) {
       return this._renderEditButtons();
     }
-    const needsRestore = (room?.heads ?? []).some((h) => h.schedule_active === false);
+    const needsRestore = room !== undefined && roomNeedsRestore(room);
     return html`
       <div class="actions">
         ${needsRestore
@@ -925,12 +926,12 @@ export class DanfossAllyScheduleCard extends LitElement {
         <div class="heads-title">${t(this.hass, "heads_heading")}</div>
         ${heads.length === 0
           ? html`<div class="hint">${t(this.hass, "heads_none")}</div>`
-          : html`<div class="heads-list">${heads.map((head) => this._renderHead(head))}</div>`}
+          : html`<div class="heads-list">${heads.map((head) => this._renderHead(head, room))}</div>`}
       </div>
     `;
   }
 
-  private _renderHead(head: HeadState): TemplateResult {
+  private _renderHead(head: HeadState, room: Room | undefined): TemplateResult {
     const jobHead = this._job?.heads.find((h) => h.device_id === head.device_id);
     return html`
       <div class="head">
@@ -942,7 +943,7 @@ export class DanfossAllyScheduleCard extends LitElement {
             head.online ? ICON_WIFI : ICON_WIFI_OFF,
             t(this.hass, head.online ? "head_online" : "head_offline"),
           )}
-          ${head.schedule_active !== null
+          ${head.schedule_active !== null && !heldByHoliday(head, room)
             ? renderBadge(
                 head.schedule_active ? "ok" : "muted",
                 head.schedule_active ? ICON_CHECK : ICON_MINUS,

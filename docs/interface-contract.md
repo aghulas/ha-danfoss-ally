@@ -142,6 +142,16 @@ All times are `HH:MM` strings over 24 h, from `00:00` to `23:59`. Days are named
   fault list (DP 45 / DP 184, same table as ZHA/Z2M); `E14`/`E15` mark low / critical battery. These
   were surfaced on `HeadState` in 0.6.0 (axis D) so the UI can show per-head battery / valve / window
   / fault; they add **no** cloud call (all come from `tuya.m.my.group.device.list`, §4.3).
+- `mode_displayed` is the head's own mode: `null` for a Zigbee2MQTT head, which has none. The UI then
+  shows the mode of its room.
+- `reading_entities` (optional, Companion): for a Zigbee2MQTT head, the entity ids of the readings
+  **Zigbee2MQTT** creates, among `temperature`, `valve_opening` (its `pi_heating_demand`), `window`
+  (its `window_open_internal`), `battery` and `heat_required`. This integration creates none for
+  such a head. Resolved from the entity registry by unique id, so a renamed entity is still found;
+  an entity that is not registered is left out, and the field is absent for any other head.
+- A Zigbee2MQTT head is held at a fixed setpoint while its room is on holiday, so `schedule_active`
+  is then `false` by design: the UI neither flags it nor offers "back to schedule", which would take
+  the room out of its holiday.
 
 ### 3.4 Room (`Room`)
 

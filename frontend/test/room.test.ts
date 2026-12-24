@@ -4,6 +4,8 @@ import {
   ADJUSTABLE_MODES,
   canAdjustSetpoint,
   isLowBattery,
+  headMode,
+  heldByHoliday,
   roomNeedsRestore,
   steppedSetpoint,
 } from "../src/room";
@@ -99,5 +101,30 @@ describe("roomNeedsRestore", () => {
   it("faux sinon (actif ou inconnu)", () => {
     expect(roomNeedsRestore(room({ heads: [head({ schedule_active: true })] }))).toBe(false);
     expect(roomNeedsRestore(room({ heads: [head({ schedule_active: null })] }))).toBe(false);
+  });
+});
+
+describe("tête Zigbee2MQTT pendant les vacances de sa pièce", () => {
+  const z2m = head({ mode_displayed: null, schedule_active: false });
+  it("n'est ni signalée ni ramenée au programme", () => {
+    const r = room({ mode: "holiday", heads: [z2m] });
+    expect(heldByHoliday(z2m, r)).toBe(true);
+    expect(roomNeedsRestore(r)).toBe(false);
+  });
+  it("hors vacances, l'écart au programme reste signalé", () => {
+    for (const mode of ["schedule", "manual", "pause", null]) {
+      const r = room({ mode, heads: [z2m] });
+      expect(heldByHoliday(z2m, r)).toBe(false);
+      expect(roomNeedsRestore(r)).toBe(true);
+    }
+  });
+  it("une tête Danfoss, qui a son propre mode, garde son comportement", () => {
+    const own = head({ mode_displayed: "holiday", schedule_active: false });
+    expect(roomNeedsRestore(room({ mode: "holiday", heads: [own] }))).toBe(true);
+  });
+  it("affiche le mode de la pièce quand la tête n'en a pas", () => {
+    expect(headMode(z2m, room({ mode: "holiday" }))).toBe("holiday");
+    expect(headMode(head({ mode_displayed: "pause" }), room({ mode: "holiday" }))).toBe("pause");
+    expect(headMode(z2m, undefined)).toBeNull();
   });
 });

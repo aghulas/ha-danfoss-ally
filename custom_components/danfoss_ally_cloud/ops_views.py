@@ -16,9 +16,50 @@ if TYPE_CHECKING:
     from .coordinator import DanfossCoordinator
 
 
+# Readings of a Zigbee2MQTT head, by contract key (§3.3 ``reading_entities``): entity domain and the
+# property Zigbee2MQTT names its entity after.
+_Z2M_READINGS: dict[str, tuple[str, str]] = {
+    "temperature": ("sensor", "local_temperature"),
+    "valve_opening": ("sensor", "pi_heating_demand"),
+    "window": ("sensor", "window_open_internal"),
+    "battery": ("sensor", "battery"),
+    "heat_required": ("binary_sensor", "heat_required"),
+}
+
+
+def _z2m_reading_entities(coordinator: DanfossCoordinator, dev_id: str) -> dict[str, str]:
+    """Zigbee2MQTT's own reading entities of a head, empty for a head of another source.
+
+    This integration creates no reading for such a head (Zigbee2MQTT already does). They are found
+    by unique id (``<ieee>_<property>_<base topic>``), never by entity id: those get renamed.
+    """
+    companion = getattr(coordinator, "companion", None)
+    if companion is None or companion.is_cloud_bridge_device(dev_id):
+        return {}
+    route = companion.device_route.get(dev_id)
+    if route is None:
+        return {}
+    try:
+        registry = er.async_get(coordinator.hass)
+    except Exception:  # noqa: BLE001 - never block a read on the registry
+        return {}
+    found = {
+        key: registry.async_get_entity_id(domain, "mqtt", f"{dev_id}_{prop}_{route[0]}")
+        for key, (domain, prop) in _Z2M_READINGS.items()
+    }
+    return {key: entity_id for key, entity_id in found.items() if entity_id is not None}
+
+
+def _head_entry(coordinator: DanfossCoordinator, dev: DanfossDevice, group_id: str) -> dict:
+    head = head_state(dev, group_id)
+    if readings := _z2m_reading_entities(coordinator, dev.id):
+        head["reading_entities"] = readings
+    return head
+
+
 def _heads_of_room(coordinator: DanfossCoordinator, group_id: str) -> list[dict]:
     return [
-        head_state(dev, group_id)
+        _head_entry(coordinator, dev, group_id)
         for dev in coordinator.data.values()
         if dev.is_head and coordinator.group_of(dev.id) == group_id
     ]

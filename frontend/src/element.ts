@@ -9,6 +9,7 @@
  * (validation, indisponible plutôt que mensongère).
  */
 import { ALLY_PLATFORM } from "./area";
+import { type StringKey, t } from "./localize";
 import type {
   FleetGateway,
   FleetHome,
@@ -18,6 +19,7 @@ import type {
   FleetSensor,
   HassLike,
   HeadState,
+  ReadingKey,
   Room,
 } from "./types";
 
@@ -139,6 +141,8 @@ export interface EntityRow {
   state: string;
   unit: string | null;
   available: boolean;
+  /** Valeur déjà traduite, à afficher à la place de l'état. */
+  text?: string;
 }
 
 const UNAVAILABLE = new Set(["unavailable", "unknown", ""]);
@@ -192,6 +196,56 @@ export function deviceEntities(
       state: st.state,
       unit: typeof unit === "string" && unit ? unit : null,
       available: !UNAVAILABLE.has(st.state),
+    });
+  }
+  for (const group of ENTITY_GROUPS) {
+    out[group].sort((a, b) => a.name.localeCompare(b.name) || a.entity_id.localeCompare(b.entity_id));
+  }
+  return out;
+}
+
+/** Rangement et libellé de chaque mesure, les mêmes que pour une tête du pont Danfoss. */
+const READINGS: readonly { key: ReadingKey; group: EntityGroup; label: StringKey }[] = [
+  { key: "temperature", group: "controls", label: "reading_temperature" },
+  { key: "valve_opening", group: "controls", label: "reading_valve_opening" },
+  { key: "window", group: "controls", label: "reading_window" },
+  { key: "battery", group: "diagnostic", label: "reading_battery" },
+  { key: "heat_required", group: "diagnostic", label: "reading_heat_required" },
+];
+
+/** États de `window_open_internal` (Zigbee2MQTT) qui ont un libellé ; les autres restent bruts. */
+const WINDOW_LABELS: Record<string, StringKey> = {
+  open: "reading_window_open",
+  external_open: "reading_window_open",
+  closed: "reading_window_closed",
+};
+
+/**
+ * Ajoute aux entités d'une tête ses mesures Zigbee2MQTT (`reading_entities`), sous les noms
+ * et dans les groupes d'une tête Danfoss. Mêmes règles que `deviceEntities` : masquée ou
+ * sans état = écartée, indisponible = listée comme telle. Ne modifie pas `groups`.
+ */
+export function withHeadReadings(
+  hass: HassLike | undefined,
+  groups: Record<EntityGroup, EntityRow[]>,
+  head: HeadState | null,
+): Record<EntityGroup, EntityRow[]> {
+  const out = { controls: [...groups.controls], config: [...groups.config], diagnostic: [...groups.diagnostic] };
+  for (const { key, group, label } of READINGS) {
+    const entityId = head?.reading_entities?.[key];
+    const st = entityId ? hass?.states?.[entityId] : undefined;
+    if (!entityId || !st || hass?.entities?.[entityId]?.hidden) {
+      continue;
+    }
+    const unit = st.attributes.unit_of_measurement;
+    const text = key === "window" ? WINDOW_LABELS[st.state] : undefined;
+    out[group].push({
+      entity_id: entityId,
+      name: t(hass, label),
+      state: st.state,
+      unit: typeof unit === "string" && unit ? unit : null,
+      available: !UNAVAILABLE.has(st.state),
+      ...(text ? { text: t(hass, text) } : {}),
     });
   }
   for (const group of ENTITY_GROUPS) {
