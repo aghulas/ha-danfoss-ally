@@ -78,6 +78,35 @@ export const panelStyles = css`
     font: inherit;
     font-size: 0.85rem;
   }
+  .tabs {
+    display: flex;
+    gap: 4px;
+    margin: 0 0 16px;
+    overflow-x: auto;
+    border-bottom: 1px solid var(--divider-color, #e0e0e0);
+  }
+  .tab {
+    flex: none;
+    padding: 12px 16px;
+    border-bottom: 2px solid transparent;
+    color: var(--secondary-text-color);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .tab[aria-current="page"] {
+    border-bottom-color: var(--primary-color, #03a9f4);
+    color: var(--primary-text-color);
+    font-weight: 500;
+  }
+  .tab:focus-visible {
+    outline: 2px solid var(--primary-color, #03a9f4);
+    outline-offset: -2px;
+  }
+  .history-link {
+    display: inline-block;
+    margin-top: 10px;
+    font-size: 0.9rem;
+  }
   .bar-actions {
     display: inline-flex;
     gap: 8px;

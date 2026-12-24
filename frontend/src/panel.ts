@@ -33,6 +33,9 @@
  * permet de l'y placer / l'en retirer (`sensor/set_room`, `sensor_room`) aux mêmes conditions
  * (annonce du pont, administrateur, confirmation, état relu par le pont).
  *
+ * Onglets (§8.2, §8.4) : « Bâtiment » (tout ce qui précède) et « Pièce » (`/history/<id>`,
+ * élément `danfoss-ally-room-history`) : l'historique d'une pièce, en lecture seule.
+ *
  * Sous les pièces de l'intégration, une section « autres zones » (§8.3, affichable
  * ou non par un bouton, affichée par défaut) résume, zone HA par zone, les `climate`
  * des AUTRES intégrations (p. ex. des têtes appairées à Zigbee2MQTT), lus dans les
@@ -62,12 +65,16 @@ import {
 import { modeLabel, t } from "./localize";
 import {
   FLEET_PATH,
+  PANEL_TABS,
   type PanelRoute,
+  type PanelView,
   elementPath,
   findRoom,
+  historyPath,
   parsePath,
   roomPath,
   showMenuButton,
+  tabOf,
 } from "./nav";
 import { headMode, heldByHoliday } from "./room";
 import { type RelayPending, pendingConfirmed, relayRoomRows } from "./relay";
@@ -78,6 +85,7 @@ import {
   sensorRoomChoices,
 } from "./sensor-room";
 import "./room-card";
+import "./room-history";
 import type {
   FleetHome,
   FleetOverview,
@@ -112,6 +120,12 @@ export class DanfossAllyPanel extends LitElement {
   @state() private _showOtherAreas = readShowOtherAreas();
   /** `path` courant sous le préfixe du panneau (suit `route`, ou la navigation interne). */
   @state() private _path = FLEET_PATH;
+  /** La première lecture est finie, réussie ou non. */
+  @state() private _ready = false;
+  /** Appuis sur « Actualiser » : l'onglet « Pièce » relit alors son historique. */
+  @state() private _refreshes = 0;
+  /** Dernière pièce vue dans l'onglet « Pièce », retrouvée en y revenant. */
+  private _historyRoom?: string;
   /** Demande `room_link` envoyée au pont, pas encore relue (une à la fois). */
   @state() private _relayPending: RelayPending | null = null;
   /** Dernier refus ou délai dépassé d'une demande `room_link`, affiché sur la page du relais. */
@@ -152,6 +166,7 @@ export class DanfossAllyPanel extends LitElement {
       const [overview, rooms] = await Promise.all([fetchOverview(this.hass), fetchRooms(this.hass)]);
       this._overview = overview;
       this._rooms = rooms;
+      this._ready = true;
     }
   }
 
@@ -160,6 +175,7 @@ export class DanfossAllyPanel extends LitElement {
       return;
     }
     this._refreshing = true;
+    this._refreshes += 1;
     try {
       const [overview, rooms] = await Promise.all([
         fetchOverview(this.hass),
@@ -218,6 +234,11 @@ export class DanfossAllyPanel extends LitElement {
     );
   }
 
+  private _title(): string {
+    const tab = tabOf(parsePath(this._path));
+    return tab === "building" ? t(this.hass, "panel_title") : `Danfoss Ally — ${t(this.hass, `tab_${tab}`)}`;
+  }
+
   /** Barre du haut avec le bouton de menu, comme celle des autres panneaux de HA. */
   private _renderToolbar(): TemplateResult {
     return html`
@@ -227,7 +248,7 @@ export class DanfossAllyPanel extends LitElement {
             <path fill="currentColor" d="M3,6H21V8H3V6M3,11H21V13H3V11M3,16H21V18H3V16Z" />
           </svg>
         </button>
-        <h1>${t(this.hass, "panel_title")}</h1>
+        <h1>${this._title()}</h1>
       </div>
     `;
   }
@@ -240,11 +261,14 @@ export class DanfossAllyPanel extends LitElement {
       this._roomCard = undefined;
       this._roomCardId = undefined;
     }
+    if (view.view === "history" && view.roomId) {
+      this._historyRoom = view.roomId;
+    }
     return html`
       ${toolbar ? this._renderToolbar() : nothing}
       <div class="page">
         <header class="bar">
-          ${toolbar ? nothing : html`<h1>${t(this.hass, "panel_title")}</h1>`}
+          ${toolbar ? nothing : html`<h1>${this._title()}</h1>`}
           <span class="bar-actions">
             ${view.view === "fleet"
               ? html`<button
@@ -261,7 +285,10 @@ export class DanfossAllyPanel extends LitElement {
             </button>
           </span>
         </header>
-        ${view.view === "room"
+        ${this._renderTabs(view)}
+        ${view.view === "history"
+          ? this._renderHistoryPage(overview, view.roomId ?? this._historyRoom)
+          : view.view === "room"
           ? this._renderRoomPage(overview, view.roomId)
           : view.view === "element"
             ? this._renderElementPage(overview, view.deviceId)
@@ -270,6 +297,48 @@ export class DanfossAllyPanel extends LitElement {
         <footer class="foot">${t(this.hass, "version", { version: CARD_VERSION })}</footer>
       </div>
     `;
+  }
+
+  /** Onglets : des liens, pour garder une adresse et le bouton retour. */
+  private _renderTabs(view: PanelView): TemplateResult {
+    const current = tabOf(view);
+    // Depuis la page d'une pièce ou de sa tête, l'onglet « Pièce » s'ouvre sur cette pièce.
+    const room = view.view === "fleet" ? this._historyRoom : (view.roomId ?? this._historyRoom);
+    const paths = { building: FLEET_PATH, history: historyPath(room) };
+    return html`
+      <nav class="tabs" aria-label=${t(this.hass, "tabs_label")}>
+        ${PANEL_TABS.map(
+          (tab) => html`<a
+            class="tab"
+            href=${this._href(paths[tab])}
+            aria-current=${tab === current ? "page" : nothing}
+            @click=${(ev: Event) => this._navigate(paths[tab], ev)}
+            >${t(this.hass, `tab_${tab}`)}</a
+          >`,
+        )}
+      </nav>
+    `;
+  }
+
+  /** Onglet « Pièce » (§8.4) : historique d'une pièce, en lecture seule. */
+  private _renderHistoryPage(
+    overview: FleetOverview | null,
+    roomId: string | undefined,
+  ): TemplateResult {
+    if (!overview) {
+      return this._ready
+        ? this._renderUnavailable()
+        : html`<div class="unavailable">${t(this.hass, "loading")}</div>`;
+    }
+    return html`<danfoss-ally-room-history
+      .hass=${this.hass}
+      .overview=${overview}
+      .rooms=${this._rooms}
+      .roomId=${roomId}
+      .refreshKey=${this._refreshes}
+      @room-picked=${(ev: CustomEvent<{ roomId: string }>) =>
+        this._navigate(historyPath(ev.detail.roomId))}
+    ></danfoss-ally-room-history>`;
   }
 
   private _renderUnavailable(): TemplateResult {
@@ -355,6 +424,12 @@ export class DanfossAllyPanel extends LitElement {
         ${single
           ? html`<div class="room-sub wrap note">${t(this.hass, "nav_single_head_note")}</div>`
           : nothing}
+        <a
+          class="crumb-link history-link"
+          href=${this._href(historyPath(room.id))}
+          @click=${(ev: Event) => this._navigate(historyPath(room.id), ev)}
+          >${t(this.hass, "hist_open")}</a
+        >
       </section>
       ${single ? nothing : html`<div class="room-card-slot">${this._embeddedRoomCard(room.id)}</div>`}
       ${this._renderRoomElements(home, room)}

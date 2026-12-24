@@ -35,6 +35,9 @@ versionné n'est pas à jour.
 | `npm run typecheck` | vérification TypeScript (`tsc --noEmit`) |
 | `npm run demo` | page de démonstration hors Home Assistant (données synthétiques), sur http://localhost:5173/demo/ |
 
+La démo accepte `?panel` (le panneau seul, en pleine largeur), `&dark=1` (thème sombre), `&lang=en`
+et `&path=/history/13000000` (une page précise du panneau).
+
 ## Arborescence
 
 - `src/` — sources de la carte (`schedule-card.ts`, éditeur, WebSocket, version, i18n).

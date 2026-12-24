@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+**Added**
+
+- Side panel: tabs, and a "Room" tab with the history of a room over 1, 3, 7 or 30 days. Temperature
+  of each head and of the room sensor, setpoint, valve opening, heat demand and boiler relay are on the
+  same time axis, with a short factual reading of the period. Gaps stay gaps, and a missing
+  measurement is said to be missing. Read only, from Home Assistant's own history and statistics. The
+  existing pages keep their addresses.
+
+Covered by the test suite and the demo only; not yet validated on the reference install.
+
 ## 2.6.0 — Valve history of the Zigbee2MQTT heads
 
 **Added**

@@ -6,6 +6,7 @@
  * développer la carte sans instance HA. Démarrage : `npm run demo`.
  */
 import "../src/main";
+import { demoHistory, demoStatistics } from "./history";
 import type { DanfossAllyPanel } from "../src/panel";
 import type { DanfossAllyRoomCard } from "../src/room-card";
 import type { DanfossAllyScheduleCard } from "../src/schedule-card";
@@ -197,7 +198,6 @@ const ROOMS: Room[] = [
         faults: [],
         reading_entities: {
           temperature: "sensor.salle_5_1_temperature_2",
-          valve_opening: "sensor.salle_5_1_pi_heating_demand",
           window: "sensor.salle_5_1_window_open_internal",
           battery: "sensor.salle_5_1_battery_2",
           heat_required: "binary_sensor.salle_5_1_heat_required_2",
@@ -332,6 +332,10 @@ const OVERVIEW: FleetOverview = {
           on: true,
           online: true,
           linked_rooms: 1,
+          rooms: [
+            { room_id: "70", name: "Salle 1", linked: true },
+            { room_id: "71", name: "Couloir", linked: false },
+          ],
         },
       ],
     },
@@ -453,37 +457,62 @@ const demoEntity = (
   state: string,
   unit: string | null,
   category: string | null,
+  translation_key: string | null = null,
+  platform = "danfoss_ally_cloud",
 ) => ({
-  entry: { entity_id, device_id, platform: "danfoss_ally_cloud", entity_category: category },
+  entry: { entity_id, device_id, platform, entity_category: category, translation_key },
   state: {
     entity_id,
     state,
-    attributes: { friendly_name: name, ...(unit ? { unit_of_measurement: unit } : {}) },
+    attributes: {
+      friendly_name: name,
+      ...(unit ? { unit_of_measurement: unit } : {}),
+      ...(unit === "°C" && entity_id.startsWith("sensor.") ? { device_class: "temperature" } : {}),
+    },
   },
 });
 const DEMO_ENTITIES = [
   demoEntity("climate.salle_1_1", "dev-h1", "Salle 1 #1", "heat", null, null),
   demoEntity("sensor.salle_1_1_battery", "dev-h1", "Salle 1 #1 Batterie", "86", "%", "diagnostic"),
-  demoEntity("sensor.salle_1_1_valve", "dev-h1", "Salle 1 #1 Ouverture de vanne", "35", "%", null),
+  demoEntity("sensor.salle_1_1_valve", "dev-h1", "Salle 1 #1 Ouverture de vanne", "35", "%", null, "valve_opening"),
+  demoEntity("sensor.salle_1_1_temperature", "dev-h1", "Salle 1 #1 Température", "20.6", "°C", null),
+  demoEntity("binary_sensor.salle_1_1_heat", "dev-h1", "Salle 1 #1 Demande de chauffe", "on", null, "diagnostic", "heat_required"),
+  demoEntity("sensor.salle_1_2_temperature", "dev-h2", "Salle 1 #2 Température", "20.2", "°C", null),
+  demoEntity("sensor.salle_1_2_valve", "dev-h2", "Salle 1 #2 Ouverture de vanne", "30", "%", null, "valve_opening"),
+  demoEntity("binary_sensor.salle_1_2_heat", "dev-h2", "Salle 1 #2 Demande de chauffe", "on", null, "diagnostic", "heat_required"),
+  demoEntity("sensor.capteur_salle_1_temperature", "dev-s1", "Capteur Salle 1 Température", "20.1", "°C", null),
+  demoEntity("binary_sensor.relais", "dev-r", "Relais chaudière", "on", null, null, "boiler_relay"),
+  // Pièce d'une seule tête : son thermostat est sur l'appareil de la tête.
+  demoEntity("climate.salle_3", "dev-h3", "Salle 3", "heat", null, null),
+  demoEntity("sensor.salle_3_valve", "dev-h3", "Salle 3 Ouverture de vanne", "10", "%", null, "valve_opening"),
   demoEntity("number.salle_1_1_offset", "dev-h1", "Salle 1 #1 Décalage de consigne", "0.5", "°C", "config"),
   demoEntity("switch.salle_1_1_child_lock", "dev-h1", "Salle 1 #1 Verrouillage enfant", "off", null, "config"),
   demoEntity("switch.salle_1_1_preheat", "dev-h1", "Salle 1 #1 Préchauffe", "unavailable", null, "config"),
   demoEntity("climate.salle_1", "dev-room", "Salle 1", "heat", null, null),
   demoEntity("select.salle_1_mode", "dev-room", "Salle 1 Mode", "at_home", null, "config"),
   demoEntity("switch.salle_5_1_child_lock", "dev-h5", "Salle 5 #1 Verrouillage enfant", "on", null, "config"),
+  demoEntity("climate.salle_5", "dev-room5", "Salle 5", "heat", null, null),
+  demoEntity("sensor.salle_5_1_valve", "dev-h5", "Salle 5 #1 Ouverture de vanne", "1", "%", null, "valve_opening"),
   // Appareil de Zigbee2MQTT (pas celui de cette intégration) : les mesures de la tête.
-  demoEntity("sensor.salle_5_1_temperature_2", "dev-z5", "Salle 5 #1 Temperature", "11.1", "°C", null),
-  demoEntity("sensor.salle_5_1_pi_heating_demand", "dev-z5", "Salle 5 #1 PI heating demand", "1", "%", "diagnostic"),
-  demoEntity("sensor.salle_5_1_window_open_internal", "dev-z5", "Salle 5 #1 Window open internal", "closed", null, "diagnostic"),
-  demoEntity("sensor.salle_5_1_battery_2", "dev-z5", "Salle 5 #1 Battery", "64", "%", "diagnostic"),
-  demoEntity("binary_sensor.salle_5_1_heat_required_2", "dev-z5", "Salle 5 #1 Heat required", "off", null, "diagnostic"),
+  demoEntity("sensor.salle_5_1_temperature_2", "dev-z5", "Salle 5 #1 Temperature", "11.1", "°C", null, null, "mqtt"),
+  demoEntity("sensor.salle_5_1_pi_heating_demand", "dev-z5", "Salle 5 #1 PI heating demand", "1", "%", "diagnostic", null, "mqtt"),
+  demoEntity("sensor.salle_5_1_window_open_internal", "dev-z5", "Salle 5 #1 Window open internal", "closed", null, "diagnostic", null, "mqtt"),
+  demoEntity("sensor.salle_5_1_battery_2", "dev-z5", "Salle 5 #1 Battery", "64", "%", "diagnostic", null, "mqtt"),
+  demoEntity("binary_sensor.salle_5_1_heat_required_2", "dev-z5", "Salle 5 #1 Heat required", "off", null, "diagnostic", null, "mqtt"),
 ];
 
+const params = new URLSearchParams(location.search);
+
 const fakeHass: HassLike = {
-  language: "fr",
+  language: params.get("lang") ?? "fr",
+  themes: { darkMode: params.has("dark") },
   user: { is_admin: true },
   devices: {
     "dev-h1": { id: "dev-h1", name: "Salle 1 #1", identifiers: [["danfoss_ally_cloud", "head-synth-1"]] },
+    "dev-h2": { id: "dev-h2", name: "Salle 1 #2", identifiers: [["danfoss_ally_cloud", "head-synth-2"]] },
+    "dev-h3": { id: "dev-h3", name: "Salle 3", identifiers: [["danfoss_ally_cloud", "dev-single-1"]] },
+    "dev-s1": { id: "dev-s1", name: "Capteur Salle 1", identifiers: [["danfoss_ally_cloud", "sensor-synth-1"]] },
+    "dev-r": { id: "dev-r", name: "Relais chaudière", identifiers: [["danfoss_ally_cloud", "relay-synth"]] },
     "dev-h5": { id: "dev-h5", name: "Salle 5 #1", identifiers: [["danfoss_ally_cloud", "head-synth-z2m"]] },
     "dev-room": { id: "dev-room", name: "Salle 1", identifiers: [["danfoss_ally_cloud", "group_13000000"]] },
   },
@@ -581,12 +610,31 @@ const fakeHass: HassLike = {
       const target = msg.target as { id?: string };
       return simulateJob(target.id!, "restore_schedule") as unknown as T;
     }
+    if (msg.type === "history/history_during_period") {
+      return demoHistory(msg.entity_ids as string[], String(msg.start_time), String(msg.end_time)) as unknown as T;
+    }
+    if (msg.type === "recorder/statistics_during_period") {
+      return demoStatistics(msg.statistic_ids as string[], String(msg.start_time), String(msg.end_time)) as unknown as T;
+    }
     throw new Error(`commande non simulée : ${String(msg.type)}`);
   },
 };
 
 const panel = document.createElement("danfoss-ally-panel") as DanfossAllyPanel;
 panel.hass = fakeHass;
+// `?panel` : le panneau seul, en pleine largeur ; `&dark` : thème sombre ; `&lang=en` ;
+// `&path=/history/13000000` : une page précise (l'adresse suit alors la navigation).
+if (params.has("panel")) {
+  document.body.classList.add("panel-only");
+  const keep = ["dark", "lang"].filter((k) => params.has(k)).map((k) => `&${k}=${params.get(k)}`);
+  const prefix = `${location.pathname}?panel${keep.join("")}&path=`;
+  const sync = (): void => {
+    panel.route = { prefix, path: new URLSearchParams(location.search).get("path") ?? "" };
+  };
+  sync();
+  window.addEventListener("popstate", sync);
+}
+document.body.classList.toggle("dark", params.has("dark"));
 document.getElementById("panel")?.appendChild(panel);
 
 const roomCard = document.createElement("danfoss-ally-room-card") as DanfossAllyRoomCard;
