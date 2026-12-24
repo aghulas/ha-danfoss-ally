@@ -159,6 +159,9 @@ export const panelStyles = css`
     gap: 6px;
     flex-wrap: wrap;
   }
+  .home-head .tags {
+    margin-bottom: 10px;
+  }
   .tag {
     font-size: 0.72rem;
     padding: 2px 8px;

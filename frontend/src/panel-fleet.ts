@@ -4,8 +4,9 @@ import { type TemplateResult, html, nothing } from "lit";
 import { type AreaClimates, areaClimateLine, areaSummary, areasWithClimates } from "./area";
 import { roundedReading, unplacedSensors } from "./element";
 import { climateLine, headNameHint, isHealthy, isSingleHead, namedAfterHead } from "./fleet";
-import { t } from "./localize";
+import { language, t } from "./localize";
 import { elementPath, roomPath } from "./nav";
+import { formatDayTime } from "./schedule";
 import type { FleetHome, FleetRelay, FleetRoom, HassLike } from "./types";
 
 export interface PanelNavHandlers {
@@ -22,6 +23,17 @@ export function renderStat(value: number, label: string, kind: string): Template
   `;
 }
 
+/** « Vacances », avec le compte si une partie seulement des pièces l'est, et la fin si connue. */
+export function homeHolidayLabel(hass: HassLike | undefined, home: FleetHome): string {
+  const count = home.holiday_rooms ?? null;
+  const label =
+    count !== null && count < home.rooms.length
+      ? t(hass, "holiday_some", { n: `${count}/${home.rooms.length}` })
+      : t(hass, "holiday_active");
+  const date = formatDayTime(home.holiday_end, language(hass));
+  return date === null ? label : `${label} ${t(hass, "holiday_until", { date })}`;
+}
+
 export function renderHome(
   hass: HassLike | undefined,
   nav: PanelNavHandlers,
@@ -34,7 +46,7 @@ export function renderHome(
         <h2>${home.name}</h2>
         <span class="tags">
           ${home.holiday_active
-            ? html`<span class="tag holiday">${t(hass, "holiday_active")}</span>`
+            ? html`<span class="tag holiday">${homeHolidayLabel(hass, home)}</span>`
             : nothing}
           ${home.gateways.length > 0
             ? html`<span class="tag ${onlineGw === home.gateways.length ? "" : "warn"}">

@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
 from pydanfoss_cloud import head_state
 
 from .const import DATA_COORDINATOR, DOMAIN, WRITE_VERIFIED_PRODUCTS
@@ -241,6 +243,58 @@ def _home_gids(coordinator: DanfossCoordinator) -> list[str]:
         if home and home not in gids:
             gids.append(home)
     return gids
+
+
+def _holiday_end(record: dict[str, Any]) -> datetime | None:
+    """End of a holiday record: a room coordinator's (``end``) or the account's (``endDate``)."""
+    detail = record.get("detail")
+    if not isinstance(detail, dict):
+        return None
+    raw = detail.get("end")
+    if raw is None and detail.get("endDate"):
+        day = str(detail["endDate"])
+        raw = f"{day[:4]}-{day[4:6]}-{day[6:]}T{detail.get('endTime') or '00:00'}"
+    end = dt_util.parse_datetime(str(raw)) if raw else None
+    if end is not None and end.tzinfo is None:
+        end = end.replace(tzinfo=dt_util.DEFAULT_TIME_ZONE)
+    return end
+
+
+def _home_holiday(coordinator: DanfossCoordinator, gid: str) -> dict[str, Any]:
+    """Holiday in progress in a home: the account's, else the one its rooms are on.
+
+    A room coordinator puts rooms on holiday, not homes: ``holiday_rooms`` counts them (``None``
+    when the account holds the whole home). A room that has left the holiday on its own is not
+    counted. ``holiday_end`` is given only when every counted room ends at the same time.
+    """
+    account = home_holidays(coordinator).get(gid) or {}
+    if account.get("active"):
+        records = [account]
+        count = None
+    else:
+        records = []
+        count = 0
+        for group_id, room in coordinator.rooms.items():
+            if coordinator.home_of(group_id) != gid or room.mode != "holiday":
+                continue
+            record = next(
+                (
+                    h
+                    for h in coordinator.holidays.values()
+                    if h.get("active") and group_id in (h.get("applied_rooms") or ())
+                ),
+                None,
+            )
+            if record is not None:
+                records.append(record)
+                count += 1
+    ends = {_holiday_end(record) for record in records}
+    end = ends.pop() if len(ends) == 1 else None
+    return {
+        "holiday_active": bool(records),
+        "holiday_rooms": count if records else None,
+        "holiday_end": end.isoformat() if end is not None else None,
+    }
 
 
 def _home_names(coordinator: DanfossCoordinator) -> dict[str, str]:
@@ -558,7 +612,7 @@ def overview_payload(store: dict) -> dict:
             {
                 "gid": gid,
                 "name": names.get(gid, f"Home {gid}"),
-                "holiday_active": bool((coordinator.holidays.get(gid) or {}).get("active")),
+                **_home_holiday(coordinator, gid),
                 "gateways": home_gateways,
                 "rooms": rooms,
                 "relays": home_relays,

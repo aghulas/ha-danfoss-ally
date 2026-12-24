@@ -213,7 +213,9 @@ const OVERVIEW: FleetOverview = {
     {
       gid: "home-synth",
       name: "Maison",
-      holiday_active: false,
+      holiday_active: true,
+      holiday_rooms: 1,
+      holiday_end: "2027-01-03T00:00:00+01:00",
       gateways: [{ device_id: "gw-synth", name: "Passerelle", online: true }],
       rooms: [
         {

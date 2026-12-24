@@ -698,6 +698,8 @@ const STRINGS = {
     fleet_faults: "Faults",
     fleet_relays_on: "Relays on",
     holiday_active: "Holiday",
+    holiday_some: "Holiday {n}",
+    holiday_until: "until {date}",
     gateway_online: "{n} online",
     rooms_linked: "{n} linked rooms",
     relay_offline: "Offline",
@@ -926,6 +928,8 @@ const STRINGS = {
     fleet_faults: "Défauts",
     fleet_relays_on: "Relais actifs",
     holiday_active: "Vacances",
+    holiday_some: "Vacances {n}",
+    holiday_until: "jusqu'au {date}",
     gateway_online: "{n} en ligne",
     rooms_linked: "{n} pièces liées",
     relay_offline: "Hors ligne",
@@ -1149,6 +1153,18 @@ function formatReadAt(iso, lang2) {
   return new Intl.DateTimeFormat(lang2, {
     dateStyle: "short",
     timeStyle: "short"
+  }).format(date);
+}
+function formatDayTime(iso, lang2) {
+  const date = new Date(iso ?? Number.NaN);
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+  return new Intl.DateTimeFormat(lang2, {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit"
   }).format(date);
 }
 const CARD_VERSION = "2.5.3";
@@ -4441,6 +4457,12 @@ function renderStat(value, label, kind) {
     </div>
   `;
 }
+function homeHolidayLabel(hass, home) {
+  const count = home.holiday_rooms ?? null;
+  const label = count !== null && count < home.rooms.length ? t(hass, "holiday_some", { n: `${count}/${home.rooms.length}` }) : t(hass, "holiday_active");
+  const date = formatDayTime(home.holiday_end, language(hass));
+  return date === null ? label : `${label} ${t(hass, "holiday_until", { date })}`;
+}
 function renderHome(hass, nav, home) {
   const onlineGw = home.gateways.filter((g2) => g2.online).length;
   return b`
@@ -4448,7 +4470,7 @@ function renderHome(hass, nav, home) {
       <div class="home-head">
         <h2>${home.name}</h2>
         <span class="tags">
-          ${home.holiday_active ? b`<span class="tag holiday">${t(hass, "holiday_active")}</span>` : A}
+          ${home.holiday_active ? b`<span class="tag holiday">${homeHolidayLabel(hass, home)}</span>` : A}
           ${home.gateways.length > 0 ? b`<span class="tag ${onlineGw === home.gateways.length ? "" : "warn"}">
                 ${t(hass, "gateway_online", {
     n: `${onlineGw}/${home.gateways.length}`
@@ -4745,6 +4767,9 @@ const panelStyles = i$3`
     display: inline-flex;
     gap: 6px;
     flex-wrap: wrap;
+  }
+  .home-head .tags {
+    margin-bottom: 10px;
   }
   .tag {
     font-size: 0.72rem;

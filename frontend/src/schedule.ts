@@ -101,6 +101,20 @@ export function formatReadAt(iso: string | null | undefined, lang: string): stri
   }).format(date);
 }
 
+/** Jour, mois et heure d'une date ISO (fin de vacances) ; `null` si absente ou invalide. */
+export function formatDayTime(iso: string | null | undefined, lang: string): string | null {
+  const date = new Date(iso ?? Number.NaN);
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+  return new Intl.DateTimeFormat(lang, {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
 /** Compte des états des têtes d'une pièce (pour un résumé rapide). */
 export interface HeadSummary {
   total: number;
