@@ -1,13 +1,14 @@
 # Changelog
 
-## Unreleased
+## 2.5.3 — Side panel: name of a home that has left the account
 
 **Fixed**
 
 - The side panel names a home that has left the Danfoss account (all its heads moved to Zigbee2MQTT)
   after the name its room coordinator records with the rooms (`home_name`); it showed "Home" and a
   number. The account's name still comes first when there is one. Needs a room coordinator that
-  publishes `home_name`; with an older one nothing changes.
+  publishes `home_name` (Danfoss Room Coordinator add-on 0.2.11, `pydanfoss-cloud` 0.17.0) and rooms
+  given a home there (`room/set-home`); otherwise nothing changes.
 
 Covered by the test suite only; not yet validated on the reference install.
 
