@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+**Added**
+
+- A "Valve opening" sensor for each Zigbee2MQTT head, as the heads on a Danfoss bridge already have.
+  Zigbee2MQTT's own (`pi_heating_demand`) has no long-term statistics, so its history was lost after
+  the recorder's retention. The side panel shows this one instead of Zigbee2MQTT's.
+
+Covered by the test suite only; not yet validated on the reference install.
+
 ## 2.5.5 — Rooms on holiday and other areas
 
 **Fixed**

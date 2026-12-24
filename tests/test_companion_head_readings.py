@@ -11,6 +11,7 @@ from homeassistant.helpers import entity_registry as er
 from custom_components.danfoss_ally_cloud import operations as ops
 from custom_components.danfoss_ally_cloud.companion_adapter import build_companion_store
 from custom_components.danfoss_ally_cloud.companion_rooms import CompanionRoomManager
+from custom_components.danfoss_ally_cloud.const import DOMAIN
 from custom_components.danfoss_ally_cloud.mqtt_companion import MqttCompanionCoordinator
 
 
@@ -63,6 +64,17 @@ async def test_z2m_readings_are_found_whatever_their_entity_id(hass: HomeAssista
         "heat_required": "binary_sensor.salle_1_1_heat_required_2",
     }
     assert "reading_entities" not in heads["devB"]  # it has this integration's own sensors
+
+
+async def test_own_valve_sensor_replaces_the_zigbee2mqtt_one(hass: HomeAssistant) -> None:
+    registry = er.async_get(hass)
+    registry.async_get_or_create("sensor", "mqtt", "0xAA_pi_heating_demand_zigbee2mqtt")
+    registry.async_get_or_create("sensor", "mqtt", "0xAA_battery_zigbee2mqtt")
+    own = registry.async_get_or_create("sensor", DOMAIN, "0xAA_valve_opening")
+    assert set(_heads(hass)["0xAA"]["reading_entities"]) == {"battery"}
+    # Disabled by the user: Zigbee2MQTT's is given again.
+    registry.async_update_entity(own.entity_id, disabled_by=er.RegistryEntryDisabler.USER)
+    assert set(_heads(hass)["0xAA"]["reading_entities"]) == {"battery", "valve_opening"}
 
 
 async def test_no_field_without_registered_reading(hass: HomeAssistant) -> None:
