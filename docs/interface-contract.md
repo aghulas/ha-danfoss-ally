@@ -507,9 +507,10 @@ circuit and on every head read on such a day). For information:
   open" in an hourly mean, so the lack of heat is underestimated, and the warm-up speed is blurred.
   Mean opening, median and temperatures are reliable. Hence the default step and the `hourly_means`
   reason.
-- Setpoint: **no statistics hold it**. It is read in the recorded states of the room thermostats, so
-  no further back than `recorder_keep_days`; beyond, the reason is `setpoint_not_read`. The heads of
-  a room share its setpoint.
+- Setpoint: the statistics of the thermostat's "active setpoint" sensor (§5.1), at the same step. A
+  step they do not cover (before that sensor existed, or while it was disabled) is read in the
+  recorded states of the thermostat, so no further back than `recorder_keep_days`. Without either,
+  the reason is `setpoint_not_read`. The heads of a room share its setpoint.
 - With a room sensor linked to the room, its temperature replaces the head's when its history is
   about as complete (`temperature_source`). The link is today's: a sensor moved during the period is
   not detected.
