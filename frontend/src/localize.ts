@@ -121,6 +121,7 @@ const STRINGS = {
     head_fault: "Fault {code}",
     // Panneau (vue d'ensemble)
     panel_title: "Danfoss Ally — Building",
+    panel_menu: "Menu",
     overview_unavailable: "Fleet overview unavailable (the integration may not expose it yet).",
     fleet_rooms: "Rooms",
     fleet_heads: "Thermostats",
@@ -358,6 +359,7 @@ const STRINGS = {
     head_fault: "Défaut {code}",
     // Panneau (vue d'ensemble)
     panel_title: "Danfoss Ally — Bâtiment",
+    panel_menu: "Menu",
     overview_unavailable:
       "Vue d'ensemble indisponible (l'intégration ne l'expose peut-être pas encore).",
     fleet_rooms: "Pièces",

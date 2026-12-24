@@ -6,6 +6,51 @@ export const panelStyles = css`
     background: var(--primary-background-color, #f2f3f5);
     min-height: 100%;
   }
+  .toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    box-sizing: border-box;
+    min-height: calc(var(--header-height, 56px) + var(--safe-area-inset-top, 0px));
+    padding: var(--safe-area-inset-top, 0px) 12px 0 4px;
+    background: var(--app-header-background-color, var(--primary-color, #03a9f4));
+    color: var(--app-header-text-color, var(--text-primary-color, #fff));
+    border-bottom: var(--app-header-border-bottom, none);
+  }
+  .toolbar h1 {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    color: inherit;
+    font-size: 1.25rem;
+    font-weight: 400;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .menu {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+  }
+  .menu:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -4px;
+  }
+  .toolbar + .page .bar {
+    margin-bottom: 16px;
+  }
   .page {
     max-width: 1100px;
     margin: 0 auto;

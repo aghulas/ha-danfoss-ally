@@ -679,6 +679,7 @@ const STRINGS = {
     head_fault: "Fault {code}",
     // Panneau (vue d'ensemble)
     panel_title: "Danfoss Ally — Building",
+    panel_menu: "Menu",
     overview_unavailable: "Fleet overview unavailable (the integration may not expose it yet).",
     fleet_rooms: "Rooms",
     fleet_heads: "Thermostats",
@@ -898,6 +899,7 @@ const STRINGS = {
     head_fault: "Défaut {code}",
     // Panneau (vue d'ensemble)
     panel_title: "Danfoss Ally — Bâtiment",
+    panel_menu: "Menu",
     overview_unavailable: "Vue d'ensemble indisponible (l'intégration ne l'expose peut-être pas encore).",
     fleet_rooms: "Pièces",
     fleet_heads: "Têtes",
@@ -4329,6 +4331,12 @@ function deviceEntities(hass, deviceId) {
 function entityCount(groups) {
   return ENTITY_GROUPS.reduce((n3, g2) => n3 + groups[g2].length, 0);
 }
+function showMenuButton(hass, narrow) {
+  if (!hass || hass.kioskMode || hass.auth?.external?.config?.hasSidebar) {
+    return false;
+  }
+  return narrow || hass.dockedSidebar === "always_hidden";
+}
 function parsePath(path) {
   const parts = (path ?? "").split("/").filter((p2) => p2 !== "");
   try {
@@ -4522,6 +4530,51 @@ const panelStyles = i$3`
     display: block;
     background: var(--primary-background-color, #f2f3f5);
     min-height: 100%;
+  }
+  .toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    box-sizing: border-box;
+    min-height: calc(var(--header-height, 56px) + var(--safe-area-inset-top, 0px));
+    padding: var(--safe-area-inset-top, 0px) 12px 0 4px;
+    background: var(--app-header-background-color, var(--primary-color, #03a9f4));
+    color: var(--app-header-text-color, var(--text-primary-color, #fff));
+    border-bottom: var(--app-header-border-bottom, none);
+  }
+  .toolbar h1 {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    color: inherit;
+    font-size: 1.25rem;
+    font-weight: 400;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .menu {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+  }
+  .menu:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -4px;
+  }
+  .toolbar + .page .bar {
+    margin-bottom: 16px;
   }
   .page {
     max-width: 1100px;
@@ -5084,17 +5137,38 @@ let DanfossAllyPanel = class extends i {
     this._showOtherAreas = !this._showOtherAreas;
     writeShowOtherAreas(this._showOtherAreas);
   }
+  /** Ouvre ou ferme le menu latéral, par l'événement qu'écoute Home Assistant. */
+  _toggleMenu() {
+    this.dispatchEvent(
+      new CustomEvent("hass-toggle-menu", { detail: {}, bubbles: true, composed: true })
+    );
+  }
+  /** Barre du haut avec le bouton de menu, comme celle des autres panneaux de HA. */
+  _renderToolbar() {
+    return b`
+      <div class="toolbar">
+        <button class="menu" aria-label=${t(this.hass, "panel_menu")} @click=${this._toggleMenu}>
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+            <path fill="currentColor" d="M3,6H21V8H3V6M3,11H21V13H3V11M3,16H21V18H3V16Z" />
+          </svg>
+        </button>
+        <h1>${t(this.hass, "panel_title")}</h1>
+      </div>
+    `;
+  }
   render() {
     const overview = this._overview;
+    const toolbar = showMenuButton(this.hass, this.narrow);
     const view = parsePath(this._path);
     if (view.view !== "room") {
       this._roomCard = void 0;
       this._roomCardId = void 0;
     }
     return b`
+      ${toolbar ? this._renderToolbar() : A}
       <div class="page">
         <header class="bar">
-          <h1>${t(this.hass, "panel_title")}</h1>
+          ${toolbar ? A : b`<h1>${t(this.hass, "panel_title")}</h1>`}
           <span class="bar-actions">
             ${view.view === "fleet" ? b`<button
                   class="refresh toggle ${this._showOtherAreas ? "on" : ""}"

@@ -66,6 +66,7 @@ import {
   findRoom,
   parsePath,
   roomPath,
+  showMenuButton,
 } from "./nav";
 import { type RelayPending, pendingConfirmed, relayRoomRows } from "./relay";
 import {
@@ -207,17 +208,40 @@ export class DanfossAllyPanel extends LitElement {
     writeShowOtherAreas(this._showOtherAreas);
   }
 
+  /** Ouvre ou ferme le menu latéral, par l'événement qu'écoute Home Assistant. */
+  private _toggleMenu(): void {
+    this.dispatchEvent(
+      new CustomEvent("hass-toggle-menu", { detail: {}, bubbles: true, composed: true }),
+    );
+  }
+
+  /** Barre du haut avec le bouton de menu, comme celle des autres panneaux de HA. */
+  private _renderToolbar(): TemplateResult {
+    return html`
+      <div class="toolbar">
+        <button class="menu" aria-label=${t(this.hass, "panel_menu")} @click=${this._toggleMenu}>
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+            <path fill="currentColor" d="M3,6H21V8H3V6M3,11H21V13H3V11M3,16H21V18H3V16Z" />
+          </svg>
+        </button>
+        <h1>${t(this.hass, "panel_title")}</h1>
+      </div>
+    `;
+  }
+
   protected render(): TemplateResult {
     const overview = this._overview;
+    const toolbar = showMenuButton(this.hass, this.narrow);
     const view = parsePath(this._path);
     if (view.view !== "room") {
       this._roomCard = undefined;
       this._roomCardId = undefined;
     }
     return html`
+      ${toolbar ? this._renderToolbar() : nothing}
       <div class="page">
         <header class="bar">
-          <h1>${t(this.hass, "panel_title")}</h1>
+          ${toolbar ? nothing : html`<h1>${t(this.hass, "panel_title")}</h1>`}
           <span class="bar-actions">
             ${view.view === "fleet"
               ? html`<button
