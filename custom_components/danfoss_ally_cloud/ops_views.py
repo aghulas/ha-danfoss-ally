@@ -32,8 +32,10 @@ _Z2M_READINGS: dict[str, tuple[str, str]] = {
 def _z2m_reading_entities(coordinator: DanfossCoordinator, dev_id: str) -> dict[str, str]:
     """Zigbee2MQTT's own reading entities of a head, empty for a head of another source.
 
-    This integration creates no reading for such a head (Zigbee2MQTT already does). They are found
-    by unique id (``<ieee>_<property>_<base topic>``), never by entity id: those get renamed.
+    This integration creates no reading for such a head (Zigbee2MQTT already does), except the valve
+    opening (``sensor.Z2M_HEAD_SENSORS``): where that sensor is in use, Zigbee2MQTT's is left out,
+    so the panel does not list it twice. They are found by unique id
+    (``<ieee>_<property>_<base topic>``), never by entity id: those get renamed.
     """
     companion = getattr(coordinator, "companion", None)
     if companion is None or companion.is_cloud_bridge_device(dev_id):
@@ -49,6 +51,10 @@ def _z2m_reading_entities(coordinator: DanfossCoordinator, dev_id: str) -> dict[
         key: registry.async_get_entity_id(domain, "mqtt", f"{dev_id}_{prop}_{route[0]}")
         for key, (domain, prop) in _Z2M_READINGS.items()
     }
+    own = registry.async_get_entity_id("sensor", DOMAIN, f"{dev_id}_valve_opening")
+    own_entry = registry.async_get(own) if own is not None else None
+    if own_entry is not None and own_entry.disabled_by is None and own_entry.hidden_by is None:
+        found["valve_opening"] = None
     return {key: entity_id for key, entity_id in found.items() if entity_id is not None}
 
 

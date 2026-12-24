@@ -93,10 +93,18 @@ SENSORS: tuple[DanfossSensorDescription, ...] = (
 
 # Per-head readings created under the v2 Companion, for heads served by a cloud-only bridge
 # (``danfoss2mqtt``) only: they have no other source of entities, whereas a Zigbee2MQTT head already
-# has Zigbee2MQTT's own. The fault sensor is left out: faults are raised as Repairs issues and shown
+# has Zigbee2MQTT's own (but for ``Z2M_HEAD_SENSORS`` below).
+# The fault sensor is left out: faults are raised as Repairs issues and shown
 # on the side panel, and a fleet of ~100 heads would carry ~100 more always-"none" entities.
 COMPANION_HEAD_SENSORS: tuple[DanfossSensorDescription, ...] = tuple(
     desc for desc in SENSORS if desc.key != "fault"
+)
+
+# The one reading also created for a Zigbee2MQTT head: Zigbee2MQTT publishes the valve opening
+# (``pi_heating_demand``) without a ``state_class``, so Home Assistant keeps no long-term statistics
+# of it and its history stops at the recorder's retention.
+Z2M_HEAD_SENSORS: tuple[DanfossSensorDescription, ...] = tuple(
+    desc for desc in SENSORS if desc.key == "valve_opening"
 )
 
 # Danfoss Ally room sensor (014G2480, Tuya category ``wsdcg``): temperature, humidity, battery,
@@ -294,12 +302,17 @@ async def async_setup_entry(
         # ``coordinator.data`` is usually empty, so the room sensors and boiler relays listed
         # above were never created (they had no entity and no device at all). Add them as they
         # appear, like the climate / number / switch platforms do for heads. Heads served by a
-        # cloud-only bridge get their readings the same way (``COMPANION_HEAD_SENSORS``).
+        # cloud-only bridge get their readings the same way (``COMPANION_HEAD_SENSORS``), the others
+        # only ``Z2M_HEAD_SENSORS``.
         known_devices: set[str] = {
             dev.id
             for dev in coordinator.data.values()
             if dev.is_sensor or is_cloud_relay(dev, companion)
         }
+
+        # Heads are tracked per reading, not per device: one first taken for a Zigbee2MQTT head
+        # still gets its other readings once its cloud bridge is known.
+        known_readings: set[tuple[str, str]] = set()
 
         @callback
         def _sync_companion_devices() -> None:
@@ -311,12 +324,15 @@ async def async_setup_entry(
                     added.extend(DanfossSensor(coordinator, dev.id, desc) for desc in ROOM_SENSORS)
                 elif is_cloud_relay(dev, companion):
                     added.append(DanfossRelayRooms(coordinator, dev.id))
-                elif dev.is_head and companion.is_cloud_bridge_device(dev.id):
-                    added.extend(
-                        DanfossSensor(coordinator, dev.id, desc) for desc in COMPANION_HEAD_SENSORS
-                    )
+                elif dev.is_head:
+                    cloud = companion.is_cloud_bridge_device(dev.id)
+                    for desc in COMPANION_HEAD_SENSORS if cloud else Z2M_HEAD_SENSORS:
+                        if (dev.id, desc.key) not in known_readings:
+                            known_readings.add((dev.id, desc.key))
+                            added.append(DanfossSensor(coordinator, dev.id, desc))
+                    continue
                 else:
-                    continue  # a Zigbee2MQTT head (or not yet known as a cloud one): nothing
+                    continue
                 known_devices.add(dev.id)
             if added:
                 async_add_entities(added)

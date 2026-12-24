@@ -147,7 +147,8 @@ All times are `HH:MM` strings over 24 h, from `00:00` to `23:59`. Days are named
 - `reading_entities` (optional, Companion): for a Zigbee2MQTT head, the entity ids of the readings
   **Zigbee2MQTT** creates, among `temperature`, `valve_opening` (its `pi_heating_demand`), `window`
   (its `window_open_internal`), `battery` and `heat_required`. This integration creates none for
-  such a head. Resolved from the entity registry by unique id, so a renamed entity is still found;
+  such a head but its own valve opening sensor (long-term statistics, which Zigbee2MQTT's lacks);
+  `valve_opening` is left out while that sensor is in use. Resolved from the entity registry by unique id, so a renamed entity is still found;
   an entity that is not registered is left out, and the field is absent for any other head.
 - A Zigbee2MQTT head is held at a fixed setpoint while its room is on holiday, so `schedule_active`
   is then `false` by design: the UI neither flags it nor offers "back to schedule", which would take

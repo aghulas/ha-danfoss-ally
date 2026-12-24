@@ -1076,7 +1076,9 @@ async def test_companion_cloud_heads_get_their_readings_z2m_heads_do_not(
             ]
         ),
     )
-    comp.process_mqtt_message("zigbee2mqtt/Salle Zigbee", json.dumps({"local_temperature": 18.0}))
+    comp.process_mqtt_message(
+        "zigbee2mqtt/Salle Zigbee", json.dumps({"local_temperature": 18.0, "pi_heating_demand": 35})
+    )
     await hass.async_block_till_done()
 
     registry = er.async_get(hass)
@@ -1093,9 +1095,16 @@ async def test_companion_cloud_heads_get_their_readings_z2m_heads_do_not(
     assert state_of("binary_sensor", "bf-cloud-1_window") == "on"
     # Heat request (DP 162): recorded for a cloud head, so the relay observation can read it.
     assert state_of("binary_sensor", "bf-cloud-1_heat_required") == "on"
-    # Left out on purpose: the fault sensor, and every reading of the Zigbee2MQTT head.
+    # Zigbee2MQTT head: the valve opening only, with long-term statistics (Zigbee2MQTT has none).
+    assert float(state_of("sensor", "0x00000000000a0001_valve_opening") or 0) == 35.0
+    valve_id = registry.async_get_entity_id("sensor", DOMAIN, "0x00000000000a0001_valve_opening")
+    valve = hass.states.get(valve_id)
+    assert valve is not None
+    assert valve.attributes["state_class"] == "measurement"
+    assert valve.attributes["unit_of_measurement"] == "%"
+    # Left out on purpose: the fault sensor, and the other readings of the Zigbee2MQTT head.
     assert registry.async_get_entity_id("sensor", DOMAIN, "bf-cloud-1_fault") is None
-    for uid in ("temperature", "battery", "valve_opening"):
+    for uid in ("temperature", "battery"):
         assert registry.async_get_entity_id("sensor", DOMAIN, f"0x00000000000a0001_{uid}") is None
     assert (
         registry.async_get_entity_id("binary_sensor", DOMAIN, "0x00000000000a0001_window") is None
