@@ -44,7 +44,36 @@ export function steppedSetpoint(current: number, direction: 1 | -1): number {
   return Math.round(next / SETPOINT_STEP) * SETPOINT_STEP;
 }
 
-/** Une tête de la pièce ne suit plus son programme (propose « revenir au programme », R4). */
+const HOLIDAY_MODES: ReadonlySet<string> = new Set(["holiday", "holiday_sat"]);
+
+/** Mode à afficher pour une tête : le sien, sinon celui de sa pièce (tête Zigbee2MQTT). */
+export function headMode(
+  head: Pick<HeadState, "mode_displayed">,
+  room: Pick<Room, "mode"> | null | undefined,
+): string | null {
+  return head.mode_displayed ?? room?.mode ?? null;
+}
+
+/**
+ * Tête tenue en consigne fixe par les vacances de sa pièce : le coordinateur sort une tête
+ * Zigbee2MQTT de son programme pour la durée des vacances, c'est voulu. Une tête Danfoss
+ * (qui a son propre mode) n'est jamais concernée.
+ */
+export function heldByHoliday(
+  head: Pick<HeadState, "mode_displayed" | "schedule_active">,
+  room: Pick<Room, "mode"> | null | undefined,
+): boolean {
+  return (
+    head.schedule_active === false &&
+    head.mode_displayed === null &&
+    HOLIDAY_MODES.has(room?.mode ?? "")
+  );
+}
+
+/**
+ * Une tête de la pièce ne suit plus son programme (propose « revenir au programme », R4).
+ * Pas pendant les vacances d'une pièce Zigbee : ce geste l'en ferait sortir.
+ */
 export function roomNeedsRestore(room: Room): boolean {
-  return room.heads.some((h) => h.schedule_active === false);
+  return room.heads.some((h) => h.schedule_active === false && !heldByHoliday(h, room));
 }

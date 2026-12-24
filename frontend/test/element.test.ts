@@ -11,6 +11,7 @@ import {
   roomSensors,
   roundedReading,
   unplacedSensors,
+  withHeadReadings,
 } from "../src/element";
 import { elementPath, parsePath } from "../src/nav";
 import type { FleetOverview, FleetRoom, HassLike, HeadState, Room } from "../src/types";
@@ -222,5 +223,53 @@ describe("entités de l'appareil HA", () => {
   it("appareil inconnu : aucun groupe rempli", () => {
     expect(entityCount(deviceEntities(hass, "nope"))).toBe(0);
     expect(entityCount(deviceEntities(undefined, "d1"))).toBe(0);
+  });
+});
+
+describe("mesures d'une tête Zigbee2MQTT", () => {
+  const st = (state: string, unit?: string) => ({
+    state,
+    attributes: { friendly_name: "PI heating demand", ...(unit ? { unit_of_measurement: unit } : {}) },
+  });
+  const ent = (entity_id: string, extra = {}) => ({ entity_id, device_id: "z", platform: "mqtt", ...extra });
+  const hass = {
+    callWS: async () => ({}),
+    language: "fr",
+    entities: { "sensor.v_2": ent("sensor.v_2"), "sensor.b": ent("sensor.b", { hidden: true }) },
+    states: {
+      "sensor.t": st("19.5", "°C"),
+      "sensor.v_2": st("35", "%"),
+      "sensor.w": st("closed"),
+      "sensor.b": st("80", "%"),
+      "binary_sensor.h": st("unavailable"),
+    },
+  } as unknown as HassLike;
+  const none = { controls: [], config: [], diagnostic: [] };
+  const z2m: HeadState = {
+    ...head("0xAA", "Salle 1 #1"),
+    reading_entities: {
+      temperature: "sensor.t",
+      valve_opening: "sensor.v_2",
+      window: "sensor.w",
+      battery: "sensor.b",
+      heat_required: "binary_sensor.h",
+    },
+  };
+
+  it("sont nommées et rangées comme celles d'une tête Danfoss", () => {
+    const groups = withHeadReadings(hass, none, z2m);
+    expect(groups.controls.map((r) => [r.name, r.text ?? r.state])).toEqual([
+      ["Fenêtre", "Fermée"],
+      ["Ouverture de vanne", "35"],
+      ["Température", "19.5"],
+    ]);
+    // Pile masquée : écartée. Demande de chauffe indisponible : listée comme telle.
+    expect(groups.diagnostic.map((r) => [r.name, r.available])).toEqual([["Demande de chauffe", false]]);
+    expect(entityCount(none)).toBe(0); // l'entrée n'est pas modifiée
+  });
+
+  it("n'ajoute rien à une tête d'une autre source", () => {
+    expect(entityCount(withHeadReadings(hass, none, head("a", "x")))).toBe(0);
+    expect(entityCount(withHeadReadings(hass, none, null))).toBe(0);
   });
 });

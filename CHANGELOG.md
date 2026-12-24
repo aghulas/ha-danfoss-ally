@@ -10,6 +10,13 @@
   attaches to it, instead of the first home.
 - On a phone (or with the sidebar always hidden), the side panel has the top bar and menu button of
   the other Home Assistant panels: there was no way back to the menu from it.
+- In the side panel, the page of a Zigbee2MQTT head lists the same readings as a head of the Danfoss
+  bridge, under the same names: temperature, valve opening (Zigbee2MQTT's "PI heating demand"),
+  window, battery and heat required. They are Zigbee2MQTT's own entities, no entity is added.
+- That page shows the mode of the head's room; it showed a dash.
+- While the room of a Zigbee2MQTT head is on holiday, the panel and the cards no longer say that the
+  head is not following its schedule, and no longer offer "back to schedule", which would have taken
+  the room out of its holiday.
 
 Rooms of a room coordinator are shown in their home once it is recorded there (`home_id`);
 until then they stay under "Home default".

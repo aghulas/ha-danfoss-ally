@@ -109,6 +109,14 @@ const STRINGS = {
     mode_manual: "Manual",
     mode_pause: "Pause",
     mode_holiday: "Holiday",
+    mode_schedule: "Schedule",
+    reading_temperature: "Temperature",
+    reading_valve_opening: "Valve opening",
+    reading_window: "Window",
+    reading_window_open: "Open",
+    reading_window_closed: "Closed",
+    reading_battery: "Battery",
+    reading_heat_required: "Heat required",
     warmer: "Warmer",
     cooler: "Cooler",
     edit_schedule: "Edit schedule",
@@ -347,6 +355,14 @@ const STRINGS = {
     mode_manual: "Manuel",
     mode_pause: "Pause",
     mode_holiday: "Vacances",
+    mode_schedule: "Programme",
+    reading_temperature: "Température",
+    reading_valve_opening: "Ouverture de vanne",
+    reading_window: "Fenêtre",
+    reading_window_open: "Ouverte",
+    reading_window_closed: "Fermée",
+    reading_battery: "Batterie",
+    reading_heat_required: "Demande de chauffe",
     warmer: "Plus chaud",
     cooler: "Plus froid",
     edit_schedule: "Modifier le programme",
@@ -491,7 +507,7 @@ function lang(hass: HassLike | undefined): "en" | "fr" {
   return code.startsWith("fr") ? "fr" : "en";
 }
 
-type StringKey = keyof (typeof STRINGS)["en"];
+export type StringKey = keyof (typeof STRINGS)["en"];
 
 /** Traduit une clé, avec substitution `{nom}` -> valeur. */
 export function t(
@@ -534,6 +550,9 @@ const MODE_KEYS: Record<string, StringKey> = {
   pause: "mode_pause",
   holiday: "mode_holiday",
   holiday_sat: "mode_holiday",
+  // Pièce d'un coordinateur : suit son programme.
+  schedule: "mode_schedule",
+  auto: "mode_schedule",
 };
 
 /** Libellé localisé d'un mode (DP 2). Un mode inconnu retombe sur sa valeur brute. */

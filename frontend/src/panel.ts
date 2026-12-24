@@ -53,6 +53,7 @@ import {
   entityCount,
   findElement,
   haDeviceId,
+  withHeadReadings,
   roomDeviceIdent,
   roomHeads,
   roundedReading,
@@ -68,6 +69,7 @@ import {
   roomPath,
   showMenuButton,
 } from "./nav";
+import { headMode, heldByHoliday } from "./room";
 import { type RelayPending, pendingConfirmed, relayRoomRows } from "./relay";
 import {
   type SensorRoomPending,
@@ -84,6 +86,7 @@ import type {
   FleetRoom,
   FleetSensor,
   HassLike,
+  HeadState,
   Room,
   RoomCardConfig,
 } from "./types";
@@ -485,7 +488,12 @@ export class DanfossAllyPanel extends LitElement {
       </section>
       ${el.kind === "relay" ? this._renderRelayRooms(el.relay) : nothing}
       ${el.kind === "sensor" ? this._renderSensorRoom(el.sensor) : nothing}
-      ${this._renderEntities(haDeviceId(this.hass, el.id), "el_state", true)}
+      ${this._renderEntities(
+        haDeviceId(this.hass, el.id),
+        "el_state",
+        true,
+        el.kind === "head" ? el.head : null,
+      )}
     `;
   }
 
@@ -787,9 +795,10 @@ export class DanfossAllyPanel extends LitElement {
     if (!head) {
       return html`${online}`;
     }
+    const room = this._rooms.find((r) => r.id === el.room.id);
     return html`${online}
-      <span class="flag">${modeLabel(this.hass, head.mode_displayed)}</span>
-      ${head.schedule_active === null
+      <span class="flag">${modeLabel(this.hass, headMode(head, room))}</span>
+      ${head.schedule_active === null || heldByHoliday(head, room)
         ? nothing
         : html`<span class="flag ${head.schedule_active ? "" : "warn"}"
             >${t(this.hass, head.schedule_active ? "head_schedule_on" : "head_schedule_off")}</span
@@ -831,8 +840,11 @@ export class DanfossAllyPanel extends LitElement {
     deviceId: string | null,
     titleKey: "el_state" | "el_room_entities",
     explain: boolean,
+    head: HeadState | null = null,
   ): TemplateResult | typeof nothing {
-    const groups = deviceId ? deviceEntities(this.hass, deviceId) : null;
+    const groups = deviceId
+      ? withHeadReadings(this.hass, deviceEntities(this.hass, deviceId), head)
+      : null;
     if (!groups || entityCount(groups) === 0) {
       return explain
         ? html`<div class="unavailable">
@@ -859,9 +871,11 @@ export class DanfossAllyPanel extends LitElement {
     const stateObj = this.hass?.states?.[row.entity_id];
     const value = !row.available
       ? t(this.hass, "el_unavailable")
-      : stateObj && this.hass?.formatEntityState
-        ? this.hass.formatEntityState(stateObj)
-        : `${row.state}${row.unit ? ` ${row.unit}` : ""}`;
+      : row.text !== undefined
+        ? row.text
+        : stateObj && this.hass?.formatEntityState
+          ? this.hass.formatEntityState(stateObj)
+          : `${row.state}${row.unit ? ` ${row.unit}` : ""}`;
     return html`
       <button
         class="ent-row ${row.available ? "" : "ent-off"}"
