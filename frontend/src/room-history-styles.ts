@@ -185,6 +185,10 @@ export const roomHistoryStyles = css`
   .off {
     fill: var(--grid);
   }
+  .exercise {
+    fill: var(--ink2);
+    opacity: 0.55;
+  }
   .hatch {
     stroke: var(--axis);
     stroke-width: 1.5;

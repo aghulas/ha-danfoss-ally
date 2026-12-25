@@ -83,6 +83,28 @@ export function attributeState(name: string): (st: HistoryState) => number | nul
     st.s === "unavailable" || st.s === "unknown" ? null : toNumber(st.a?.[name]);
 }
 
+/** Attribut vrai / faux en 1 / 0 ; absent (version plus ancienne) ou indisponible = absence. */
+export function flagState(name: string): (st: HistoryState) => number | null {
+  return (st) => {
+    const raw = st.s === "unavailable" || st.s === "unknown" ? null : st.a?.[name];
+    return raw === true ? 1 : raw === false ? 0 : null;
+  };
+}
+
+/** Valeur d'une demande de chauffe due au seul exercice de vanne : ni marche (> 0), ni arrêt (0). */
+export const EXERCISE = -1;
+
+/**
+ * Demande d'une tête, où l'exercice de vanne enregistré remplace la demande. Sans
+ * enregistrement à cet instant, la demande reste une demande.
+ */
+export function withExercise(demand: readonly Span[], exercise: readonly Span[]): Span[] {
+  const proven = exercise.filter((s) => s.value === 1);
+  return proven.length === 0
+    ? [...demand]
+    : combine([demand, proven], ([d, e]) => (d != null && d > 0 && e === 1 ? EXERCISE : (d ?? null)));
+}
+
 function toNumber(raw: unknown): number | null {
   if (raw === null || raw === undefined || raw === "" || typeof raw === "boolean") {
     return null;

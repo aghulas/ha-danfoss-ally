@@ -12,6 +12,7 @@ from pydanfoss_cloud import head_state
 from .const import DATA_COORDINATOR, DATA_OFFLINE, DOMAIN, WRITE_VERIFIED_PRODUCTS
 from .entity import home_holidays, is_cloud_relay
 from .offline_tracker import OfflineTracker
+from .valve_exercise import exercising_heads
 
 if TYPE_CHECKING:
     from pydanfoss_cloud import DanfossDevice
@@ -67,8 +68,10 @@ def _head_entry(coordinator: DanfossCoordinator, dev: DanfossDevice, group_id: s
 
 
 def _heads_of_room(coordinator: DanfossCoordinator, group_id: str) -> list[dict]:
+    exercising = exercising_heads(coordinator, group_id)
     return [
-        _head_entry(coordinator, dev, group_id)
+        # ``heat_request`` stays what the head reports; ``valve_exercise`` says what it is worth.
+        {**_head_entry(coordinator, dev, group_id), "valve_exercise": dev.id in exercising}
         for dev in coordinator.data.values()
         if dev.is_head and coordinator.group_of(dev.id) == group_id
     ]
@@ -90,6 +93,8 @@ def _room_climate_entity_id(coordinator: DanfossCoordinator, group_id: str) -> s
 def _room_entry(coordinator: DanfossCoordinator, group_id: str) -> dict:
     """One room payload (contract §3.4) from the aggregated RoomState + member head states."""
     rs = coordinator.rooms[group_id]
+    heads = _heads_of_room(coordinator, group_id)
+    exercise = any(h["valve_exercise"] for h in heads)
     companion = getattr(coordinator, "companion", None)
     writable = rs.pid in WRITE_VERIFIED_PRODUCTS or (
         companion is not None and companion.is_coordinator_room(group_id)
@@ -100,13 +105,14 @@ def _room_entry(coordinator: DanfossCoordinator, group_id: str) -> dict:
         "product_id": rs.pid,
         "comfort": rs.setpoints.get("comfort"),
         "setback": rs.setpoints.get("setback"),
-        "heads": _heads_of_room(coordinator, group_id),
+        "heads": heads,
         # Live climate (same values as the room thermostat) + the write affordances, read-only
         # (contract §3.4, axis D). No extra cloud call: all from the aggregated RoomState.
         "temperature": rs.temperature,
         "setpoint": rs.setpoint,
         "mode": rs.mode,
-        "heating": rs.heating,
+        "heating": False if exercise else rs.heating,
+        "valve_exercise": exercise,
         "online": rs.online,
         "writable": writable,
         "climate_entity_id": _room_climate_entity_id(coordinator, group_id),
@@ -132,6 +138,8 @@ def _room_overview(coordinator: DanfossCoordinator, group_id: str) -> dict[str, 
     """Per-room health counts for the fleet overview (contract §3.6)."""
     rs = coordinator.rooms[group_id]
     heads = _heads_of_room(coordinator, group_id)
+    # All the demands of the room, or none (``exercising_heads``).
+    exercise = any(h["valve_exercise"] for h in heads)
     return {
         "id": group_id,
         "name": rs.name,
@@ -140,7 +148,8 @@ def _room_overview(coordinator: DanfossCoordinator, group_id: str) -> dict[str, 
         "online": rs.online,
         "offline": sum(1 for h in heads if not h["online"]),
         "low_battery": sum(1 for h in heads if _low_battery_head(h)),
-        "heating": bool(rs.heating) or any(h.get("heat_request") for h in heads),
+        "heating": not exercise and (bool(rs.heating) or any(h.get("heat_request") for h in heads)),
+        "valve_exercise": exercise,
         "window_open": any(h.get("window_open") for h in heads),
         "inconsistent": sum(1 for h in heads if h["inconsistent"]),
         "faults": sum(1 for h in heads if h["faults"]),
@@ -177,6 +186,8 @@ def _single_head_overview(dev: DanfossDevice, room: dict | None) -> dict[str, An
         "offline": 0 if dev.online else 1,
         "low_battery": 1 if _low_battery_head(h) else 0,
         "heating": bool(dev.online and dev.heating) or bool(h.get("heat_request")),
+        # No source proves one for a head without a schedule-group: its demand stays shown.
+        "valve_exercise": False,
         "window_open": bool(h.get("window_open")),
         "inconsistent": 1 if h["inconsistent"] else 0,
         "faults": 1 if h["faults"] else 0,

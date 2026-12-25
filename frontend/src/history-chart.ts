@@ -1,5 +1,5 @@
 /** Géométrie des courbes de l'onglet « Pièce » (contrat §8.4) : échelles, repères, tracés. */
-import type { Span, TimeWindow } from "./history-series";
+import { EXERCISE, type Span, type TimeWindow } from "./history-series";
 
 export type Scale = (value: number) => number;
 
@@ -65,13 +65,20 @@ export function linePath(spans: readonly Span[], x: Scale, y: Scale): string {
   return prev?.avg ? `${d}H${p(x(prev.end))}` : d;
 }
 
+/** État d'une bande ; `exercise` : vanne ouverte par son seul exercice, pas une demande. */
+export type BandState = "on" | "off" | "exercise" | "unknown";
+
+function bandState(value: number | null): BandState {
+  return value === null ? "unknown" : value === EXERCISE ? "exercise" : value > 0 ? "on" : "off";
+}
+
 /** Bande marche / arrêt / inconnu sur toute la période écoulée ; un trou est `unknown`. */
 export function bandBlocks(
   spans: readonly Span[],
   win: TimeWindow,
-): { start: number; end: number; state: "on" | "off" | "unknown" }[] {
-  const out: { start: number; end: number; state: "on" | "off" | "unknown" }[] = [];
-  const push = (start: number, end: number, state: "on" | "off" | "unknown"): void => {
+): { start: number; end: number; state: BandState }[] {
+  const out: { start: number; end: number; state: BandState }[] = [];
+  const push = (start: number, end: number, state: BandState): void => {
     const prev = out[out.length - 1];
     if (end <= start) {
       return;
@@ -85,7 +92,7 @@ export function bandBlocks(
   let at = win.start;
   for (const s of spans) {
     push(at, s.start, "unknown");
-    push(s.start, s.end, s.value === null ? "unknown" : s.value > 0 ? "on" : "off");
+    push(s.start, s.end, bandState(s.value));
     at = s.end;
   }
   push(at, win.until, "unknown");
