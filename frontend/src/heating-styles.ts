@@ -178,8 +178,17 @@ export const heatingStyles = css`
   .days td:first-child {
     text-align: left;
   }
-  .heads tbody tr:first-child > * {
+  .heads .head > * {
     border-bottom: 0;
+  }
+  .heads .room > th {
+    padding-top: 18px;
+    border-bottom: 2px solid var(--axis);
+    font-size: 1rem;
+    font-weight: 600;
+  }
+  .heads .room .sub {
+    font-size: max(12px, 0.875rem);
   }
   .heads .more td {
     padding-top: 0;
@@ -259,10 +268,22 @@ export const heatingStyles = css`
     .days tbody {
       display: block;
     }
-    .heads tbody,
+    .heads .more,
+    .days tr {
+      border-bottom: 1px solid var(--grid);
+    }
+    .heads .more {
+      padding-bottom: 8px;
+    }
     .days tr {
       padding: 8px 0;
-      border-bottom: 1px solid var(--grid);
+    }
+    .heads .head {
+      padding-top: 8px;
+    }
+    .heads .room {
+      padding: 14px 0 4px;
+      border-bottom: 2px solid var(--axis);
     }
     .heads tr,
     .days tr {
@@ -292,6 +313,27 @@ export const heatingStyles = css`
     }
     .heads .more {
       margin-top: 4px;
+    }
+    .heads .room > th {
+      padding: 0;
+      border: 0;
+    }
+  }
+  /* Doigt : 44 px au moins, comme sur les autres pages (voir aussi roomHistoryStyles). */
+  @media (max-width: 600px), (pointer: coarse) {
+    .choices label {
+      min-height: 44px;
+    }
+    .settings summary {
+      padding: 14px 0;
+    }
+    .reading a,
+    .detail a,
+    .heads a {
+      display: inline-flex;
+      align-items: center;
+      min-width: 44px;
+      min-height: 44px;
     }
   }
 `;

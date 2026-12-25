@@ -280,4 +280,18 @@ export const roomHistoryStyles = css`
   tbody th {
     font-weight: 400;
   }
+  /* Doigt : 44 px au moins, comme sur les autres pages. */
+  @media (max-width: 600px), (pointer: coarse) {
+    select,
+    button {
+      box-sizing: border-box;
+      min-width: 44px;
+      min-height: 44px;
+    }
+    summary {
+      box-sizing: border-box;
+      min-height: 44px;
+      padding: 14px 0;
+    }
+  }
 `;

@@ -1520,13 +1520,29 @@ explains, the user decides, nothing is set. Address `/balancing`. Reads `heating
 | Not heated | `not_heated` |
 | Not known | `unknown`, and any code this frontend does not know |
 
-- **Table**: every radiator, most pressing group first, with its setpoint, temperature, opening, time
+- **Summary** (unreleased): the rooms and the radiators short of heat (`short_net`,
+  `short_sometimes`) are both counted; the groups above are counted in radiators.
+- **Order of the table** (unreleased): radiators grouped by room (`target`; name from
+  `circuit.rooms`), each room under its own heading.
+  - Rooms with a radiator short of heat come first, by **missing degrees** (−`gap`), whether the lack
+    is clear or at times. A room counts the largest lack among its radiators short of heat; its other
+    radiators do not change it. The heading gives that figure.
+  - Then the rooms to check, amply served, normal and not heated: a room takes the place of its most
+    pressing radiator.
+  - **Without a reliable measurement**, nothing is ranked as if it were known: no `gap`, confidence
+    `none` (`gap` may still be filled) or `suspect_temperature`. A radiator short of heat then comes
+    after those whose missing degrees are known, and its room heading says they are not reliable; any
+    other comes at the very end. A `low` confidence for another reason keeps its place.
+  - Inside a room, the same order. Ties: the group, then the name (#2 before #10), then the id.
+- **Table**: every radiator, with its setpoint, temperature, opening, time
   fully open and warm-up speed (with the median of the circuit from 3 radiators up, for comparison
   only), what to check on site, and its confidence with every reason in a plain sentence. Closing a
   lockshield valve a little is suggested only on a `throttle_candidate`. A radiator links to its room
   in the "Room" tab when the room is in `overview`.
 - **Errors**: each code of §5.4 this command can return has its sentence, as do a refusal of rights
   and an older integration that does not know the command.
+- **Touch** (unreleased): on a phone or a touch screen, the buttons, links and fields of this tab and
+  of "Room" (§8.4), "Heating curve" (§8.6) and "Journal" (§8.7) are at least 44 px high.
 
 ### 8.6 Heating curve (panel tab "Heating curve", 2.8.0)
 
