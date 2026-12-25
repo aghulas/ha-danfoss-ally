@@ -379,7 +379,8 @@ cached state** — no extra cloud call (added in 0.6.0, axis D).
   the room is in `rooms_discounted` with `reason: "adaptation_run"` and **not** in `rooms_calling`.
   The coordinator must be connected and the message fresh (`ts`, `valid_for_s`), the heads and their
   bridge online, and no more heads may be asking for heat than it discounted. Anything else (a real
-  demand too, a missing or stale message, an older coordinator) leaves the demand shown. A head's own
+  demand too, a missing or stale message, an older coordinator) leaves the demand shown. An exercise
+  that turns into a real demand shows as one at the coordinator's next message (about 15 s). A head's own
   `adaptation_run_status` is not enough: it does not say that the room needs no heat. So the field is always
   `false` for a room or a head on `danfoss2mqtt`, for a head in no coordinator room, and in direct
   cloud mode. The weekly valve exercise (`0x4010` / `0x4011`) has no published state: not recognised.

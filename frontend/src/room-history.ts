@@ -680,9 +680,18 @@ export class DanfossAllyRoomHistory extends LitElement {
       if (!s) {
         return ["–", "–", "–", "–"];
       }
-      return binary
-        ? ["–", "–", "–", this._share(shareOfTime(spans, (v) => v > 0) ?? 0)]
-        : [this._number(s.mean, digits), this._number(s.min, digits), this._number(s.max, digits), "–"];
+      if (binary) {
+        // L'exercice est dit à part : sans lui, son temps passerait pour un arrêt.
+        const exercise = shareOfTime(spans, (v) => v === EXERCISE) ?? 0;
+        const on = this._share(shareOfTime(spans, (v) => v > 0) ?? 0);
+        return [
+          "–",
+          "–",
+          "–",
+          exercise > 0 ? `${on} (${t(this.hass, "valve_exercise")} ${this._share(exercise)})` : on,
+        ];
+      }
+      return [this._number(s.mean, digits), this._number(s.min, digits), this._number(s.max, digits), "–"];
     };
     return html`<details>
       <summary>${t(this.hass, "hist_table")}</summary>

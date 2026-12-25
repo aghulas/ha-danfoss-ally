@@ -64,7 +64,9 @@ def exercising_heads(coordinator: Any, group_id: str) -> frozenset[str]:
 
     All the demanding heads of the room, or none: the coordinator counts the discounted heads
     without naming them, but lists the room as calling as soon as one demand is real. More demands
-    here than it discounted means one started since its last message: none is hidden then.
+    here than it discounted means one started since its last message: none is hidden then. A demand
+    that becomes real, or changes heads, without changing that count shows once the coordinator has
+    published again (its tick, 15 s by default).
     """
     companion: MqttCompanionCoordinator | None = getattr(coordinator, "companion", None)
     if companion is None:

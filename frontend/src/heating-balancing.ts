@@ -279,11 +279,14 @@ export class DanfossAllyBalancing extends LitElement {
   }
 
   /** Titre d'une pièce, avec ce qui lui manque ; rien n'est chiffré sans mesure fiable. */
-  private _renderRoom(room: HeatingRoom, columns: number): TemplateResult {
+  private _renderRoom(room: HeatingRoom, columns: number, rooms: HeatingRoom[]): TemplateResult {
     const { missing } = room;
+    // Deux pièces du même nom : le nom de leur maison les distingue.
+    const twin = rooms.some((other) => other !== room && other.name === room.name);
+    const home = twin ? findRoom(this.overview, room.heads[0]!.target.id)?.home.name : undefined;
     return html`<tr class="room">
       <th scope="rowgroup" colspan=${columns}>
-        ${room.name}
+        ${room.name}${home ? ` (${home})` : ""}
         ${!room.short
           ? nothing
           : missing === null
@@ -320,7 +323,7 @@ export class DanfossAllyBalancing extends LitElement {
           </thead>
           ${rooms.map(
             (room) => html`<tbody>
-              ${this._renderRoom(room, cols.length)}
+              ${this._renderRoom(room, cols.length, rooms)}
               ${room.heads.map((head) => this._renderHead(head, cols.length, label))}
             </tbody>`,
           )}
