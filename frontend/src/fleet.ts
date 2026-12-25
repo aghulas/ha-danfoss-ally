@@ -22,6 +22,14 @@ export function isHealthy(room: FleetRoom): boolean {
   return room.offline === 0 && room.low_battery === 0 && room.faults === 0 && !room.window_open;
 }
 
+/**
+ * Ce que disent les vannes de la pièce : une vraie demande l'emporte toujours, un exercice
+ * n'est dit que s'il est prouvé (contrat §3.6). `null` : ni l'un ni l'autre.
+ */
+export function roomDemand(room: FleetRoom): "room_calling" | "valve_exercise" | null {
+  return room.heating ? "room_calling" : room.valve_exercise ? "valve_exercise" : null;
+}
+
 /** Capteurs hors ligne qui mesurent cette pièce : elle n'est alors pas « OK ». */
 export function offlineSensors(home: FleetHome, room: FleetRoom): number {
   return roomSensors(home, room.id).filter((s) => !s.online).length;

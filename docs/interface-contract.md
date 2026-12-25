@@ -144,6 +144,8 @@ All times are `HH:MM` strings over 24 h, from `00:00` to `23:59`. Days are named
   / fault; they add **no** cloud call (all come from `tuya.m.my.group.device.list`, §4.3).
 - `mode_displayed` is the head's own mode: `null` for a Zigbee2MQTT head, which has none. The UI then
   shows the mode of its room.
+- `valve_exercise` (unreleased): this head's `heat_request` is proven to be a valve exercise, not a
+  need for heat (§3.6). `heat_request` stays what the head reports.
 - `reading_entities` (optional, Companion): for a Zigbee2MQTT head, the entity ids of the readings
   **Zigbee2MQTT** creates, among `temperature`, `valve_opening` (its `pi_heating_demand`), `window`
   (its `window_open_internal`), `battery` and `heat_required`. This integration creates none for
@@ -177,6 +179,10 @@ All times are `HH:MM` strings over 24 h, from `00:00` to `23:59`. Days are named
 - `temperature`, `setpoint`, `mode`, `heating`, `online`: the aggregated room state (same values the
   room `climate` entity exposes). Added in 0.6.0 (axis D) so the room card shows the live climate
   without a second round-trip; read only.
+- `valve_exercise` (unreleased): the room's heads open their valve for an exercise only (§3.6);
+  `heating` is then `false`, while the thermostat's `hvac_action` still follows the valves. The
+  thermostat of a room coordinator's room has the same `valve_exercise` attribute, which the
+  recorder keeps for §8.4.
 - `writable`: the room's product is in `WRITE_VERIFIED_PRODUCTS` (setpoint write allowed on the
   room `climate`). `climate_entity_id`: the room thermostat's entity id (resolved from the entity
   registry, `unique_id = group_id`), or `null` if not registered yet. The room card uses it to call
@@ -366,6 +372,17 @@ cached state** — no extra cloud call (added in 0.6.0, axis D).
   `low_battery` counts heads with an `E14`/`E15` fault **or** `battery` ≤ 10 %; `heating` is true if
   any member head requests heat (`heat_request`) or the aggregated room is heating; `window_open` is
   true if any member head reports an open window.
+- **`valve_exercise`** (per room, unreleased): true when every heat demand of the room is **proven**
+  to be a valve exercise (the head's adaptation run: it opens its valve to learn its travel,
+  whatever the room needs). `heating` is then `false`, so `totals.heating` leaves the room out. The
+  only proof is the room coordinator's (`pydanfoss-cloud` >= 0.16.0) on `<prefix>/bridge/heat_demand`:
+  the room is in `rooms_discounted` with `reason: "adaptation_run"` and **not** in `rooms_calling`.
+  The coordinator must be connected and the message fresh (`ts`, `valid_for_s`), the heads and their
+  bridge online, and no more heads may be asking for heat than it discounted. Anything else (a real
+  demand too, a missing or stale message, an older coordinator) leaves the demand shown. A head's own
+  `adaptation_run_status` is not enough: it does not say that the room needs no heat. So the field is always
+  `false` for a room or a head on `danfoss2mqtt`, for a head in no coordinator room, and in direct
+  cloud mode. The weekly valve exercise (`0x4010` / `0x4011`) has no published state: not recognised.
 - Per relay: `linked_rooms` is the number of rooms **linked** to the relay (that drive it), not the
   number calling for heat; `null` for a relay on Zigbee2MQTT, which has no linkage in the account. A relay is listed under the home that holds the majority of its linked
   rooms; the relay → room link carries Tuya *room* ids (type 4), so rooms are matched to homes by
@@ -805,6 +822,11 @@ Head settings (DP 30 child lock, DP 116 window detection) — **real-hardware re
   disarmed or moved to another head), the entity is no longer provided **and its
   registry entry is removed**, so nothing lingers as restored and unavailable. If the link merely
   failed to start, the entry is kept. A grouped head has no bound entity (no proven path here).
+  With the v2 Companion (unreleased), a `danfoss2mqtt` head has no "lower setpoint bound" when its
+  bridge advertises the upper bound without the lower one (`danfoss.set_keys`): that is a grouped
+  head, and no proven route writes a room's lower bound. An entity registered earlier is removed only
+  while that bridge is connected; it comes back when the bound is advertised (head taken out of its
+  room). A bridge that advertises neither bound proves nothing: the entity stays, unavailable.
 
   A candidate is implemented but not proven; it opens only for a supervised trial
   (docs/first-write-procedure.md), **on the one head designated in `cloud_mqtt_supervised_head`**,
@@ -1454,6 +1476,7 @@ The past of one room, **read only**: it shows and states facts, it advises and s
 | Head temperature | `reading_entities.temperature` (§3.3), else the `temperature` sensor of the head's device, else, for a single head, `current_temperature` of its thermostat |
 | Valve opening | this integration's `valve_opening` sensor, else `reading_entities.valve_opening` |
 | Heat demand | `reading_entities.heat_required`, else this integration's `heat_required` |
+| Valve exercise (unreleased) | `valve_exercise` attribute of the room thermostat (§3.4); none for a single head |
 | Setpoint | `temperature` attribute of the room thermostat (`climate_entity_id`), or of a single head's own |
 | Room sensor | `temperature` of the sensors whose `room_id` (§3.6) is the room |
 | Relay | see below |
@@ -1470,6 +1493,9 @@ The past of one room, **read only**: it shows and states facts, it advises and s
   setpoint" sensor of §5.1), heat demand and relay have no statistics: they go back only
   as far as the recorder keeps history, and the tab says so. A read that fails is retried entity by
   entity, so one unreadable series does not hide the others.
+- **Valve exercise** (unreleased): where the thermostat recorded `valve_exercise: true`, a head's
+  demand is shown as "valve exercise", with its own colour, and is not counted as demand. Nothing was
+  recorded before that version: an older demand stays a demand.
 - **Gaps**: a state holds until the next one; `unavailable` and `unknown` are a gap, and so is a
   missing hour of statistics. A gap is never joined, filled or read as zero or off. A measurement with
   nothing to show says why: no entity, nothing recorded, or read failure.

@@ -12,9 +12,11 @@ import {
   type TimeWindow,
   attributeState,
   binaryState,
+  flagState,
   numericState,
   spansFromHistory,
   spansFromStatistics,
+  withExercise,
   withOlderStatistics,
 } from "./history-series";
 import type { HassLike } from "./types";
@@ -38,6 +40,7 @@ export interface RoomHistory {
   sensors: Series[];
   setpoint: Series;
   valves: Series[];
+  /** 1 : demande, 0 : pas de demande, `EXERCISE` : exercice de vanne enregistré comme tel. */
   demands: Series[];
   relays: Series[];
 }
@@ -96,7 +99,7 @@ export async function fetchRoomHistory(
   const temperatures = sources.heads.map((h) => h.temperature);
   const all = [...temperatures, ...sources.sensors.map((s) => s.source)];
   const numeric = ids([...all.filter((s) => !s?.attribute), ...sources.heads.map((h) => h.valve)]);
-  const attributes = ids([sources.setpoint, ...all.filter((s) => s?.attribute)]);
+  const attributes = ids([sources.setpoint, sources.exercise, ...all.filter((s) => s?.attribute)]);
   const binary = ids([
     ...sources.heads.map((h) => h.demand),
     ...sources.relays.map((r) => r.source),
@@ -159,13 +162,24 @@ export async function fetchRoomHistory(
     read: (st: HistoryState) => number | null,
   ): Series[] => sources.heads.map((h: HeadSources) => build(h.id, h.name, h[key], read));
 
+  const exercise = sources.exercise
+    ? spansFromHistory(
+        climates.rows[sources.exercise.entity_id] ?? [],
+        win,
+        flagState(sources.exercise.attribute!),
+      )
+    : [];
+
   return {
     window: win,
     temperatures: perHead("temperature", numericState),
     sensors: sources.sensors.map((s) => build(s.id, s.name, s.source, numericState)),
     setpoint: build("setpoint", "", sources.setpoint, numericState),
     valves: perHead("valve", numericState),
-    demands: perHead("demand", binaryState),
+    demands: perHead("demand", binaryState).map((s) => ({
+      ...s,
+      spans: withExercise(s.spans, exercise),
+    })),
     relays: sources.relays.map((r) => build(r.id, r.name, r.source, binaryState)),
   };
 }

@@ -146,7 +146,13 @@ async def async_setup_entry(
             if companion is not None:
                 for desc in HEAD_BOUNDS:
                     uid = f"{dev.id}_{desc.key}"
-                    if uid not in known_head_uids:
+                    if desc.bound == "lower" and companion.lacks_lower_bound_route(dev.id):
+                        # Removed only on the word of a connected bridge; it comes back as soon as
+                        # the bridge advertises the bound (head taken out of its room).
+                        if companion.bridge_online.get(companion.device_route[dev.id][0], False):
+                            closed.append(uid)
+                            known_head_uids.discard(uid)
+                    elif uid not in known_head_uids:
                         known_head_uids.add(uid)
                         entities.append(DanfossHeadBound(coordinator, dev.id, desc, None))
                 continue
@@ -225,7 +231,8 @@ def remove_closed_head_numbers(
 ) -> None:
     """Remove the registry entries of isolated-head numbers that the configuration no longer
     provides: the cloud-MQTT option is off, their DP is not open for that head (a supervised trial
-    was disarmed, or moved to another head), or the head joined a room.
+    was disarmed, or moved to another head), or the head joined a room (with the v2 Companion: its
+    connected bridge advertises no write of its lower bound).
 
     Exact unique ids of heads of the current fleet only, and only entries of this config entry: a
     room's numbers (``<group id>_comfort_setpoint``) are never touched. An entity that is merely

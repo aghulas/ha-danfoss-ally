@@ -10,6 +10,7 @@ import {
   isHealthy,
   isSingleHead,
   offlineSensors,
+  roomDemand,
   singleHeadText,
   troubles,
 } from "./fleet";
@@ -202,9 +203,12 @@ export function renderRoomFlags(
   room: FleetRoom,
   sensorsOffline = 0,
 ): TemplateResult {
+  const demand = roomDemand(room);
   return html`
     <div class="flags">
-      ${room.heating ? html`<span class="flag hot">${t(hass, "room_calling")}</span>` : nothing}
+      ${demand
+        ? html`<span class="flag ${demand === "room_calling" ? "hot" : ""}">${t(hass, demand)}</span>`
+        : nothing}
       ${room.window_open ? html`<span class="flag warn">${t(hass, "room_window")}</span>` : nothing}
       ${room.offline ? html`<span class="flag warn">${t(hass, "room_offline_n", { n: room.offline })}</span>` : nothing}
       ${room.low_battery ? html`<span class="flag warn">${t(hass, "room_low_battery_n", { n: room.low_battery })}</span>` : nothing}

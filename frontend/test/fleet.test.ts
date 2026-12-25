@@ -7,6 +7,7 @@ import {
   isSingleHead,
   offlineCount,
   offlineSensors,
+  roomDemand,
   singleHeadText,
   troubles,
 } from "../src/fleet";
@@ -46,6 +47,13 @@ describe("tuiles de pièce", () => {
     expect(isSingleHead(single())).toBe(true);
     expect(isSingleHead(room({ kind: "group" }))).toBe(false);
     expect(isSingleHead(room({}))).toBe(false);
+  });
+
+  it("un exercice de vanne ne cache jamais une vraie demande", () => {
+    expect(roomDemand(room({ valve_exercise: true }))).toBe("valve_exercise");
+    expect(roomDemand(room({ heating: true, valve_exercise: true }))).toBe("room_calling");
+    expect(roomDemand(room({ heating: true }))).toBe("room_calling"); // backend ancien
+    expect(roomDemand(room({}))).toBeNull();
   });
 
   it("santé : une tête seule en défaut ou batterie faible n'est pas OK", () => {
