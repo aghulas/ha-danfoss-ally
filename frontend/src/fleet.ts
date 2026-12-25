@@ -7,7 +7,9 @@
  * « 1× » ; aucune écriture de pièce n'existe pour elle (ses écritures sont celles
  * d'une tête isolée), le panneau n'en propose donc aucune.
  */
-import type { FleetRoom } from "./types";
+import { roomSensors } from "./element";
+import { elementPath, roomPath } from "./nav";
+import type { FleetHome, FleetOffline, FleetOverview, FleetRoom } from "./types";
 
 /** Pièce d'une seule tête, sans groupe. */
 export function isSingleHead(room: FleetRoom): boolean {
@@ -17,6 +19,48 @@ export function isSingleHead(room: FleetRoom): boolean {
 /** Pièce sans alerte (ni hors ligne, ni batterie faible, ni défaut, ni fenêtre ouverte). */
 export function isHealthy(room: FleetRoom): boolean {
   return room.offline === 0 && room.low_battery === 0 && room.faults === 0 && !room.window_open;
+}
+
+/** Capteurs hors ligne qui mesurent cette pièce : elle n'est alors pas « OK ». */
+export function offlineSensors(home: FleetHome, room: FleetRoom): number {
+  return roomSensors(home, room.id).filter((s) => !s.online).length;
+}
+
+/** Appareils hors ligne, relais et sondes compris (backend plus ancien : têtes seules). */
+export function offlineCount(overview: FleetOverview): number {
+  return overview.offline?.length ?? overview.totals.offline;
+}
+
+/** Ligne de « À vérifier » : un appareil hors ligne, ou une pièce dont des têtes ont un défaut. */
+export type Trouble =
+  | { kind: "offline"; name: string; path: string; device: FleetOffline }
+  | { kind: "faults"; name: string; path: string; home: string; count: number };
+
+/**
+ * Ce qui est en panne, le plus grave d'abord : le backend range les appareils (un relais
+ * touche la chauffe de toutes ses pièces), puis viennent les défauts. Les batteries faibles
+ * restent dans leur compteur.
+ */
+export function troubles(overview: FleetOverview): Trouble[] {
+  return [
+    ...(overview.offline ?? []).map((device): Trouble => ({
+      kind: "offline",
+      name: device.name,
+      path: elementPath(device.device_id),
+      device,
+    })),
+    ...overview.homes.flatMap((home) =>
+      home.rooms
+        .filter((room) => room.faults > 0)
+        .map((room): Trouble => ({
+          kind: "faults",
+          name: room.name,
+          path: roomPath(room.id),
+          home: home.name,
+          count: room.faults,
+        })),
+    ),
+  ];
 }
 
 function norm(name: string | undefined): string {

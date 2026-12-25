@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { climateLine, headNameHint, isHealthy, isSingleHead, namedAfterHead } from "../src/fleet";
-import type { FleetRoom } from "../src/types";
+import {
+  climateLine,
+  headNameHint,
+  isHealthy,
+  isSingleHead,
+  namedAfterHead,
+  offlineCount,
+  offlineSensors,
+  troubles,
+} from "../src/fleet";
+import { troubleText } from "../src/panel-fleet";
+import type { FleetHome, FleetOffline, FleetOverview, FleetRoom, FleetSensor } from "../src/types";
 
 function room(partial: Partial<FleetRoom>): FleetRoom {
   return {
@@ -65,5 +75,87 @@ describe("tuiles de pièce", () => {
     expect(climateLine(room({ temperature: null, setpoint: 17 }))).toBe("– → 17 °C");
     expect(climateLine(room({ temperature: 21.25 }))).toBe("21.3 °C");
     expect(climateLine(room({}))).toBeNull();
+  });
+});
+
+describe("pannes en tête du bâtiment", () => {
+  const sensor = (partial: Partial<FleetSensor>): FleetSensor => ({
+    device_id: "s1",
+    name: "Sonde",
+    online: true,
+    room_id: null,
+    temperature: null,
+    humidity: null,
+    battery: null,
+    ...partial,
+  });
+  const home = (partial: Partial<FleetHome>): FleetHome => ({
+    gid: "h1",
+    name: "Bâtiment 1",
+    holiday_active: false,
+    gateways: [],
+    rooms: [],
+    relays: [],
+    ...partial,
+  });
+  const overview = (homes: FleetHome[], offline?: FleetOffline[]): FleetOverview => ({
+    homes,
+    totals: { homes: 1, gateways: 0, rooms: 1, heads: 1, offline: 2, low_battery: 0, heating: 0, faults: 0, relays_on: 0 },
+    ...(offline ? { offline } : {}),
+  });
+  const device = (partial: Partial<FleetOffline>): FleetOffline => ({
+    kind: "relay",
+    device_id: "r1",
+    name: "Relais",
+    home: "Bâtiment 1",
+    room: null,
+    since: null,
+    since_exact: false,
+    ...partial,
+  });
+  const fr = { language: "fr" } as never;
+
+  it("ne signale rien quand tout est en ligne, même avec une batterie faible", () => {
+    const o = overview([home({ rooms: [room({ low_battery: 1 })] })], []);
+    expect(troubles(o)).toEqual([]);
+    expect(offlineCount(o)).toBe(0);
+  });
+
+  it("garde le compte des têtes avec un backend plus ancien", () => {
+    expect(offlineCount(overview([]))).toBe(2);
+    expect(troubles(overview([]))).toEqual([]);
+  });
+
+  it("mène à l'appareil, puis aux pièces en défaut", () => {
+    const o = overview(
+      [home({ rooms: [room({ faults: 1 })] })],
+      [device({}), device({ kind: "sensor", device_id: "s1" })],
+    );
+    expect(offlineCount(o)).toBe(2);
+    expect(troubles(o).map((x) => [x.kind, x.path])).toEqual([
+      ["offline", "/device/r1"],
+      ["offline", "/device/s1"],
+      ["faults", "/room/r"],
+    ]);
+    expect(troubleText(fr, troubles(o)[2]!, true)).toBe("têtes en défaut : 1 · Bâtiment 1");
+  });
+
+  it("dit l'heure d'absence, ou seulement un minimum, ou rien", () => {
+    const text = (d: Partial<FleetOffline>, several = false) =>
+      troubleText(fr, troubles(overview([], [device(d)]))[0]!, several);
+    const since = "2026-12-24T11:33:00Z";
+    expect(text({ kind: "head", since, since_exact: true })).toMatch(/^tête hors ligne depuis le 24 déc\..*\d{2}:33$/);
+    expect(text({ kind: "head", since })).toContain("depuis au moins le 24 déc.");
+    expect(text({ kind: "sensor", room: "Salle 1" }, true)).toBe("sonde de pièce hors ligne · Salle 1 · Bâtiment 1");
+    // Effet possible, jamais affirmé.
+    expect(text({})).toBe(
+      "relais de chaudière hors ligne. La demande de chauffe peut ne pas atteindre la chaudière.",
+    );
+  });
+
+  it("rattache la sonde hors ligne à sa pièce, et accepte un backend sans capteurs", () => {
+    const h = home({ rooms: [room({})], sensors: [sensor({ online: false, room_id: "r" })] });
+    expect(offlineSensors(h, h.rooms[0]!)).toBe(1);
+    expect(offlineSensors(home({ rooms: [room({})] }), room({}))).toBe(0);
   });
 });

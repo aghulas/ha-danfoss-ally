@@ -340,7 +340,23 @@ const OVERVIEW: FleetOverview = {
             { room_id: "71", name: "Couloir", linked: false },
           ],
         },
+        // Hors ligne : montre « À vérifier » en tête du bâtiment.
+        { device_id: "relay-synth-2", name: "Relais annexe", on: false, online: false, linked_rooms: 2 },
       ],
+    },
+  ],
+  offline: [
+    {
+      kind: "relay", device_id: "relay-synth-2", name: "Relais annexe", home: "Maison", room: null,
+      since: "2026-12-24T11:33:00+01:00", since_exact: true,
+    },
+    {
+      kind: "head", device_id: "head-synth-4", name: "Salle 2 #2", home: "Maison", room: "Salle 2",
+      since: "2026-12-24T18:05:00+01:00", since_exact: false,
+    },
+    {
+      kind: "sensor", device_id: "sensor-synth-2", name: "Capteur couloir", home: "Maison", room: null,
+      since: null, since_exact: false,
     },
   ],
   totals: {

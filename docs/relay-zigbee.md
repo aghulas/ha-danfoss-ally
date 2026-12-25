@@ -353,7 +353,8 @@ options come back only if the owner decides that a fallback to standby is no lon
 Each is a Home Assistant Repairs issue plus a notification, raised by the Companion from
 `bridge/relays`, `bridge/state` and the relay's own topic:
 
-1. Relay unavailable in Zigbee2MQTT for more than 10 minutes.
+1. Relay unavailable in Zigbee2MQTT for more than 10 minutes. (Done as a Repairs issue after 30
+   minutes, for every relay: `relay_offline`; no notification.)
 2. Commanded state not reported by the relay within 2 minutes after the retries.
 3. Relay OFF while linked rooms call for more than 30 minutes (decision, wiring or relay fault).
 4. Relay ON with no room calling for more than 2 hours (stuck relay, or a forgotten override).

@@ -996,6 +996,17 @@ const STRINGS = {
     panel_title: "Danfoss Ally — Building",
     panel_menu: "Menu",
     overview_unavailable: "Fleet overview unavailable (the integration may not expose it yet).",
+    troubles_title: "To check: {n}",
+    troubles_more: "{n} more",
+    trouble_relay: "boiler relay offline",
+    trouble_relay_effect: "The call for heat may not reach the boiler.",
+    trouble_head: "thermostat offline",
+    trouble_since: "since {date}",
+    trouble_since_least: "since at least {date}",
+    trouble_gateway: "gateway offline",
+    trouble_sensor: "room sensor offline",
+    trouble_heads_faults: "thermostats with a fault: {n}",
+    room_sensor_offline: "Sensor offline",
     fleet_rooms: "Rooms",
     fleet_heads: "Thermostats",
     fleet_gateways: "Gateways",
@@ -1533,6 +1544,17 @@ const STRINGS = {
     panel_title: "Danfoss Ally — Bâtiment",
     panel_menu: "Menu",
     overview_unavailable: "Vue d'ensemble indisponible (l'intégration ne l'expose peut-être pas encore).",
+    troubles_title: "À vérifier : {n}",
+    troubles_more: "{n} de plus",
+    trouble_relay: "relais de chaudière hors ligne",
+    trouble_relay_effect: "La demande de chauffe peut ne pas atteindre la chaudière.",
+    trouble_head: "tête hors ligne",
+    trouble_since: "depuis le {date}",
+    trouble_since_least: "depuis au moins le {date}",
+    trouble_gateway: "passerelle hors ligne",
+    trouble_sensor: "sonde de pièce hors ligne",
+    trouble_heads_faults: "têtes en défaut : {n}",
+    room_sensor_offline: "Sonde hors ligne",
     fleet_rooms: "Pièces",
     fleet_heads: "Têtes",
     fleet_gateways: "Passerelles",
@@ -4908,36 +4930,6 @@ __decorateClass$5([
 DanfossAllyRoomCard = __decorateClass$5([
   customElement("danfoss-ally-room-card")
 ], DanfossAllyRoomCard);
-function isSingleHead(room) {
-  return room.kind === "single_head";
-}
-function isHealthy(room) {
-  return room.offline === 0 && room.low_battery === 0 && room.faults === 0 && !room.window_open;
-}
-function norm$1(name) {
-  return (name ?? "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-}
-function headNameHint(room) {
-  if (!isSingleHead(room) || room.name_source === "head" || !room.head_name) {
-    return null;
-  }
-  return norm$1(room.head_name) === norm$1(room.name) ? null : room.head_name;
-}
-function namedAfterHead(room) {
-  return isSingleHead(room) && room.name_source === "head";
-}
-function degrees(value) {
-  return `${Number.isInteger(value) ? value : value.toFixed(1)} °C`;
-}
-function climateLine(room) {
-  const temp = room.temperature ?? null;
-  const setpoint = room.setpoint ?? null;
-  if (temp === null && setpoint === null) {
-    return null;
-  }
-  const left = temp === null ? "–" : degrees(temp);
-  return setpoint === null ? left : `${left} → ${degrees(setpoint)}`;
-}
 function roomHeads(room, rooms) {
   if (room.kind === "single_head") {
     const id = room.head_id ?? room.id;
@@ -5141,6 +5133,61 @@ function findRoom(overview, roomId) {
   }
   return null;
 }
+function isSingleHead(room) {
+  return room.kind === "single_head";
+}
+function isHealthy(room) {
+  return room.offline === 0 && room.low_battery === 0 && room.faults === 0 && !room.window_open;
+}
+function offlineSensors(home, room) {
+  return roomSensors(home, room.id).filter((s2) => !s2.online).length;
+}
+function offlineCount(overview) {
+  return overview.offline?.length ?? overview.totals.offline;
+}
+function troubles(overview) {
+  return [
+    ...(overview.offline ?? []).map((device) => ({
+      kind: "offline",
+      name: device.name,
+      path: elementPath(device.device_id),
+      device
+    })),
+    ...overview.homes.flatMap(
+      (home) => home.rooms.filter((room) => room.faults > 0).map((room) => ({
+        kind: "faults",
+        name: room.name,
+        path: roomPath(room.id),
+        home: home.name,
+        count: room.faults
+      }))
+    )
+  ];
+}
+function norm$1(name) {
+  return (name ?? "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+}
+function headNameHint(room) {
+  if (!isSingleHead(room) || room.name_source === "head" || !room.head_name) {
+    return null;
+  }
+  return norm$1(room.head_name) === norm$1(room.name) ? null : room.head_name;
+}
+function namedAfterHead(room) {
+  return isSingleHead(room) && room.name_source === "head";
+}
+function degrees(value) {
+  return `${Number.isInteger(value) ? value : value.toFixed(1)} °C`;
+}
+function climateLine(room) {
+  const temp = room.temperature ?? null;
+  const setpoint = room.setpoint ?? null;
+  if (temp === null && setpoint === null) {
+    return null;
+  }
+  const left = temp === null ? "–" : degrees(temp);
+  return setpoint === null ? left : `${left} → ${degrees(setpoint)}`;
+}
 function renderStat(value, label, kind) {
   return b`
     <div class="stat ${kind}">
@@ -5148,6 +5195,52 @@ function renderStat(value, label, kind) {
       <span class="stat-label">${label}</span>
     </div>
   `;
+}
+const TROUBLES_SHOWN = 8;
+function renderTroubles(hass, nav, overview) {
+  const items = troubles(overview);
+  if (items.length === 0) {
+    return A;
+  }
+  const several = overview.homes.length > 1;
+  const line = (item) => b`
+    <li>
+      <a href=${nav.href(item.path)} @click=${(ev) => nav.navigate(item.path, ev)}
+        >${item.name}</a
+      >
+      <span>${troubleText(hass, item, several)}</span>
+    </li>
+  `;
+  const rest = items.slice(TROUBLES_SHOWN);
+  return b`
+    <section class="troubles" aria-labelledby="troubles-title">
+      <h2 id="troubles-title">${t$1(hass, "troubles_title", { n: items.length })}</h2>
+      <ul>
+        ${items.slice(0, TROUBLES_SHOWN).map(line)}
+      </ul>
+      ${rest.length > 0 ? b`<details>
+            <summary>${t$1(hass, "troubles_more", { n: rest.length })}</summary>
+            <ul>
+              ${rest.map(line)}
+            </ul>
+          </details>` : A}
+    </section>
+  `;
+}
+function troubleText(hass, item, severalHomes) {
+  if (item.kind === "faults") {
+    const text = t$1(hass, "trouble_heads_faults", { n: item.count });
+    return severalHomes ? `${text} · ${item.home}` : text;
+  }
+  const { kind, room, home, since, since_exact } = item.device;
+  const date = formatDayTime(since, language(hass));
+  const state = [
+    t$1(hass, `trouble_${kind}`),
+    date === null ? "" : t$1(hass, since_exact ? "trouble_since" : "trouble_since_least", { date })
+  ].filter(Boolean).join(" ");
+  const place = [room !== item.name ? room : null, severalHomes ? home : null];
+  const line = [state, ...place].filter(Boolean).join(" · ");
+  return kind === "relay" ? `${line}. ${t$1(hass, "trouble_relay_effect")}` : line;
 }
 function homeHolidayLabel(hass, home) {
   const count = home.holiday_rooms ?? null;
@@ -5170,7 +5263,7 @@ function renderHome(hass, nav, home) {
               </span>` : A}
         </span>
       </div>
-      <div class="rooms">${home.rooms.map((room) => renderRoomTile(hass, nav, room))}</div>
+      <div class="rooms">${home.rooms.map((room) => renderRoomTile(hass, nav, room, offlineSensors(home, room)))}</div>
       ${home.relays.length > 0 ? b`<div class="relays">${home.relays.map((relay) => renderRelayTile(hass, nav, relay))}</div>` : A}
       ${home.gateways.length > 0 ? b`<div class="relays">
             ${home.gateways.map(
@@ -5200,8 +5293,8 @@ function renderHome(hass, nav, home) {
     </section>
   `;
 }
-function renderRoomTile(hass, nav, room) {
-  const healthy = isHealthy(room);
+function renderRoomTile(hass, nav, room, sensorsOffline = 0) {
+  const healthy = isHealthy(room) && sensorsOffline === 0;
   const single = isSingleHead(room);
   const hint = headNameHint(room);
   const climate = climateLine(room);
@@ -5222,11 +5315,11 @@ function renderRoomTile(hass, nav, room) {
             ${namedAfterHead(room) ? t$1(hass, "room_named_after_head") : t$1(hass, "room_single_head")}
           </div>` : A}
       ${climate ? b`<div class="room-climate">${climate}</div>` : A}
-      ${renderRoomFlags(hass, room)}
+      ${renderRoomFlags(hass, room, sensorsOffline)}
     </a>
   `;
 }
-function renderRoomFlags(hass, room) {
+function renderRoomFlags(hass, room, sensorsOffline = 0) {
   return b`
     <div class="flags">
       ${room.heating ? b`<span class="flag hot">${t$1(hass, "room_calling")}</span>` : A}
@@ -5234,7 +5327,8 @@ function renderRoomFlags(hass, room) {
       ${room.offline ? b`<span class="flag warn">${t$1(hass, "room_offline_n", { n: room.offline })}</span>` : A}
       ${room.low_battery ? b`<span class="flag warn">${t$1(hass, "room_low_battery_n", { n: room.low_battery })}</span>` : A}
       ${room.faults ? b`<span class="flag bad">${t$1(hass, "room_faults_n", { n: room.faults })}</span>` : A}
-      ${isHealthy(room) ? b`<span class="flag ok">${t$1(hass, "room_ok")}</span>` : A}
+      ${sensorsOffline ? b`<span class="flag warn">${t$1(hass, "room_sensor_offline")}</span>` : A}
+      ${isHealthy(room) && sensorsOffline === 0 ? b`<span class="flag ok">${t$1(hass, "room_ok")}</span>` : A}
     </div>
   `;
 }
@@ -5592,6 +5686,8 @@ const panelStyles = i$4`
   }
   a.room.link:focus-visible,
   a.relay.chip:focus-visible,
+  .troubles a:focus-visible,
+  .troubles summary:focus-visible,
   .ent-row:focus-visible,
   .crumb-link:focus-visible {
     outline: 2px solid var(--primary-color, #03a9f4);
@@ -5696,6 +5792,44 @@ const panelStyles = i$4`
   .flag.hot {
     background: var(--danfoss-comfort-color, #ff8a33);
     color: var(--text-primary-color, #fff);
+  }
+  .troubles {
+    margin-bottom: 16px;
+    padding: 12px 16px;
+    border-radius: var(--ha-card-border-radius, 12px);
+    border-left: 4px solid var(--error-color, #c62828);
+    background: var(--card-background-color, #fff);
+    color: var(--primary-text-color);
+  }
+  .troubles h2 {
+    margin: 0 0 4px;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+  .troubles ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .troubles li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 10px;
+    font-size: 0.9rem;
+  }
+  .troubles a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    font-weight: 500;
+    color: inherit;
+    text-decoration: underline;
+  }
+  .troubles summary {
+    padding: 8px 0;
+    font-size: 0.9rem;
+    cursor: pointer;
   }
   .relays {
     display: flex;
@@ -10005,12 +10139,14 @@ let DanfossAllyPanel = class extends i$1 {
   }
   _renderBody(overview) {
     const tot = overview.totals;
+    const offline = offlineCount(overview);
     return b`
+      ${renderTroubles(this.hass, this._nav, overview)}
       <section class="totals">
         ${renderStat(tot.rooms, t$1(this.hass, "fleet_rooms"), "")}
         ${renderStat(tot.heads, t$1(this.hass, "fleet_heads"), "")}
         ${renderStat(tot.gateways, t$1(this.hass, "fleet_gateways"), "")}
-        ${renderStat(tot.offline, t$1(this.hass, "fleet_offline"), tot.offline ? "warn" : "")}
+        ${renderStat(offline, t$1(this.hass, "fleet_offline"), offline ? "warn" : "")}
         ${renderStat(tot.low_battery, t$1(this.hass, "fleet_low_battery"), tot.low_battery ? "warn" : "")}
         ${renderStat(tot.heating, t$1(this.hass, "fleet_heating"), tot.heating ? "hot" : "")}
         ${renderStat(tot.faults, t$1(this.hass, "fleet_faults"), tot.faults ? "bad" : "")}
@@ -10067,7 +10203,7 @@ let DanfossAllyPanel = class extends i$1 {
         </div>
         ${hint ? b`<div class="room-sub">${hint}</div>` : A}
         ${climate ? b`<div class="room-climate">${climate}</div>` : A}
-        ${renderRoomFlags(this.hass, room)}
+        ${renderRoomFlags(this.hass, room, offlineSensors(home, room))}
         ${single ? b`<div class="room-sub wrap note">${t$1(this.hass, "nav_single_head_note")}</div>` : A}
         <a
           class="crumb-link history-link"

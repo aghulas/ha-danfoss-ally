@@ -21,7 +21,11 @@ from pydanfoss_cloud.keys import GatewayKey
 
 from custom_components.danfoss_ally_cloud.const import DOMAIN
 from custom_components.danfoss_ally_cloud.mqtt_companion import MqttCompanionCoordinator
-from custom_components.danfoss_ally_cloud.repairs import clear_repairs, sync_head_schedule_drift
+from custom_components.danfoss_ally_cloud.repairs import (
+    _opaque,
+    clear_repairs,
+    sync_head_schedule_drift,
+)
 
 WEEKDAY = [{"start": "08:00", "end": "18:00"}]
 CLOUD_DAYS = {d: (WEEKDAY if d not in ("sat", "sun") else []) for d in hs.DAYS}
@@ -493,15 +497,19 @@ async def test_companion_ingests_head_schedules(hass: HomeAssistant) -> None:
     assert set(comp.head_schedules) == {"head-1"}
 
 
+def _issue_id(key: str, entry_id: str, dev_id: str) -> str:
+    return f"{key}_{entry_id}_{_opaque(entry_id, dev_id)}"
+
+
 def _issues(hass: HomeAssistant) -> set[str]:
     return {i for (d, i) in ir.async_get(hass).issues if d == DOMAIN}
 
 
 async def test_repairs_raise_keep_and_clear(hass: HomeAssistant) -> None:
     devices = {"head-1": _dev("head-1")}
-    drift = "head_schedule_drift_e1_head-1"
-    holiday = "head_holiday_not_applied_e1_head-1"
-    preheat = "head_preheat_drift_e1_head-1"
+    drift = _issue_id("head_schedule_drift", "e1", "head-1")
+    holiday = _issue_id("head_holiday_not_applied", "e1", "head-1")
+    preheat = _issue_id("head_preheat_drift", "e1", "head-1")
 
     sync_head_schedule_drift(
         hass, "e1", {"head-1": _entry(_flat(21.0), head_preheat=True)}, devices
@@ -543,14 +551,16 @@ async def test_repairs_raise_keep_and_clear(hass: HomeAssistant) -> None:
 async def test_repairs_unknown_preheat_keeps_issue(hass: HomeAssistant) -> None:
     devices = {"head-1": _dev("head-1")}
     sync_head_schedule_drift(hass, "e2", {"head-1": _entry(head_preheat=True)}, devices)
-    assert _issues(hass) == {"head_preheat_drift_e2_head-1"}
+    assert _issues(hass) == {_issue_id("head_preheat_drift", "e2", "head-1")}
     sync_head_schedule_drift(hass, "e2", {"head-1": _entry(head_preheat=None)}, devices)
-    assert _issues(hass) == {"head_preheat_drift_e2_head-1"}
+    assert _issues(hass) == {_issue_id("head_preheat_drift", "e2", "head-1")}
     sync_head_schedule_drift(hass, "e2", {"head-1": _entry()}, devices)
     assert _issues(hass) == set()
     # Name falls back to the entry's own name when the device is unknown to the Companion.
     sync_head_schedule_drift(hass, "e2", {"head-9": _entry(_flat(21.0))}, {}, {"x": 1}, {})
-    issue = ir.async_get(hass).async_get_issue(DOMAIN, "head_schedule_drift_e2_head-9")
+    issue = ir.async_get(hass).async_get_issue(
+        DOMAIN, _issue_id("head_schedule_drift", "e2", "head-9")
+    )
     assert issue is not None and issue.translation_placeholders["name"] == "Head A"  # type: ignore[index]
     clear_repairs(hass, "e2")
 
@@ -571,11 +581,11 @@ async def test_repairs_use_the_seen_end_when_the_record_is_dropped(hass: HomeAss
     # Read well after that sighting: the head still on its holiday week is a drift.
     flat["read_at"] = (datetime.now(UTC) + timedelta(hours=3)).isoformat()
     sync_head_schedule_drift(hass, "e3", {"head-1": flat}, devices, ended, home)
-    assert _issues(hass) == {"head_schedule_drift_e3_head-1"}
+    assert _issues(hass) == {_issue_id("head_schedule_drift", "e3", "head-1")}
     # A record whose end is readable and past is used as is.
     past = {"home-1": {"active": False, "detail": {"endTime": 1797829200, "temperature": 50}}}
     sync_head_schedule_drift(hass, "e3", {"head-1": flat}, devices, past, home)
-    assert _issues(hass) == {"head_schedule_drift_e3_head-1"}
+    assert _issues(hass) == {_issue_id("head_schedule_drift", "e3", "head-1")}
     sync_head_schedule_drift(hass, "e3", {"head-1": flat}, devices, {"home-1": "junk"}, home)
     clear_repairs(hass, "e3")
     assert _issues(hass) == set()

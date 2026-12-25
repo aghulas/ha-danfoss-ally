@@ -48,6 +48,7 @@ DATA_COORDINATOR = "coordinator"
 DATA_LOCAL = "local_coordinator"  # local fallback (tunnel), None if enable_local is off
 DATA_MQTT = "mqtt_publisher"  # MQTT publisher, None if mqtt_mode = off
 DATA_JOBS = "jobs"  # in-memory queue of write jobs (WriteJob)
+DATA_OFFLINE = "offline_tracker"  # since when each device is offline (offline_tracker)
 DATA_SCHEDULES = "schedules"  # per-target schedule cache (read on demand)
 DATA_VACATION_WRITE = "vacation_write"  # bool: vacation-write gate (CONF_ENABLE_VACATION_WRITE)
 DATA_HEAD_UNBIND = "head_unbind"  # bool: head-unbind gate (CONF_ENABLE_HEAD_UNBIND)

@@ -73,6 +73,7 @@ from .const import (
     DATA_MQTT_LINK,
     DATA_MQTT_SUPERVISED_DPS,
     DATA_MQTT_SUPERVISED_HEAD,
+    DATA_OFFLINE,
     DATA_SCHEDULES,
     DATA_VACATION_WRITE,
     DEFAULT_CLOUD_MQTT_PROBE,
@@ -102,11 +103,13 @@ from .frontend import async_register_frontend, async_unregister_frontend
 from .local_write import LOCAL_TRIAL_SETTINGS
 from .mqtt_coverage import CoverageStats
 from .mqtt_publisher import MqttPublisher
+from .offline_tracker import OfflineTracker
 from .repairs import (
     clear_repairs,
     sync_coordinator_relays,
     sync_head_schedule_drift,
     sync_provider_conflict,
+    sync_relay_offline,
     sync_repairs,
 )
 from .services import async_register_services
@@ -237,6 +240,19 @@ async def _async_setup_companion_entry(hass: HomeAssistant, entry: ConfigEntry) 
     # entry is removed (docs/v2-cutover.md).
     sync_provider_conflict(hass, entry)
 
+    offline = OfflineTracker()
+    store[DATA_OFFLINE] = offline
+
+    def _source_answers(dev_id: str) -> bool:
+        route = companion.device_route.get(dev_id)
+        return route is not None and companion.bridge_online.get(route[0], False)
+
+    @callback
+    def _sync_offline() -> None:
+        sync_relay_offline(hass, entry.entry_id, companion.data, offline, _source_answers)
+
+    _sync_offline()
+
     @callback
     def _on_companion_update() -> None:
         sync_repairs(hass, entry.entry_id, companion.data)
@@ -250,11 +266,14 @@ async def _async_setup_companion_entry(hass: HomeAssistant, entry: ConfigEntry) 
             companion.device_home,
         )
         sync_coordinator_relays(hass, entry.entry_id, companion)
+        _sync_offline()
 
     @callback
     def _recheck_relays(_now: object = None) -> None:
         # A coordinator that falls silent sends nothing: its relay status ages on the clock.
+        # So does a relay that stays offline.
         sync_coordinator_relays(hass, entry.entry_id, companion)
+        _sync_offline()
 
     async def _periodic_telemetry(_now: object = None) -> None:
         await room_manager.async_sync_telemetry()
@@ -380,12 +399,28 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # update so attach / detach follows.
     async_link_heads_to_rooms(hass, coordinator, entry.entry_id)
     sync_repairs(hass, entry.entry_id, coordinator.data)
+    offline = OfflineTracker()
+    hass.data[DOMAIN][entry.entry_id][DATA_OFFLINE] = offline
+
+    @callback
+    def _sync_offline() -> None:
+        # Called at every poll, which is the clock here.
+        sync_relay_offline(
+            hass,
+            entry.entry_id,
+            coordinator.data,
+            offline,
+            lambda _dev_id: coordinator.last_update_success,
+        )
+
+    _sync_offline()
 
     @callback
     def _relink_heads() -> None:
         _cleanup_orphaned_head_climates(hass, entry, coordinator)
         async_link_heads_to_rooms(hass, coordinator, entry.entry_id)
         sync_repairs(hass, entry.entry_id, coordinator.data)
+        _sync_offline()
 
     entry.async_on_unload(coordinator.async_add_listener(_relink_heads))
     entry.async_on_unload(entry.add_update_listener(_async_update_options))

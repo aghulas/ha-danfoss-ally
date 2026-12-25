@@ -32,10 +32,16 @@ from custom_components.danfoss_ally_cloud.const import (
 )
 from custom_components.danfoss_ally_cloud.repairs import (
     _ACTIVE_ISSUES,
+    _opaque,
     clear_repairs,
     sync_repairs,
 )
 from tests.common import FakeCloudClient, head
+
+
+def _issue_id(key: str, entry_id: str, dev_id: str) -> str:
+    return f"{key}_{entry_id}_{_opaque(entry_id, dev_id)}"
+
 
 _COMP_DIR = Path(__file__).resolve().parent.parent / "custom_components" / "danfoss_ally_cloud"
 
@@ -166,20 +172,20 @@ def test_repairs_lifecycle_and_cleanup(hass: HomeAssistant) -> None:
     )
 
     sync_repairs(hass, "entry1", {"gw1": gw_off, "h1": head_faulty})
-    assert reg.async_get_issue(DOMAIN, "gateway_offline_entry1_gw1") is not None
-    assert reg.async_get_issue(DOMAIN, "head_fault_entry1_h1") is not None
+    assert reg.async_get_issue(DOMAIN, _issue_id("gateway_offline", "entry1", "gw1")) is not None
+    assert reg.async_get_issue(DOMAIN, _issue_id("head_fault", "entry1", "h1")) is not None
 
     # Gateway recovers, head still faulty
     gw_on = DanfossDevice(
         id="gw1", name="Gateway A", category="gateway", product_id="gw", online=True
     )
     sync_repairs(hass, "entry1", {"gw1": gw_on, "h1": head_faulty})
-    assert reg.async_get_issue(DOMAIN, "gateway_offline_entry1_gw1") is None
-    assert reg.async_get_issue(DOMAIN, "head_fault_entry1_h1") is not None
+    assert reg.async_get_issue(DOMAIN, _issue_id("gateway_offline", "entry1", "gw1")) is None
+    assert reg.async_get_issue(DOMAIN, _issue_id("head_fault", "entry1", "h1")) is not None
 
     # Unload cleanup removes remaining issue
     clear_repairs(hass, "entry1")
-    assert reg.async_get_issue(DOMAIN, "head_fault_entry1_h1") is None
+    assert reg.async_get_issue(DOMAIN, _issue_id("head_fault", "entry1", "h1")) is None
 
 
 def test_head_fault_issue_cleared_when_fault_resolves(hass: HomeAssistant) -> None:
@@ -194,13 +200,13 @@ def test_head_fault_issue_cleared_when_fault_resolves(hass: HomeAssistant) -> No
         faults=[{"code": "E12", "label": "radio communication error"}],
     )
     sync_repairs(hass, "entry1", {"h1": faulty})
-    assert reg.async_get_issue(DOMAIN, "head_fault_entry1_h1") is not None
+    assert reg.async_get_issue(DOMAIN, _issue_id("head_fault", "entry1", "h1")) is not None
 
     healed = DanfossDevice(
         id="h1", name="Class 1", category="head", product_id="03wvrwpv", online=True, faults=[]
     )
     sync_repairs(hass, "entry1", {"h1": healed})
-    assert reg.async_get_issue(DOMAIN, "head_fault_entry1_h1") is None
+    assert reg.async_get_issue(DOMAIN, _issue_id("head_fault", "entry1", "h1")) is None
 
     clear_repairs(hass, "entry1")
 
@@ -223,17 +229,17 @@ def test_head_fault_issue_reaped_after_restart(hass: HomeAssistant) -> None:
         faults=[{"code": "E12", "label": "radio communication error"}],
     )
     sync_repairs(hass, "entry1", {"h1": faulty})
-    assert reg.async_get_issue(DOMAIN, "head_fault_entry1_h1") is not None
+    assert reg.async_get_issue(DOMAIN, _issue_id("head_fault", "entry1", "h1")) is not None
 
     # Mimic a Home Assistant restart: the issue persists in the registry, the in-memory set is gone.
     _ACTIVE_ISSUES.pop("entry1", None)
-    assert reg.async_get_issue(DOMAIN, "head_fault_entry1_h1") is not None
+    assert reg.async_get_issue(DOMAIN, _issue_id("head_fault", "entry1", "h1")) is not None
 
     healed = DanfossDevice(
         id="h1", name="Class 1", category="head", product_id="03wvrwpv", online=True, faults=[]
     )
     sync_repairs(hass, "entry1", {"h1": healed})
-    assert reg.async_get_issue(DOMAIN, "head_fault_entry1_h1") is None
+    assert reg.async_get_issue(DOMAIN, _issue_id("head_fault", "entry1", "h1")) is None
 
     clear_repairs(hass, "entry1")
 
@@ -254,7 +260,7 @@ def test_head_fault_issue_kept_while_head_offline(hass: HomeAssistant) -> None:
         faults=[{"code": "E12", "label": "radio communication error"}],
     )
     sync_repairs(hass, "entry1", {"h1": faulty})
-    assert reg.async_get_issue(DOMAIN, "head_fault_entry1_h1") is not None
+    assert reg.async_get_issue(DOMAIN, _issue_id("head_fault", "entry1", "h1")) is not None
 
     # Restart wipes in-memory tracking; head is now offline with no fault data.
     _ACTIVE_ISSUES.pop("entry1", None)
@@ -262,7 +268,7 @@ def test_head_fault_issue_kept_while_head_offline(hass: HomeAssistant) -> None:
         id="h1", name="Class 1", category="head", product_id="03wvrwpv", online=False, faults=[]
     )
     sync_repairs(hass, "entry1", {"h1": offline})
-    assert reg.async_get_issue(DOMAIN, "head_fault_entry1_h1") is not None
+    assert reg.async_get_issue(DOMAIN, _issue_id("head_fault", "entry1", "h1")) is not None
 
     clear_repairs(hass, "entry1")
 

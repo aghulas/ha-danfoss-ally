@@ -363,10 +363,23 @@ export interface FleetTotals {
   sensors?: number;
 }
 
+/** Appareil hors ligne. `since` (ISO) : vu par Home Assistant ; un minimum si non `since_exact`. */
+export interface FleetOffline {
+  kind: "relay" | "gateway" | "head" | "sensor";
+  device_id: string;
+  name: string;
+  home: string;
+  room: string | null;
+  since: string | null;
+  since_exact: boolean;
+}
+
 /** Réponse de `danfoss_ally_cloud/overview` (contrat §3.6). */
 export interface FleetOverview {
   homes: FleetHome[];
   totals: FleetTotals;
+  /** Appareils hors ligne, tous genres (optionnel : absent d'un backend plus ancien). */
+  offline?: FleetOffline[];
 }
 
 // --- Indicateurs de chauffage (contrat §3.7) : lecture seule. ---
