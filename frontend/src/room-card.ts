@@ -486,17 +486,28 @@ export class DanfossAllyRoomCard extends LitElement {
       return;
     }
     const el = document.createElement("danfoss-ally-schedule-card") as EmbeddedScheduleCard;
+    const roomId = this._roomId;
     el.embedded = true;
-    el.setConfig({ room_id: this._roomId ?? "" });
+    el.setConfig({ room_id: roomId ?? "" });
     el.hass = this.hass;
     el.addEventListener("schedule-edit-close", ((
-      ev: CustomEvent<{ schedule?: Schedule | null; job?: WriteJob | null }>,
+      ev: CustomEvent<{ schedule?: Schedule | null; job?: WriteJob | null; error?: string | null }>,
     ) => {
+      const current = this._schedCard === el;
+      if (!current && roomId !== this._roomId) {
+        return; // envoi d'une pièce que la carte ne montre plus
+      }
       if (ev.detail?.schedule) {
         this._schedule = ev.detail.schedule;
       }
       if (ev.detail?.job) {
         this._job = ev.detail.job;
+      }
+      if (ev.detail?.error) {
+        this._error = ev.detail.error;
+      }
+      if (!current) {
+        return; // éditeur quitté pendant son envoi : ne ferme pas le suivant
       }
       this._editing = false;
       this._schedCard = undefined;

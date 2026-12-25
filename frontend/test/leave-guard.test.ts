@@ -207,6 +207,92 @@ describe("garde de sortie", () => {
   });
 });
 
+describe("sortie pendant l'envoi", () => {
+  /** Éditeur dont l'envoi attend `answer` ou `fail`. */
+  function sending(embedded = false) {
+    const el = editor(embedded);
+    let answer: (job: unknown) => void = () => undefined;
+    let fail: (err: unknown) => void = () => undefined;
+    const answered = new Promise((resolve, reject) => {
+      answer = resolve;
+      fail = reject;
+    });
+    el.hass = { ...hass, callWS: () => answered };
+    modify(el);
+    const done = el._save();
+    return { el, answer, fail, done };
+  }
+  const job = { job_id: "j", state: "sent" };
+
+  it("la question dit que l'envoi continue, et l'édition ne se rouvre qu'après", async () => {
+    const { el, answer, done } = sending();
+    ask.mockReturnValue(true);
+    click("/lovelace/0");
+    expect(ask.mock.calls[0]![0]).toContain("is being sent");
+    el.beginEdit();
+    expect(el._editing).toBe(false);
+    answer(job);
+    await done;
+    expect(el._schedule.days.mon).toEqual([{ start: "08:00", end: "12:00" }]);
+    el.beginEdit();
+    expect(el._editing).toBe(true);
+    expect(el.unsaved).toBe(false);
+  });
+
+  it("un échec après la sortie se voit encore sur la carte", async () => {
+    const { el, fail, done } = sending();
+    ask.mockReturnValue(true);
+    click("/lovelace/0");
+    fail(new Error("perdu"));
+    await done;
+    expect(el._error).toBeTruthy();
+    expect(el._editing).toBe(false);
+  });
+
+  it("carte pièce : le résultat tardif ne ferme pas l'éditeur suivant", () => {
+    const made: Internals[] = [];
+    vi.stubGlobal("document", {
+      createElement: () => {
+        const el: Internals = new EventTarget();
+        el.setConfig = () => undefined;
+        made.push(el);
+        return el;
+      },
+    });
+    const card: Internals = new DanfossAllyRoomCard();
+    card.setConfig({ room_id: "1" });
+    const close = (el: Internals, detail: object): void => {
+      const ev: Internals = new Event("schedule-edit-close");
+      ev.detail = detail;
+      el.dispatchEvent(ev);
+    };
+    card._toggleEdit();
+    close(made[0], { schedule: null, job: null });
+    expect(card._editing).toBe(false);
+    card._toggleEdit();
+    close(made[0], { schedule: null, job, error: "échec" });
+    expect(card._schedCard).toBe(made[1]);
+    expect(card._editing).toBe(true);
+    expect(card._job).toBe(job);
+    expect(card._error).toBe("échec");
+    close(made[1], { schedule: null, job: null });
+    card.setConfig({ room_id: "2" });
+    close(made[0], { error: "autre pièce" });
+    expect(card._error).toBe("échec");
+  });
+
+  it("édition ouverte sur une carte déjà retirée : aucun écouteur ne reste", () => {
+    const el: Internals = new DanfossAllyScheduleCard();
+    Object.defineProperty(el, "isConnected", { value: false });
+    el.setConfig({ room_id: "1" });
+    el._info = { version: "0", local_enabled: false, is_admin: true };
+    el._schedule = { days: empty };
+    el.beginEdit();
+    opened.push(el);
+    expect(["click", "navigate", "beforeunload"].map((k) => listeners[k]?.size ?? 0)).toEqual([0, 0, 0]);
+  });
+});
+
 describe("panneau — programme modifié", () => {
   function panel(): Internals {
     const el: Internals = new DanfossAllyPanel();

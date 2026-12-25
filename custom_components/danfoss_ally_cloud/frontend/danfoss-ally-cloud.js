@@ -630,6 +630,7 @@ const STRINGS = {
     save_blocked: "Fix the invalid days before saving.",
     unsaved_hint: "Unsaved changes — save or discard.",
     leave_confirm: "Discard your unsaved schedule changes?",
+    leave_saving: "The schedule is being sent. Leaving does not stop it, and you may not see whether it worked. Leave anyway?",
     beforeunload: "You have unsaved schedule changes.",
     // Erreurs (contrat §5.4)
     err_invalid_time: "Invalid time",
@@ -1203,6 +1204,7 @@ const STRINGS = {
     save_blocked: "Corrigez les jours invalides avant d'enregistrer.",
     unsaved_hint: "Modifications non enregistrées — enregistrez ou annulez.",
     leave_confirm: "Abandonner les modifications non enregistrées du programme ?",
+    leave_saving: "Le programme est en cours d'envoi. Partir ne l'arrête pas, et vous ne verrez peut-être pas s'il a réussi. Partir quand même ?",
     beforeunload: "Des modifications du programme ne sont pas enregistrées.",
     // Erreurs (contrat §5.4)
     err_invalid_time: "Heure invalide",
@@ -3084,12 +3086,13 @@ let DanfossAllyScheduleCard = class extends i$1 {
     this._subscribing = false;
     this._validateTimer = null;
     this._validateSeq = 0;
+    this._editSeq = 0;
     this._heldConfig = null;
     this._guard = /* @__PURE__ */ ((card) => ({
       get unsaved() {
         return card.unsaved;
       },
-      question: () => t$1(card.hass, "leave_confirm"),
+      question: () => t$1(card.hass, card._saving ? "leave_saving" : "leave_confirm"),
       discard: () => card._leaveEdit(true)
     }))(this);
     this._onBeforeUnload = (ev) => {
@@ -3186,6 +3189,9 @@ let DanfossAllyScheduleCard = class extends i$1 {
   }
   /** L'éditeur est ouvert : toute sortie demande avant de perdre une modification. */
   _holdPage() {
+    if (this.isConnected === false) {
+      return;
+    }
     globalThis.addEventListener?.("beforeunload", this._onBeforeUnload);
     holdLeave(this._guard);
   }
@@ -3287,9 +3293,10 @@ let DanfossAllyScheduleCard = class extends i$1 {
     return DAY_KEYS.every((day) => validateDay(this._draft[day] ?? [], day).valid);
   }
   _beginEdit() {
-    if (!this._schedule || !this._isAdmin) {
+    if (!this._schedule || !this._isAdmin || this._saving) {
       return;
     }
+    this._editSeq += 1;
     this._draft = cloneDays(this._schedule.days);
     this._editing = true;
     this._error = null;
@@ -3298,6 +3305,7 @@ let DanfossAllyScheduleCard = class extends i$1 {
   }
   _leaveEdit(notifyParent = true, saved = false) {
     this._editing = false;
+    this._editSeq += 1;
     this._validateSeq += 1;
     this._draft = null;
     this._copyFrom = null;
@@ -3308,22 +3316,28 @@ let DanfossAllyScheduleCard = class extends i$1 {
       this._validateTimer = null;
     }
     this._releasePage();
-    if (this.embedded && notifyParent) {
-      this.dispatchEvent(
-        new CustomEvent("schedule-edit-close", {
-          // Le programme n'est remonté qu'après un enregistrement : à l'annulation,
-          // le parent garde sa propre lecture (peut-être plus fraîche que la nôtre).
-          detail: { schedule: saved ? this._schedule : null, job: this._job, saved },
-          bubbles: true,
-          composed: true
-        })
-      );
+    if (notifyParent) {
+      this._notifyParent(saved);
     }
     const held = this._heldConfig;
     if (held) {
       this._heldConfig = null;
       this.setConfig(held);
     }
+  }
+  _notifyParent(saved, error = null) {
+    if (!this.embedded) {
+      return;
+    }
+    this.dispatchEvent(
+      new CustomEvent("schedule-edit-close", {
+        // Le programme n'est remonté qu'après un enregistrement : à l'annulation,
+        // le parent garde sa propre lecture (peut-être plus fraîche que la nôtre).
+        detail: { schedule: saved ? this._schedule : null, job: this._job, saved, error },
+        bubbles: true,
+        composed: true
+      })
+    );
   }
   _cancelEdit() {
     if (this.unsaved) {
@@ -3431,6 +3445,7 @@ let DanfossAllyScheduleCard = class extends i$1 {
     }
     this._saving = true;
     this._error = null;
+    const edit = this._editSeq;
     const days = {};
     for (const day of modified) {
       days[day] = sortRanges(this._draft[day] ?? []);
@@ -3444,13 +3459,20 @@ let DanfossAllyScheduleCard = class extends i$1 {
       if (this._schedule) {
         this._schedule = { ...this._schedule, days: { ...this._schedule.days, ...days } };
       }
-      this._leaveEdit(true, true);
+      if (edit === this._editSeq) {
+        this._leaveEdit(true, true);
+      } else {
+        this._notifyParent(true);
+      }
     } catch (err) {
       if (target.id !== this._config?.room_id) {
         return;
       }
       const code = err instanceof ScheduleCommandError ? err.code : "unknown";
       this._error = errorText(this.hass, code, { max: MAX_TRANSITIONS_PER_DAY });
+      if (edit !== this._editSeq) {
+        this._notifyParent(false, this._error);
+      }
     } finally {
       this._saving = false;
     }
@@ -3585,7 +3607,7 @@ let DanfossAllyScheduleCard = class extends i$1 {
             >
               ${ICON_RESTORE}<span>${t$1(this.hass, "restore_schedule")}</span>
             </button>` : A}
-        <button class="btn primary" @click=${this._beginEdit}>
+        <button class="btn primary" @click=${this._beginEdit} ?disabled=${this._saving}>
           ${ICON_EDIT}<span>${t$1(this.hass, "edit")}</span>
         </button>
       </div>
@@ -4835,15 +4857,26 @@ let DanfossAllyRoomCard = class extends i$1 {
       return;
     }
     const el = document.createElement("danfoss-ally-schedule-card");
+    const roomId = this._roomId;
     el.embedded = true;
-    el.setConfig({ room_id: this._roomId ?? "" });
+    el.setConfig({ room_id: roomId ?? "" });
     el.hass = this.hass;
     el.addEventListener("schedule-edit-close", (ev) => {
+      const current = this._schedCard === el;
+      if (!current && roomId !== this._roomId) {
+        return;
+      }
       if (ev.detail?.schedule) {
         this._schedule = ev.detail.schedule;
       }
       if (ev.detail?.job) {
         this._job = ev.detail.job;
+      }
+      if (ev.detail?.error) {
+        this._error = ev.detail.error;
+      }
+      if (!current) {
+        return;
       }
       this._editing = false;
       this._schedCard = void 0;
@@ -10490,6 +10523,8 @@ var __decorateClass = (decorators, target, key, kind) => {
 const RELAY_WATCH_MS = 3e3;
 const RELAY_WATCH_TRIES = 40;
 const hasRooms = (overview) => (overview?.homes ?? []).some((h2) => h2.rooms.length > 0);
+const hasGroups = (overview) => (overview?.homes ?? []).some((h2) => h2.rooms.some((r2) => !isSingleHead(r2)));
+const EMPTY_LASTS_MS = 18e4;
 let DanfossAllyPanel = class extends i$1 {
   constructor() {
     super(...arguments);
@@ -10525,6 +10560,7 @@ let DanfossAllyPanel = class extends i$1 {
     );
     this._watched = null;
     this._frozen = null;
+    this._emptySince = null;
     this._refreshed = 0;
     this._focusedHref = null;
     this._restorePath = null;
@@ -10545,6 +10581,7 @@ let DanfossAllyPanel = class extends i$1 {
     }
     this._focusedHref = changed.has("_overview") && !changed.has("_path") ? this.shadowRoot?.activeElement?.getAttribute("href") ?? null : null;
     if (changed.has("_path")) {
+      this._frozen = null;
       this._sensorChoice = "";
       this._sensorNote = null;
     }
@@ -10622,17 +10659,23 @@ let DanfossAllyPanel = class extends i$1 {
     const [overview, rooms] = await Promise.all([fetchOverview(hass), readRooms(hass)]);
     return { overview, rooms, ticket, at };
   }
-  /** Montre une lecture. Ce qui a échoué, ou s'est vidé d'un coup, laisse l'état d'avant et son heure. */
+  /**
+   * Montre une lecture. Ce qui a échoué, ou s'est vidé d'un coup, laisse l'état d'avant et son heure ;
+   * ce qui reste vide (`EMPTY_LASTS_MS`) est l'état réel.
+   */
   _show(reading) {
     this._ready = true;
     const overview = reading?.overview ?? null;
-    this._overviewFailed = overview === null || hasRooms(this._overview) && !hasRooms(overview);
+    const emptied = overview !== null && hasRooms(this._overview) && !hasRooms(overview);
+    this._emptySince = emptied ? this._emptySince ?? reading.at : null;
+    const lasting = emptied && reading.at - this._emptySince >= EMPTY_LASTS_MS;
+    this._overviewFailed = overview === null || emptied && !lasting;
     if (reading && !this._overviewFailed) {
       this._overview = overview;
       this._overviewAt = reading.at;
     }
     const rooms = reading?.rooms ?? null;
-    const expected = this._rooms.length > 0 || (this._overview?.homes ?? []).some((h2) => h2.rooms.some((r2) => !isSingleHead(r2)));
+    const expected = hasGroups(this._overview) || this._overviewFailed && this._rooms.length > 0;
     this._roomsFailed = rooms === null || rooms.length === 0 && expected;
     if (reading && rooms && !this._roomsFailed) {
       this._rooms = rooms;
@@ -10657,12 +10700,18 @@ let DanfossAllyPanel = class extends i$1 {
   /**
    * Données des onglets d'analyse : celles de l'ouverture de la page ou du dernier
    * « Actualiser ». Une relecture automatique ne les change pas : elle relancerait leurs lectures
-   * lourdes (pièce ou relais modifié, passage de minuit) et bougerait une saisie en cours.
+   * lourdes (pièce ou relais modifié, passage de minuit) et bougerait une saisie en cours. Seule
+   * exception : une ouverture sans pièces (démarrage, lecture en échec) se complète quand elles arrivent.
    */
   _analysisData() {
     const key = `${this._path}|${this._refreshed}`;
-    if (this._overview && this._frozen?.key !== key) {
-      this._frozen = { key, overview: this._overview, rooms: this._rooms };
+    const overview = this._overview;
+    if (overview) {
+      const listed = !hasGroups(overview) || this._rooms.length > 0;
+      const filled = hasRooms(overview) ? listed ? 2 : 1 : 0;
+      if (this._frozen?.key !== key || filled > this._frozen.filled) {
+        this._frozen = { key, filled, overview, rooms: this._rooms };
+      }
     }
     return this._frozen;
   }

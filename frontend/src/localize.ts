@@ -71,6 +71,8 @@ const STRINGS = {
     save_blocked: "Fix the invalid days before saving.",
     unsaved_hint: "Unsaved changes — save or discard.",
     leave_confirm: "Discard your unsaved schedule changes?",
+    leave_saving:
+      "The schedule is being sent. Leaving does not stop it, and you may not see whether it worked. Leave anyway?",
     beforeunload: "You have unsaved schedule changes.",
     // Erreurs (contrat §5.4)
     err_invalid_time: "Invalid time",
@@ -662,6 +664,8 @@ const STRINGS = {
     save_blocked: "Corrigez les jours invalides avant d'enregistrer.",
     unsaved_hint: "Modifications non enregistrées — enregistrez ou annulez.",
     leave_confirm: "Abandonner les modifications non enregistrées du programme ?",
+    leave_saving:
+      "Le programme est en cours d'envoi. Partir ne l'arrête pas, et vous ne verrez peut-être pas s'il a réussi. Partir quand même ?",
     beforeunload: "Des modifications du programme ne sont pas enregistrées.",
     // Erreurs (contrat §5.4)
     err_invalid_time: "Heure invalide",

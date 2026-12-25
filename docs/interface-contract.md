@@ -1395,15 +1395,17 @@ sidebar entry; `require_admin` is false (read-only view). Reads `overview` (§3.
   reads the cloud or the bridge once its cache is an hour old, is **never** called this way. The embedded room card gets
   the same `rooms`, not its schedule. The "Room", "Balancing", "Heating curve" and "Journal" tabs keep the
   `overview` / `rooms` they opened with until the user moves or presses "Refresh": their heavy reads never start
-  because of an automatic read.
+  because of an automatic read. One exception: a tab opened before the rooms were known is completed when they arrive.
 - **Reading time** (unreleased): the building, room and element pages show when the state shown was read
   **from Home Assistant** (not from the device). A read that fails, or suddenly comes back without any room, changes
-  neither the state shown nor its time, and the page says so. The room and element pages use the older of
+  neither the state shown nor its time, and the page says so. An `overview` that stays empty for 3 minutes, with no
+  failed read in between, is taken as the real state; an empty `rooms` is one as soon as `overview` has no grouped room. The room and element pages use the older of
   the two reads.
 - **Unsaved schedule** (unreleased, also for the cards of §8.1): once a day has been changed, leaving the
   editor asks first: cancel, another room given to the card, any link (panel tabs, breadcrumb, Home Assistant's
   sidebar), the browser's back button, closing or reloading the page. Nothing is asked when nothing changed. If the
-  user stays, a room change is applied when the editor closes. The back button and the navigations Home Assistant starts by
+  user stays, a room change is applied when the editor closes. While the schedule is being sent, the question says
+  that leaving does not stop it; its result then never closes an editor opened since. The back button and the navigations Home Assistant starts by
   code can be cancelled only where the browser has the Navigation API and lets the page cancel; elsewhere, back is
   caught between pages of the panel but not when it leaves the panel.
 - **No device write of its own**: the panel adds no write path to a device. Its only own writes are

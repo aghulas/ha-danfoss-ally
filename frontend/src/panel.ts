@@ -137,6 +137,11 @@ interface Reading {
 
 const hasRooms = (overview: FleetOverview | null): boolean =>
   (overview?.homes ?? []).some((h) => h.rooms.length > 0);
+const hasGroups = (overview: FleetOverview | null): boolean =>
+  (overview?.homes ?? []).some((h) => h.rooms.some((r) => !isSingleHead(r)));
+
+/** Une vue d'ensemble vide aussi longtemps, sans échec entre-temps, n'est plus un redémarrage. */
+const EMPTY_LASTS_MS = 180_000;
 
 @customElement("danfoss-ally-panel")
 export class DanfossAllyPanel extends LitElement {
@@ -198,7 +203,9 @@ export class DanfossAllyPanel extends LitElement {
   /** Entités dont un changement fait relire, et ce dont la liste est tirée. */
   private _watched: { entities: unknown; rooms: Room[]; ids: string[] } | null = null;
   /** Données des onglets d'analyse, figées jusqu'au prochain geste (`_analysisData`). */
-  private _frozen: { key: string; overview: FleetOverview; rooms: Room[] } | null = null;
+  private _frozen: { key: string; filled: number; overview: FleetOverview; rooms: Room[] } | null = null;
+  /** Première d'une suite de vues d'ensemble vides, alors que l'écran montre des pièces. */
+  private _emptySince: number | null = null;
   /** Lectures demandées par « Actualiser » et finies. */
   private _refreshed = 0;
   /** Lien qui avait le focus avant une relecture. */
@@ -227,6 +234,7 @@ export class DanfossAllyPanel extends LitElement {
         ? (this.shadowRoot?.activeElement?.getAttribute("href") ?? null)
         : null;
     if (changed.has("_path")) {
+      this._frozen = null; // revenir sur un onglet d'analyse, c'est l'ouvrir à nouveau
       // Le choix de pièce d'un capteur ne suit pas l'utilisateur d'une page à l'autre.
       this._sensorChoice = "";
       this._sensorNote = null;
@@ -316,20 +324,25 @@ export class DanfossAllyPanel extends LitElement {
     return { overview, rooms, ticket, at };
   }
 
-  /** Montre une lecture. Ce qui a échoué, ou s'est vidé d'un coup, laisse l'état d'avant et son heure. */
+  /**
+   * Montre une lecture. Ce qui a échoué, ou s'est vidé d'un coup, laisse l'état d'avant et son heure ;
+   * ce qui reste vide (`EMPTY_LASTS_MS`) est l'état réel.
+   */
   private _show(reading: Reading | null): boolean {
     this._ready = true;
     const overview = reading?.overview ?? null;
-    this._overviewFailed = overview === null || (hasRooms(this._overview) && !hasRooms(overview));
+    const emptied = overview !== null && hasRooms(this._overview) && !hasRooms(overview);
+    this._emptySince = emptied ? (this._emptySince ?? reading!.at) : null;
+    const lasting = emptied && reading!.at - this._emptySince! >= EMPTY_LASTS_MS;
+    this._overviewFailed = overview === null || (emptied && !lasting);
     if (reading && !this._overviewFailed) {
       this._overview = overview;
       this._overviewAt = reading.at;
     }
     const rooms = reading?.rooms ?? null;
-    // Aucune pièce : normal si l'installation n'a que des têtes seules.
+    // Aucune pièce : normal si la vue d'ensemble lue en même temps n'a que des têtes seules.
     const expected =
-      this._rooms.length > 0 ||
-      (this._overview?.homes ?? []).some((h) => h.rooms.some((r) => !isSingleHead(r)));
+      hasGroups(this._overview) || (this._overviewFailed && this._rooms.length > 0);
     this._roomsFailed = rooms === null || (rooms.length === 0 && expected);
     if (reading && rooms && !this._roomsFailed) {
       this._rooms = rooms;
@@ -356,12 +369,18 @@ export class DanfossAllyPanel extends LitElement {
   /**
    * Données des onglets d'analyse : celles de l'ouverture de la page ou du dernier
    * « Actualiser ». Une relecture automatique ne les change pas : elle relancerait leurs lectures
-   * lourdes (pièce ou relais modifié, passage de minuit) et bougerait une saisie en cours.
+   * lourdes (pièce ou relais modifié, passage de minuit) et bougerait une saisie en cours. Seule
+   * exception : une ouverture sans pièces (démarrage, lecture en échec) se complète quand elles arrivent.
    */
   private _analysisData(): { overview: FleetOverview; rooms: Room[] } | null {
     const key = `${this._path}|${this._refreshed}`;
-    if (this._overview && this._frozen?.key !== key) {
-      this._frozen = { key, overview: this._overview, rooms: this._rooms };
+    const overview = this._overview;
+    if (overview) {
+      const listed = !hasGroups(overview) || this._rooms.length > 0;
+      const filled = hasRooms(overview) ? (listed ? 2 : 1) : 0;
+      if (this._frozen?.key !== key || filled > this._frozen.filled) {
+        this._frozen = { key, filled, overview, rooms: this._rooms };
+      }
     }
     return this._frozen;
   }

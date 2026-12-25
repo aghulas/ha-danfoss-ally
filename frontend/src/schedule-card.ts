@@ -120,13 +120,15 @@ export class DanfossAllyScheduleCard extends LitElement {
   private _validateTimer: ReturnType<typeof setTimeout> | null = null;
   /** Numéro de la dernière validation serveur lancée : une réponse plus ancienne est ignorée. */
   private _validateSeq = 0;
+  /** Rang de l'édition : un envoi qui finit après la sortie ne touche pas à la suivante. */
+  private _editSeq = 0;
   /** Configuration d'une autre pièce, refusée pour garder l'édition ; appliquée à sa sortie. */
   private _heldConfig: ScheduleCardConfig | null = null;
   private readonly _guard: LeaveGuard = ((card: DanfossAllyScheduleCard) => ({
     get unsaved() {
       return card.unsaved;
     },
-    question: () => t(card.hass, "leave_confirm"),
+    question: () => t(card.hass, card._saving ? "leave_saving" : "leave_confirm"),
     discard: () => card._leaveEdit(true),
   }))(this);
   private _drag?: {
@@ -213,6 +215,9 @@ export class DanfossAllyScheduleCard extends LitElement {
 
   /** L'éditeur est ouvert : toute sortie demande avant de perdre une modification. */
   private _holdPage(): void {
+    if (this.isConnected === false) {
+      return; // carte déjà retirée : `connectedCallback` le fera si elle revient
+    }
     globalThis.addEventListener?.("beforeunload", this._onBeforeUnload);
     holdLeave(this._guard);
   }
@@ -331,9 +336,11 @@ export class DanfossAllyScheduleCard extends LitElement {
   }
 
   private _beginEdit(): void {
-    if (!this._schedule || !this._isAdmin) {
+    // Un envoi quitté en route n'a pas encore répondu : la base de l'édition peut changer.
+    if (!this._schedule || !this._isAdmin || this._saving) {
       return;
     }
+    this._editSeq += 1;
     this._draft = cloneDays(this._schedule.days);
     this._editing = true;
     this._error = null;
@@ -343,6 +350,7 @@ export class DanfossAllyScheduleCard extends LitElement {
 
   private _leaveEdit(notifyParent = true, saved = false): void {
     this._editing = false;
+    this._editSeq += 1;
     this._validateSeq += 1;
     this._draft = null;
     this._copyFrom = null;
@@ -353,22 +361,29 @@ export class DanfossAllyScheduleCard extends LitElement {
       this._validateTimer = null;
     }
     this._releasePage();
-    if (this.embedded && notifyParent) {
-      this.dispatchEvent(
-        new CustomEvent("schedule-edit-close", {
-          // Le programme n'est remonté qu'après un enregistrement : à l'annulation,
-          // le parent garde sa propre lecture (peut-être plus fraîche que la nôtre).
-          detail: { schedule: saved ? this._schedule : null, job: this._job, saved },
-          bubbles: true,
-          composed: true,
-        }),
-      );
+    if (notifyParent) {
+      this._notifyParent(saved);
     }
     const held = this._heldConfig;
     if (held) {
       this._heldConfig = null;
       this.setConfig(held);
     }
+  }
+
+  private _notifyParent(saved: boolean, error: string | null = null): void {
+    if (!this.embedded) {
+      return;
+    }
+    this.dispatchEvent(
+      new CustomEvent("schedule-edit-close", {
+        // Le programme n'est remonté qu'après un enregistrement : à l'annulation,
+        // le parent garde sa propre lecture (peut-être plus fraîche que la nôtre).
+        detail: { schedule: saved ? this._schedule : null, job: this._job, saved, error },
+        bubbles: true,
+        composed: true,
+      }),
+    );
   }
 
   private _cancelEdit(): void {
@@ -502,6 +517,7 @@ export class DanfossAllyScheduleCard extends LitElement {
     }
     this._saving = true;
     this._error = null;
+    const edit = this._editSeq;
     const days: Partial<Record<DayKey, TimeRange[]>> = {};
     for (const day of modified) {
       days[day] = sortRanges(this._draft[day] ?? []);
@@ -518,13 +534,20 @@ export class DanfossAllyScheduleCard extends LitElement {
       if (this._schedule) {
         this._schedule = { ...this._schedule, days: { ...this._schedule.days, ...days } };
       }
-      this._leaveEdit(true, true);
+      if (edit === this._editSeq) {
+        this._leaveEdit(true, true);
+      } else {
+        this._notifyParent(true); // sortie pendant l'envoi : le résultat, sans rien fermer
+      }
     } catch (err) {
       if (target.id !== this._config?.room_id) {
         return;
       }
       const code = err instanceof ScheduleCommandError ? err.code : "unknown";
       this._error = errorText(this.hass, code, { max: MAX_TRANSITIONS_PER_DAY });
+      if (edit !== this._editSeq) {
+        this._notifyParent(false, this._error);
+      }
     } finally {
       this._saving = false;
     }
@@ -713,7 +736,7 @@ export class DanfossAllyScheduleCard extends LitElement {
               ${ICON_RESTORE}<span>${t(this.hass, "restore_schedule")}</span>
             </button>`
           : nothing}
-        <button class="btn primary" @click=${this._beginEdit}>
+        <button class="btn primary" @click=${this._beginEdit} ?disabled=${this._saving}>
           ${ICON_EDIT}<span>${t(this.hass, "edit")}</span>
         </button>
       </div>

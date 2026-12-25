@@ -359,6 +359,73 @@ describe("panneau — relecture automatique", () => {
     expect(el._roomsFailed).toBe(false);
   });
 
+  it("la dernière pièce groupée supprimée : la liste vide est acceptée", async () => {
+    const { el, answers } = await openPanel();
+    expect(el._rooms).toHaveLength(1);
+    const single = overview();
+    single.homes[0].rooms[0].kind = "single_head";
+    answers.overview = () => single;
+    answers.rooms = () => ({ rooms: [] });
+    await tick(PERIOD_MS);
+    expect(el._roomsFailed).toBe(false);
+    expect(el._rooms).toEqual([]);
+  });
+
+  it("une installation vraiment vidée finit par s'afficher, pas un redémarrage", async () => {
+    const { el, answers } = await openPanel();
+    const full = el._overview;
+    answers.overview = () => overview(0, 0);
+    answers.rooms = () => ({ rooms: [] });
+    await tick(PERIOD_MS + 150_000);
+    expect(el._overview).toBe(full);
+    answers.overview = () => {
+      throw new Error("Home Assistant redémarre");
+    };
+    await tick(30_000);
+    answers.overview = () => overview(0, 0);
+    await tick(150_000);
+    expect(el._overview).toBe(full); // l'échec a remis le compte à zéro
+    await tick(90_000);
+    expect(el._overview.homes[0].rooms).toEqual([]);
+    expect(el._rooms).toEqual([]);
+    expect(el._overviewFailed || el._roomsFailed).toBe(false);
+  });
+
+  it("un onglet d'analyse ouvert avant les pièces se complète, puis se fige", async () => {
+    const { el, answers } = await openPanel("/history/1");
+    el._overview = overview(0, 0);
+    el._rooms = [];
+    el._frozen = null;
+    expect(el._analysisData().overview.homes[0].rooms).toEqual([]);
+    answers.rooms = () => {
+      throw new Error("perdu");
+    };
+    await tick(PERIOD_MS);
+    expect(el._analysisData().overview.homes[0].rooms).toHaveLength(1);
+    expect(el._analysisData().rooms).toEqual([]);
+    answers.rooms = () => ({ rooms: rooms() });
+    await tick(PERIOD_MS);
+    const complete = el._analysisData();
+    expect(complete.rooms).toHaveLength(1);
+    await tick(PERIOD_MS);
+    expect(el._analysisData()).toBe(complete);
+  });
+
+  it("revenir sur un onglet d'analyse reprend l'état du moment", async () => {
+    const { el } = await openPanel("/history/1");
+    const before = el._analysisData();
+    const move = (path: string): void => {
+      const old = el._path;
+      el._path = path;
+      el.willUpdate(new Map([["_path", old]]));
+    };
+    move("");
+    await tick(PERIOD_MS);
+    move("/history/1");
+    expect(el._analysisData()).not.toBe(before);
+    expect(el._analysisData().overview).toBe(el._overview);
+  });
+
   it("s'arrête quand Home Assistant retire le panneau", async () => {
     const { el, count, push } = await openPanel();
     el._live.stop();
