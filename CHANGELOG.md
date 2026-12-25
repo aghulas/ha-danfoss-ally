@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.11.0 — A panel that keeps itself up to date
 
 **Added**
 
