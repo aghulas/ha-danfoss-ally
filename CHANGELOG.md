@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.10.1 — A side panel easier to read
 
 **Added**
 

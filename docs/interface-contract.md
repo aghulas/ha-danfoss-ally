@@ -354,7 +354,7 @@ cached state** — no extra cloud call (added in 0.6.0, axis D).
   `name_source` = `"head"`, `room_id` = `null` (fallback, flagged). On that fleet 28 of the 33 single
   heads matched; the 5 others differ from their room by a typo, a missing word or another floor prefix, and a fuzzy match is
   refused on purpose (it would pick the room of another floor).
-- `app_room_name` (Companion mode only, unreleased): on a single-head room, the name of the head's app
+- `app_room_name` (Companion mode only, 2.10.1): on a single-head room, the name of the head's app
   room, found **by id** (the `room_id` the bridge gives for the head, looked up in the rooms of
   `bridge/relays` and `bridge/sensor_rooms`), never by name. `null` when the bridge gives no room or
   the room is in neither list. In this mode `name_source` is always `"head"`: no app room is looked up by name.
@@ -1286,7 +1286,7 @@ One room at a glance and its day-to-day actions. Configured by `room_id` (= `gro
   the entity id is present, and in comfort/setback mode (the climate entity refuses other modes
   cleanly); "back to schedule" (R4) via `schedule/restore` when a head stopped following its
   schedule; and a link to open the Schedule card for full editing.
-- **Requested setpoint** (unreleased): after raise / lower, the setpoint shown stays the one last read.
+- **Requested setpoint** (2.10.1): after raise / lower, the setpoint shown stays the one last read.
   The requested value is written apart, as requested and not read back yet, and the next press starts
   from it. The room is read again when the room's climate entity shows another target temperature; the
   line goes once the room shows the requested value, or a value that was neither read nor requested
@@ -1309,7 +1309,7 @@ sidebar entry; `require_admin` is false (read-only view). Reads `overview` (§3.
   have none); the boiler relays (on/off, online, number of rooms calling for heat). A
   totals header gives building-wide health at a glance; its "Gateways" total is shown only when there is
   one (the Companion mode reports none).
-- **Legibility** (unreleased): text keeps a contrast of 4.5:1 or more with Home Assistant's default
+- **Legibility** (2.10.1): text keeps a contrast of 4.5:1 or more with Home Assistant's default
   light and dark themes (disabled controls aside), and is never under 12 px outside the charts. A status colour goes to the border and the tinted
   background, never to the text, and the status is always written in words. On a phone or a touch screen,
   what is tapped on the building, room and element pages is 44 px high. Numbers follow the user's
