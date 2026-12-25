@@ -8,6 +8,7 @@ unloaded). No secret is ever included in issue placeholders.
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from typing import Any
@@ -66,12 +67,18 @@ _ACTIVE_RELAY_OFFLINE: dict[str, set[str]] = {}
 RELAY_OFFLINE_GRACE_S = 1800.0
 
 
+def _opaque(entry_id: str, dev_id: str) -> str:
+    """Stable stand-in for a device id: Home Assistant copies every issue id into the diagnostics
+    file. Kept short on purpose, so that an IEEE address cannot be found back by trying them all."""
+    return hashlib.sha256(f"{entry_id}\0{dev_id}".encode()).hexdigest()[:8]
+
+
 def _gateway_issue_id(entry_id: str, dev_id: str) -> str:
-    return f"gateway_offline_{entry_id}_{dev_id}"
+    return f"gateway_offline_{entry_id}_{_opaque(entry_id, dev_id)}"
 
 
 def _fault_issue_id(entry_id: str, dev_id: str) -> str:
-    return f"head_fault_{entry_id}_{dev_id}"
+    return f"head_fault_{entry_id}_{_opaque(entry_id, dev_id)}"
 
 
 def _format_faults(faults: list[dict[str, object]]) -> str:
@@ -191,9 +198,9 @@ def sync_provider_conflict(hass: HomeAssistant, companion_entry: ConfigEntry) ->
 
 def _drift_issue_ids(entry_id: str, dev_id: str) -> dict[str, str]:
     return {
-        "schedule": f"head_schedule_drift_{entry_id}_{dev_id}",
-        "holiday": f"head_holiday_not_applied_{entry_id}_{dev_id}",
-        "preheat": f"head_preheat_drift_{entry_id}_{dev_id}",
+        "schedule": f"head_schedule_drift_{entry_id}_{_opaque(entry_id, dev_id)}",
+        "holiday": f"head_holiday_not_applied_{entry_id}_{_opaque(entry_id, dev_id)}",
+        "preheat": f"head_preheat_drift_{entry_id}_{_opaque(entry_id, dev_id)}",
     }
 
 
@@ -464,7 +471,7 @@ def sync_relay_offline(
         since = tracker.since(dev.id) if dev.is_relay else None
         if since is None:
             continue
-        issue_id = f"relay_offline_{entry_id}_{dev.id}"
+        issue_id = f"relay_offline_{entry_id}_{_opaque(entry_id, dev.id)}"
         if not is_current(dev.id):
             if issue_id in previous:
                 current.add(issue_id)

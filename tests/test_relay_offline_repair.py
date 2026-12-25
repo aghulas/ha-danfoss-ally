@@ -23,8 +23,10 @@ from custom_components.danfoss_ally_cloud.const import (
 from custom_components.danfoss_ally_cloud.offline_tracker import OfflineSince, OfflineTracker
 from custom_components.danfoss_ally_cloud.repairs import (
     RELAY_OFFLINE_GRACE_S,
+    _drift_issue_ids,
     clear_repairs,
     sync_relay_offline,
+    sync_repairs,
 )
 
 from .common import ENTRY_DATA, FakeCloudClient, head, relay
@@ -64,6 +66,24 @@ async def test_raised_after_the_grace_and_cleared_on_return(hass: HomeAssistant)
     dev.online = True
     _sync(hass, fleet, tracker, T0 + 5000)
     assert _issues(hass) == []
+
+
+async def test_no_issue_id_holds_a_device_id(hass: HomeAssistant) -> None:
+    """Home Assistant copies the issue ids into the diagnostics file people attach to a report."""
+    ids = ("0x00000000000000aa", "devidrelay", "devidgateway")
+    bad = head(ids[0], "Salle 1")
+    bad.faults = [{"code": "E10", "label": ""}]
+    gateway = head(ids[2], "Passerelle", online=False)
+    gateway.category = "gateway"
+    fleet = {ids[0]: bad, ids[1]: relay(ids[1], online=False), ids[2]: gateway}
+    tracker = OfflineTracker()
+    sync_repairs(hass, "e1", fleet)
+    _sync(hass, fleet, tracker, T0)
+    _sync(hass, fleet, tracker, T0 + RELAY_OFFLINE_GRACE_S)
+    raised = [issue_id for domain, issue_id in ir.async_get(hass).issues if domain == DOMAIN]
+    assert len(raised) == 3
+    raised += [i for dev_id in ids for i in _drift_issue_ids("e1", dev_id).values()]
+    assert not [i for i in raised if any(dev_id in i for dev_id in ids)]
 
 
 async def test_short_dropouts_never_add_up(hass: HomeAssistant) -> None:

@@ -14,6 +14,8 @@
 
 - Side panel: the "Offline" total counted thermostats only and showed 0 with a boiler relay offline. It
   now counts relays, gateways and room sensors too, and a room whose sensor is offline is no longer "OK".
+- The diagnostics file no longer holds the device id of a device under a repair: recent Home Assistant
+  versions copy the ids of the open repairs into it. A repair you had ignored may show up once more.
 
 ## 2.9.0 — Journal of heating adjustments
 
