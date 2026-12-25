@@ -1,5 +1,37 @@
 # Changelog
 
+## Unreleased
+
+**Added**
+
+- The side panel keeps itself up to date: it reads the state again when a device changes, and every 2
+  minutes. It pauses while the page is hidden, and never calls the cloud for this.
+- The building, room and device pages show when their state was read from Home Assistant.
+- A radiator valve that opens only for its own exercise is shown as "Valve exercise" instead of "Calling
+  for heat", and is left out of the "Calling for heat" count. This needs the room coordinator with
+  pydanfoss-cloud 0.16.0 or later; in any doubt, the heat demand stays shown.
+- Room history: valve exercises have their own colour and no longer count as heat demand, from this
+  version on.
+
+**Changed**
+
+- Balancing: radiators are grouped by room, and the rooms missing the most degrees come first. The summary
+  counts rooms and radiators. A radiator without a reliable measurement comes after the others, with the
+  reason.
+- Room, Balancing, Heating curve and Journal tabs: buttons, links and fields are at least 44 px high on
+  phones and touch screens.
+
+**Fixed**
+
+- An edited schedule is no longer lost silently: the panel and the cards ask before you leave it (links,
+  back button, another room, cancel, closing the page). In browsers without the Navigation API, leaving the
+  panel with the back button cannot be caught.
+- A failed or empty read no longer blanks the side panel: the earlier state stays, with its time and a
+  notice.
+- "Lower setpoint bound" is no longer created for a thermostat grouped in a room (Companion mode): nothing
+  can write it there, so it was always unavailable. The leftover entities are removed; the entity comes back
+  if the thermostat leaves its room.
+
 ## 2.10.1 — A side panel easier to read
 
 **Added**
