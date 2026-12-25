@@ -4467,8 +4467,9 @@ let DanfossAllyRoomCard = class extends i$1 {
         this._schedCard.hass = this.hass;
       }
       const before = changed.get("hass");
-      if (before && this._roomTarget(before) !== this._roomTarget(this.hass)) {
-        void this._reloadRooms();
+      const target = this._roomTarget(this.hass);
+      if (before && target !== void 0 && target !== this._roomTarget(before)) {
+        void this._reloadRooms(true);
       }
       if (this._loaded && !this._loading && this._config?.area_id && this._roomId !== this._scheduleRoomId) {
         void this._loadSchedule();
@@ -4479,6 +4480,10 @@ let DanfossAllyRoomCard = class extends i$1 {
   _roomTarget(hass) {
     const id = this._room?.climate_entity_id;
     return id ? hass.states?.[id]?.attributes.temperature : void 0;
+  }
+  /** Demande en attente pour la pièce affichée : en zone, la pièce de la carte peut changer. */
+  get _request() {
+    return this._requested?.room === this._roomId ? this._requested : null;
   }
   /** Clé de la configuration : une réponse lue pour une autre clé est jetée. */
   get _configKey() {
@@ -4583,10 +4588,16 @@ let DanfossAllyRoomCard = class extends i$1 {
       this._job = job;
     }
   }
-  async _reloadRooms() {
+  /** `keep` : garder les pièces affichées si la lecture échoue (relecture que personne n'a demandée). */
+  async _reloadRooms(keep = false) {
     if (this.hass) {
-      this._rooms = await fetchRooms(this.hass);
-      if (this._requested && requestAnswered(this._requested, this._room?.setpoint)) {
+      const rooms = await fetchRooms(this.hass);
+      if (keep && rooms.length === 0) {
+        return;
+      }
+      this._rooms = rooms;
+      const request = this._request;
+      if (request && requestAnswered(request, this._room?.setpoint)) {
         this._requested = null;
       }
     }
@@ -4615,7 +4626,8 @@ let DanfossAllyRoomCard = class extends i$1 {
       return;
     }
     const read = room.setpoint;
-    const next = steppedSetpoint(this._requested?.value ?? read, direction);
+    const pending = this._request;
+    const next = steppedSetpoint(pending?.value ?? read, direction);
     this._busy = true;
     this._error = null;
     try {
@@ -4626,7 +4638,7 @@ let DanfossAllyRoomCard = class extends i$1 {
       if (room.id !== this._roomId) {
         return;
       }
-      this._requested = requestSetpoint(this._requested, read, next);
+      this._requested = { ...requestSetpoint(pending, read, next), room: room.id };
       await this._reloadRooms();
     } catch (err) {
       const code = err instanceof ScheduleCommandError ? err.code : "unknown";
@@ -4826,7 +4838,7 @@ let DanfossAllyRoomCard = class extends i$1 {
         </div>
       </div>
       <div class="requested" role="status">
-        ${this._requested ? t$1(this.hass, "setpoint_requested", { value: deg(this._requested.value) }) : A}
+        ${this._request ? t$1(this.hass, "setpoint_requested", { value: deg(this._request.value) }) : A}
       </div>
     `;
   }

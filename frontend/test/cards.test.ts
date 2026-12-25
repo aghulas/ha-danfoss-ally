@@ -596,6 +596,93 @@ describe("carte pièce", () => {
     expect(el._requested).toBeNull();
   });
 
+  /** Une pièce dont la lecture (`read`) et l'état du thermostat dans HA changent séparément. */
+  function setpointHass(state: { read: number | null; call?: () => Promise<void> }) {
+    const sent: unknown[] = [];
+    const { hass } = fakeHass({
+      rooms: () => ({
+        rooms:
+          state.read === null
+            ? []
+            : [
+                {
+                  id: "13000000",
+                  name: "Salle",
+                  product_id: "synthetic00",
+                  heads: [],
+                  setpoint: state.read,
+                  mode: "at_home",
+                  writable: true,
+                  climate_entity_id: "climate.salle",
+                },
+              ],
+      }),
+      "schedule/get": () => schedule("13000000", []),
+    });
+    const withTarget = (temperature?: number): HassLike => ({
+      ...hass,
+      callService: async (_d, _s, data) => {
+        sent.push(data?.temperature);
+        await state.call?.();
+      },
+      states: {
+        "climate.salle": {
+          entity_id: "climate.salle",
+          state: temperature === undefined ? "unavailable" : "heat",
+          attributes: temperature === undefined ? {} : { temperature },
+        },
+      },
+    });
+    return { sent, withTarget };
+  }
+
+  const push = async (el: Internals, hass: HassLike): Promise<void> => {
+    const before = el.hass;
+    el.hass = hass;
+    el.updated(new Map([["hass", before]]));
+    await flush();
+  };
+
+  it("un rechargement de l'intégration ne vide pas la carte", async () => {
+    const state: { read: number | null } = { read: 20 };
+    const { withTarget } = setpointHass(state);
+    const el = await loadedRoomCard(withTarget(20));
+    state.read = null; // la commande ne répond plus
+    await push(el, withTarget(undefined));
+    expect(el._room?.setpoint).toBe(20);
+    // Le thermostat revient avant la liste des pièces : la lecture vide n'efface rien non plus.
+    await push(el, withTarget(21));
+    expect(el._room?.setpoint).toBe(20);
+    state.read = 22;
+    await push(el, withTarget(22));
+    expect(el._room?.setpoint).toBe(22);
+  });
+
+  it("une demande relue pendant l'appui suivant ne fait pas oublier la nouvelle", async () => {
+    const state: { read: number; call?: () => Promise<void> } = { read: 20 };
+    const { sent, withTarget } = setpointHass(state);
+    const el = await loadedRoomCard(withTarget(20));
+    await el._adjust(1);
+    state.call = async () => {
+      state.read = 20.5; // la première demande est relue pendant la seconde écriture
+      await push(el, withTarget(20.5));
+      expect(el._requested).toBeNull();
+    };
+    await el._adjust(1);
+    expect(sent).toEqual([20.5, 21]);
+    expect(el._requested?.value).toBe(21);
+  });
+
+  it("une demande ne suit pas la carte vers une autre pièce", async () => {
+    const { withTarget } = setpointHass({ read: 20 });
+    const el = await loadedRoomCard(withTarget(20));
+    await el._adjust(1);
+    expect(templateText(el.render())).toContain("Requested: 20.5 °C");
+    // En zone, la pièce résolue change sans `setConfig`.
+    el._requested = { ...el._requested, room: "13000001" };
+    expect(templateText(el.render())).not.toContain("Requested");
+  });
+
   it("la consigne demandée s'affiche à part, jusqu'à ce que la pièce la montre", async () => {
     let read = 20.5;
     const sent: unknown[] = [];

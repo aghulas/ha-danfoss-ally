@@ -118,7 +118,7 @@ export class DanfossAllyRoomCard extends LitElement {
   @state() private _refreshing = false;
   @state() private _busy = false;
   /** Consigne demandée et pas encore relue : affichée à part, jamais à la place de la consigne lue. */
-  @state() private _requested: SetpointRequest | null = null;
+  @state() private _requested: (SetpointRequest & { room: string }) | null = null;
   @state() private _error: string | null = null;
   @state() private _editing = false;
   @state() private _job: WriteJob | null = null;
@@ -190,10 +190,12 @@ export class DanfossAllyRoomCard extends LitElement {
       if (this._schedCard) {
         this._schedCard.hass = this.hass;
       }
-      // Le thermostat de la pièce vient de montrer une autre consigne : la relire.
+      // Le thermostat de la pièce vient de montrer une autre consigne : la relire. Sans consigne
+      // (thermostat indisponible, intégration rechargée), il n'y a rien à relire.
       const before = changed.get("hass") as HassLike | undefined;
-      if (before && this._roomTarget(before) !== this._roomTarget(this.hass)) {
-        void this._reloadRooms();
+      const target = this._roomTarget(this.hass);
+      if (before && target !== undefined && target !== this._roomTarget(before)) {
+        void this._reloadRooms(true);
       }
       // Zone : la pièce Ally peut changer avec les registres (appareil déplacé).
       if (
@@ -211,6 +213,11 @@ export class DanfossAllyRoomCard extends LitElement {
   private _roomTarget(hass: HassLike): unknown {
     const id = this._room?.climate_entity_id;
     return id ? hass.states?.[id]?.attributes.temperature : undefined;
+  }
+
+  /** Demande en attente pour la pièce affichée : en zone, la pièce de la carte peut changer. */
+  private get _request(): SetpointRequest | null {
+    return this._requested?.room === this._roomId ? this._requested : null;
   }
 
   /** Clé de la configuration : une réponse lue pour une autre clé est jetée. */
@@ -328,10 +335,16 @@ export class DanfossAllyRoomCard extends LitElement {
     }
   }
 
-  private async _reloadRooms(): Promise<void> {
+  /** `keep` : garder les pièces affichées si la lecture échoue (relecture que personne n'a demandée). */
+  private async _reloadRooms(keep = false): Promise<void> {
     if (this.hass) {
-      this._rooms = await fetchRooms(this.hass);
-      if (this._requested && requestAnswered(this._requested, this._room?.setpoint)) {
+      const rooms = await fetchRooms(this.hass);
+      if (keep && rooms.length === 0) {
+        return;
+      }
+      this._rooms = rooms;
+      const request = this._request;
+      if (request && requestAnswered(request, this._room?.setpoint)) {
         this._requested = null;
       }
     }
@@ -362,7 +375,9 @@ export class DanfossAllyRoomCard extends LitElement {
       return;
     }
     const read = room.setpoint as number;
-    const next = steppedSetpoint(this._requested?.value ?? read, direction);
+    // Prise avant l'appel : une relecture peut y répondre pendant que l'écriture est en cours.
+    const pending = this._request;
+    const next = steppedSetpoint(pending?.value ?? read, direction);
     this._busy = true;
     this._error = null;
     try {
@@ -374,7 +389,7 @@ export class DanfossAllyRoomCard extends LitElement {
         return; // la carte montre une autre pièce
       }
       // Demandée, pas appliquée : la consigne affichée reste celle qui a été lue.
-      this._requested = requestSetpoint(this._requested, read, next);
+      this._requested = { ...requestSetpoint(pending, read, next), room: room.id };
       await this._reloadRooms();
     } catch (err) {
       const code = err instanceof ScheduleCommandError ? err.code : "unknown";
@@ -614,8 +629,8 @@ export class DanfossAllyRoomCard extends LitElement {
         </div>
       </div>
       <div class="requested" role="status">
-        ${this._requested
-          ? t(this.hass, "setpoint_requested", { value: deg(this._requested.value) })
+        ${this._request
+          ? t(this.hass, "setpoint_requested", { value: deg(this._request.value) })
           : nothing}
       </div>
     `;
