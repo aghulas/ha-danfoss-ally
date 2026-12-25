@@ -140,6 +140,21 @@ export const panelStyles = css`
     opacity: 0.6;
     cursor: default;
   }
+  .read-at {
+    margin: 0 0 12px;
+    color: var(--secondary-text-color);
+    font-size: max(12px, 0.8rem);
+  }
+  .read-at span {
+    display: block;
+  }
+  .read-at.failed {
+    padding: 8px 12px;
+    border-left: 4px solid var(--warning-color, #ffa600);
+    border-radius: 8px;
+    background: var(--card-background-color, #fff);
+    color: var(--primary-text-color);
+  }
   .unavailable {
     color: var(--secondary-text-color);
     padding: 24px 0;
