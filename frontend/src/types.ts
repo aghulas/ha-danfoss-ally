@@ -263,6 +263,11 @@ export interface FleetRoom {
   /** Pièce d'une tête : nom tiré de la pièce de l'app (`room`) ou, à défaut, de la tête (`head`). */
   name_source?: "room" | "head";
   room_id?: string | null;
+  /**
+   * Nom de la pièce de l'app où se trouve la tête, retrouvée par son identifiant (Companion).
+   * `null` : inconnu. Absent : cloud direct (la pièce est cherchée par son nom) ou backend ancien.
+   */
+  app_room_name?: string | null;
   head_id?: string;
   head_name?: string;
   head_count: number;

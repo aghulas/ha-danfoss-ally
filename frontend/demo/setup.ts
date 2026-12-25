@@ -287,6 +287,8 @@ const OVERVIEW: FleetOverview = {
           kind: "single_head",
           name_source: "head",
           room_id: null,
+          // Vrai écart de nom entre la tête et la pièce de l'app.
+          app_room_name: "Local 14",
           head_id: "dev-single-2",
           head_name: "Local 4",
           head_count: 1,
@@ -562,12 +564,21 @@ const fakeHass: HassLike = {
     data?: Record<string, unknown>,
   ): Promise<unknown> {
     await new Promise((r) => setTimeout(r, 120));
-    // Simule climate.set_temperature : met à jour la consigne de la pièce ciblée.
+    // Simule climate.set_temperature.
     if (domain === "climate" && service === "set_temperature") {
       const entity = String(data?.entity_id ?? "");
       const room = ROOMS.find((r) => r.climate_entity_id === entity);
       if (room) {
-        room.setpoint = Number(data?.temperature);
+        // Comme en vrai : la consigne n'est relue que plus tard, et HA pousse alors le nouvel état.
+        setTimeout(() => {
+          room.setpoint = Number(data?.temperature);
+          const old = fakeHass.states?.[entity];
+          fakeHass.states = {
+            ...fakeHass.states,
+            [entity]: { ...old!, attributes: { ...old?.attributes, temperature: room.setpoint } },
+          };
+          pushHass();
+        }, 5000);
       }
     }
     return undefined;
@@ -579,7 +590,8 @@ const fakeHass: HassLike = {
       return INFO as unknown as T;
     }
     if (msg.type === "danfoss_ally_cloud/rooms") {
-      return { rooms: ROOMS } as unknown as T;
+      // Têtes en désordre, comme le backend peut les donner.
+      return { rooms: ROOMS.map((r) => ({ ...r, heads: [...r.heads].reverse() })) } as unknown as T;
     }
     if (msg.type === "danfoss_ally_cloud/overview") {
       return OVERVIEW as unknown as T;
@@ -668,6 +680,14 @@ if (params.has("panel")) {
 }
 document.body.classList.toggle("dark", params.has("dark"));
 document.getElementById("panel")?.appendChild(panel);
+
+/** Home Assistant donne un nouvel objet `hass` à chaque changement d'état. */
+function pushHass(): void {
+  const next = { ...fakeHass };
+  for (const el of [panel, roomCard, card]) {
+    el.hass = next;
+  }
+}
 
 const roomCard = document.createElement("danfoss-ally-room-card") as DanfossAllyRoomCard;
 roomCard.setConfig({ room_id: "13000000" });

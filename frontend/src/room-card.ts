@@ -61,8 +61,11 @@ import {
 import { roomCardStyles } from "./room-card-styles";
 import { actionLabel, errorText, modeLabel, t } from "./localize";
 import {
+  type SetpointRequest,
   canAdjustSetpoint,
   isLowBattery,
+  requestAnswered,
+  requestSetpoint,
   roomNeedsRestore,
   steppedSetpoint,
 } from "./room";
@@ -114,6 +117,8 @@ export class DanfossAllyRoomCard extends LitElement {
   @state() private _pending = true;
   @state() private _refreshing = false;
   @state() private _busy = false;
+  /** Consigne demandée et pas encore relue : affichée à part, jamais à la place de la consigne lue. */
+  @state() private _requested: (SetpointRequest & { room: string }) | null = null;
   @state() private _error: string | null = null;
   @state() private _editing = false;
   @state() private _job: WriteJob | null = null;
@@ -144,6 +149,7 @@ export class DanfossAllyRoomCard extends LitElement {
     if (roomChanged) {
       this._editing = false;
       this._schedCard = undefined;
+      this._requested = null;
     }
     this._config = config;
     if (roomChanged && this._loaded) {
@@ -184,6 +190,13 @@ export class DanfossAllyRoomCard extends LitElement {
       if (this._schedCard) {
         this._schedCard.hass = this.hass;
       }
+      // Le thermostat de la pièce vient de montrer une autre consigne : la relire. Sans consigne
+      // (thermostat indisponible, intégration rechargée), il n'y a rien à relire.
+      const before = changed.get("hass") as HassLike | undefined;
+      const target = this._roomTarget(this.hass);
+      if (before && target !== undefined && target !== this._roomTarget(before)) {
+        void this._reloadRooms(true);
+      }
       // Zone : la pièce Ally peut changer avec les registres (appareil déplacé).
       if (
         this._loaded &&
@@ -194,6 +207,17 @@ export class DanfossAllyRoomCard extends LitElement {
         void this._loadSchedule();
       }
     }
+  }
+
+  /** Consigne du thermostat de la pièce telle que Home Assistant la connaît. */
+  private _roomTarget(hass: HassLike): unknown {
+    const id = this._room?.climate_entity_id;
+    return id ? hass.states?.[id]?.attributes.temperature : undefined;
+  }
+
+  /** Demande en attente pour la pièce affichée : en zone, la pièce de la carte peut changer. */
+  private get _request(): SetpointRequest | null {
+    return this._requested?.room === this._roomId ? this._requested : null;
   }
 
   /** Clé de la configuration : une réponse lue pour une autre clé est jetée. */
@@ -311,9 +335,18 @@ export class DanfossAllyRoomCard extends LitElement {
     }
   }
 
-  private async _reloadRooms(): Promise<void> {
+  /** `keep` : garder les pièces affichées si la lecture échoue (relecture que personne n'a demandée). */
+  private async _reloadRooms(keep = false): Promise<void> {
     if (this.hass) {
-      this._rooms = await fetchRooms(this.hass);
+      const rooms = await fetchRooms(this.hass);
+      if (keep && rooms.length === 0) {
+        return;
+      }
+      this._rooms = rooms;
+      const request = this._request;
+      if (request && requestAnswered(request, this._room?.setpoint)) {
+        this._requested = null;
+      }
     }
   }
 
@@ -341,7 +374,10 @@ export class DanfossAllyRoomCard extends LitElement {
     if (!this.hass?.callService || !room || !canAdjustSetpoint(room) || this._busy) {
       return;
     }
-    const next = steppedSetpoint(room.setpoint as number, direction);
+    const read = room.setpoint as number;
+    // Prise avant l'appel : une relecture peut y répondre pendant que l'écriture est en cours.
+    const pending = this._request;
+    const next = steppedSetpoint(pending?.value ?? read, direction);
     this._busy = true;
     this._error = null;
     try {
@@ -349,8 +385,11 @@ export class DanfossAllyRoomCard extends LitElement {
         entity_id: room.climate_entity_id,
         temperature: next,
       });
-      // Optimiste, puis relecture (le cloud applique en quelques secondes).
-      this._rooms = this._rooms.map((r) => (r.id === room.id ? { ...r, setpoint: next } : r));
+      if (room.id !== this._roomId) {
+        return; // la carte montre une autre pièce
+      }
+      // Demandée, pas appliquée : la consigne affichée reste celle qui a été lue.
+      this._requested = { ...requestSetpoint(pending, read, next), room: room.id };
       await this._reloadRooms();
     } catch (err) {
       const code = err instanceof ScheduleCommandError ? err.code : "unknown";
@@ -397,6 +436,7 @@ export class DanfossAllyRoomCard extends LitElement {
     this._error = null;
     try {
       this._job = await restoreSchedule(this.hass, target);
+      this._requested = null;
     } catch (err) {
       const code = err instanceof ScheduleCommandError ? err.code : "unknown";
       this._error = errorText(this.hass, code);
@@ -555,8 +595,12 @@ export class DanfossAllyRoomCard extends LitElement {
     return html`
       <div class="climate">
         <div class="metric">
-          <span class="big ${room.heating ? "heating" : ""}">${deg(room.temperature)}</span>
-          <span class="metric-label">${modeLabel(this.hass, room.mode)}</span>
+          <span class="big">${deg(room.temperature)}</span>
+          <span class="metric-label"
+            >${modeLabel(this.hass, room.mode)}${room.heating
+              ? ` · ${t(this.hass, "room_calling")}`
+              : ""}</span
+          >
         </div>
         <div class="setpoint">
           ${canAdjust
@@ -583,6 +627,11 @@ export class DanfossAllyRoomCard extends LitElement {
               </button>`
             : nothing}
         </div>
+      </div>
+      <div class="requested" role="status">
+        ${this._request
+          ? t(this.hass, "setpoint_requested", { value: deg(this._request.value) })
+          : nothing}
       </div>
     `;
   }
@@ -674,7 +723,6 @@ export class DanfossAllyRoomCard extends LitElement {
     const down = canAdjust ? steppedClimateTarget(view, -1) : null;
     const up = canAdjust ? steppedClimateTarget(view, 1) : null;
     const x = view.extras;
-    const heating = view.available && view.action === "heating";
     // Tête qui régule sur un capteur externe : la température qui compte est la sienne ;
     // la mesure propre de la tête reste affichée, nommée comme telle.
     const external = x.external_temperature;
@@ -684,7 +732,7 @@ export class DanfossAllyRoomCard extends LitElement {
         <div class="row-top">
           <span class="head-name">${view.name}</span>
           <span class="row-now">
-            <span class="row-temp ${heating ? "heating" : ""}">${deg(shown)}</span>
+            <span class="row-temp">${deg(shown)}</span>
             ${view.available && view.action
               ? html`<span class="row-action">${actionLabel(this.hass, view.action)}</span>`
               : nothing}

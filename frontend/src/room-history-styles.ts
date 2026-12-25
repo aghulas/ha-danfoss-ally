@@ -50,7 +50,7 @@ export const roomHistoryStyles = css`
     margin: 0 0 10px;
   }
   h3 {
-    font-size: 0.85rem;
+    font-size: max(12px, 0.85rem);
     font-weight: 600;
     margin: 18px 0 4px;
     color: var(--ink2);
@@ -120,7 +120,7 @@ export const roomHistoryStyles = css`
   .note,
   .absent {
     margin: 4px 0;
-    font-size: 0.8rem;
+    font-size: max(12px, 0.8rem);
     line-height: 1.4;
     color: var(--ink2);
   }
@@ -134,7 +134,7 @@ export const roomHistoryStyles = css`
     display: flex;
     flex-wrap: wrap;
     gap: 2px 14px;
-    font-size: 0.8rem;
+    font-size: max(12px, 0.8rem);
     color: var(--ink2);
   }
   .legend span {
@@ -209,7 +209,7 @@ export const roomHistoryStyles = css`
     border-radius: 8px;
     background: var(--surface);
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
-    font-size: 0.78rem;
+    font-size: max(12px, 0.78rem);
     pointer-events: none;
   }
   .tip.dock {
@@ -247,7 +247,7 @@ export const roomHistoryStyles = css`
   }
   details {
     margin-top: 16px;
-    font-size: 0.85rem;
+    font-size: max(12px, 0.85rem);
   }
   summary {
     cursor: pointer;

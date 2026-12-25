@@ -9,7 +9,7 @@
  * (validation, indisponible plutôt que mensongère).
  */
 import { ALLY_PLATFORM } from "./area";
-import { type StringKey, t } from "./localize";
+import { type StringKey, numberText, t } from "./localize";
 import type {
   FleetGateway,
   FleetHome,
@@ -123,9 +123,12 @@ export function haDeviceId(hass: HassLike | undefined, ident: string): string | 
  * Mesure arrondie pour l'affichage : `digits` décimales au plus, sans zéro inutile
  * (16.64 → « 16.6 », 20 → « 20 »). Un pont peut publier une moyenne non arrondie.
  */
-export function roundedReading(value: number, digits = 1): string {
-  const factor = 10 ** digits;
-  return String(Math.round(value * factor) / factor);
+export function roundedReading(
+  hass: HassLike | undefined,
+  value: number,
+  digits = 1,
+): string {
+  return numberText(hass, value, digits);
 }
 
 /** Groupe d'affichage d'une entité, d'après sa catégorie. */

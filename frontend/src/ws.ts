@@ -35,13 +35,19 @@ export async function fetchInfo(hass: HassLike): Promise<Info | null> {
   }
 }
 
-/** Liste les pièces, ou `[]` si la commande manque (lot 2 non déployé). */
+/** « Salle #2 » avant « Salle #10 ». */
+const naturalOrder = new Intl.Collator(undefined, { numeric: true });
+
+/** Liste les pièces, têtes rangées par nom, ou `[]` si la commande manque (lot 2 non déployé). */
 export async function fetchRooms(hass: HassLike): Promise<Room[]> {
   try {
     const res = await hass.callWS<{ rooms?: Room[] }>({
       type: "danfoss_ally_cloud/rooms",
     });
-    return res?.rooms ?? [];
+    return (res?.rooms ?? []).map((room) => ({
+      ...room,
+      heads: [...(room.heads ?? [])].sort((a, b) => naturalOrder.compare(a.name, b.name)),
+    }));
   } catch {
     return [];
   }

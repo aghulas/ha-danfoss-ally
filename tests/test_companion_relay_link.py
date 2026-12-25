@@ -22,6 +22,7 @@ from custom_components.danfoss_ally_cloud.companion_rooms import CompanionRoomMa
 from custom_components.danfoss_ally_cloud.const import DATA_COORDINATOR, DOMAIN
 from custom_components.danfoss_ally_cloud.mqtt_companion import MqttCompanionCoordinator
 from custom_components.danfoss_ally_cloud.ops_common import OperationError
+from custom_components.danfoss_ally_cloud.ops_views import _app_room_names
 
 RELAY = "bf_relay_test"
 
@@ -184,3 +185,63 @@ async def test_websocket_link_room(hass: HomeAssistant, monkeypatch: pytest.Monk
     await handler(hass, conn, {"id": 2, "relay": RELAY, "room_id": "99", "linked": True})
     assert conn.errors[0][:2] == (2, "unknown_room")
     assert pub.await_count == 1
+
+
+async def test_single_head_carries_the_name_of_its_app_room(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The bridge gives the app room of a head by id: its name comes along, never guessed."""
+    store, comp, _pub = _store(hass, monkeypatch)
+
+    def _head(dev_id: str, name: str, **ext: str) -> dict:
+        return {
+            "ieee_address": f"0x{dev_id}",
+            "friendly_name": name,
+            "definition": {"vendor": "Danfoss", "model": "014G2461"},
+            "danfoss": {"dev_id": dev_id, "category": "head", "set_keys": [], **ext},
+        }
+
+    comp.process_mqtt_message(
+        "danfoss2mqtt/bridge/devices",
+        json.dumps(
+            [
+                _relay_descriptor(["room_link"]),
+                _head("bf_same", "Salle 1", room_id="71"),
+                _head("bf_other", "Salle 9", room_id="72"),
+                _head("bf_unlisted", "Salle 5", room_id="999"),
+                _head("bf_no_room", "Salle 6"),
+            ]
+        ),
+    )
+    rooms = {r["id"]: r for h in ops.overview_payload(store)["homes"] for r in h["rooms"]}
+    names = {rid: (r["name"], r["app_room_name"]) for rid, r in rooms.items()}
+    assert names == {
+        "bf_same": ("Salle 1", "Salle 1"),
+        "bf_other": ("Salle 9", "Salle 2"),
+        "bf_unlisted": ("Salle 5", None),
+        "bf_no_room": ("Salle 6", None),
+    }
+
+
+async def test_app_room_name_also_comes_from_the_sensor_rooms(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _store_, comp, _pub = _store(hass, monkeypatch)
+    comp.process_mqtt_message(
+        "danfoss2mqtt/bridge/sensor_rooms",
+        json.dumps(
+            {
+                "bf_s": {
+                    "home_id": "h1",
+                    "room_id": None,
+                    "rooms": [{"room_id": "80", "name": "Hall"}],
+                }
+            }
+        ),
+    )
+    assert _app_room_names(comp) == {
+        "70": "Salle 0",
+        "71": "Salle 1",
+        "72": "Salle 2",
+        "80": "Hall",
+    }

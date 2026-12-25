@@ -22,13 +22,12 @@ import { heatingStyles } from "./heating-styles";
 import {
   degreesText,
   gapText,
-  numberText,
   openingText,
   partText,
   renderConfidence,
 } from "./heating-text";
 import { noteChange } from "./journal";
-import { t } from "./localize";
+import { numberText, t } from "./localize";
 import { CURVE_PATH, type PanelNav, findRoom, historyPath } from "./nav";
 import { roomHistoryStyles } from "./room-history-styles";
 import type { FleetOverview, HassLike, HeatingAnalysis, HeatingHead } from "./types";

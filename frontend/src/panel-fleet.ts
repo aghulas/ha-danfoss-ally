@@ -9,8 +9,8 @@ import {
   headNameHint,
   isHealthy,
   isSingleHead,
-  namedAfterHead,
   offlineSensors,
+  singleHeadText,
   troubles,
 } from "./fleet";
 import { language, t } from "./localize";
@@ -152,7 +152,7 @@ export function renderHome(
                 sensor.online ? "on-ok" : "offline",
                 sensor.name,
                 sensor.online && sensor.temperature !== null
-                  ? t(hass, "el_temperature", { value: roundedReading(sensor.temperature) })
+                  ? t(hass, "el_temperature", { value: roundedReading(hass, sensor.temperature) })
                   : t(hass, sensor.online ? "head_online" : "head_offline"),
                 !sensor.online,
                 t(hass, "el_kind_sensor"),
@@ -173,8 +173,9 @@ export function renderRoomTile(
   const healthy = isHealthy(room) && sensorsOffline === 0;
   const single = isSingleHead(room);
   const hint = headNameHint(room);
-  const climate = climateLine(room);
+  const climate = climateLine(hass, room);
   const title = hint ? `${room.name} — ${hint}` : room.name;
+  const kind = single ? singleHeadText(hass, room) : "";
   const path = roomPath(room.id);
   return html`
     <a
@@ -188,11 +189,7 @@ export function renderRoomTile(
       </div>
       ${hint ? html`<div class="room-sub" title=${hint}>${hint}</div>` : nothing}
       ${single
-        ? html`<div class="room-sub kind">
-            ${namedAfterHead(room)
-              ? t(hass, "room_named_after_head")
-              : t(hass, "room_single_head")}
-          </div>`
+        ? html`<div class="room-sub kind" title=${kind}>${kind}</div>`
         : nothing}
       ${climate ? html`<div class="room-climate">${climate}</div>` : nothing}
       ${renderRoomFlags(hass, room, sensorsOffline)}
@@ -263,7 +260,7 @@ export function renderOtherAreas(
 
 export function renderArea(hass: HassLike | undefined, area: AreaClimates): TemplateResult {
   const sum = areaSummary(hass as HassLike, area.entity_ids);
-  const line = areaClimateLine(sum);
+  const line = areaClimateLine(hass, sum);
   const healthy = sum.offline === 0 && sum.low_battery === 0 && sum.window_open === 0;
   return html`
     <div class="room ${healthy ? "ok" : "attn"}">

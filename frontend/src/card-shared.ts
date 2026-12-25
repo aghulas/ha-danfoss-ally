@@ -189,12 +189,14 @@ export const cardSharedStyles = css`
   .banner {
     margin-top: 10px;
     padding: 8px 12px;
+    border: 1px solid transparent;
     border-radius: 8px;
-    font-size: 0.85rem;
+    font-size: max(12px, 0.85rem);
+    color: var(--primary-text-color);
   }
   .banner.error {
-    background: var(--error-color, #c62828);
-    color: var(--text-primary-color, #fff);
+    border-color: var(--error-color, #db4437);
+    background: color-mix(in srgb, var(--error-color, #db4437) 22%, var(--card-background-color, #fff));
   }
   .btn {
     display: inline-flex;
@@ -207,7 +209,7 @@ export const cardSharedStyles = css`
     background: var(--card-background-color, #fff);
     color: var(--primary-text-color);
     font: inherit;
-    font-size: 0.85rem;
+    font-size: max(12px, 0.85rem);
   }
   .btn svg {
     width: 16px;
@@ -222,19 +224,20 @@ export const cardSharedStyles = css`
     cursor: default;
   }
   .btn.primary {
-    background: var(--primary-color, #03a9f4);
-    color: var(--text-primary-color, #fff);
+    background: var(--primary-text-color);
+    color: var(--card-background-color, #fff);
     border-color: transparent;
   }
   .btn.primary:hover:not(:disabled) {
-    filter: brightness(0.95);
+    background: var(--primary-text-color);
+    opacity: 0.85;
   }
   .btn.ghost {
     background: transparent;
   }
   .btn.tiny {
     padding: 4px 10px;
-    font-size: 0.8rem;
+    font-size: max(12px, 0.8rem);
   }
   .btn.icon {
     padding: 4px;
@@ -276,7 +279,7 @@ export const cardSharedStyles = css`
     justify-content: space-between;
     margin: 0 0 4px calc(2.6rem + 8px);
     color: var(--secondary-text-color);
-    font-size: 0.7rem;
+    font-size: max(12px, 0.7rem);
   }
   .day {
     display: flex;
@@ -286,7 +289,7 @@ export const cardSharedStyles = css`
   }
   .day-label {
     flex: 0 0 2.6rem;
-    font-size: 0.8rem;
+    font-size: max(12px, 0.8rem);
     color: var(--secondary-text-color);
   }
   .track {
@@ -298,9 +301,9 @@ export const cardSharedStyles = css`
     background-image: linear-gradient(
       to right,
       transparent 0,
-      transparent calc(25% - 1px),
-      rgba(127, 127, 127, 0.35) calc(25% - 1px),
-      rgba(127, 127, 127, 0.35) 25%
+      transparent calc(100% - 1px),
+      rgba(127, 127, 127, 0.35) calc(100% - 1px),
+      rgba(127, 127, 127, 0.35) 100%
     );
     background-size: 25% 100%;
     overflow: hidden;
@@ -316,7 +319,7 @@ export const cardSharedStyles = css`
     margin-top: 14px;
   }
   .heads-title {
-    font-size: 0.85rem;
+    font-size: max(12px, 0.85rem);
     font-weight: 500;
     color: var(--secondary-text-color);
     margin-bottom: 6px;
@@ -361,17 +364,23 @@ export const cardSharedStyles = css`
     fill: currentColor;
   }
   .badge.ok {
-    color: var(--success-color, #2e7d32);
+    color: var(--success-color, #43a047);
   }
+  /* Un cercle, en plus de la couleur : une pile faible ne se lit pas qu'à sa teinte. */
   .badge.warn {
-    color: var(--warning-color, #ffa600);
+    box-sizing: border-box;
+    border: 1px solid transparent;
+    border-color: var(--warning-color, #ffa600);
+    background: color-mix(in srgb, var(--warning-color, #ffa600) 22%, var(--card-background-color, #fff));
+    color: var(--primary-text-color);
   }
   .badge.off,
   .badge.muted {
-    color: var(--disabled-text-color, #9e9e9e);
+    color: var(--secondary-text-color, #5e5e5e);
   }
   .pill {
-    font-size: 0.7rem;
+    border: 1px solid transparent;
+    font-size: max(12px, 0.7rem);
     padding: 2px 8px;
     border-radius: 10px;
     background: var(--secondary-background-color, #eee);
@@ -379,16 +388,16 @@ export const cardSharedStyles = css`
     white-space: nowrap;
   }
   .pill.ok {
-    background: var(--success-color, #2e7d32);
-    color: var(--text-primary-color, #fff);
+    border-color: var(--success-color, #43a047);
+    background: color-mix(in srgb, var(--success-color, #43a047) 22%, var(--card-background-color, #fff));
   }
   .pill.warn {
-    background: var(--warning-color, #ffa600);
-    color: var(--text-primary-color, #fff);
+    border-color: var(--warning-color, #ffa600);
+    background: color-mix(in srgb, var(--warning-color, #ffa600) 22%, var(--card-background-color, #fff));
   }
   .pill.off {
-    background: var(--disabled-text-color, #9e9e9e);
-    color: var(--text-primary-color, #fff);
+    border-color: var(--error-color, #db4437);
+    background: color-mix(in srgb, var(--error-color, #db4437) 22%, var(--card-background-color, #fff));
   }
   .job {
     display: flex;
@@ -397,7 +406,7 @@ export const cardSharedStyles = css`
     margin-top: 12px;
   }
   .job-title {
-    font-size: 0.8rem;
+    font-size: max(12px, 0.8rem);
     color: var(--secondary-text-color);
   }
   .footer {
@@ -418,7 +427,7 @@ export const cardSharedStyles = css`
     background: var(--card-background-color, #fff);
     color: var(--primary-text-color);
     font: inherit;
-    font-size: 0.85rem;
+    font-size: max(12px, 0.85rem);
   }
   .refresh:hover:not(:disabled) {
     background: var(--secondary-background-color, #f0f0f0);
@@ -434,12 +443,12 @@ export const cardSharedStyles = css`
   }
   .read-at {
     color: var(--secondary-text-color);
-    font-size: 0.8rem;
+    font-size: max(12px, 0.8rem);
   }
   .version {
     margin-left: auto;
     color: var(--secondary-text-color);
-    font-size: 0.75rem;
+    font-size: max(12px, 0.75rem);
   }
   .reload {
     display: flex;
@@ -448,18 +457,40 @@ export const cardSharedStyles = css`
     gap: 12px;
     margin-top: 12px;
     padding: 8px 12px;
+    border: 1px solid transparent;
     border-radius: 8px;
-    background: var(--warning-color, #ffa600);
-    color: var(--text-primary-color, #fff);
+    border-color: var(--warning-color, #ffa600);
+    background: color-mix(in srgb, var(--warning-color, #ffa600) 22%, var(--card-background-color, #fff));
+    color: var(--primary-text-color);
   }
   .reload button {
     cursor: pointer;
     border: none;
     border-radius: 6px;
     padding: 4px 12px;
-    background: var(--primary-color, #03a9f4);
-    color: var(--text-primary-color, #fff);
+    background: var(--primary-text-color);
+    color: var(--card-background-color, #fff);
     font: inherit;
+  }
+  @media (max-width: 600px), (pointer: coarse) {
+    .btn,
+    .refresh,
+    .reload button {
+      box-sizing: border-box;
+      min-width: 44px;
+      min-height: 44px;
+    }
+    .btn,
+    .refresh {
+      justify-content: center;
+      border-radius: 22px;
+    }
+    /* 'min-width' remplace la largeur du texte : ne pas rétrécir en dessous. */
+    .btn,
+    .refresh,
+    .reload button {
+      flex-shrink: 0;
+    }
   }
 `;
 

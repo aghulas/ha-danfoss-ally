@@ -5,32 +5,42 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Démo — Danfoss Ally (Cloud)</title>
     <style>
-      /* Quelques variables de thème HA pour que la carte ait l'air « dans HA ». */
+      /* Thème par défaut de Home Assistant (color.globals.ts), et sa taille de base de 14 px :
+         les tailles en rem et les contrastes sont ceux que l'on voit dans HA. */
+      html {
+        font-size: 14px;
+      }
       :root {
-        --primary-text-color: #212121;
-        --secondary-text-color: #727272;
-        --card-background-color: #fff;
-        --divider-color: #e0e0e0;
-        --primary-color: #03a9f4;
+        --primary-text-color: #141414;
+        --secondary-text-color: #5e5e5e;
         --text-primary-color: #fff;
+        --disabled-text-color: #bdbdbd;
+        --primary-color: #009ac7;
+        --divider-color: rgba(0, 0, 0, 0.12);
+        --error-color: #db4437;
         --warning-color: #ffa600;
+        --success-color: #43a047;
+        --info-color: #039be5;
+        --card-background-color: #fff;
+        --primary-background-color: #fafafa;
+        --secondary-background-color: #e5e5e5;
         --ha-card-border-radius: 12px;
       }
       body {
         margin: 0;
         padding: 24px;
-        background: #f2f3f5;
+        background: var(--primary-background-color);
         font-family: Roboto, system-ui, sans-serif;
         color: var(--primary-text-color);
       }
       body.dark {
         --primary-text-color: #e1e1e1;
         --secondary-text-color: #9b9b9b;
+        --disabled-text-color: #6f6f6f;
+        --divider-color: rgba(225, 225, 225, 0.12);
         --primary-background-color: #111;
         --card-background-color: #1c1c1c;
         --secondary-background-color: #282828;
-        --divider-color: #333;
-        background: #111;
       }
       /* `?panel` : le panneau seul, comme dans Home Assistant. */
       body.panel-only {

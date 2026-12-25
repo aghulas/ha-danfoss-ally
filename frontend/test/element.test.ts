@@ -120,11 +120,12 @@ describe("éléments d'une pièce", () => {
 
 describe("mesures affichées", () => {
   it("arrondit sans zéro inutile", () => {
-    expect(roundedReading(16.64)).toBe("16.6");
-    expect(roundedReading(16.65)).toBe("16.7");
-    expect(roundedReading(20)).toBe("20");
-    expect(roundedReading(36.3, 0)).toBe("36");
-    expect(roundedReading(-0.04)).toBe("0");
+    expect(roundedReading(undefined, 16.64)).toBe("16.6");
+    expect(roundedReading(undefined, 16.65)).toBe("16.7");
+    expect(roundedReading(undefined, 20)).toBe("20");
+    expect(roundedReading(undefined, 36.3, 0)).toBe("36");
+    expect(roundedReading(undefined, -0.04)).toBe("0");
+    expect(roundedReading({ language: "fr" } as never, 16.64)).toBe("16,6");
   });
 });
 

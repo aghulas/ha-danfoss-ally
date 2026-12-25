@@ -1,5 +1,31 @@
 # Changelog
 
+## Unreleased
+
+**Added**
+
+- Side panel: a room with a single thermostat shows the name of its room in the Danfoss app when the two
+  names really differ. The `overview` command carries it as `app_room_name` (Companion mode).
+
+**Changed**
+
+- Side panel and room card: after + or −, the setpoint shown stays the one last read. The requested value
+  is written below it, "Requested: 21 °C. Not read back yet.", until the room shows it.
+- Side panel and cards: text is easier to read. Status colours moved from the text to the border and
+  the background, no label outside the charts is under 12 px, and buttons and links of the building, room and device pages
+  are large enough for a finger on a phone.
+- Side panel: the "Gateways" total is hidden when there is none to count (Companion mode).
+
+**Fixed**
+
+- Side panel: on a phone, opening a room from far down the list landed at the bottom of its page. It now
+  opens at the top, and going back returns to where you were.
+- Side panel: every room with a single thermostat said "app room not found" in Companion mode, where the
+  room had never been looked up.
+- Weekly schedule: the 6-hour marks were grey bands covering most of the day. They are thin lines again.
+- Numbers use the decimal separator of your language, counts agree ("1 fault", "4 thermostats"), and the
+  thermostats of a room are listed in order.
+
 ## 2.10.0 — Offline devices in plain sight
 
 **Added**

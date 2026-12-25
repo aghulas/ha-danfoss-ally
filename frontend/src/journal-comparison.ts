@@ -7,12 +7,11 @@ import {
   dayText,
   degreesText,
   gapText,
-  numberText,
   openingText,
   partText,
   renderConfidence,
 } from "./heating-text";
-import { type StringKey, t } from "./localize";
+import { type StringKey, numberText, t } from "./localize";
 import type { ChangeKind, HassLike, JournalChange, JournalComparison, JournalSide } from "./types";
 
 const NB = "\u00a0";

@@ -46,6 +46,7 @@ const STRINGS = {
     day_sun: "Sun",
     range_label: "Comfort {start}–{end}",
     degree: "{value} °C",
+    setpoint_requested: "Requested: {value}. Not read back yet.",
     // --- Lot 5 : édition ---
     edit: "Edit",
     cancel: "Cancel",
@@ -58,6 +59,7 @@ const STRINGS = {
     range_end: "End",
     transitions_count: "{n} / {max}",
     transitions_aria: "{day}: {n} of {max} transitions",
+    transitions_aria_one: "{day}: {n} of {max} transitions",
     transitions_label: "transitions",
     midnight_note: "The thermostat drops the midnight step and keeps the previous evening setpoint until the first range.",
     copy_day: "Copy to…",
@@ -188,6 +190,7 @@ const STRINGS = {
     heat_curve_lead: "Is the water too hot, or not hot enough? The answer comes from what the valves do. This page gives a direction, never a value for the slope.",
     heat_circuit: "Circuit",
     heat_circuit_n: "{name} ({n} rooms)",
+    heat_circuit_n_one: "{name} ({n} room)",
     heat_by_hand: "Choose the rooms by hand",
     heat_no_relay: "No boiler relay is known here. Choose rooms that receive the same water.",
     heat_no_rooms: "No radiator is known for this relay.",
@@ -277,6 +280,7 @@ const STRINGS = {
     heat_open_room: "History of {room}",
     heat_rise_none: "not enough mornings",
     heat_rise_mornings: "{n} mornings",
+    heat_rise_mornings_one: "{n} morning",
     heat_rise_unchecked: "(boiler demand not checked)",
     heat_rise_median: "Warm-up: speed in the morning, valve wide open. Median of the circuit: {value}. A much slower radiator is worth a visit.",
     heat_to_check: "To check on site:",
@@ -450,29 +454,38 @@ const STRINGS = {
     trouble_heads_faults: "thermostats with a fault: {n}",
     room_sensor_offline: "Sensor offline",
     fleet_rooms: "Rooms",
+    fleet_rooms_one: "Room",
     fleet_heads: "Thermostats",
+    fleet_heads_one: "Thermostat",
     fleet_gateways: "Gateways",
+    fleet_gateways_one: "Gateway",
     fleet_offline: "Offline",
     fleet_low_battery: "Low battery",
     fleet_heating: "Calling for heat",
     fleet_faults: "Faults",
+    fleet_faults_one: "Fault",
     fleet_relays_on: "Relays on",
+    fleet_relays_on_one: "Relay on",
     holiday_active: "Holiday",
     holiday_some: "Holiday {n}",
     holiday_until: "until {date}",
     gateway_online: "{n} online",
     rooms_linked: "{n} linked rooms",
+    rooms_linked_one: "{n} linked room",
     relay_offline: "Offline",
     relay_on: "On",
     relay_off: "Off",
     room_offline_n: "{n} offline",
-    room_low_battery_n: "{n} low battery",
+    room_low_battery_n: "{n} low batteries",
+    room_low_battery_n_one: "{n} low battery",
     room_faults_n: "{n} faults",
+    room_faults_n_one: "{n} fault",
     room_calling: "Calling for heat",
     room_window: "Window open",
     room_ok: "OK",
     room_single_head: "Single head, no group",
     room_named_after_head: "Room not found in the app: head's name",
+    room_app_name: "Other name in the app: {name}",
     // --- Carte par zone, autres zones du panneau (§8.3) ---
     pick_area: "Area (any thermostat)",
     allow_foreign_writes: "Allow setpoint changes on thermostats of other integrations",
@@ -505,7 +518,8 @@ const STRINGS = {
     panel_no_other_areas: "No area holds a thermostat of another integration.",
     nav_breadcrumb: "Breadcrumb",
     nav_building: "Building",
-    nav_heads_n: "{n} thermostat(s)",
+    nav_heads_n: "{n} thermostats",
+    nav_heads_n_one: "{n} thermostat",
     nav_room_not_found: "This room is no longer in the fleet overview.",
     nav_single_head_note:
       "This room has a single thermostat and no schedule group: it has no room-level setting. Its settings are those of the thermostat.",
@@ -569,8 +583,9 @@ const STRINGS = {
     el_window_closed: "Window closed",
     el_heat_request: "Calling for heat",
     el_no_heat_request: "Not calling for heat",
-    el_carries: "Carries {heads} thermostat(s) and {relays} relay(s)",
-    area_thermostats_n: "{n} thermostats",
+    el_carries: "Carries {heads} and {relays}",
+    el_relays_n: "{n} relays",
+    el_relays_n_one: "{n} relay",
     area_heating_n: "{n} heating",
   },
   fr: {
@@ -612,6 +627,7 @@ const STRINGS = {
     day_sun: "Dim",
     range_label: "Confort {start}–{end}",
     degree: "{value} °C",
+    setpoint_requested: "Demandé : {value}. Pas encore relu.",
     // --- Lot 5 : édition ---
     edit: "Modifier",
     cancel: "Annuler",
@@ -624,6 +640,7 @@ const STRINGS = {
     range_end: "Fin",
     transitions_count: "{n} / {max}",
     transitions_aria: "{day} : {n} transitions sur {max}",
+    transitions_aria_one: "{day} : {n} transition sur {max}",
     transitions_label: "transitions",
     midnight_note: "La tête abandonne la transition de minuit et garde, jusqu'à la première plage, la consigne de la veille au soir.",
     copy_day: "Copier vers…",
@@ -755,6 +772,7 @@ const STRINGS = {
     heat_curve_lead: "L'eau est-elle trop chaude, ou pas assez ? La réponse vient de ce que font les vannes. Cet écran donne un sens de réglage, jamais une valeur de pente.",
     heat_circuit: "Circuit",
     heat_circuit_n: "{name} ({n} pièces)",
+    heat_circuit_n_one: "{name} ({n} pièce)",
     heat_by_hand: "Choisir les pièces à la main",
     heat_no_relay: "Aucun relais de chaudière connu ici. Choisissez des pièces qui reçoivent la même eau.",
     heat_no_rooms: "Aucun radiateur connu pour ce relais.",
@@ -844,6 +862,7 @@ const STRINGS = {
     heat_open_room: "Historique de {room}",
     heat_rise_none: "pas assez de matins",
     heat_rise_mornings: "{n} matins",
+    heat_rise_mornings_one: "{n} matin",
     heat_rise_unchecked: "(demande chaudière non vérifiée)",
     heat_rise_median: "Montée : vitesse de réchauffage le matin, vanne grande ouverte. Médiane du circuit : {value}. Un radiateur bien plus lent mérite une visite.",
     heat_to_check: "À vérifier sur place :",
@@ -1017,29 +1036,38 @@ const STRINGS = {
     trouble_heads_faults: "têtes en défaut : {n}",
     room_sensor_offline: "Sonde hors ligne",
     fleet_rooms: "Pièces",
+    fleet_rooms_one: "Pièce",
     fleet_heads: "Têtes",
+    fleet_heads_one: "Tête",
     fleet_gateways: "Passerelles",
+    fleet_gateways_one: "Passerelle",
     fleet_offline: "Hors ligne",
     fleet_low_battery: "Batterie faible",
     fleet_heating: "En demande de chauffe",
     fleet_faults: "Défauts",
+    fleet_faults_one: "Défaut",
     fleet_relays_on: "Relais actifs",
+    fleet_relays_on_one: "Relais actif",
     holiday_active: "Vacances",
     holiday_some: "Vacances {n}",
     holiday_until: "jusqu'au {date}",
     gateway_online: "{n} en ligne",
     rooms_linked: "{n} pièces liées",
+    rooms_linked_one: "{n} pièce liée",
     relay_offline: "Hors ligne",
     relay_on: "Marche",
     relay_off: "Arrêt",
     room_offline_n: "{n} hors ligne",
-    room_low_battery_n: "{n} batterie faible",
+    room_low_battery_n: "{n} batteries faibles",
+    room_low_battery_n_one: "{n} batterie faible",
     room_faults_n: "{n} défauts",
+    room_faults_n_one: "{n} défaut",
     room_calling: "Demande de chauffe",
     room_window: "Fenêtre ouverte",
     room_ok: "OK",
     room_single_head: "Tête seule, sans groupe",
     room_named_after_head: "Pièce de l'app non retrouvée : nom de la tête",
+    room_app_name: "Autre nom dans l'app : {name}",
     // --- Carte par zone, autres zones du panneau (§8.3) ---
     pick_area: "Zone (tout thermostat)",
     allow_foreign_writes: "Autoriser le réglage de la consigne des thermostats d'autres intégrations",
@@ -1072,7 +1100,8 @@ const STRINGS = {
     panel_no_other_areas: "Aucune zone ne contient de thermostat d'une autre intégration.",
     nav_breadcrumb: "Fil d'Ariane",
     nav_building: "Bâtiment",
-    nav_heads_n: "{n} tête(s)",
+    nav_heads_n: "{n} têtes",
+    nav_heads_n_one: "{n} tête",
     nav_room_not_found: "Cette pièce n'est plus dans la vue d'ensemble.",
     nav_single_head_note:
       "Cette pièce n'a qu'une tête et pas de groupe-programme : elle n'a aucun réglage de pièce. Ses réglages sont ceux de la tête.",
@@ -1136,8 +1165,8 @@ const STRINGS = {
     el_window_closed: "Fenêtre fermée",
     el_heat_request: "Demande de chauffe",
     el_no_heat_request: "Pas de demande de chauffe",
-    el_carries: "Porte {heads} tête(s) et {relays} relais",
-    area_thermostats_n: "{n} thermostats",
+    el_carries: "Porte {heads} et {relays}",
+    el_relays_n: "{n} relais",
     area_heating_n: "{n} en chauffe",
   },
 } satisfies Record<"en" | "fr", Dict>;
@@ -1155,12 +1184,32 @@ export function t(
   key: StringKey,
   vars: Record<string, string | number> = {},
 ): string {
-  const dict = STRINGS[lang(hass)];
-  let text = dict[key] ?? STRINGS.en[key] ?? String(key);
+  const dict: Dict = STRINGS[lang(hass)];
+  let text = dict[pluralKey(dict, lang(hass), key, vars.n)] ?? STRINGS.en[key] ?? String(key);
   for (const [name, value] of Object.entries(vars)) {
-    text = text.split(`{${name}}`).join(String(value));
+    text = text
+      .split(`{${name}}`)
+      .join(typeof value === "number" ? numberText(hass, value, 2) : value);
   }
   return text;
+}
+
+/** `clé_one` quand `n` est au singulier dans la langue (en français, 0 aussi) et qu'elle existe. */
+function pluralKey(dict: Dict, code: string, key: string, n: string | number | undefined): string {
+  const one = `${key}_one`;
+  return typeof n === "number" && one in dict && new Intl.PluralRules(code).select(n) === "one"
+    ? one
+    : key;
+}
+
+/** Nombre arrondi, sans zéro inutile, avec le séparateur décimal de la langue ; `null` → « – ». */
+export function numberText(hass: HassLike | undefined, value: number | null, digits = 1): string {
+  if (value === null) {
+    return "–";
+  }
+  const factor = 10 ** digits;
+  const rounded = Math.round(value * factor) / factor || 0; // jamais « -0 »
+  return rounded.toLocaleString(lang(hass), { maximumFractionDigits: digits, useGrouping: false });
 }
 
 const DAY_LABEL_KEYS: Record<DayKey, StringKey> = {

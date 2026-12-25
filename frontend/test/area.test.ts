@@ -248,11 +248,12 @@ describe("résumé d'une zone (panneau)", () => {
       low_battery: 1,
       window_open: 1,
     });
-    expect(areaClimateLine(sum)).toBe("19.5 °C → 20 °C");
+    expect(areaClimateLine(undefined, sum)).toBe("19.5 °C → 20 °C");
+    expect(areaClimateLine({ language: "fr" } as never, sum)).toBe("19,5 °C → 20 °C");
     expect(
-      areaClimateLine({ ...sum, temperature: null, setpoint_min: 19, setpoint_max: 21.5 }),
+      areaClimateLine(undefined, { ...sum, temperature: null, setpoint_min: 19, setpoint_max: 21.5 }),
     ).toBe("– → 19–21.5 °C");
-    expect(areaClimateLine({ ...sum, temperature: null, setpoint_min: null })).toBeNull();
+    expect(areaClimateLine(undefined, { ...sum, temperature: null, setpoint_min: null })).toBeNull();
   });
 });
 

@@ -5,9 +5,9 @@ import {
   headNameHint,
   isHealthy,
   isSingleHead,
-  namedAfterHead,
   offlineCount,
   offlineSensors,
+  singleHeadText,
   troubles,
 } from "../src/fleet";
 import { troubleText } from "../src/panel-fleet";
@@ -64,17 +64,32 @@ describe("tuiles de pièce", () => {
     expect(headNameHint(single({ name_source: "head", head_name: "Autre" }))).toBeNull();
   });
 
-  it("signale une pièce nommée d'après sa tête (repli)", () => {
-    expect(namedAfterHead(single({ name_source: "head", room_id: null }))).toBe(true);
-    expect(namedAfterHead(single())).toBe(false);
-    expect(namedAfterHead(room({ name_source: "head" }))).toBe(false);
+  it("ne signale que les vrais écarts de nom entre la tête et la pièce de l'app", () => {
+    const text = (partial: Partial<FleetRoom>) =>
+      singleHeadText({ language: "fr" } as never, single({ name_source: "head", room_id: null, ...partial }));
+    const plain = "Tête seule, sans groupe";
+    expect(singleHeadText({ language: "fr" } as never, single())).toBe(plain);
+    // Même nom, ou simple différence d'écriture (tiret, espace, casse, accent).
+    expect(text({ name: "B0 Dépôt", app_room_name: "B0 Dépôt" })).toBe(plain);
+    expect(text({ name: "B0 Dépôt", app_room_name: "b-0  depot" })).toBe(plain);
+    // Nom de l'app inconnu : rien n'est affirmé.
+    expect(text({ app_room_name: null })).toBe(plain);
+    // Vrai écart : un autre étage.
+    expect(text({ name: "B-0 Local", app_room_name: "B-2 Local" })).toBe(
+      "Autre nom dans l'app : B-2 Local",
+    );
+    // Cloud direct : la pièce a été cherchée par son nom, sans succès.
+    expect(text({})).toBe("Pièce de l'app non retrouvée : nom de la tête");
   });
 
   it("ligne de climat : mesure → consigne, dégradée proprement", () => {
-    expect(climateLine(room({ temperature: 19.5, setpoint: 20 }))).toBe("19.5 °C → 20 °C");
-    expect(climateLine(room({ temperature: null, setpoint: 17 }))).toBe("– → 17 °C");
-    expect(climateLine(room({ temperature: 21.25 }))).toBe("21.3 °C");
-    expect(climateLine(room({}))).toBeNull();
+    expect(climateLine(undefined, room({ temperature: 19.5, setpoint: 20 }))).toBe("19.5 °C → 20 °C");
+    expect(climateLine(undefined, room({ temperature: null, setpoint: 17 }))).toBe("– → 17 °C");
+    expect(climateLine(undefined, room({ temperature: 21.25 }))).toBe("21.3 °C");
+    expect(climateLine(undefined, room({}))).toBeNull();
+    expect(climateLine({ language: "fr" } as never, room({ temperature: 13.1, setpoint: 5.5 }))).toBe(
+      "13,1 °C → 5,5 °C",
+    );
   });
 });
 

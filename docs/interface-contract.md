@@ -354,6 +354,11 @@ cached state** — no extra cloud call (added in 0.6.0, axis D).
   `name_source` = `"head"`, `room_id` = `null` (fallback, flagged). On that fleet 28 of the 33 single
   heads matched; the 5 others differ from their room by a typo, a missing word or another floor prefix, and a fuzzy match is
   refused on purpose (it would pick the room of another floor).
+- `app_room_name` (Companion mode only, unreleased): on a single-head room, the name of the head's app
+  room, found **by id** (the `room_id` the bridge gives for the head, looked up in the rooms of
+  `bridge/relays` and `bridge/sensor_rooms`), never by name. `null` when the bridge gives no room or
+  the room is in neither list. In this mode `name_source` is always `"head"`: no app room is looked up by name.
+  In direct cloud mode the field is absent.
 - `online`, `temperature`, `setpoint`: for a group, the aggregated room state (§3.4); for a single
   head, the head's own (its `temperature` is `null` while offline: a stale value is not shown).
 - Rooms are listed per home **by name** (case-folded), groups and single heads together.
@@ -1281,6 +1286,11 @@ One room at a glance and its day-to-day actions. Configured by `room_id` (= `gro
   the entity id is present, and in comfort/setback mode (the climate entity refuses other modes
   cleanly); "back to schedule" (R4) via `schedule/restore` when a head stopped following its
   schedule; and a link to open the Schedule card for full editing.
+- **Requested setpoint** (unreleased): after raise / lower, the setpoint shown stays the one last read.
+  The requested value is written apart, as requested and not read back yet, and the next press starts
+  from it. The room is read again when the room's climate entity shows another target temperature; the
+  line goes once the room shows the requested value, or a value that was neither read nor requested
+  before (someone else changed it).
 - Never calls the cloud directly; unknown/missing fields degrade (dashes, hidden actions).
 
 ### 8.2 Side panel (`danfoss-ally-panel`)
@@ -1292,10 +1302,18 @@ sidebar entry; `require_admin` is false (read-only view). Reads `overview` (§3.
 - **Shows**, per home: a holiday badge; the gateways and their online state; a room grid with each
   room's health (heads, offline, low battery, calling for heat, open window, inconsistent, faults)
   and its temperature / active setpoint. Single-head rooms (§3.6) sit in the same grid with `1×`, a
-  "single head, no group" marker, and the head's own name under the room name when it differs; a
-  room named after its head (no app room matched) says so. No room write is offered for them (they
+  "single head, no group" marker, and the head's own name under the room name when it differs. When
+  `app_room_name` (§3.6) is another name than the head's, the marker gives the app's name instead;
+  case, accents, spaces and punctuation do not count as a difference, and `null` says nothing. In
+  direct cloud mode, a room named after its head (no app room matched) says so. No room write is offered for them (they
   have none); the boiler relays (on/off, online, number of rooms calling for heat). A
-  totals header gives building-wide health at a glance.
+  totals header gives building-wide health at a glance; its "Gateways" total is shown only when there is
+  one (the Companion mode reports none).
+- **Legibility** (unreleased): text keeps a contrast of 4.5:1 or more with Home Assistant's default
+  light and dark themes (disabled controls aside), and is never under 12 px outside the charts. A status colour goes to the border and the tinted
+  background, never to the text, and the status is always written in words. On a phone or a touch screen,
+  what is tapped on the building, room and element pages is 44 px high. Numbers follow the user's
+  language (decimal separator, plurals), and the heads of a room are listed in natural order (#2 before #10).
 - **To check** (2.10.0): above the totals, what is down, each line a link: the devices of `offline`
   (§3.6) with the time when known, then the rooms with a head in fault. Absent when nothing is down; beyond
   eight lines the rest is folded. The "Offline" total is the length of that list, and a room whose sensor
@@ -1311,7 +1329,7 @@ sidebar entry; `require_admin` is false (read-only view). Reads `overview` (§3.
   (the group id, or the head id for a single-head room). An unknown or malformed path falls back to
   the building. Every room tile is a link to its room page; a breadcrumb (building › home › room)
   leads back. Moving pushes a history entry and fires `location-changed`, so the browser's back
-  button and a copied link work.
+  button and a copied link work. The new page opens at its top; going back returns to the position left.
 - **Room page**: the room's name, head count, temperature / active setpoint and health flags, from
   `overview`. For a grouped room, the page then embeds the room card of §8.1 unchanged, configured
   with that `room_id`: its reads, its actions and its rules (administrator only, `writable`, write

@@ -59,14 +59,14 @@ export const scheduleCardStyles = css`
   }
   .counter {
     flex: 0 0 auto;
-    font-size: 0.75rem;
+    font-size: max(12px, 0.75rem);
     font-variant-numeric: tabular-nums;
     color: var(--secondary-text-color);
     min-width: 2.4rem;
     text-align: right;
   }
   .counter.invalid {
-    color: var(--error-color, #c62828);
+    color: color-mix(in srgb, var(--error-color, #db4437) 60%, var(--primary-text-color));
     font-weight: 600;
   }
   .ranges {
@@ -87,12 +87,12 @@ export const scheduleCardStyles = css`
     gap: 4px;
   }
   .field-label {
-    font-size: 0.7rem;
+    font-size: max(12px, 0.7rem);
     color: var(--secondary-text-color);
   }
   input[type="time"] {
     font: inherit;
-    font-size: 0.85rem;
+    font-size: max(12px, 0.85rem);
     padding: 4px 6px;
     border-radius: 6px;
     border: 1px solid var(--divider-color, #ccc);
@@ -116,11 +116,11 @@ export const scheduleCardStyles = css`
     margin: 6px 0 0 calc(2.6rem + 8px);
   }
   .err {
-    font-size: 0.75rem;
-    color: var(--error-color, #c62828);
+    font-size: max(12px, 0.75rem);
+    color: color-mix(in srgb, var(--error-color, #db4437) 60%, var(--primary-text-color));
   }
   .note {
-    font-size: 0.72rem;
+    font-size: max(12px, 0.72rem);
     color: var(--secondary-text-color);
     margin: 6px 0 0 calc(2.6rem + 8px);
   }
@@ -131,7 +131,7 @@ export const scheduleCardStyles = css`
     background: var(--secondary-background-color, #f3f3f3);
   }
   .copy-head {
-    font-size: 0.8rem;
+    font-size: max(12px, 0.8rem);
     font-weight: 500;
     margin-bottom: 6px;
   }
@@ -144,7 +144,7 @@ export const scheduleCardStyles = css`
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    font-size: 0.8rem;
+    font-size: max(12px, 0.8rem);
     color: var(--primary-text-color);
   }
   .copy-opt.all {

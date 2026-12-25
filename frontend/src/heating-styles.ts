@@ -29,7 +29,7 @@ export const heatingStyles = css`
     color: var(--ink2);
   }
   a {
-    color: var(--primary-color, #03a9f4);
+    color: var(--ink);
   }
   .settings {
     margin-top: 10px;
@@ -68,7 +68,7 @@ export const heatingStyles = css`
   }
   .choices .mark {
     color: var(--ink2);
-    font-size: 0.75rem;
+    font-size: max(12px, 0.75rem);
   }
   .hours,
   .actions {
@@ -113,7 +113,7 @@ export const heatingStyles = css`
     gap: 4px 16px;
     margin: 14px 0 0;
     padding: 0;
-    font-size: 0.85rem;
+    font-size: max(12px, 0.85rem);
     list-style: none;
   }
   .tag {
@@ -168,7 +168,7 @@ export const heatingStyles = css`
     padding: 8px 12px;
     border: 1px solid var(--grid);
     border-radius: 8px;
-    font-size: 0.85rem;
+    font-size: max(12px, 0.85rem);
     line-height: 1.45;
   }
   .detail p {
@@ -207,7 +207,7 @@ export const heatingStyles = css`
   .sub {
     display: block;
     color: var(--ink2);
-    font-size: 0.75rem;
+    font-size: max(12px, 0.75rem);
   }
   .why {
     margin: 0;
@@ -242,7 +242,7 @@ export const heatingStyles = css`
   }
   button.link {
     margin-top: 6px;
-    font-size: 0.85rem;
+    font-size: max(12px, 0.85rem);
   }
   @media (max-width: 640px) {
     .heads thead,
