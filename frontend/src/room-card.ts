@@ -102,6 +102,7 @@ type EmbeddedScheduleCard = HTMLElement & {
   cancelEdit?: () => void;
   confirmLeave?: () => boolean;
   readonly unsaved?: boolean;
+  readonly saving?: boolean;
 };
 
 @customElement("danfoss-ally-room-card")
@@ -134,6 +135,8 @@ export class DanfossAllyRoomCard extends LitElement {
   private _unsubscribe: (() => void) | null = null;
   private _subscribing = false;
   private _schedCard?: EmbeddedScheduleCard;
+  /** Pièce dont un programme, quitté pendant son envoi, attend sa réponse : pas d'édition d'ici là. */
+  @state() private _sendingRoom: string | null = null;
   /** Rang de la lecture dont viennent `_rooms`. */
   private _roomsTicket = 0;
   /** Configuration refusée pour garder une édition ; appliquée quand l'éditeur se ferme. */
@@ -485,26 +488,40 @@ export class DanfossAllyRoomCard extends LitElement {
       }
       return;
     }
-    const el = document.createElement("danfoss-ally-schedule-card") as EmbeddedScheduleCard;
     const roomId = this._roomId;
+    if (this._sendingRoom !== null && this._sendingRoom === roomId) {
+      return; // le programme relu serait celui d'avant l'envoi
+    }
+    this._error = null;
+    const el = document.createElement("danfoss-ally-schedule-card") as EmbeddedScheduleCard;
     el.embedded = true;
     el.setConfig({ room_id: roomId ?? "" });
     el.hass = this.hass;
     el.addEventListener("schedule-edit-close", ((
-      ev: CustomEvent<{ schedule?: Schedule | null; job?: WriteJob | null; error?: string | null }>,
+      ev: CustomEvent<{
+        schedule?: Schedule | null;
+        job?: WriteJob | null;
+        saved?: boolean;
+        error?: string | null;
+      }>,
     ) => {
       const current = this._schedCard === el;
-      if (!current && roomId !== this._roomId) {
-        return; // envoi d'une pièce que la carte ne montre plus
+      if (current && el.saving && !ev.detail?.saved) {
+        this._sendingRoom = roomId ?? null;
+      } else if (!current && this._sendingRoom === roomId) {
+        this._sendingRoom = null;
       }
-      if (ev.detail?.schedule) {
-        this._schedule = ev.detail.schedule;
-      }
-      if (ev.detail?.job) {
-        this._job = ev.detail.job;
-      }
-      if (ev.detail?.error) {
-        this._error = ev.detail.error;
+      // Résultat d'une pièce que la carte ne montre plus (configuration ou zone changée) : pas ici.
+      if (this._roomId === undefined || roomId === this._roomId) {
+        if (ev.detail?.schedule) {
+          this._schedule = ev.detail.schedule;
+        }
+        if (ev.detail?.job) {
+          this._job = ev.detail.job;
+        }
+        if (ev.detail?.error) {
+          this._error = ev.detail.error;
+        }
       }
       if (!current) {
         return; // éditeur quitté pendant son envoi : ne ferme pas le suivant
@@ -626,6 +643,7 @@ export class DanfossAllyRoomCard extends LitElement {
           ? html`<button
               class="btn primary"
               @click=${this._toggleEdit}
+              ?disabled=${this._sendingRoom !== null && this._sendingRoom === this._roomId}
               aria-expanded="false"
             >
               ${ICON_EDIT}<span>${t(this.hass, "edit_schedule")}</span>

@@ -3170,6 +3170,10 @@ let DanfossAllyScheduleCard = class extends i$1 {
   get unsaved() {
     return this._editing && this._modified.length > 0;
   }
+  /** Un envoi attend sa réponse. */
+  get saving() {
+    return this._saving;
+  }
   /** Peut-on fermer cet éditeur ? Demande s'il y a quelque chose à perdre ; oui l'abandonne. */
   confirmLeave() {
     return confirmLeave(this._guard);
@@ -4553,6 +4557,7 @@ let DanfossAllyRoomCard = class extends i$1 {
     this._loading = false;
     this._unsubscribe = null;
     this._subscribing = false;
+    this._sendingRoom = null;
     this._roomsTicket = 0;
     this._heldConfig = null;
   }
@@ -4856,24 +4861,32 @@ let DanfossAllyRoomCard = class extends i$1 {
       }
       return;
     }
-    const el = document.createElement("danfoss-ally-schedule-card");
     const roomId = this._roomId;
+    if (this._sendingRoom !== null && this._sendingRoom === roomId) {
+      return;
+    }
+    this._error = null;
+    const el = document.createElement("danfoss-ally-schedule-card");
     el.embedded = true;
     el.setConfig({ room_id: roomId ?? "" });
     el.hass = this.hass;
     el.addEventListener("schedule-edit-close", (ev) => {
       const current = this._schedCard === el;
-      if (!current && roomId !== this._roomId) {
-        return;
+      if (current && el.saving && !ev.detail?.saved) {
+        this._sendingRoom = roomId ?? null;
+      } else if (!current && this._sendingRoom === roomId) {
+        this._sendingRoom = null;
       }
-      if (ev.detail?.schedule) {
-        this._schedule = ev.detail.schedule;
-      }
-      if (ev.detail?.job) {
-        this._job = ev.detail.job;
-      }
-      if (ev.detail?.error) {
-        this._error = ev.detail.error;
+      if (this._roomId === void 0 || roomId === this._roomId) {
+        if (ev.detail?.schedule) {
+          this._schedule = ev.detail.schedule;
+        }
+        if (ev.detail?.job) {
+          this._job = ev.detail.job;
+        }
+        if (ev.detail?.error) {
+          this._error = ev.detail.error;
+        }
       }
       if (!current) {
         return;
@@ -4969,6 +4982,7 @@ let DanfossAllyRoomCard = class extends i$1 {
         ${!this._editing ? b`<button
               class="btn primary"
               @click=${this._toggleEdit}
+              ?disabled=${this._sendingRoom !== null && this._sendingRoom === this._roomId}
               aria-expanded="false"
             >
               ${ICON_EDIT}<span>${t$1(this.hass, "edit_schedule")}</span>
@@ -5228,6 +5242,9 @@ __decorateClass$5([
 __decorateClass$5([
   r$1()
 ], DanfossAllyRoomCard.prototype, "_busyClimate", 2);
+__decorateClass$5([
+  r$1()
+], DanfossAllyRoomCard.prototype, "_sendingRoom", 2);
 DanfossAllyRoomCard = __decorateClass$5([
   customElement("danfoss-ally-room-card")
 ], DanfossAllyRoomCard);
@@ -10525,6 +10542,7 @@ const RELAY_WATCH_TRIES = 40;
 const hasRooms = (overview) => (overview?.homes ?? []).some((h2) => h2.rooms.length > 0);
 const hasGroups = (overview) => (overview?.homes ?? []).some((h2) => h2.rooms.some((r2) => !isSingleHead(r2)));
 const EMPTY_LASTS_MS = 18e4;
+const EMPTY_GAP_MS = 9e4;
 let DanfossAllyPanel = class extends i$1 {
   constructor() {
     super(...arguments);
@@ -10560,7 +10578,7 @@ let DanfossAllyPanel = class extends i$1 {
     );
     this._watched = null;
     this._frozen = null;
-    this._emptySince = null;
+    this._empty = null;
     this._refreshed = 0;
     this._focusedHref = null;
     this._restorePath = null;
@@ -10667,8 +10685,10 @@ let DanfossAllyPanel = class extends i$1 {
     this._ready = true;
     const overview = reading?.overview ?? null;
     const emptied = overview !== null && hasRooms(this._overview) && !hasRooms(overview);
-    this._emptySince = emptied ? this._emptySince ?? reading.at : null;
-    const lasting = emptied && reading.at - this._emptySince >= EMPTY_LASTS_MS;
+    const at = reading?.at ?? 0;
+    const follows = this._empty !== null && at - this._empty.last <= EMPTY_GAP_MS;
+    this._empty = emptied ? { since: follows ? this._empty.since : at, last: at } : null;
+    const lasting = this._empty !== null && at - this._empty.since >= EMPTY_LASTS_MS;
     this._overviewFailed = overview === null || emptied && !lasting;
     if (reading && !this._overviewFailed) {
       this._overview = overview;

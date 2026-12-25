@@ -281,6 +281,46 @@ describe("sortie pendant l'envoi", () => {
     expect(card._error).toBe("échec");
   });
 
+  it("carte pièce : pas de nouvelle édition avant la réponse, puis l'ancienne erreur s'efface", () => {
+    const made: Internals[] = [];
+    vi.stubGlobal("document", {
+      createElement: () => {
+        const el: Internals = new EventTarget();
+        el.setConfig = () => undefined;
+        made.push(el);
+        return el;
+      },
+    });
+    const card: Internals = new DanfossAllyRoomCard();
+    card.setConfig({ room_id: "1" });
+    const close = (el: Internals, detail: object): void => {
+      const ev: Internals = new Event("schedule-edit-close");
+      ev.detail = detail;
+      el.dispatchEvent(ev);
+    };
+    card._toggleEdit();
+    made[0].saving = true;
+    close(made[0], { schedule: null, job: null, saved: false });
+    card._toggleEdit();
+    expect(made).toHaveLength(1);
+    close(made[0], { schedule: null, job: null, saved: false, error: "échec" });
+    expect(card._error).toBe("échec");
+    card._toggleEdit();
+    expect(made).toHaveLength(2);
+    expect(card._error).toBeNull();
+    // Enregistré normalement : `saving` est encore vrai à l'événement, mais rien n'attend plus.
+    made[1].saving = true;
+    close(made[1], { schedule: null, job: null, saved: true });
+    expect(card._sendingRoom).toBeNull();
+    // Mode zone : la pièce de la carte a changé, l'éditeur se ferme sans laisser son programme.
+    card._toggleEdit();
+    card._config = { room_id: "2" };
+    close(made[2], { schedule: { name: "Salle 1" }, job, saved: true });
+    expect(card._editing).toBe(false);
+    expect(card._schedule?.name).not.toBe("Salle 1");
+    expect(card._job).not.toBe(job);
+  });
+
   it("édition ouverte sur une carte déjà retirée : aucun écouteur ne reste", () => {
     const el: Internals = new DanfossAllyScheduleCard();
     Object.defineProperty(el, "isConnected", { value: false });

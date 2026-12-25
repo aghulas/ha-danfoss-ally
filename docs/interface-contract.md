@@ -1405,7 +1405,8 @@ sidebar entry; `require_admin` is false (read-only view). Reads `overview` (§3.
   editor asks first: cancel, another room given to the card, any link (panel tabs, breadcrumb, Home Assistant's
   sidebar), the browser's back button, closing or reloading the page. Nothing is asked when nothing changed. If the
   user stays, a room change is applied when the editor closes. While the schedule is being sent, the question says
-  that leaving does not stop it; its result then never closes an editor opened since. The back button and the navigations Home Assistant starts by
+  that leaving does not stop it; the room's schedule can be edited
+  again once the answer is known. The back button and the navigations Home Assistant starts by
   code can be cancelled only where the browser has the Navigation API and lets the page cancel; elsewhere, back is
   caught between pages of the panel but not when it leaves the panel.
 - **No device write of its own**: the panel adds no write path to a device. Its only own writes are

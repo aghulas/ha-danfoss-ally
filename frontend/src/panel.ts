@@ -142,6 +142,8 @@ const hasGroups = (overview: FleetOverview | null): boolean =>
 
 /** Une vue d'ensemble vide aussi longtemps, sans échec entre-temps, n'est plus un redémarrage. */
 const EMPTY_LASTS_MS = 180_000;
+/** Au-delà entre deux lectures vides (page masquée, veille), rien ne dit ce qu'il y a eu : on recompte. */
+const EMPTY_GAP_MS = 90_000;
 
 @customElement("danfoss-ally-panel")
 export class DanfossAllyPanel extends LitElement {
@@ -205,7 +207,7 @@ export class DanfossAllyPanel extends LitElement {
   /** Données des onglets d'analyse, figées jusqu'au prochain geste (`_analysisData`). */
   private _frozen: { key: string; filled: number; overview: FleetOverview; rooms: Room[] } | null = null;
   /** Première d'une suite de vues d'ensemble vides, alors que l'écran montre des pièces. */
-  private _emptySince: number | null = null;
+  private _empty: { since: number; last: number } | null = null;
   /** Lectures demandées par « Actualiser » et finies. */
   private _refreshed = 0;
   /** Lien qui avait le focus avant une relecture. */
@@ -332,8 +334,10 @@ export class DanfossAllyPanel extends LitElement {
     this._ready = true;
     const overview = reading?.overview ?? null;
     const emptied = overview !== null && hasRooms(this._overview) && !hasRooms(overview);
-    this._emptySince = emptied ? (this._emptySince ?? reading!.at) : null;
-    const lasting = emptied && reading!.at - this._emptySince! >= EMPTY_LASTS_MS;
+    const at = reading?.at ?? 0;
+    const follows = this._empty !== null && at - this._empty.last <= EMPTY_GAP_MS;
+    this._empty = emptied ? { since: follows ? this._empty!.since : at, last: at } : null;
+    const lasting = this._empty !== null && at - this._empty.since >= EMPTY_LASTS_MS;
     this._overviewFailed = overview === null || (emptied && !lasting);
     if (reading && !this._overviewFailed) {
       this._overview = overview;

@@ -191,6 +191,11 @@ export class DanfossAllyScheduleCard extends LitElement {
     return this._editing && this._modified.length > 0;
   }
 
+  /** Un envoi attend sa réponse. */
+  public get saving(): boolean {
+    return this._saving;
+  }
+
   /** Peut-on fermer cet éditeur ? Demande s'il y a quelque chose à perdre ; oui l'abandonne. */
   public confirmLeave(): boolean {
     return confirmLeave(this._guard);

@@ -391,6 +391,17 @@ describe("panneau — relecture automatique", () => {
     expect(el._overviewFailed || el._roomsFailed).toBe(false);
   });
 
+  it("deux lectures vides séparées par une page masquée ne font pas une installation vide", async () => {
+    const { el } = await openPanel();
+    const full = el._overview;
+    const reading = (at: number) => ({ overview: overview(0, 0), rooms: [], ticket: readTicket(), at });
+    const now = Date.now();
+    el._show(reading(now));
+    el._show(reading(now + 600_000));
+    expect(el._overview).toBe(full);
+    expect(el._overviewFailed).toBe(true);
+  });
+
   it("un onglet d'analyse ouvert avant les pièces se complète, puis se fige", async () => {
     const { el, answers } = await openPanel("/history/1");
     el._overview = overview(0, 0);
