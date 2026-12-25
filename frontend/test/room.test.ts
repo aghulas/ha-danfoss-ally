@@ -6,6 +6,8 @@ import {
   isLowBattery,
   headMode,
   heldByHoliday,
+  requestAnswered,
+  requestSetpoint,
   roomNeedsRestore,
   steppedSetpoint,
 } from "../src/room";
@@ -91,6 +93,20 @@ describe("steppedSetpoint", () => {
     expect(steppedSetpoint(21, -1)).toBe(20.5);
     expect(steppedSetpoint(20.5, 1)).toBe(21);
     expect(steppedSetpoint(18, -1)).toBe(17.5);
+  });
+});
+
+describe("consigne demandée", () => {
+  it("attend une lecture qui la montre, ou une consigne venue d'ailleurs", () => {
+    const first = requestSetpoint(null, 20, 20.5);
+    expect(requestAnswered(first, 20)).toBe(false);
+    expect(requestAnswered(first, null)).toBe(false);
+    expect(requestAnswered(first, 20.5)).toBe(true);
+    expect(requestAnswered(first, 17)).toBe(true);
+    // Deuxième appui avant relecture : relire la première demande n'est pas une réponse.
+    const second = requestSetpoint(first, 20, 21);
+    expect(requestAnswered(second, 20.5)).toBe(false);
+    expect(requestAnswered(second, 21)).toBe(true);
   });
 });
 

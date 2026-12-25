@@ -19,12 +19,14 @@ export const roomCardStyles = css`
     line-height: 1.1;
     color: var(--primary-text-color);
   }
-  .big.heating {
-    color: var(--danfoss-comfort-color, var(--primary-color, #ff8a33));
-  }
   .metric-label {
-    font-size: 0.85rem;
+    font-size: max(12px, 0.85rem);
     color: var(--secondary-text-color);
+  }
+  .requested {
+    font-size: 0.9rem;
+    text-align: right;
+    color: var(--primary-text-color);
   }
   .setpoint {
     display: inline-flex;
@@ -70,6 +72,18 @@ export const roomCardStyles = css`
     width: 16px;
     height: 16px;
   }
+  @media (max-width: 600px) {
+    .requested {
+      text-align: left;
+    }
+  }
+  @media (max-width: 600px), (pointer: coarse) {
+    .step,
+    .step.small {
+      width: 44px;
+      height: 44px;
+    }
+  }
   .climate-row {
     display: flex;
     flex-direction: column;
@@ -98,15 +112,12 @@ export const roomCardStyles = css`
     font-variant-numeric: tabular-nums;
     color: var(--primary-text-color);
   }
-  .row-temp.heating {
-    color: var(--danfoss-comfort-color, var(--primary-color, #ff8a33));
-  }
   .row-action {
-    font-size: 0.8rem;
+    font-size: max(12px, 0.8rem);
     color: var(--secondary-text-color);
   }
   .row-note {
-    font-size: 0.8rem;
+    font-size: max(12px, 0.8rem);
     color: var(--secondary-text-color);
   }
   .room-sensor {
@@ -129,7 +140,7 @@ export const roomCardStyles = css`
     font-variant-numeric: tabular-nums;
   }
   .room-sensor-label {
-    font-size: 0.85rem;
+    font-size: max(12px, 0.85rem);
     color: var(--secondary-text-color);
   }
   .row-target {

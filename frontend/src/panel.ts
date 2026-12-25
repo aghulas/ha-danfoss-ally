@@ -66,7 +66,7 @@ import {
   roundedReading,
   roomSensors,
 } from "./element";
-import { modeLabel, t } from "./localize";
+import { modeLabel, numberText, t } from "./localize";
 import {
   BALANCING_PATH,
   CURVE_PATH,
@@ -251,6 +251,9 @@ export class DanfossAllyPanel extends LitElement {
           composed: true,
         }),
       );
+      // Une page s'ouvre en haut. Après `pushState` seulement : la page quittée garde ainsi sa
+      // position, que le navigateur rend avec le bouton retour.
+      window.scrollTo(0, 0);
     }
   }
 
@@ -438,14 +441,17 @@ export class DanfossAllyPanel extends LitElement {
     return html`
       ${renderTroubles(this.hass, this._nav, overview)}
       <section class="totals">
-        ${renderStat(tot.rooms, t(this.hass, "fleet_rooms"), "")}
-        ${renderStat(tot.heads, t(this.hass, "fleet_heads"), "")}
-        ${renderStat(tot.gateways, t(this.hass, "fleet_gateways"), "")}
+        ${renderStat(tot.rooms, t(this.hass, "fleet_rooms", { n: tot.rooms }), "")}
+        ${renderStat(tot.heads, t(this.hass, "fleet_heads", { n: tot.heads }), "")}
+        ${tot.gateways > 0
+          ? // Aucune avec les ponts MQTT, qui n'en publient pas : un « 0 » y ferait croire à une panne.
+            renderStat(tot.gateways, t(this.hass, "fleet_gateways", { n: tot.gateways }), "")
+          : nothing}
         ${renderStat(offline, t(this.hass, "fleet_offline"), offline ? "warn" : "")}
         ${renderStat(tot.low_battery, t(this.hass, "fleet_low_battery"), tot.low_battery ? "warn" : "")}
         ${renderStat(tot.heating, t(this.hass, "fleet_heating"), tot.heating ? "hot" : "")}
-        ${renderStat(tot.faults, t(this.hass, "fleet_faults"), tot.faults ? "bad" : "")}
-        ${renderStat(tot.relays_on, t(this.hass, "fleet_relays_on"), "")}
+        ${renderStat(tot.faults, t(this.hass, "fleet_faults", { n: tot.faults }), tot.faults ? "bad" : "")}
+        ${renderStat(tot.relays_on, t(this.hass, "fleet_relays_on", { n: tot.relays_on }), "")}
       </section>
       ${overview.homes.map((home) => renderHome(this.hass, this._nav, home))}
     `;
@@ -492,7 +498,7 @@ export class DanfossAllyPanel extends LitElement {
     const { home, room } = found;
     const single = isSingleHead(room);
     const hint = headNameHint(room);
-    const climate = climateLine(room);
+    const climate = climateLine(this.hass, room);
     return html`
       ${this._renderCrumbs([{ label: home.name }, { label: room.name }])}
       <section class="home room-page">
@@ -529,12 +535,12 @@ export class DanfossAllyPanel extends LitElement {
         : html`<span class="flag warn">${t(this.hass, "head_offline")}</span>`}
       ${sensor.temperature !== null
         ? html`<span class="flag"
-            >${t(this.hass, "el_temperature", { value: roundedReading(sensor.temperature) })}</span
+            >${t(this.hass, "el_temperature", { value: roundedReading(this.hass, sensor.temperature) })}</span
           >`
         : nothing}
       ${sensor.humidity !== null
         ? html`<span class="flag"
-            >${t(this.hass, "el_humidity", { value: roundedReading(sensor.humidity, 0) })}</span
+            >${t(this.hass, "el_humidity", { value: roundedReading(this.hass, sensor.humidity, 0) })}</span
           >`
         : nothing}
       ${sensor.battery !== null
@@ -942,8 +948,8 @@ export class DanfossAllyPanel extends LitElement {
         ${gw.head_count !== undefined || gw.relay_count !== undefined
           ? html`<span class="flag"
               >${t(this.hass, "el_carries", {
-                heads: gw.head_count ?? 0,
-                relays: gw.relay_count ?? 0,
+                heads: t(this.hass, "nav_heads_n", { n: gw.head_count ?? 0 }),
+                relays: t(this.hass, "el_relays_n", { n: gw.relay_count ?? 0 }),
               })}</span
             >`
           : nothing}`;
@@ -1032,7 +1038,9 @@ export class DanfossAllyPanel extends LitElement {
         ? row.text
         : stateObj && this.hass?.formatEntityState
           ? this.hass.formatEntityState(stateObj)
-          : `${row.state}${row.unit ? ` ${row.unit}` : ""}`;
+          : row.unit && Number.isFinite(Number(row.state))
+            ? `${numberText(this.hass, Number(row.state), 2)} ${row.unit}`
+            : `${row.state}${row.unit ? ` ${row.unit}` : ""}`;
     return html`
       <button
         class="ent-row ${row.available ? "" : "ent-off"}"

@@ -8,8 +8,9 @@
  * d'une tête isolée), le panneau n'en propose donc aucune.
  */
 import { roomSensors } from "./element";
+import { numberText, t } from "./localize";
 import { elementPath, roomPath } from "./nav";
-import type { FleetHome, FleetOffline, FleetOverview, FleetRoom } from "./types";
+import type { FleetHome, FleetOffline, FleetOverview, FleetRoom, HassLike } from "./types";
 
 /** Pièce d'une seule tête, sans groupe. */
 export function isSingleHead(room: FleetRoom): boolean {
@@ -63,8 +64,12 @@ export function troubles(overview: FleetOverview): Trouble[] {
   ];
 }
 
+/** Nom réduit à ses lettres et chiffres : casse, accents, espaces et tirets ne comptent pas. */
 function norm(name: string | undefined): string {
-  return (name ?? "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  return (name ?? "")
+    .normalize("NFD")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, "");
 }
 
 /**
@@ -78,17 +83,28 @@ export function headNameHint(room: FleetRoom): string | null {
   return norm(room.head_name) === norm(room.name) ? null : room.head_name;
 }
 
-/** Pièce nommée d'après sa tête faute d'avoir retrouvé la pièce de l'app (repli signalé). */
-export function namedAfterHead(room: FleetRoom): boolean {
-  return isSingleHead(room) && room.name_source === "head";
+/**
+ * Ce qui est dit d'une pièce d'une seule tête : un vrai écart de nom avec l'app, sinon
+ * simplement « tête seule ». Le Companion connaît la pièce de la tête (`app_room_name`) : une
+ * simple différence d'écriture n'est pas un écart, et un nom inconnu (`null`) ne dit rien. En
+ * cloud direct, la pièce a été cherchée par son nom et n'a pas été retrouvée.
+ */
+export function singleHeadText(hass: HassLike | undefined, room: FleetRoom): string {
+  if (room.name_source === "head") {
+    const app = room.app_room_name;
+    if (app === undefined) {
+      return t(hass, "room_named_after_head");
+    }
+    if (app !== null && norm(app) !== norm(room.name)) {
+      return t(hass, "room_app_name", { name: app });
+    }
+  }
+  return t(hass, "room_single_head");
 }
 
-function degrees(value: number): string {
-  return `${Number.isInteger(value) ? value : value.toFixed(1)} °C`;
-}
-
-/** Ligne de climat « 19.5 °C → 20 °C » (mesure → consigne active), `null` si rien à montrer. */
-export function climateLine(room: FleetRoom): string | null {
+/** Ligne de climat « 19,5 °C → 20 °C » (mesure → consigne active), `null` si rien à montrer. */
+export function climateLine(hass: HassLike | undefined, room: FleetRoom): string | null {
+  const degrees = (value: number): string => `${numberText(hass, value)} °C`;
   const temp = room.temperature ?? null;
   const setpoint = room.setpoint ?? null;
   if (temp === null && setpoint === null) {

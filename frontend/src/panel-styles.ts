@@ -1,5 +1,11 @@
 import { css } from "lit";
 
+/*
+ * Lisibilité (§8.2) : la couleur d'état va au bord et au fond teinté, jamais au texte, qui garde
+ * la couleur de texte du thème (4,5:1 au moins en clair comme en sombre) ; l'état est toujours
+ * écrit en mots. Tailles en rem avec un plancher : la base de Home Assistant est de 14 px.
+ */
+
 export const panelStyles = css`
   :host {
     display: block;
@@ -76,7 +82,7 @@ export const panelStyles = css`
     background: var(--card-background-color, #fff);
     color: var(--primary-text-color);
     font: inherit;
-    font-size: 0.85rem;
+    font-size: max(12px, 0.85rem);
   }
   .tabs {
     display: flex;
@@ -122,9 +128,9 @@ export const panelStyles = css`
     flex-wrap: wrap;
   }
   .toggle.on {
-    background: var(--primary-color, #03a9f4);
-    border-color: var(--primary-color, #03a9f4);
-    color: var(--text-primary-color, #fff);
+    background: var(--primary-text-color);
+    border-color: var(--primary-text-color);
+    color: var(--card-background-color, #fff);
   }
   .room-sub.wrap {
     white-space: normal;
@@ -145,6 +151,7 @@ export const panelStyles = css`
     margin-bottom: 20px;
   }
   .stat {
+    border-left: 4px solid transparent;
     background: var(--card-background-color, #fff);
     border-radius: 12px;
     padding: 12px 14px;
@@ -160,17 +167,17 @@ export const panelStyles = css`
     color: var(--primary-text-color);
   }
   .stat-label {
-    font-size: 0.78rem;
+    font-size: max(12px, 0.78rem);
     color: var(--secondary-text-color);
   }
-  .stat.warn .stat-value {
-    color: var(--warning-color, #ffa600);
+  .stat.warn {
+    border-left-color: var(--warning-color, #ffa600);
   }
-  .stat.bad .stat-value {
-    color: var(--error-color, #c62828);
+  .stat.bad {
+    border-left-color: var(--error-color, #c62828);
   }
-  .stat.hot .stat-value {
-    color: var(--danfoss-comfort-color, #ff8a33);
+  .stat.hot {
+    border-left-color: var(--danfoss-comfort-color, #ff8a33);
   }
   .home {
     background: var(--card-background-color, #fff);
@@ -201,19 +208,20 @@ export const panelStyles = css`
     margin-bottom: 10px;
   }
   .tag {
-    font-size: 0.72rem;
+    border: 1px solid transparent;
+    font-size: max(12px, 0.72rem);
     padding: 2px 8px;
     border-radius: 10px;
     background: var(--secondary-background-color, #eee);
     color: var(--primary-text-color);
   }
   .tag.holiday {
-    background: var(--info-color, #39739d);
-    color: var(--text-primary-color, #fff);
+    border-color: var(--info-color, #039be5);
+    background: color-mix(in srgb, var(--info-color, #039be5) 22%, var(--card-background-color, #fff));
   }
   .tag.warn {
-    background: var(--warning-color, #ffa600);
-    color: var(--text-primary-color, #fff);
+    border-color: var(--warning-color, #ffa600);
+    background: color-mix(in srgb, var(--warning-color, #ffa600) 22%, var(--card-background-color, #fff));
   }
   .rooms {
     display: grid;
@@ -286,7 +294,7 @@ export const panelStyles = css`
     text-align: right;
   }
   .ent-off .ent-state {
-    color: var(--warning-color, #ffa600);
+    color: var(--primary-text-color);
     font-style: italic;
   }
   a.room.link:focus-visible,
@@ -308,10 +316,7 @@ export const panelStyles = css`
     color: var(--secondary-text-color);
   }
   .crumb-link {
-    color: var(--primary-color, #03a9f4);
-    text-decoration: none;
-  }
-  .crumb-link:hover {
+    color: var(--primary-text-color);
     text-decoration: underline;
   }
   .crumb[aria-current="page"] {
@@ -350,23 +355,24 @@ export const panelStyles = css`
     border-style: dashed;
   }
   .room-sub {
-    font-size: 0.72rem;
+    font-size: max(12px, 0.72rem);
     color: var(--secondary-text-color);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .room-sub.kind {
+    white-space: normal;
     font-style: italic;
   }
   .room-climate {
-    font-size: 0.8rem;
+    font-size: max(12px, 0.8rem);
     color: var(--primary-text-color);
     font-variant-numeric: tabular-nums;
     margin-top: 2px;
   }
   .heads-count {
-    font-size: 0.75rem;
+    font-size: max(12px, 0.75rem);
     color: var(--secondary-text-color);
     font-variant-numeric: tabular-nums;
   }
@@ -377,26 +383,28 @@ export const panelStyles = css`
     margin-top: 6px;
   }
   .flag {
-    font-size: 0.68rem;
+    border: 1px solid transparent;
+    font-size: max(12px, 0.68rem);
     padding: 1px 7px;
     border-radius: 9px;
     background: var(--secondary-background-color, #eee);
-    color: var(--secondary-text-color);
+    color: var(--primary-text-color);
   }
   .flag.ok {
-    color: var(--success-color, #2e7d32);
+    border-color: var(--success-color, #43a047);
+    background: color-mix(in srgb, var(--success-color, #43a047) 22%, var(--card-background-color, #fff));
   }
   .flag.warn {
-    background: var(--warning-color, #ffa600);
-    color: var(--text-primary-color, #fff);
+    border-color: var(--warning-color, #ffa600);
+    background: color-mix(in srgb, var(--warning-color, #ffa600) 22%, var(--card-background-color, #fff));
   }
   .flag.bad {
-    background: var(--error-color, #c62828);
-    color: var(--text-primary-color, #fff);
+    border-color: var(--error-color, #db4437);
+    background: color-mix(in srgb, var(--error-color, #db4437) 22%, var(--card-background-color, #fff));
   }
   .flag.hot {
-    background: var(--danfoss-comfort-color, #ff8a33);
-    color: var(--text-primary-color, #fff);
+    border-color: var(--danfoss-comfort-color, #ff8a33);
+    background: color-mix(in srgb, var(--danfoss-comfort-color, #ff8a33) 22%, var(--card-background-color, #fff));
   }
   .troubles {
     margin-bottom: 16px;
@@ -448,7 +456,7 @@ export const panelStyles = css`
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-size: 0.82rem;
+    font-size: max(12px, 0.82rem);
     color: var(--primary-text-color);
   }
   .relay-dot {
@@ -468,8 +476,7 @@ export const panelStyles = css`
     box-sizing: border-box;
   }
   .relay-offline .relay-state {
-    color: var(--warning-color, #ffa600);
-    font-weight: 500;
+    font-weight: 600;
   }
   .relay-warning,
   .relay-note {
@@ -503,8 +510,8 @@ export const panelStyles = css`
     font: inherit;
     padding: 4px 12px;
     border-radius: 16px;
-    border: 1px solid var(--primary-color, #03a9f4);
-    color: var(--primary-color, #03a9f4);
+    border: 1px solid var(--primary-text-color);
+    color: var(--primary-text-color);
     background: transparent;
     cursor: pointer;
   }
@@ -526,12 +533,40 @@ export const panelStyles = css`
   }
   .relay-rooms {
     color: var(--secondary-text-color);
-    font-size: 0.78rem;
+    font-size: max(12px, 0.78rem);
   }
   .foot {
     color: var(--secondary-text-color);
-    font-size: 0.75rem;
+    font-size: max(12px, 0.75rem);
     text-align: right;
     margin-top: 12px;
+  }
+  /* Au doigt : 44 px de haut pour tout ce qui se touche. */
+  @media (max-width: 600px), (pointer: coarse) {
+    .refresh,
+    .tab,
+    .ent-row,
+    .relay-room-action,
+    .sensor-room-pick select,
+    a.relay.chip {
+      box-sizing: border-box;
+      min-height: 44px;
+    }
+    .refresh,
+    a.relay.chip {
+      border-radius: 22px;
+    }
+    .troubles a,
+    .crumb-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+    }
+    .crumbs {
+      align-items: center;
+    }
+    .troubles summary {
+      padding: 12px 0;
+    }
   }
 `;

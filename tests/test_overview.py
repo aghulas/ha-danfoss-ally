@@ -439,6 +439,8 @@ def test_single_head_room_fields():
     # Grouped rooms say so, and carry the same climate fields.
     g1 = rooms["g1"]
     assert g1["kind"] == "group" and "name_source" not in g1
+    # Direct Cloud looked for the app room by name: no name by id to give.
+    assert "app_room_name" not in s1 and "app_room_name" not in s2
     assert set(s1) >= set(g1)
 
 

@@ -44,6 +44,30 @@ export function steppedSetpoint(current: number, direction: 1 | -1): number {
   return Math.round(next / SETPOINT_STEP) * SETPOINT_STEP;
 }
 
+/** Consigne demandée avec ±, que la lecture de la pièce ne montre pas encore. */
+export interface SetpointRequest {
+  value: number;
+  /** Consignes lues ou demandées avant : les relire ne dit rien du sort de la demande. */
+  before: readonly number[];
+}
+
+/** Demande `value` quand la pièce montre `current`, à la suite d'une demande encore en attente. */
+export function requestSetpoint(
+  pending: SetpointRequest | null,
+  current: number,
+  value: number,
+): SetpointRequest {
+  return { value, before: [...(pending ? [...pending.before, pending.value] : []), current] };
+}
+
+/** La lecture répond à la demande : elle la montre, ou une autre consigne est passée depuis. */
+export function requestAnswered(
+  request: SetpointRequest,
+  setpoint: number | null | undefined,
+): boolean {
+  return setpoint != null && (setpoint === request.value || !request.before.includes(setpoint));
+}
+
 const HOLIDAY_MODES: ReadonlySet<string> = new Set(["holiday", "holiday_sat"]);
 
 /** Mode à afficher pour une tête : le sien, sinon celui de sa pièce (tête Zigbee2MQTT). */

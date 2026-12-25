@@ -149,6 +149,13 @@ def _room_overview(coordinator: DanfossCoordinator, group_id: str) -> dict[str, 
     }
 
 
+def _app_room_names(companion: Any) -> dict[str, str]:
+    """Name of each app room the bridges publish: room id -> name (relay and sensor rooms)."""
+    listed = [r for rooms in companion.relay_rooms.values() for r in rooms]
+    listed += [r for entry in companion.sensor_cloud_rooms.values() for r in entry["rooms"]]
+    return {str(r["room_id"]): str(r["name"]) for r in listed if r.get("room_id") and r.get("name")}
+
+
 def _single_head_overview(dev: DanfossDevice, room: dict | None) -> dict[str, Any]:
     """A single-head room (a head with no schedule-group) for the fleet overview (contract §3.6).
 
@@ -188,6 +195,8 @@ def _single_head_rooms(
     from the cloud (the room membership is empty, contract §3.6), so it is matched **by name**: a
     room of the same home whose normalised name equals the head's, not already claimed by a
     schedule-group nor by another single head. Otherwise the head's name is used, flagged.
+    The v2 Companion has no such room list, but ``danfoss2mqtt`` gives the room id of each head: the
+    name of that room comes along (``app_room_name``), so the panel can tell a real mismatch.
     A head of unknown home goes to the first home (kept visible and counted rather than dropped).
     """
     singles = [
@@ -203,6 +212,8 @@ def _single_head_rooms(
         if home is not None:
             by_home.setdefault(home, []).append(dev)
 
+    companion = getattr(coordinator, "companion", None)
+    app_names = _app_room_names(companion) if companion is not None else {}
     out: dict[str, list[dict[str, Any]]] = {}
     for home, devs in by_home.items():
         # A room already named by a schedule-group of this home (with or without the " Group"
@@ -222,7 +233,7 @@ def _single_head_rooms(
         for dev in devs:
             key = _norm_name(dev.name)
             wanted[key] = wanted.get(key, 0) + 1
-        entries = []
+        entries: list[dict[str, Any]] = []
         for dev in devs:
             key = _norm_name(dev.name)
             match = candidates.get(key, [])
@@ -230,7 +241,11 @@ def _single_head_rooms(
             room: dict | None = None
             if len(match) == 1 and wanted[key] == 1:
                 room = {"room_id": str(match[0]["room_id"]), "name": match[0]["name"]}
-            entries.append(_single_head_overview(dev, room))
+            entry = _single_head_overview(dev, room)
+            if companion is not None:
+                # The bridge gives the app room by id: its name, or None when it is not known.
+                entry["app_room_name"] = app_names.get(companion.head_cloud_room.get(dev.id, ""))
+            entries.append(entry)
         out[home] = entries
     return out
 

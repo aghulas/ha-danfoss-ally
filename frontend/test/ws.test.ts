@@ -62,6 +62,16 @@ describe("fetchRooms", () => {
   });
 });
 
+describe("ordre des têtes", () => {
+  it("range les têtes par nom, les nombres dans l'ordre", async () => {
+    const heads = ["Salle #2", "Salle #10", "Salle #1", "Salle #3"].map((name) => ({ name }));
+    const hass = hassWith(async () => ({ rooms: [{ id: "r", heads }] }));
+    const [room] = await fetchRooms(hass);
+    expect(room!.heads.map((h) => h.name)).toEqual(["Salle #1", "Salle #2", "Salle #3", "Salle #10"]);
+    expect(heads[0]!.name).toBe("Salle #2"); // la réponse reçue n'est pas modifiée
+  });
+});
+
 describe("fetchOverview", () => {
   const OVERVIEW: FleetOverview = {
     homes: [

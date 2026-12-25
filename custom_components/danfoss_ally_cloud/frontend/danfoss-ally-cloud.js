@@ -605,6 +605,7 @@ const STRINGS = {
     day_sun: "Sun",
     range_label: "Comfort {start}–{end}",
     degree: "{value} °C",
+    setpoint_requested: "Requested: {value}. Not read back yet.",
     // --- Lot 5 : édition ---
     edit: "Edit",
     cancel: "Cancel",
@@ -617,6 +618,7 @@ const STRINGS = {
     range_end: "End",
     transitions_count: "{n} / {max}",
     transitions_aria: "{day}: {n} of {max} transitions",
+    transitions_aria_one: "{day}: {n} of {max} transitions",
     transitions_label: "transitions",
     midnight_note: "The thermostat drops the midnight step and keeps the previous evening setpoint until the first range.",
     copy_day: "Copy to…",
@@ -746,6 +748,7 @@ const STRINGS = {
     heat_curve_lead: "Is the water too hot, or not hot enough? The answer comes from what the valves do. This page gives a direction, never a value for the slope.",
     heat_circuit: "Circuit",
     heat_circuit_n: "{name} ({n} rooms)",
+    heat_circuit_n_one: "{name} ({n} room)",
     heat_by_hand: "Choose the rooms by hand",
     heat_no_relay: "No boiler relay is known here. Choose rooms that receive the same water.",
     heat_no_rooms: "No radiator is known for this relay.",
@@ -835,6 +838,7 @@ const STRINGS = {
     heat_open_room: "History of {room}",
     heat_rise_none: "not enough mornings",
     heat_rise_mornings: "{n} mornings",
+    heat_rise_mornings_one: "{n} morning",
     heat_rise_unchecked: "(boiler demand not checked)",
     heat_rise_median: "Warm-up: speed in the morning, valve wide open. Median of the circuit: {value}. A much slower radiator is worth a visit.",
     heat_to_check: "To check on site:",
@@ -1008,29 +1012,38 @@ const STRINGS = {
     trouble_heads_faults: "thermostats with a fault: {n}",
     room_sensor_offline: "Sensor offline",
     fleet_rooms: "Rooms",
+    fleet_rooms_one: "Room",
     fleet_heads: "Thermostats",
+    fleet_heads_one: "Thermostat",
     fleet_gateways: "Gateways",
+    fleet_gateways_one: "Gateway",
     fleet_offline: "Offline",
     fleet_low_battery: "Low battery",
     fleet_heating: "Calling for heat",
     fleet_faults: "Faults",
+    fleet_faults_one: "Fault",
     fleet_relays_on: "Relays on",
+    fleet_relays_on_one: "Relay on",
     holiday_active: "Holiday",
     holiday_some: "Holiday {n}",
     holiday_until: "until {date}",
     gateway_online: "{n} online",
     rooms_linked: "{n} linked rooms",
+    rooms_linked_one: "{n} linked room",
     relay_offline: "Offline",
     relay_on: "On",
     relay_off: "Off",
     room_offline_n: "{n} offline",
-    room_low_battery_n: "{n} low battery",
+    room_low_battery_n: "{n} low batteries",
+    room_low_battery_n_one: "{n} low battery",
     room_faults_n: "{n} faults",
+    room_faults_n_one: "{n} fault",
     room_calling: "Calling for heat",
     room_window: "Window open",
     room_ok: "OK",
     room_single_head: "Single head, no group",
     room_named_after_head: "Room not found in the app: head's name",
+    room_app_name: "Other name in the app: {name}",
     // --- Carte par zone, autres zones du panneau (§8.3) ---
     pick_area: "Area (any thermostat)",
     allow_foreign_writes: "Allow setpoint changes on thermostats of other integrations",
@@ -1062,7 +1075,8 @@ const STRINGS = {
     panel_no_other_areas: "No area holds a thermostat of another integration.",
     nav_breadcrumb: "Breadcrumb",
     nav_building: "Building",
-    nav_heads_n: "{n} thermostat(s)",
+    nav_heads_n: "{n} thermostats",
+    nav_heads_n_one: "{n} thermostat",
     nav_room_not_found: "This room is no longer in the fleet overview.",
     nav_single_head_note: "This room has a single thermostat and no schedule group: it has no room-level setting. Its settings are those of the thermostat.",
     nav_element_not_found: "This element is no longer in the fleet overview.",
@@ -1113,8 +1127,9 @@ const STRINGS = {
     el_window_closed: "Window closed",
     el_heat_request: "Calling for heat",
     el_no_heat_request: "Not calling for heat",
-    el_carries: "Carries {heads} thermostat(s) and {relays} relay(s)",
-    area_thermostats_n: "{n} thermostats",
+    el_carries: "Carries {heads} and {relays}",
+    el_relays_n: "{n} relays",
+    el_relays_n_one: "{n} relay",
     area_heating_n: "{n} heating"
   },
   fr: {
@@ -1153,6 +1168,7 @@ const STRINGS = {
     day_sun: "Dim",
     range_label: "Confort {start}–{end}",
     degree: "{value} °C",
+    setpoint_requested: "Demandé : {value}. Pas encore relu.",
     // --- Lot 5 : édition ---
     edit: "Modifier",
     cancel: "Annuler",
@@ -1165,6 +1181,7 @@ const STRINGS = {
     range_end: "Fin",
     transitions_count: "{n} / {max}",
     transitions_aria: "{day} : {n} transitions sur {max}",
+    transitions_aria_one: "{day} : {n} transition sur {max}",
     transitions_label: "transitions",
     midnight_note: "La tête abandonne la transition de minuit et garde, jusqu'à la première plage, la consigne de la veille au soir.",
     copy_day: "Copier vers…",
@@ -1295,6 +1312,7 @@ const STRINGS = {
     heat_curve_lead: "L'eau est-elle trop chaude, ou pas assez ? La réponse vient de ce que font les vannes. Cet écran donne un sens de réglage, jamais une valeur de pente.",
     heat_circuit: "Circuit",
     heat_circuit_n: "{name} ({n} pièces)",
+    heat_circuit_n_one: "{name} ({n} pièce)",
     heat_by_hand: "Choisir les pièces à la main",
     heat_no_relay: "Aucun relais de chaudière connu ici. Choisissez des pièces qui reçoivent la même eau.",
     heat_no_rooms: "Aucun radiateur connu pour ce relais.",
@@ -1384,6 +1402,7 @@ const STRINGS = {
     heat_open_room: "Historique de {room}",
     heat_rise_none: "pas assez de matins",
     heat_rise_mornings: "{n} matins",
+    heat_rise_mornings_one: "{n} matin",
     heat_rise_unchecked: "(demande chaudière non vérifiée)",
     heat_rise_median: "Montée : vitesse de réchauffage le matin, vanne grande ouverte. Médiane du circuit : {value}. Un radiateur bien plus lent mérite une visite.",
     heat_to_check: "À vérifier sur place :",
@@ -1556,29 +1575,38 @@ const STRINGS = {
     trouble_heads_faults: "têtes en défaut : {n}",
     room_sensor_offline: "Sonde hors ligne",
     fleet_rooms: "Pièces",
+    fleet_rooms_one: "Pièce",
     fleet_heads: "Têtes",
+    fleet_heads_one: "Tête",
     fleet_gateways: "Passerelles",
+    fleet_gateways_one: "Passerelle",
     fleet_offline: "Hors ligne",
     fleet_low_battery: "Batterie faible",
     fleet_heating: "En demande de chauffe",
     fleet_faults: "Défauts",
+    fleet_faults_one: "Défaut",
     fleet_relays_on: "Relais actifs",
+    fleet_relays_on_one: "Relais actif",
     holiday_active: "Vacances",
     holiday_some: "Vacances {n}",
     holiday_until: "jusqu'au {date}",
     gateway_online: "{n} en ligne",
     rooms_linked: "{n} pièces liées",
+    rooms_linked_one: "{n} pièce liée",
     relay_offline: "Hors ligne",
     relay_on: "Marche",
     relay_off: "Arrêt",
     room_offline_n: "{n} hors ligne",
-    room_low_battery_n: "{n} batterie faible",
+    room_low_battery_n: "{n} batteries faibles",
+    room_low_battery_n_one: "{n} batterie faible",
     room_faults_n: "{n} défauts",
+    room_faults_n_one: "{n} défaut",
     room_calling: "Demande de chauffe",
     room_window: "Fenêtre ouverte",
     room_ok: "OK",
     room_single_head: "Tête seule, sans groupe",
     room_named_after_head: "Pièce de l'app non retrouvée : nom de la tête",
+    room_app_name: "Autre nom dans l'app : {name}",
     // --- Carte par zone, autres zones du panneau (§8.3) ---
     pick_area: "Zone (tout thermostat)",
     allow_foreign_writes: "Autoriser le réglage de la consigne des thermostats d'autres intégrations",
@@ -1610,7 +1638,8 @@ const STRINGS = {
     panel_no_other_areas: "Aucune zone ne contient de thermostat d'une autre intégration.",
     nav_breadcrumb: "Fil d'Ariane",
     nav_building: "Bâtiment",
-    nav_heads_n: "{n} tête(s)",
+    nav_heads_n: "{n} têtes",
+    nav_heads_n_one: "{n} tête",
     nav_room_not_found: "Cette pièce n'est plus dans la vue d'ensemble.",
     nav_single_head_note: "Cette pièce n'a qu'une tête et pas de groupe-programme : elle n'a aucun réglage de pièce. Ses réglages sont ceux de la tête.",
     nav_element_not_found: "Cet élément n'est plus dans la vue d'ensemble.",
@@ -1661,8 +1690,8 @@ const STRINGS = {
     el_window_closed: "Fenêtre fermée",
     el_heat_request: "Demande de chauffe",
     el_no_heat_request: "Pas de demande de chauffe",
-    el_carries: "Porte {heads} tête(s) et {relays} relais",
-    area_thermostats_n: "{n} thermostats",
+    el_carries: "Porte {heads} et {relays}",
+    el_relays_n: "{n} relais",
     area_heating_n: "{n} en chauffe"
   }
 };
@@ -1672,11 +1701,23 @@ function lang(hass) {
 }
 function t$1(hass, key, vars = {}) {
   const dict = STRINGS[lang(hass)];
-  let text = dict[key] ?? STRINGS.en[key] ?? String(key);
+  let text = dict[pluralKey(dict, lang(hass), key, vars.n)] ?? STRINGS.en[key] ?? String(key);
   for (const [name, value] of Object.entries(vars)) {
-    text = text.split(`{${name}}`).join(String(value));
+    text = text.split(`{${name}}`).join(typeof value === "number" ? numberText(hass, value, 2) : value);
   }
   return text;
+}
+function pluralKey(dict, code, key, n3) {
+  const one = `${key}_one`;
+  return typeof n3 === "number" && one in dict && new Intl.PluralRules(code).select(n3) === "one" ? one : key;
+}
+function numberText(hass, value, digits = 1) {
+  if (value === null) {
+    return "–";
+  }
+  const factor = 10 ** digits;
+  const rounded = Math.round(value * factor) / factor || 0;
+  return rounded.toLocaleString(lang(hass), { maximumFractionDigits: digits, useGrouping: false });
 }
 const DAY_LABEL_KEYS = {
   mon: "day_mon",
@@ -1954,12 +1995,14 @@ const cardSharedStyles = i$4`
   .banner {
     margin-top: 10px;
     padding: 8px 12px;
+    border: 1px solid transparent;
     border-radius: 8px;
-    font-size: 0.85rem;
+    font-size: max(12px, 0.85rem);
+    color: var(--primary-text-color);
   }
   .banner.error {
-    background: var(--error-color, #c62828);
-    color: var(--text-primary-color, #fff);
+    border-color: var(--error-color, #db4437);
+    background: color-mix(in srgb, var(--error-color, #db4437) 22%, var(--card-background-color, #fff));
   }
   .btn {
     display: inline-flex;
@@ -1972,7 +2015,7 @@ const cardSharedStyles = i$4`
     background: var(--card-background-color, #fff);
     color: var(--primary-text-color);
     font: inherit;
-    font-size: 0.85rem;
+    font-size: max(12px, 0.85rem);
   }
   .btn svg {
     width: 16px;
@@ -1987,19 +2030,20 @@ const cardSharedStyles = i$4`
     cursor: default;
   }
   .btn.primary {
-    background: var(--primary-color, #03a9f4);
-    color: var(--text-primary-color, #fff);
+    background: var(--primary-text-color);
+    color: var(--card-background-color, #fff);
     border-color: transparent;
   }
   .btn.primary:hover:not(:disabled) {
-    filter: brightness(0.95);
+    background: var(--primary-text-color);
+    opacity: 0.85;
   }
   .btn.ghost {
     background: transparent;
   }
   .btn.tiny {
     padding: 4px 10px;
-    font-size: 0.8rem;
+    font-size: max(12px, 0.8rem);
   }
   .btn.icon {
     padding: 4px;
@@ -2041,7 +2085,7 @@ const cardSharedStyles = i$4`
     justify-content: space-between;
     margin: 0 0 4px calc(2.6rem + 8px);
     color: var(--secondary-text-color);
-    font-size: 0.7rem;
+    font-size: max(12px, 0.7rem);
   }
   .day {
     display: flex;
@@ -2051,7 +2095,7 @@ const cardSharedStyles = i$4`
   }
   .day-label {
     flex: 0 0 2.6rem;
-    font-size: 0.8rem;
+    font-size: max(12px, 0.8rem);
     color: var(--secondary-text-color);
   }
   .track {
@@ -2063,9 +2107,9 @@ const cardSharedStyles = i$4`
     background-image: linear-gradient(
       to right,
       transparent 0,
-      transparent calc(25% - 1px),
-      rgba(127, 127, 127, 0.35) calc(25% - 1px),
-      rgba(127, 127, 127, 0.35) 25%
+      transparent calc(100% - 1px),
+      rgba(127, 127, 127, 0.35) calc(100% - 1px),
+      rgba(127, 127, 127, 0.35) 100%
     );
     background-size: 25% 100%;
     overflow: hidden;
@@ -2081,7 +2125,7 @@ const cardSharedStyles = i$4`
     margin-top: 14px;
   }
   .heads-title {
-    font-size: 0.85rem;
+    font-size: max(12px, 0.85rem);
     font-weight: 500;
     color: var(--secondary-text-color);
     margin-bottom: 6px;
@@ -2126,17 +2170,23 @@ const cardSharedStyles = i$4`
     fill: currentColor;
   }
   .badge.ok {
-    color: var(--success-color, #2e7d32);
+    color: var(--success-color, #43a047);
   }
+  /* Un cercle, en plus de la couleur : une pile faible ne se lit pas qu'à sa teinte. */
   .badge.warn {
-    color: var(--warning-color, #ffa600);
+    box-sizing: border-box;
+    border: 1px solid transparent;
+    border-color: var(--warning-color, #ffa600);
+    background: color-mix(in srgb, var(--warning-color, #ffa600) 22%, var(--card-background-color, #fff));
+    color: var(--primary-text-color);
   }
   .badge.off,
   .badge.muted {
-    color: var(--disabled-text-color, #9e9e9e);
+    color: var(--secondary-text-color, #5e5e5e);
   }
   .pill {
-    font-size: 0.7rem;
+    border: 1px solid transparent;
+    font-size: max(12px, 0.7rem);
     padding: 2px 8px;
     border-radius: 10px;
     background: var(--secondary-background-color, #eee);
@@ -2144,16 +2194,16 @@ const cardSharedStyles = i$4`
     white-space: nowrap;
   }
   .pill.ok {
-    background: var(--success-color, #2e7d32);
-    color: var(--text-primary-color, #fff);
+    border-color: var(--success-color, #43a047);
+    background: color-mix(in srgb, var(--success-color, #43a047) 22%, var(--card-background-color, #fff));
   }
   .pill.warn {
-    background: var(--warning-color, #ffa600);
-    color: var(--text-primary-color, #fff);
+    border-color: var(--warning-color, #ffa600);
+    background: color-mix(in srgb, var(--warning-color, #ffa600) 22%, var(--card-background-color, #fff));
   }
   .pill.off {
-    background: var(--disabled-text-color, #9e9e9e);
-    color: var(--text-primary-color, #fff);
+    border-color: var(--error-color, #db4437);
+    background: color-mix(in srgb, var(--error-color, #db4437) 22%, var(--card-background-color, #fff));
   }
   .job {
     display: flex;
@@ -2162,7 +2212,7 @@ const cardSharedStyles = i$4`
     margin-top: 12px;
   }
   .job-title {
-    font-size: 0.8rem;
+    font-size: max(12px, 0.8rem);
     color: var(--secondary-text-color);
   }
   .footer {
@@ -2183,7 +2233,7 @@ const cardSharedStyles = i$4`
     background: var(--card-background-color, #fff);
     color: var(--primary-text-color);
     font: inherit;
-    font-size: 0.85rem;
+    font-size: max(12px, 0.85rem);
   }
   .refresh:hover:not(:disabled) {
     background: var(--secondary-background-color, #f0f0f0);
@@ -2199,12 +2249,12 @@ const cardSharedStyles = i$4`
   }
   .read-at {
     color: var(--secondary-text-color);
-    font-size: 0.8rem;
+    font-size: max(12px, 0.8rem);
   }
   .version {
     margin-left: auto;
     color: var(--secondary-text-color);
-    font-size: 0.75rem;
+    font-size: max(12px, 0.75rem);
   }
   .reload {
     display: flex;
@@ -2213,18 +2263,40 @@ const cardSharedStyles = i$4`
     gap: 12px;
     margin-top: 12px;
     padding: 8px 12px;
+    border: 1px solid transparent;
     border-radius: 8px;
-    background: var(--warning-color, #ffa600);
-    color: var(--text-primary-color, #fff);
+    border-color: var(--warning-color, #ffa600);
+    background: color-mix(in srgb, var(--warning-color, #ffa600) 22%, var(--card-background-color, #fff));
+    color: var(--primary-text-color);
   }
   .reload button {
     cursor: pointer;
     border: none;
     border-radius: 6px;
     padding: 4px 12px;
-    background: var(--primary-color, #03a9f4);
-    color: var(--text-primary-color, #fff);
+    background: var(--primary-text-color);
+    color: var(--card-background-color, #fff);
     font: inherit;
+  }
+  @media (max-width: 600px), (pointer: coarse) {
+    .btn,
+    .refresh,
+    .reload button {
+      box-sizing: border-box;
+      min-width: 44px;
+      min-height: 44px;
+    }
+    .btn,
+    .refresh {
+      justify-content: center;
+      border-radius: 22px;
+    }
+    /* 'min-width' remplace la largeur du texte : ne pas rétrécir en dessous. */
+    .btn,
+    .refresh,
+    .reload button {
+      flex-shrink: 0;
+    }
   }
 `;
 const ICON_CHECK = w`<svg viewBox="0 0 24 24"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.42z" /></svg>`;
@@ -2305,14 +2377,14 @@ const scheduleCardStyles = i$4`
   }
   .counter {
     flex: 0 0 auto;
-    font-size: 0.75rem;
+    font-size: max(12px, 0.75rem);
     font-variant-numeric: tabular-nums;
     color: var(--secondary-text-color);
     min-width: 2.4rem;
     text-align: right;
   }
   .counter.invalid {
-    color: var(--error-color, #c62828);
+    color: color-mix(in srgb, var(--error-color, #db4437) 60%, var(--primary-text-color));
     font-weight: 600;
   }
   .ranges {
@@ -2333,12 +2405,12 @@ const scheduleCardStyles = i$4`
     gap: 4px;
   }
   .field-label {
-    font-size: 0.7rem;
+    font-size: max(12px, 0.7rem);
     color: var(--secondary-text-color);
   }
   input[type="time"] {
     font: inherit;
-    font-size: 0.85rem;
+    font-size: max(12px, 0.85rem);
     padding: 4px 6px;
     border-radius: 6px;
     border: 1px solid var(--divider-color, #ccc);
@@ -2362,11 +2434,11 @@ const scheduleCardStyles = i$4`
     margin: 6px 0 0 calc(2.6rem + 8px);
   }
   .err {
-    font-size: 0.75rem;
-    color: var(--error-color, #c62828);
+    font-size: max(12px, 0.75rem);
+    color: color-mix(in srgb, var(--error-color, #db4437) 60%, var(--primary-text-color));
   }
   .note {
-    font-size: 0.72rem;
+    font-size: max(12px, 0.72rem);
     color: var(--secondary-text-color);
     margin: 6px 0 0 calc(2.6rem + 8px);
   }
@@ -2377,7 +2449,7 @@ const scheduleCardStyles = i$4`
     background: var(--secondary-background-color, #f3f3f3);
   }
   .copy-head {
-    font-size: 0.8rem;
+    font-size: max(12px, 0.8rem);
     font-weight: 500;
     margin-bottom: 6px;
   }
@@ -2390,7 +2462,7 @@ const scheduleCardStyles = i$4`
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    font-size: 0.8rem;
+    font-size: max(12px, 0.8rem);
     color: var(--primary-text-color);
   }
   .copy-opt.all {
@@ -2422,12 +2494,16 @@ async function fetchInfo(hass) {
     return null;
   }
 }
+const naturalOrder = new Intl.Collator(void 0, { numeric: true });
 async function fetchRooms(hass) {
   try {
     const res = await hass.callWS({
       type: "danfoss_ally_cloud/rooms"
     });
-    return res?.rooms ?? [];
+    return (res?.rooms ?? []).map((room) => ({
+      ...room,
+      heads: [...room.heads ?? []].sort((a2, b2) => naturalOrder.compare(a2.name, b2.name))
+    }));
   } catch {
     return [];
   }
@@ -2830,6 +2906,12 @@ function canAdjustSetpoint(room) {
 function steppedSetpoint(current, direction) {
   const next = current + direction * SETPOINT_STEP;
   return Math.round(next / SETPOINT_STEP) * SETPOINT_STEP;
+}
+function requestSetpoint(pending, current, value) {
+  return { value, before: [...pending ? [...pending.before, pending.value] : [], current] };
+}
+function requestAnswered(request, setpoint) {
+  return setpoint != null && (setpoint === request.value || !request.before.includes(setpoint));
 }
 const HOLIDAY_MODES = /* @__PURE__ */ new Set(["holiday", "holiday_sat"]);
 function headMode(head, room) {
@@ -3989,19 +4071,17 @@ function areaSummary(hass, entityIds) {
     window_open: views.filter((v2) => v2.extras.window_open).length
   };
 }
-function degrees$1(value) {
-  return `${Number.isInteger(value) ? value : value.toFixed(1)} °C`;
-}
-function areaClimateLine(summary) {
+function areaClimateLine(hass, summary) {
+  const degrees = (value) => `${numberText(hass, value)} °C`;
   const { temperature, setpoint_min: lo, setpoint_max: hi } = summary;
   if (temperature === null && lo === null) {
     return null;
   }
-  const left = temperature === null ? "–" : degrees$1(temperature);
+  const left = temperature === null ? "–" : degrees(temperature);
   if (lo === null || hi === null) {
     return left;
   }
-  const right = lo === hi ? degrees$1(lo) : `${Number.isInteger(lo) ? lo : lo.toFixed(1)}–${degrees$1(hi)}`;
+  const right = lo === hi ? degrees(lo) : `${numberText(hass, lo)}–${degrees(hi)}`;
   return `${left} → ${right}`;
 }
 const roomCardStyles = i$4`
@@ -4023,12 +4103,14 @@ const roomCardStyles = i$4`
     line-height: 1.1;
     color: var(--primary-text-color);
   }
-  .big.heating {
-    color: var(--danfoss-comfort-color, var(--primary-color, #ff8a33));
-  }
   .metric-label {
-    font-size: 0.85rem;
+    font-size: max(12px, 0.85rem);
     color: var(--secondary-text-color);
+  }
+  .requested {
+    font-size: 0.9rem;
+    text-align: right;
+    color: var(--primary-text-color);
   }
   .setpoint {
     display: inline-flex;
@@ -4074,6 +4156,18 @@ const roomCardStyles = i$4`
     width: 16px;
     height: 16px;
   }
+  @media (max-width: 600px) {
+    .requested {
+      text-align: left;
+    }
+  }
+  @media (max-width: 600px), (pointer: coarse) {
+    .step,
+    .step.small {
+      width: 44px;
+      height: 44px;
+    }
+  }
   .climate-row {
     display: flex;
     flex-direction: column;
@@ -4102,15 +4196,12 @@ const roomCardStyles = i$4`
     font-variant-numeric: tabular-nums;
     color: var(--primary-text-color);
   }
-  .row-temp.heating {
-    color: var(--danfoss-comfort-color, var(--primary-color, #ff8a33));
-  }
   .row-action {
-    font-size: 0.8rem;
+    font-size: max(12px, 0.8rem);
     color: var(--secondary-text-color);
   }
   .row-note {
-    font-size: 0.8rem;
+    font-size: max(12px, 0.8rem);
     color: var(--secondary-text-color);
   }
   .room-sensor {
@@ -4133,7 +4224,7 @@ const roomCardStyles = i$4`
     font-variant-numeric: tabular-nums;
   }
   .room-sensor-label {
-    font-size: 0.85rem;
+    font-size: max(12px, 0.85rem);
     color: var(--secondary-text-color);
   }
   .row-target {
@@ -4318,6 +4409,7 @@ let DanfossAllyRoomCard = class extends i$1 {
     this._pending = true;
     this._refreshing = false;
     this._busy = false;
+    this._requested = null;
     this._error = null;
     this._editing = false;
     this._job = null;
@@ -4340,6 +4432,7 @@ let DanfossAllyRoomCard = class extends i$1 {
     if (roomChanged) {
       this._editing = false;
       this._schedCard = void 0;
+      this._requested = null;
     }
     this._config = config;
     if (roomChanged && this._loaded) {
@@ -4373,10 +4466,19 @@ let DanfossAllyRoomCard = class extends i$1 {
       if (this._schedCard) {
         this._schedCard.hass = this.hass;
       }
+      const before = changed.get("hass");
+      if (before && this._roomTarget(before) !== this._roomTarget(this.hass)) {
+        void this._reloadRooms();
+      }
       if (this._loaded && !this._loading && this._config?.area_id && this._roomId !== this._scheduleRoomId) {
         void this._loadSchedule();
       }
     }
+  }
+  /** Consigne du thermostat de la pièce telle que Home Assistant la connaît. */
+  _roomTarget(hass) {
+    const id = this._room?.climate_entity_id;
+    return id ? hass.states?.[id]?.attributes.temperature : void 0;
   }
   /** Clé de la configuration : une réponse lue pour une autre clé est jetée. */
   get _configKey() {
@@ -4484,6 +4586,9 @@ let DanfossAllyRoomCard = class extends i$1 {
   async _reloadRooms() {
     if (this.hass) {
       this._rooms = await fetchRooms(this.hass);
+      if (this._requested && requestAnswered(this._requested, this._room?.setpoint)) {
+        this._requested = null;
+      }
     }
   }
   async _refresh() {
@@ -4509,7 +4614,8 @@ let DanfossAllyRoomCard = class extends i$1 {
     if (!this.hass?.callService || !room || !canAdjustSetpoint(room) || this._busy) {
       return;
     }
-    const next = steppedSetpoint(room.setpoint, direction);
+    const read = room.setpoint;
+    const next = steppedSetpoint(this._requested?.value ?? read, direction);
     this._busy = true;
     this._error = null;
     try {
@@ -4517,7 +4623,10 @@ let DanfossAllyRoomCard = class extends i$1 {
         entity_id: room.climate_entity_id,
         temperature: next
       });
-      this._rooms = this._rooms.map((r2) => r2.id === room.id ? { ...r2, setpoint: next } : r2);
+      if (room.id !== this._roomId) {
+        return;
+      }
+      this._requested = requestSetpoint(this._requested, read, next);
       await this._reloadRooms();
     } catch (err) {
       const code = err instanceof ScheduleCommandError ? err.code : "unknown";
@@ -4562,6 +4671,7 @@ let DanfossAllyRoomCard = class extends i$1 {
     this._error = null;
     try {
       this._job = await restoreSchedule(this.hass, target);
+      this._requested = null;
     } catch (err) {
       const code = err instanceof ScheduleCommandError ? err.code : "unknown";
       this._error = errorText(this.hass, code);
@@ -4688,8 +4798,10 @@ let DanfossAllyRoomCard = class extends i$1 {
     return b`
       <div class="climate">
         <div class="metric">
-          <span class="big ${room.heating ? "heating" : ""}">${deg(room.temperature)}</span>
-          <span class="metric-label">${modeLabel(this.hass, room.mode)}</span>
+          <span class="big">${deg(room.temperature)}</span>
+          <span class="metric-label"
+            >${modeLabel(this.hass, room.mode)}${room.heating ? ` · ${t$1(this.hass, "room_calling")}` : ""}</span
+          >
         </div>
         <div class="setpoint">
           ${canAdjust ? b`<button
@@ -4712,6 +4824,9 @@ let DanfossAllyRoomCard = class extends i$1 {
                 ${ICON_PLUS}
               </button>` : A}
         </div>
+      </div>
+      <div class="requested" role="status">
+        ${this._requested ? t$1(this.hass, "setpoint_requested", { value: deg(this._requested.value) }) : A}
       </div>
     `;
   }
@@ -4783,7 +4898,6 @@ let DanfossAllyRoomCard = class extends i$1 {
     const down = canAdjust ? steppedClimateTarget(view, -1) : null;
     const up = canAdjust ? steppedClimateTarget(view, 1) : null;
     const x2 = view.extras;
-    const heating = view.available && view.action === "heating";
     const external = x2.external_temperature;
     const shown = external ?? view.current;
     return b`
@@ -4791,7 +4905,7 @@ let DanfossAllyRoomCard = class extends i$1 {
         <div class="row-top">
           <span class="head-name">${view.name}</span>
           <span class="row-now">
-            <span class="row-temp ${heating ? "heating" : ""}">${deg(shown)}</span>
+            <span class="row-temp">${deg(shown)}</span>
             ${view.available && view.action ? b`<span class="row-action">${actionLabel(this.hass, view.action)}</span>` : A}
           </span>
         </div>
@@ -4917,6 +5031,9 @@ __decorateClass$5([
 ], DanfossAllyRoomCard.prototype, "_busy", 2);
 __decorateClass$5([
   r$1()
+], DanfossAllyRoomCard.prototype, "_requested", 2);
+__decorateClass$5([
+  r$1()
 ], DanfossAllyRoomCard.prototype, "_error", 2);
 __decorateClass$5([
   r$1()
@@ -4986,9 +5103,8 @@ function haDeviceId(hass, ident) {
   }
   return null;
 }
-function roundedReading(value, digits = 1) {
-  const factor = 10 ** digits;
-  return String(Math.round(value * factor) / factor);
+function roundedReading(hass, value, digits = 1) {
+  return numberText(hass, value, digits);
 }
 const ENTITY_GROUPS = ["controls", "config", "diagnostic"];
 const UNAVAILABLE = /* @__PURE__ */ new Set(["unavailable", "unknown", ""]);
@@ -5165,7 +5281,7 @@ function troubles(overview) {
   ];
 }
 function norm$1(name) {
-  return (name ?? "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  return (name ?? "").normalize("NFD").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 }
 function headNameHint(room) {
   if (!isSingleHead(room) || room.name_source === "head" || !room.head_name) {
@@ -5173,13 +5289,20 @@ function headNameHint(room) {
   }
   return norm$1(room.head_name) === norm$1(room.name) ? null : room.head_name;
 }
-function namedAfterHead(room) {
-  return isSingleHead(room) && room.name_source === "head";
+function singleHeadText(hass, room) {
+  if (room.name_source === "head") {
+    const app = room.app_room_name;
+    if (app === void 0) {
+      return t$1(hass, "room_named_after_head");
+    }
+    if (app !== null && norm$1(app) !== norm$1(room.name)) {
+      return t$1(hass, "room_app_name", { name: app });
+    }
+  }
+  return t$1(hass, "room_single_head");
 }
-function degrees(value) {
-  return `${Number.isInteger(value) ? value : value.toFixed(1)} °C`;
-}
-function climateLine(room) {
+function climateLine(hass, room) {
+  const degrees = (value) => `${numberText(hass, value)} °C`;
   const temp = room.temperature ?? null;
   const setpoint = room.setpoint ?? null;
   if (temp === null && setpoint === null) {
@@ -5284,7 +5407,7 @@ function renderHome(hass, nav, home) {
       sensor.device_id,
       sensor.online ? "on-ok" : "offline",
       sensor.name,
-      sensor.online && sensor.temperature !== null ? t$1(hass, "el_temperature", { value: roundedReading(sensor.temperature) }) : t$1(hass, sensor.online ? "head_online" : "head_offline"),
+      sensor.online && sensor.temperature !== null ? t$1(hass, "el_temperature", { value: roundedReading(hass, sensor.temperature) }) : t$1(hass, sensor.online ? "head_online" : "head_offline"),
       !sensor.online,
       t$1(hass, "el_kind_sensor")
     )
@@ -5297,8 +5420,9 @@ function renderRoomTile(hass, nav, room, sensorsOffline = 0) {
   const healthy = isHealthy(room) && sensorsOffline === 0;
   const single = isSingleHead(room);
   const hint = headNameHint(room);
-  const climate = climateLine(room);
+  const climate = climateLine(hass, room);
   const title = hint ? `${room.name} — ${hint}` : room.name;
+  const kind = single ? singleHeadText(hass, room) : "";
   const path = roomPath(room.id);
   return b`
     <a
@@ -5311,9 +5435,7 @@ function renderRoomTile(hass, nav, room, sensorsOffline = 0) {
         <span class="heads-count">${room.head_count}×</span>
       </div>
       ${hint ? b`<div class="room-sub" title=${hint}>${hint}</div>` : A}
-      ${single ? b`<div class="room-sub kind">
-            ${namedAfterHead(room) ? t$1(hass, "room_named_after_head") : t$1(hass, "room_single_head")}
-          </div>` : A}
+      ${single ? b`<div class="room-sub kind" title=${kind}>${kind}</div>` : A}
       ${climate ? b`<div class="room-climate">${climate}</div>` : A}
       ${renderRoomFlags(hass, room, sensorsOffline)}
     </a>
@@ -5361,7 +5483,7 @@ function renderOtherAreas(hass, rooms) {
 }
 function renderArea(hass, area) {
   const sum = areaSummary(hass, area.entity_ids);
-  const line = areaClimateLine(sum);
+  const line = areaClimateLine(hass, sum);
   const healthy = sum.offline === 0 && sum.low_battery === 0 && sum.window_open === 0;
   return b`
     <div class="room ${healthy ? "ok" : "attn"}">
@@ -5471,7 +5593,7 @@ const panelStyles = i$4`
     background: var(--card-background-color, #fff);
     color: var(--primary-text-color);
     font: inherit;
-    font-size: 0.85rem;
+    font-size: max(12px, 0.85rem);
   }
   .tabs {
     display: flex;
@@ -5517,9 +5639,9 @@ const panelStyles = i$4`
     flex-wrap: wrap;
   }
   .toggle.on {
-    background: var(--primary-color, #03a9f4);
-    border-color: var(--primary-color, #03a9f4);
-    color: var(--text-primary-color, #fff);
+    background: var(--primary-text-color);
+    border-color: var(--primary-text-color);
+    color: var(--card-background-color, #fff);
   }
   .room-sub.wrap {
     white-space: normal;
@@ -5540,6 +5662,7 @@ const panelStyles = i$4`
     margin-bottom: 20px;
   }
   .stat {
+    border-left: 4px solid transparent;
     background: var(--card-background-color, #fff);
     border-radius: 12px;
     padding: 12px 14px;
@@ -5555,17 +5678,17 @@ const panelStyles = i$4`
     color: var(--primary-text-color);
   }
   .stat-label {
-    font-size: 0.78rem;
+    font-size: max(12px, 0.78rem);
     color: var(--secondary-text-color);
   }
-  .stat.warn .stat-value {
-    color: var(--warning-color, #ffa600);
+  .stat.warn {
+    border-left-color: var(--warning-color, #ffa600);
   }
-  .stat.bad .stat-value {
-    color: var(--error-color, #c62828);
+  .stat.bad {
+    border-left-color: var(--error-color, #c62828);
   }
-  .stat.hot .stat-value {
-    color: var(--danfoss-comfort-color, #ff8a33);
+  .stat.hot {
+    border-left-color: var(--danfoss-comfort-color, #ff8a33);
   }
   .home {
     background: var(--card-background-color, #fff);
@@ -5596,19 +5719,20 @@ const panelStyles = i$4`
     margin-bottom: 10px;
   }
   .tag {
-    font-size: 0.72rem;
+    border: 1px solid transparent;
+    font-size: max(12px, 0.72rem);
     padding: 2px 8px;
     border-radius: 10px;
     background: var(--secondary-background-color, #eee);
     color: var(--primary-text-color);
   }
   .tag.holiday {
-    background: var(--info-color, #39739d);
-    color: var(--text-primary-color, #fff);
+    border-color: var(--info-color, #039be5);
+    background: color-mix(in srgb, var(--info-color, #039be5) 22%, var(--card-background-color, #fff));
   }
   .tag.warn {
-    background: var(--warning-color, #ffa600);
-    color: var(--text-primary-color, #fff);
+    border-color: var(--warning-color, #ffa600);
+    background: color-mix(in srgb, var(--warning-color, #ffa600) 22%, var(--card-background-color, #fff));
   }
   .rooms {
     display: grid;
@@ -5681,7 +5805,7 @@ const panelStyles = i$4`
     text-align: right;
   }
   .ent-off .ent-state {
-    color: var(--warning-color, #ffa600);
+    color: var(--primary-text-color);
     font-style: italic;
   }
   a.room.link:focus-visible,
@@ -5703,10 +5827,7 @@ const panelStyles = i$4`
     color: var(--secondary-text-color);
   }
   .crumb-link {
-    color: var(--primary-color, #03a9f4);
-    text-decoration: none;
-  }
-  .crumb-link:hover {
+    color: var(--primary-text-color);
     text-decoration: underline;
   }
   .crumb[aria-current="page"] {
@@ -5745,23 +5866,24 @@ const panelStyles = i$4`
     border-style: dashed;
   }
   .room-sub {
-    font-size: 0.72rem;
+    font-size: max(12px, 0.72rem);
     color: var(--secondary-text-color);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .room-sub.kind {
+    white-space: normal;
     font-style: italic;
   }
   .room-climate {
-    font-size: 0.8rem;
+    font-size: max(12px, 0.8rem);
     color: var(--primary-text-color);
     font-variant-numeric: tabular-nums;
     margin-top: 2px;
   }
   .heads-count {
-    font-size: 0.75rem;
+    font-size: max(12px, 0.75rem);
     color: var(--secondary-text-color);
     font-variant-numeric: tabular-nums;
   }
@@ -5772,26 +5894,28 @@ const panelStyles = i$4`
     margin-top: 6px;
   }
   .flag {
-    font-size: 0.68rem;
+    border: 1px solid transparent;
+    font-size: max(12px, 0.68rem);
     padding: 1px 7px;
     border-radius: 9px;
     background: var(--secondary-background-color, #eee);
-    color: var(--secondary-text-color);
+    color: var(--primary-text-color);
   }
   .flag.ok {
-    color: var(--success-color, #2e7d32);
+    border-color: var(--success-color, #43a047);
+    background: color-mix(in srgb, var(--success-color, #43a047) 22%, var(--card-background-color, #fff));
   }
   .flag.warn {
-    background: var(--warning-color, #ffa600);
-    color: var(--text-primary-color, #fff);
+    border-color: var(--warning-color, #ffa600);
+    background: color-mix(in srgb, var(--warning-color, #ffa600) 22%, var(--card-background-color, #fff));
   }
   .flag.bad {
-    background: var(--error-color, #c62828);
-    color: var(--text-primary-color, #fff);
+    border-color: var(--error-color, #db4437);
+    background: color-mix(in srgb, var(--error-color, #db4437) 22%, var(--card-background-color, #fff));
   }
   .flag.hot {
-    background: var(--danfoss-comfort-color, #ff8a33);
-    color: var(--text-primary-color, #fff);
+    border-color: var(--danfoss-comfort-color, #ff8a33);
+    background: color-mix(in srgb, var(--danfoss-comfort-color, #ff8a33) 22%, var(--card-background-color, #fff));
   }
   .troubles {
     margin-bottom: 16px;
@@ -5843,7 +5967,7 @@ const panelStyles = i$4`
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-size: 0.82rem;
+    font-size: max(12px, 0.82rem);
     color: var(--primary-text-color);
   }
   .relay-dot {
@@ -5863,8 +5987,7 @@ const panelStyles = i$4`
     box-sizing: border-box;
   }
   .relay-offline .relay-state {
-    color: var(--warning-color, #ffa600);
-    font-weight: 500;
+    font-weight: 600;
   }
   .relay-warning,
   .relay-note {
@@ -5898,8 +6021,8 @@ const panelStyles = i$4`
     font: inherit;
     padding: 4px 12px;
     border-radius: 16px;
-    border: 1px solid var(--primary-color, #03a9f4);
-    color: var(--primary-color, #03a9f4);
+    border: 1px solid var(--primary-text-color);
+    color: var(--primary-text-color);
     background: transparent;
     cursor: pointer;
   }
@@ -5921,13 +6044,41 @@ const panelStyles = i$4`
   }
   .relay-rooms {
     color: var(--secondary-text-color);
-    font-size: 0.78rem;
+    font-size: max(12px, 0.78rem);
   }
   .foot {
     color: var(--secondary-text-color);
-    font-size: 0.75rem;
+    font-size: max(12px, 0.75rem);
     text-align: right;
     margin-top: 12px;
+  }
+  /* Au doigt : 44 px de haut pour tout ce qui se touche. */
+  @media (max-width: 600px), (pointer: coarse) {
+    .refresh,
+    .tab,
+    .ent-row,
+    .relay-room-action,
+    .sensor-room-pick select,
+    a.relay.chip {
+      box-sizing: border-box;
+      min-height: 44px;
+    }
+    .refresh,
+    a.relay.chip {
+      border-radius: 22px;
+    }
+    .troubles a,
+    .crumb-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+    }
+    .crumbs {
+      align-items: center;
+    }
+    .troubles summary {
+      padding: 12px 0;
+    }
   }
 `;
 function linear(d0, d1, r0, r1) {
@@ -6229,7 +6380,7 @@ const heatingStyles = i$4`
     color: var(--ink2);
   }
   a {
-    color: var(--primary-color, #03a9f4);
+    color: var(--ink);
   }
   .settings {
     margin-top: 10px;
@@ -6268,7 +6419,7 @@ const heatingStyles = i$4`
   }
   .choices .mark {
     color: var(--ink2);
-    font-size: 0.75rem;
+    font-size: max(12px, 0.75rem);
   }
   .hours,
   .actions {
@@ -6313,7 +6464,7 @@ const heatingStyles = i$4`
     gap: 4px 16px;
     margin: 14px 0 0;
     padding: 0;
-    font-size: 0.85rem;
+    font-size: max(12px, 0.85rem);
     list-style: none;
   }
   .tag {
@@ -6368,7 +6519,7 @@ const heatingStyles = i$4`
     padding: 8px 12px;
     border: 1px solid var(--grid);
     border-radius: 8px;
-    font-size: 0.85rem;
+    font-size: max(12px, 0.85rem);
     line-height: 1.45;
   }
   .detail p {
@@ -6407,7 +6558,7 @@ const heatingStyles = i$4`
   .sub {
     display: block;
     color: var(--ink2);
-    font-size: 0.75rem;
+    font-size: max(12px, 0.75rem);
   }
   .why {
     margin: 0;
@@ -6442,7 +6593,7 @@ const heatingStyles = i$4`
   }
   button.link {
     margin-top: 6px;
-    font-size: 0.85rem;
+    font-size: max(12px, 0.85rem);
   }
   @media (max-width: 640px) {
     .heads thead,
@@ -6764,9 +6915,6 @@ function dayText(hass, day) {
     month: "short"
   }).format(localDay(day));
 }
-function numberText(hass, value, digits = 1) {
-  return value === null ? NONE : value.toLocaleString(language(hass), { maximumFractionDigits: digits });
-}
 function degreesText(hass, value) {
   return value === null ? NONE : `${numberText(hass, value)}${NB$1}°C`;
 }
@@ -6964,7 +7112,7 @@ const roomHistoryStyles = i$4`
     margin: 0 0 10px;
   }
   h3 {
-    font-size: 0.85rem;
+    font-size: max(12px, 0.85rem);
     font-weight: 600;
     margin: 18px 0 4px;
     color: var(--ink2);
@@ -7034,7 +7182,7 @@ const roomHistoryStyles = i$4`
   .note,
   .absent {
     margin: 4px 0;
-    font-size: 0.8rem;
+    font-size: max(12px, 0.8rem);
     line-height: 1.4;
     color: var(--ink2);
   }
@@ -7048,7 +7196,7 @@ const roomHistoryStyles = i$4`
     display: flex;
     flex-wrap: wrap;
     gap: 2px 14px;
-    font-size: 0.8rem;
+    font-size: max(12px, 0.8rem);
     color: var(--ink2);
   }
   .legend span {
@@ -7123,7 +7271,7 @@ const roomHistoryStyles = i$4`
     border-radius: 8px;
     background: var(--surface);
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
-    font-size: 0.78rem;
+    font-size: max(12px, 0.78rem);
     pointer-events: none;
   }
   .tip.dock {
@@ -7161,7 +7309,7 @@ const roomHistoryStyles = i$4`
   }
   details {
     margin-top: 16px;
-    font-size: 0.85rem;
+    font-size: max(12px, 0.85rem);
   }
   summary {
     cursor: pointer;
@@ -8634,7 +8782,7 @@ DanfossAllyJournal.styles = [
       }
       form legend {
         padding-top: 8px;
-        font-size: 0.85rem;
+        font-size: max(12px, 0.85rem);
         font-weight: 400;
       }
       .kinds {
@@ -8653,7 +8801,7 @@ DanfossAllyJournal.styles = [
         grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
         gap: 12px;
         margin-bottom: 12px;
-        font-size: 0.85rem;
+        font-size: max(12px, 0.85rem);
       }
       .fields label {
         display: flex;
@@ -8698,7 +8846,7 @@ DanfossAllyJournal.styles = [
       }
       .when {
         color: var(--ink2);
-        font-size: 0.8rem;
+        font-size: max(12px, 0.8rem);
       }
       .object {
         font-weight: 600;
@@ -8741,7 +8889,7 @@ DanfossAllyJournal.styles = [
         .compare th,
         .compare td {
           padding: 6px 3px;
-          font-size: 0.85rem;
+          font-size: max(12px, 0.85rem);
           white-space: normal;
         }
         .compare thead td {
@@ -9548,7 +9696,7 @@ let DanfossAllyRoomHistory = class extends i$1 {
       const s2 = spanStats(series.spans);
       return s2 ? [s2.min, s2.max] : [];
     });
-    const degrees2 = (v2) => `${this._number(v2)} ${unit}`;
+    const degrees = (v2) => `${this._number(v2)} ${unit}`;
     const percent = (v2) => `${Math.round(v2)} %`;
     const onOff = (v2) => t$1(this.hass, v2 > 0 ? "hist_on" : "hist_off");
     const temperatureTitle = t$1(this.hass, "hist_temperature", { unit });
@@ -9574,7 +9722,7 @@ let DanfossAllyRoomHistory = class extends i$1 {
         ${relays.length > 0 ? this._renderBands(h2, "hist_relay", relays) : b`<h3>${t$1(this.hass, "hist_relay")}</h3>
               <p class="absent">${t$1(this.hass, "hist_no_relay")}</p>`}
         ${this._renderTip(h2, [
-      { title: "", marks: temperatures, format: degrees2 },
+      { title: "", marks: temperatures, format: degrees },
       { title: t$1(this.hass, "hist_valve"), marks: valves, format: percent },
       { title: t$1(this.hass, "hist_demand"), marks: demands, format: onOff },
       { title: t$1(this.hass, "hist_relay"), marks: relays, format: onOff }
@@ -9994,6 +10142,7 @@ let DanfossAllyPanel = class extends i$1 {
           composed: true
         })
       );
+      window.scrollTo(0, 0);
     }
   }
   _toggleOtherAreas() {
@@ -10143,14 +10292,17 @@ let DanfossAllyPanel = class extends i$1 {
     return b`
       ${renderTroubles(this.hass, this._nav, overview)}
       <section class="totals">
-        ${renderStat(tot.rooms, t$1(this.hass, "fleet_rooms"), "")}
-        ${renderStat(tot.heads, t$1(this.hass, "fleet_heads"), "")}
-        ${renderStat(tot.gateways, t$1(this.hass, "fleet_gateways"), "")}
+        ${renderStat(tot.rooms, t$1(this.hass, "fleet_rooms", { n: tot.rooms }), "")}
+        ${renderStat(tot.heads, t$1(this.hass, "fleet_heads", { n: tot.heads }), "")}
+        ${tot.gateways > 0 ? (
+      // Aucune avec les ponts MQTT, qui n'en publient pas : un « 0 » y ferait croire à une panne.
+      renderStat(tot.gateways, t$1(this.hass, "fleet_gateways", { n: tot.gateways }), "")
+    ) : A}
         ${renderStat(offline, t$1(this.hass, "fleet_offline"), offline ? "warn" : "")}
         ${renderStat(tot.low_battery, t$1(this.hass, "fleet_low_battery"), tot.low_battery ? "warn" : "")}
         ${renderStat(tot.heating, t$1(this.hass, "fleet_heating"), tot.heating ? "hot" : "")}
-        ${renderStat(tot.faults, t$1(this.hass, "fleet_faults"), tot.faults ? "bad" : "")}
-        ${renderStat(tot.relays_on, t$1(this.hass, "fleet_relays_on"), "")}
+        ${renderStat(tot.faults, t$1(this.hass, "fleet_faults", { n: tot.faults }), tot.faults ? "bad" : "")}
+        ${renderStat(tot.relays_on, t$1(this.hass, "fleet_relays_on", { n: tot.relays_on }), "")}
       </section>
       ${overview.homes.map((home) => renderHome(this.hass, this._nav, home))}
     `;
@@ -10193,7 +10345,7 @@ let DanfossAllyPanel = class extends i$1 {
     const { home, room } = found;
     const single = isSingleHead(room);
     const hint = headNameHint(room);
-    const climate = climateLine(room);
+    const climate = climateLine(this.hass, room);
     return b`
       ${this._renderCrumbs([{ label: home.name }, { label: room.name }])}
       <section class="home room-page">
@@ -10222,10 +10374,10 @@ let DanfossAllyPanel = class extends i$1 {
     return b`
       ${sensor.online ? b`<span class="flag ok">${t$1(this.hass, "head_online")}</span>` : b`<span class="flag warn">${t$1(this.hass, "head_offline")}</span>`}
       ${sensor.temperature !== null ? b`<span class="flag"
-            >${t$1(this.hass, "el_temperature", { value: roundedReading(sensor.temperature) })}</span
+            >${t$1(this.hass, "el_temperature", { value: roundedReading(this.hass, sensor.temperature) })}</span
           >` : A}
       ${sensor.humidity !== null ? b`<span class="flag"
-            >${t$1(this.hass, "el_humidity", { value: roundedReading(sensor.humidity, 0) })}</span
+            >${t$1(this.hass, "el_humidity", { value: roundedReading(this.hass, sensor.humidity, 0) })}</span
           >` : A}
       ${sensor.battery !== null ? b`<span class="flag">${t$1(this.hass, "head_battery", { value: sensor.battery })}</span>` : A}
     `;
@@ -10573,8 +10725,8 @@ let DanfossAllyPanel = class extends i$1 {
       return b`${online}
         ${gw.head_count !== void 0 || gw.relay_count !== void 0 ? b`<span class="flag"
               >${t$1(this.hass, "el_carries", {
-        heads: gw.head_count ?? 0,
-        relays: gw.relay_count ?? 0
+        heads: t$1(this.hass, "nav_heads_n", { n: gw.head_count ?? 0 }),
+        relays: t$1(this.hass, "el_relays_n", { n: gw.relay_count ?? 0 })
       })}</span
             >` : A}`;
     }
@@ -10632,7 +10784,7 @@ let DanfossAllyPanel = class extends i$1 {
   }
   _renderEntityRow(row) {
     const stateObj = this.hass?.states?.[row.entity_id];
-    const value = !row.available ? t$1(this.hass, "el_unavailable") : row.text !== void 0 ? row.text : stateObj && this.hass?.formatEntityState ? this.hass.formatEntityState(stateObj) : `${row.state}${row.unit ? ` ${row.unit}` : ""}`;
+    const value = !row.available ? t$1(this.hass, "el_unavailable") : row.text !== void 0 ? row.text : stateObj && this.hass?.formatEntityState ? this.hass.formatEntityState(stateObj) : row.unit && Number.isFinite(Number(row.state)) ? `${numberText(this.hass, Number(row.state), 2)} ${row.unit}` : `${row.state}${row.unit ? ` ${row.unit}` : ""}`;
     return b`
       <button
         class="ent-row ${row.available ? "" : "ent-off"}"

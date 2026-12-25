@@ -593,6 +593,55 @@ describe("carte pièce", () => {
     expect(sent).toEqual([{ entity_id: "climate.salle", temperature: 21 }]);
     expect(el._error).not.toBeNull();
     expect(el._room.setpoint).toBe(20.5);
+    expect(el._requested).toBeNull();
+  });
+
+  it("la consigne demandée s'affiche à part, jusqu'à ce que la pièce la montre", async () => {
+    let read = 20.5;
+    const sent: unknown[] = [];
+    const { hass } = fakeHass({
+      rooms: () => ({
+        rooms: [
+          {
+            id: "13000000",
+            name: "Salle",
+            product_id: "synthetic00",
+            heads: [],
+            setpoint: read,
+            mode: "at_home",
+            writable: true,
+            climate_entity_id: "climate.salle",
+          },
+        ],
+      }),
+      "schedule/get": () => schedule("13000000", []),
+    });
+    const withTarget = (temperature: number): HassLike => ({
+      ...hass,
+      language: "fr",
+      callService: async (_d, _s, data) => sent.push(data?.temperature),
+      states: { "climate.salle": { entity_id: "climate.salle", state: "heat", attributes: { temperature } } },
+    });
+    const el = await loadedRoomCard(withTarget(20.5));
+    await el._adjust(1);
+    let text = templateText(el.render());
+    expect(text).toContain('<span class="target">20,5 °C</span>');
+    expect(text).toContain("Demandé : 21 °C. Pas encore relu.");
+    // Un second appui part de la demande, pas de la consigne lue.
+    await el._adjust(1);
+    expect(sent).toEqual([21, 21.5]);
+    text = templateText(el.render());
+    expect(text).toContain('<span class="target">20,5 °C</span>');
+    expect(text).toContain("Demandé : 21,5 °C");
+    // Home Assistant pousse la consigne relue : la carte relit la pièce.
+    read = 21.5;
+    const before = el.hass;
+    el.hass = withTarget(21.5);
+    el.updated(new Map([["hass", before]]));
+    await flush();
+    text = templateText(el.render());
+    expect(text).toContain('<span class="target">21,5 °C</span>');
+    expect(text).not.toContain("Demandé");
   });
 });
 
@@ -914,6 +963,18 @@ describe("panneau — navigation", () => {
     expect(text).not.toContain("Other areas"); // bouton réservé au bâtiment
   });
 
+  it("le compteur de passerelles n'apparaît que s'il y en a", () => {
+    const text = (gateways: number): string => {
+      const el = panel({ prefix: "/p", path: "" });
+      el._overview = { ...overview, totals: { rooms: 2, heads: 1, gateways } };
+      return templateText(el.render());
+    };
+    expect(text(0)).not.toContain("Gateway");
+    expect(text(1)).toContain('<span class="stat-label">Gateway</span>');
+    expect(text(2)).toContain('<span class="stat-label">Gateways</span>');
+    expect(text(0)).toContain('<span class="stat-label">Thermostat</span>');
+  });
+
   it("une tuile de pièce est un lien vers sa page", () => {
     const el = panel({ prefix: "/danfoss-ally-cloud", path: "" });
     expect(templateText(el.render())).toContain("/danfoss-ally-cloud/room/g1");
@@ -924,7 +985,12 @@ describe("panneau — navigation", () => {
     const pushed: string[] = [];
     const events: string[] = [];
     vi.stubGlobal("history", { pushState: (_s: unknown, _t: string, url: string) => pushed.push(url) });
-    vi.stubGlobal("window", { dispatchEvent: (ev: Event) => events.push(ev.type) });
+    const scrolled: number[][] = [];
+    vi.stubGlobal("window", {
+      dispatchEvent: (ev: Event) => events.push(ev.type),
+      // La page quittée garde sa position : on ne défile qu'après `pushState`.
+      scrollTo: (x: number, y: number) => scrolled.push([x, y, pushed.length]),
+    });
     const el = panel({ prefix: "/danfoss-ally-cloud", path: "" });
     let prevented = false;
     el._navigate("/room/g1", { preventDefault: () => (prevented = true) });
@@ -932,6 +998,7 @@ describe("panneau — navigation", () => {
     expect(el._path).toBe("/room/g1");
     expect(pushed).toEqual(["/danfoss-ally-cloud/room/g1"]);
     expect(events).toEqual(["location-changed"]);
+    expect(scrolled).toEqual([[0, 0, 1]]);
     // Même adresse : rien de plus.
     el._navigate("/room/g1");
     expect(pushed).toHaveLength(1);
@@ -1088,7 +1155,7 @@ describe("panneau — éléments", () => {
 
   it("une passerelle dit ce qu'elle porte", () => {
     expect(templateText(panel("/device/gw1").render())).toContain(
-      "Carries 2 thermostat(s) and 1 relay(s)",
+      "Carries 2 thermostats and 1 relay",
     );
   });
 

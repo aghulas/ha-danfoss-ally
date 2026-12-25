@@ -4,7 +4,7 @@ import { type TemplateResult, html, nothing } from "lit";
 import { localDay } from "./heating-request";
 import { levelText, reasonText } from "./heating-reading";
 import { shareText } from "./history-reading";
-import { language, t } from "./localize";
+import { language, numberText, t } from "./localize";
 import type { HassLike, HeatingConfidence } from "./types";
 
 const NONE = "–";
@@ -18,12 +18,6 @@ export function dayText(hass: HassLike | undefined, day: string): string {
     day: "numeric",
     month: "short",
   }).format(localDay(day));
-}
-
-export function numberText(hass: HassLike | undefined, value: number | null, digits = 1): string {
-  return value === null
-    ? NONE
-    : value.toLocaleString(language(hass), { maximumFractionDigits: digits });
 }
 
 export function degreesText(hass: HassLike | undefined, value: number | null): string {

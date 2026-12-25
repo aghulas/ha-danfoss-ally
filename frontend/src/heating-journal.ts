@@ -478,7 +478,7 @@ export class DanfossAllyJournal extends LitElement {
       }
       form legend {
         padding-top: 8px;
-        font-size: 0.85rem;
+        font-size: max(12px, 0.85rem);
         font-weight: 400;
       }
       .kinds {
@@ -497,7 +497,7 @@ export class DanfossAllyJournal extends LitElement {
         grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
         gap: 12px;
         margin-bottom: 12px;
-        font-size: 0.85rem;
+        font-size: max(12px, 0.85rem);
       }
       .fields label {
         display: flex;
@@ -542,7 +542,7 @@ export class DanfossAllyJournal extends LitElement {
       }
       .when {
         color: var(--ink2);
-        font-size: 0.8rem;
+        font-size: max(12px, 0.8rem);
       }
       .object {
         font-weight: 600;
@@ -585,7 +585,7 @@ export class DanfossAllyJournal extends LitElement {
         .compare th,
         .compare td {
           padding: 6px 3px;
-          font-size: 0.85rem;
+          font-size: max(12px, 0.85rem);
           white-space: normal;
         }
         .compare thead td {

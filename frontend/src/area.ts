@@ -15,6 +15,7 @@
  * dans `min_temp` / `max_temp` / `target_temp_step`. Un climate de cette
  * intégration n'est JAMAIS écrit par ce chemin : il garde ses propres règles.
  */
+import { numberText } from "./localize";
 import { LOW_BATTERY_PERCENT } from "./room";
 import type { HassEntityEntry, HassEntityState, HassLike, Room } from "./types";
 
@@ -509,12 +510,9 @@ export function areaSummary(hass: HassLike, entityIds: readonly string[]): AreaS
   };
 }
 
-function degrees(value: number): string {
-  return `${Number.isInteger(value) ? value : value.toFixed(1)} °C`;
-}
-
-/** « 19.5 °C → 20 °C » ou « 19.5 °C → 19–21 °C », `null` si rien à montrer. */
-export function areaClimateLine(summary: AreaSummary): string | null {
+/** « 19,5 °C → 20 °C » ou « 19,5 °C → 19–21 °C », `null` si rien à montrer. */
+export function areaClimateLine(hass: HassLike | undefined, summary: AreaSummary): string | null {
+  const degrees = (value: number): string => `${numberText(hass, value)} °C`;
   const { temperature, setpoint_min: lo, setpoint_max: hi } = summary;
   if (temperature === null && lo === null) {
     return null;
@@ -526,6 +524,6 @@ export function areaClimateLine(summary: AreaSummary): string | null {
   const right =
     lo === hi
       ? degrees(lo)
-      : `${Number.isInteger(lo) ? lo : lo.toFixed(1)}–${degrees(hi)}`;
+      : `${numberText(hass, lo)}–${degrees(hi)}`;
   return `${left} → ${right}`;
 }
