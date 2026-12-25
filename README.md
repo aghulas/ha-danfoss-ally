@@ -302,6 +302,18 @@ could later replace part of the polling; it is not needed for normal use. It ope
 connection on your account (same caveat as above) and closes itself after 48 h. How to run and read
 it: `docs/cloud-mqtt-channel.md`.
 
+## Reporting a problem, or another installation
+
+Open an [installation report](https://github.com/aghulas/ha-danfoss-ally/issues/new?template=installation-report.yml),
+in English or in French. Reports from installations that work are welcome too: the integration has
+been verified on a single site so far, so other models, firmware versions and gateways are what it
+lacks most.
+
+The diagnostics file helps a lot (Settings → Devices & services → Danfoss Ally (Cloud) → ⋮ →
+Download diagnostics). Account data, keys and device identifiers are removed from it, but the names
+of your rooms and devices are not, and a device never renamed in Zigbee2MQTT has its Zigbee address
+as its name: open the file before you attach it.
+
 ## Status
 
 **v1.2 — three-channel routing (`cloud HTTP`, `Tuya cloud MQTT`, `local Zigbee tunnel`), embedded Lovelace cards and fleet panel**:
