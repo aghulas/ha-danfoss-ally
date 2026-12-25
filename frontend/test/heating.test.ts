@@ -9,11 +9,11 @@ import {
   curveDays,
   excludedHeads,
   groupOf,
+  groupRooms,
   headCheck,
   headText,
   medianRise,
   reasonText,
-  sortHeads,
 } from "../src/heating-reading";
 import {
   DEFAULT_CHOICE,
@@ -209,7 +209,7 @@ describe("demande d'analyse", () => {
 });
 
 describe("classement des radiateurs", () => {
-  it("met les manques d'abord ; « toujours à fond » n'est pas un manque", () => {
+  it("compte par classe ; « toujours à fond » n'est pas un manque", () => {
     const heads = [
       head("n", "normal"),
       head("a", "always_open"),
@@ -218,7 +218,6 @@ describe("classement des radiateurs", () => {
       head("c1", "short_net", { valve_mean: 91 }),
       head("c2", "short_net", { valve_mean: 98 }),
     ];
-    expect(sortHeads(heads).map((h) => h.head_id)).toEqual(["c2", "c1", "s", "a", "n", "x"]);
     expect(countGroups(heads)).toMatchObject({ net: 2, sometimes: 1, check: 1, normal: 1, unknown: 1 });
   });
 
@@ -249,6 +248,128 @@ describe("classement des radiateurs", () => {
     expect(medianRise([rise(1), rise(2), rise(null)])).toBeNull();
     expect(medianRise([rise(2), rise(0.5), rise(1)])).toBe(1);
     expect(medianRise([rise(2), rise(0.5), rise(1), rise(1.5)])).toBe(1.25);
+  });
+});
+
+describe("radiateurs par pièce", () => {
+  const at = (r: string, id: string, reading: HeadReading, extra: Partial<HeatingHead> = {}) =>
+    head(id, reading, { target: { type: "room", id: r }, ...extra });
+  const none = { level: "none", reasons: ["not_enough_data"] } as const;
+  const suspect = { level: "low", reasons: ["suspect_temperature"] } as const;
+  const conf = (c: { level: "none" | "low"; reasons: readonly string[] }) => ({
+    confidence: { level: c.level, reasons: [...c.reasons] },
+  });
+  const group = (...heads: HeatingHead[]) => groupRooms({ ...analysis(heads), circuit: circuit("c", 3) });
+  const shown = (...heads: HeatingHead[]) => group(...heads).map((r) => [r.id, r.heads.map((h) => h.head_id)]);
+  const both = (...heads: HeatingHead[]) => {
+    const out = shown(...heads);
+    expect(shown(...[...heads].reverse())).toEqual(out);
+    return out;
+  };
+
+  it("suit les degrés manquants, pas l'ouverture ni la classe du manque", () => {
+    expect(
+      both(
+        at("g0", "a", "short_net", { gap: -0.8, valve_mean: 99 }),
+        at("g1", "b", "short_sometimes", { gap: -1.5, valve_mean: 70 }),
+        at("g2", "c", "short_net", { gap: -4, valve_mean: 91 }),
+      ).map(([id]) => id),
+    ).toEqual(["room:g2", "room:g1", "room:g0"]);
+  });
+
+  it("regroupe une pièce, et la classe par ses seuls radiateurs en manque", () => {
+    const heads = [
+      at("g0", "n", "normal", { gap: -3 }),
+      at("g1", "b", "short_net", { gap: -1.2 }),
+      at("g0", "a", "short_net", { gap: -1 }),
+      at("g0", "a2", "short_sometimes", { gap: -1.1 }),
+    ];
+    expect(both(...heads)).toEqual([
+      ["room:g1", ["b"]],
+      ["room:g0", ["a2", "a", "n"]],
+    ]);
+    expect(group(...heads).map((r) => [r.name, r.short, r.missing])).toEqual([
+      ["g1", true, 1.2],
+      ["g0", true, 1.1],
+    ]);
+  });
+
+  it("classe les autres états après les manques, sans degrés manquants", () => {
+    const out = group(
+      at("off", "o", "not_heated", { gap: 6 }),
+      at("nor", "n", "normal"),
+      at("amp", "w", "well_served", { gap: 0.3 }),
+      at("che", "k", "always_open", { gap: 0 }),
+      at("sho", "s", "short_sometimes", { gap: -0.1 }),
+    );
+    expect(out.map((r) => r.id.slice(5))).toEqual(["sho", "che", "amp", "nor", "off"]);
+    expect(out.map((r) => r.missing)).toEqual([0.1, null, null, null, null]);
+  });
+
+  it("une mesure absente ou douteuse ne passe jamais devant une mesure connue", () => {
+    // L'intégration peut donner un écart avec « données insuffisantes ».
+    const unknown = at("g0", "x", "unknown", { gap: -5, ...conf(none) });
+    const closed = at("g3", "c", "closed_setpoint_unknown", { gap: null });
+    const covered = at("g4", "d", "short_net", { gap: -6, ...conf(suspect) });
+    expect(
+      both(unknown, closed, covered, at("g1", "n", "normal"), at("g2", "s", "short_net", { gap: -0.6 })).map(
+        ([id]) => id,
+      ),
+    ).toEqual(["room:g2", "room:g4", "room:g1", "room:g3", "room:g0"]);
+    expect(group(covered)[0]).toMatchObject({ short: true, missing: null });
+    expect(group(unknown)[0]).toMatchObject({ short: false, missing: null });
+    // Dans une pièce non plus, et la confiance reste sur le radiateur.
+    const mixed = [unknown, at("g0", "d", "short_net", { gap: -6, ...conf(suspect) }), at("g0", "s", "short_net")];
+    const [room] = group(...mixed);
+    expect(room!.heads.map((h) => h.head_id)).toEqual(["s", "d", "x"]);
+    expect(room!.missing).toBe(1);
+    expect(room!.heads[2]!.confidence).toEqual(none);
+  });
+
+  it("une confiance basse garde son rang : la mesure existe", () => {
+    const few = conf({ level: "low", reasons: ["few_days", "hourly_means"] });
+    expect(
+      both(at("g0", "a", "short_net", { gap: -2, ...few }), at("g1", "b", "short_net", { gap: -1 }))[0]![0],
+    ).toBe("room:g0");
+  });
+
+  it("un manque par moments, à la consigne en moyenne, ne donne pas de degrés négatifs", () => {
+    expect(group(at("g0", "a", "short_sometimes", { gap: 0.4 }))[0]!.missing).toBe(0);
+  });
+
+  it("départage les égalités par la classe, puis le nom, #2 avant #10", () => {
+    const named = (id: string, n: string, r: HeadReading = "short_net") => at("g0", id, r, { name: n });
+    expect(
+      both(named("c", "Salle #10"), named("b", "Salle #2"), named("a", "Salle #1", "short_sometimes")),
+    ).toEqual([["room:g0", ["b", "c", "a"]]]);
+    expect(both(at("g1", "b", "short_net"), at("g0", "a", "short_net")).map(([id]) => id)).toEqual([
+      "room:g0",
+      "room:g1",
+    ]);
+    // Même nom : l'identifiant, pour un ordre qui ne bouge pas d'une lecture à l'autre.
+    expect(both(named("z", "Salle"), named("y", "Salle"))).toEqual([["room:g0", ["y", "z"]]]);
+  });
+
+  it("une seule pièce, une pièce hors du circuit, aucune pièce", () => {
+    expect(both(at("g0", "a", "normal"), at("g0", "b", "short_net"))).toEqual([["room:g0", ["b", "a"]]]);
+    expect(group(at("ailleurs", "a", "normal"))[0]!.name).toBe("Salle a");
+    expect(group()).toEqual([]);
+  });
+
+  it("dit le nombre de pièces et de radiateurs, au singulier et au pluriel", () => {
+    const line = (language: string, r: number, h: number) => {
+      const hass = { language } as HassLike;
+      return t(hass, "heat_bal_short", {
+        rooms: t(hass, "heat_n_rooms", { n: r }),
+        radiators: t(hass, "heat_n_radiators", { n: h }),
+      });
+    };
+    expect(line("en", 9, 17)).toBe("Short of heat: 9 rooms, 17 radiators");
+    expect(line("en", 1, 2)).toBe("Short of heat: 1 room, 2 radiators");
+    expect(line("en", 1, 1)).toBe("Short of heat: 1 room, 1 radiator");
+    expect(line("fr", 9, 17)).toBe("Manque de chaleur : 9 pièces, 17 radiateurs");
+    expect(line("fr", 1, 2)).toBe("Manque de chaleur : 1 pièce, 2 radiateurs");
+    expect(line("fr", 1, 1)).toBe("Manque de chaleur : 1 pièce, 1 radiateur");
   });
 });
 

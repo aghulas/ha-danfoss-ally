@@ -32,15 +32,107 @@ export function groupOf(head: Pick<HeatingHead, "reading">): HeadGroup {
   return GROUP_OF[head.reading] ?? "unknown";
 }
 
-/** Radiateurs par classe, puis de la vanne la plus ouverte à la moins ouverte. */
-export function sortHeads(heads: readonly HeatingHead[]): HeatingHead[] {
-  const rank = (h: HeatingHead): number => HEAD_GROUPS.indexOf(groupOf(h));
-  return [...heads].sort(
-    (a, b) =>
-      rank(a) - rank(b) ||
-      (b.valve_mean ?? -1) - (a.valve_mean ?? -1) ||
-      a.name.localeCompare(b.name),
+/** Le radiateur manque de chaleur, nettement ou par moments. */
+export function isShort(head: Pick<HeatingHead, "reading">): boolean {
+  const group = groupOf(head);
+  return group === "net" || group === "sometimes";
+}
+
+/**
+ * L'écart à la consigne est fiable. Il ne l'est pas sans lecture (l'intégration donne parfois un
+ * écart tiré de quelques heures) ni avec une température suspecte (tête couverte ou mal placée).
+ */
+function measured(head: HeatingHead): boolean {
+  return (
+    head.gap !== null &&
+    groupOf(head) !== "unknown" &&
+    head.confidence.level !== "none" &&
+    !head.confidence.reasons.includes("suspect_temperature")
   );
+}
+
+/** Degrés manquants (consigne moins mesure) d'un radiateur en manque ; `null` : on ne sait pas. */
+function missingOf(head: HeatingHead): number | null {
+  return isShort(head) && measured(head) ? Math.max(0, -head.gap!) : null;
+}
+
+/** Les manques d'abord, puis les autres classes, puis tout ce qui n'a pas de mesure fiable. */
+function rankOf(head: HeatingHead): number {
+  if (isShort(head)) {
+    return 0;
+  }
+  const group = HEAD_GROUPS.indexOf(groupOf(head));
+  return measured(head) ? group : HEAD_GROUPS.length + group;
+}
+
+interface Place {
+  rank: number;
+  missing: number | null;
+  group: number;
+  name: string;
+  id: string;
+}
+
+/** À rang égal : le plus de degrés manquants, l'inconnu après, la classe, le nom (#2 avant #10). */
+function byPlace(a: Place, b: Place): number {
+  return (
+    a.rank - b.rank ||
+    (b.missing ?? -1) - (a.missing ?? -1) ||
+    a.group - b.group ||
+    a.name.localeCompare(b.name, undefined, { numeric: true }) ||
+    (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+  );
+}
+
+const placeOf = (head: HeatingHead): Place => ({
+  rank: rankOf(head),
+  missing: missingOf(head),
+  group: HEAD_GROUPS.indexOf(groupOf(head)),
+  name: head.name,
+  id: head.head_id,
+});
+
+export interface HeatingRoom {
+  id: string;
+  name: string;
+  /** Au moins un radiateur manque de chaleur. */
+  short: boolean;
+  /** Plus grand manque parmi ses radiateurs en manque, en °C ; `null` : aucun n'est fiable. */
+  missing: number | null;
+  heads: HeatingHead[];
+}
+
+/**
+ * Radiateurs par pièce, la pièce à qui il manque le plus de degrés d'abord. Une pièce prend la
+ * place de son radiateur le plus pressant : un voisin bien servi ne cache pas un manque.
+ */
+export function groupRooms(analysis: Pick<HeatingAnalysis, "circuit" | "heads">): HeatingRoom[] {
+  const key = (target: HeatingHead["target"]): string => `${target.type}:${target.id}`;
+  const names = new Map(analysis.circuit.rooms.map((r) => [key(r.target), r.name]));
+  const byRoom = new Map<string, HeatingHead[]>();
+  for (const head of analysis.heads) {
+    const id = key(head.target);
+    byRoom.set(id, [...(byRoom.get(id) ?? []), head]);
+  }
+  return [...byRoom]
+    .map(([id, members]) => {
+      const heads = members
+        .map((head) => ({ head, place: placeOf(head) }))
+        .sort((a, b) => byPlace(a.place, b.place));
+      const first = heads[0]!;
+      const name = names.get(id) ?? first.head.name;
+      const { missing } = first.place;
+      const room: HeatingRoom = {
+        id,
+        name,
+        short: isShort(first.head),
+        missing,
+        heads: heads.map((h) => h.head),
+      };
+      return { room, place: { ...first.place, name, id } };
+    })
+    .sort((a, b) => byPlace(a.place, b.place))
+    .map(({ room }) => room);
 }
 
 export function countGroups(heads: readonly HeatingHead[]): Record<HeadGroup, number> {

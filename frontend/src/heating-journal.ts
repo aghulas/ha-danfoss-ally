@@ -581,6 +581,15 @@ export class DanfossAllyJournal extends LitElement {
       .compare thead td {
         width: 43%;
       }
+      /* Doigt : 44 px au moins, comme sur les autres pages. */
+      @media (max-width: 600px), (pointer: coarse) {
+        .kinds label,
+        .fields input,
+        .fields select,
+        textarea {
+          min-height: 44px;
+        }
+      }
       @media (max-width: 480px) {
         .compare th,
         .compare td {

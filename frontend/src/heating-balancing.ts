@@ -10,13 +10,15 @@ import { type Plot, type PlotPoint, nearest, plot, plottable } from "./heating-c
 import {
   HEAD_GROUPS,
   type HeadGroup,
+  type HeatingRoom,
   balanceHeadline,
   countGroups,
   groupOf,
+  groupRooms,
   headCheck,
   headText,
+  isShort,
   medianRise,
-  sortHeads,
 } from "./heating-reading";
 import { heatingStyles } from "./heating-styles";
 import {
@@ -102,7 +104,8 @@ export class DanfossAllyBalancing extends LitElement {
   }
 
   protected render(): TemplateResult {
-    const heads = sortHeads(this.analysis.heads);
+    const rooms = groupRooms(this.analysis);
+    const heads = rooms.flatMap((r) => r.heads);
     const counts = countGroups(heads);
     const headline = balanceHeadline(counts);
     const drawn = plot(heads, this._width, HEIGHT);
@@ -110,7 +113,10 @@ export class DanfossAllyBalancing extends LitElement {
     const everywhere = this.analysis.indicators.reading === "water_too_cold";
     return html`
       <div class="reading ${counts.net > 0 ? "net" : counts.sometimes > 0 ? "alert" : ""}">
-        <b>${t(this.hass, headline, { n: counts.net + counts.sometimes })}</b>
+        <b>${t(this.hass, headline, {
+          rooms: t(this.hass, "heat_n_rooms", { n: rooms.filter((r) => r.short).length }),
+          radiators: t(this.hass, "heat_n_radiators", { n: heads.filter(isShort).length }),
+        })}</b>
         ${t(this.hass, `${headline}_text`)}
         ${everywhere
           ? html`<p>
@@ -138,7 +144,7 @@ export class DanfossAllyBalancing extends LitElement {
       ${absent > 0
         ? html`<p class="note">${t(this.hass, "heat_not_drawn", { n: absent })}</p>`
         : nothing}
-      ${heads.length > 0 ? this._renderTable(heads) : nothing}
+      ${heads.length > 0 ? this._renderTable(rooms, heads) : nothing}
       ${counts.net + counts.sometimes > 0 ? this._renderCauses() : nothing} ${this._renderMethod()}
     `;
   }
@@ -272,12 +278,32 @@ export class DanfossAllyBalancing extends LitElement {
       >`;
   }
 
-  private _renderTable(heads: HeatingHead[]): TemplateResult {
+  /** Titre d'une pièce, avec ce qui lui manque ; rien n'est chiffré sans mesure fiable. */
+  private _renderRoom(room: HeatingRoom, columns: number): TemplateResult {
+    const { missing } = room;
+    return html`<tr class="room">
+      <th scope="rowgroup" colspan=${columns}>
+        ${room.name}
+        ${!room.short
+          ? nothing
+          : missing === null
+            ? html`<span class="sub">${t(this.hass, "heat_missing_unknown")}</span>`
+            : missing >= 0.05
+              ? html`<span class="sub"
+                  >${t(this.hass, "heat_missing", { value: degreesText(this.hass, missing) })}</span
+                >`
+              : nothing}
+      </th>
+    </tr>`;
+  }
+
+  private _renderTable(rooms: HeatingRoom[], heads: HeatingHead[]): TemplateResult {
     const cols = ["radiator", "reading", "setpoint", "measured", "valve", "full", "rise"] as const;
     const label = (c: (typeof cols)[number]): string => t(this.hass, `heat_col_${c}`);
     const median = medianRise(heads);
     return html`
       <h3>${t(this.hass, "heat_table_title")}</h3>
+      <p class="note">${t(this.hass, "heat_table_order")}</p>
       ${median === null
         ? nothing
         : html`<p class="note">
@@ -292,44 +318,54 @@ export class DanfossAllyBalancing extends LitElement {
               )}
             </tr>
           </thead>
-          ${heads.map((head) => {
-            const check = headCheck(head);
-            return html`<tbody>
-              <tr>
-                <th scope="row">${this._renderName(head)}</th>
-                <td class="what">
-                  <span class="tag"
-                    >${this._renderShape(groupOf(head))}${t(this.hass, headText(head))}</span
-                  >
-                </td>
-                <td data-label=${label("setpoint")}>${degreesText(this.hass, head.setpoint)}</td>
-                <td data-label=${label("measured")}>${degreesText(this.hass, head.temperature)}</td>
-                <td data-label=${label("valve")}>${openingText(head.valve_mean)}</td>
-                <td data-label=${label("full")}>${partText(head.full_open_share)}</td>
-                <td data-label=${label("rise")}>${this._riseText(head)}</td>
-              </tr>
-              <tr class="more">
-                <td colspan=${cols.length}>
-                  ${check
-                    ? html`<p><b>${t(this.hass, "heat_to_check")}</b> ${t(this.hass, check)}</p>`
-                    : nothing}
-                  ${renderConfidence(this.hass, head.confidence, head.reading === "unknown")}
-                  ${this.canNote
-                    ? html`<button
-                        class="link"
-                        aria-label=${`${t(this.hass, "jrn_note_one")} – ${head.name}`}
-                        @click=${() => noteChange(this, "radiator", head.head_id)}
-                      >
-                        ${t(this.hass, "jrn_note_one")}
-                      </button>`
-                    : nothing}
-                </td>
-              </tr>
-            </tbody>`;
-          })}
+          ${rooms.map(
+            (room) => html`<tbody>
+              ${this._renderRoom(room, cols.length)}
+              ${room.heads.map((head) => this._renderHead(head, cols.length, label))}
+            </tbody>`,
+          )}
         </table>
       </div>
     `;
+  }
+
+  /** Les deux lignes d'un radiateur : ses chiffres, puis quoi vérifier et la confiance. */
+  private _renderHead(
+    head: HeatingHead,
+    columns: number,
+    label: (column: "setpoint" | "measured" | "valve" | "full" | "rise") => string,
+  ): TemplateResult {
+    const check = headCheck(head);
+    return html`<tr class="head">
+        <th scope="row">${this._renderName(head)}</th>
+        <td class="what">
+          <span class="tag"
+            >${this._renderShape(groupOf(head))}${t(this.hass, headText(head))}</span
+          >
+        </td>
+        <td data-label=${label("setpoint")}>${degreesText(this.hass, head.setpoint)}</td>
+        <td data-label=${label("measured")}>${degreesText(this.hass, head.temperature)}</td>
+        <td data-label=${label("valve")}>${openingText(head.valve_mean)}</td>
+        <td data-label=${label("full")}>${partText(head.full_open_share)}</td>
+        <td data-label=${label("rise")}>${this._riseText(head)}</td>
+      </tr>
+      <tr class="more">
+        <td colspan=${columns}>
+          ${check
+            ? html`<p><b>${t(this.hass, "heat_to_check")}</b> ${t(this.hass, check)}</p>`
+            : nothing}
+          ${renderConfidence(this.hass, head.confidence, head.reading === "unknown")}
+          ${this.canNote
+            ? html`<button
+                class="link"
+                aria-label=${`${t(this.hass, "jrn_note_one")} – ${head.name}`}
+                @click=${() => noteChange(this, "radiator", head.head_id)}
+              >
+                ${t(this.hass, "jrn_note_one")}
+              </button>`
+            : nothing}
+        </td>
+      </tr>`;
   }
 
   /** Ce que la main sent sur le radiateur : les données ne donnent pas la cause. */
