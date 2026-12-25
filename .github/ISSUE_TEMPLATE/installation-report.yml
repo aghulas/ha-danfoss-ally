@@ -1,0 +1,70 @@
+name: Problem or installation report
+description: Something is wrong or missing on your installation, or it uses hardware this project has not seen yet.
+title: "Installation report: "
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Thank you. **This page is public.** Never post a password, a key, a token, an email address or a device
+        identifier. This project is unofficial and not affiliated with Danfoss or Tuya. You can write in English
+        or in French.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong, missing or worth sharing
+      description: >-
+        What you expected, what you see instead, and since when. If a value differs from the Danfoss app or from
+        the display of the head, give both, with the time.
+    validations:
+      required: true
+  - type: dropdown
+    id: connection
+    attributes:
+      label: How are your devices connected
+      multiple: true
+      options:
+        - Zigbee2MQTT (MQTT Companion mode)
+        - Danfoss gateway through danfoss2mqtt (MQTT Companion mode)
+        - Direct Cloud mode
+        - Other, or not installed yet
+    validations:
+      required: true
+  - type: textarea
+    id: hardware
+    attributes:
+      label: Your Danfoss hardware
+      description: Models and quantities, with the firmware versions if you know them.
+      placeholder: "6 heads 014G2461, 1 room sensor 014G2480, 1 boiler relay 014G2479, 1 gateway"
+    validations:
+      required: true
+  - type: textarea
+    id: versions
+    attributes:
+      label: Versions
+      description: Home Assistant, this integration, and the bridges you use.
+      placeholder: "Home Assistant 2026.12.3, integration 2.9.0, Zigbee2MQTT 2.14.4, danfoss2mqtt 0.2.11"
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics file
+      description: >-
+        Optional, but often what makes an answer possible. In Home Assistant: Settings → Devices & services →
+        Danfoss Ally (Cloud) → ⋮ → Download diagnostics, then drag the file here. Account data, keys and device
+        identifiers are removed, but **the names of your rooms and devices stay in it** (a device never renamed
+        in Zigbee2MQTT has its Zigbee address as its name), and Home Assistant adds the list of your custom
+        integrations: open the file and replace what you do not want to publish.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log lines
+      description: Optional. Only the lines about `danfoss_ally_cloud`, read before posting.
+      render: text
+  - type: checkboxes
+    id: checked
+    attributes:
+      label: Before posting
+      options:
+        - label: I read what I am about to post, and it holds no password, key, email address or device identifier.
+          required: true
