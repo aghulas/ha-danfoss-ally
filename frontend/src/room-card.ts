@@ -599,7 +599,9 @@ export class DanfossAllyRoomCard extends LitElement {
           <span class="metric-label"
             >${modeLabel(this.hass, room.mode)}${room.heating
               ? ` · ${t(this.hass, "room_calling")}`
-              : ""}</span
+              : room.valve_exercise
+                ? ` · ${t(this.hass, "valve_exercise")}`
+                : ""}</span
           >
         </div>
         <div class="setpoint">
