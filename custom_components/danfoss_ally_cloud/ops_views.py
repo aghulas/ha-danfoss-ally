@@ -9,8 +9,9 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 from pydanfoss_cloud import head_state
 
-from .const import DATA_COORDINATOR, DOMAIN, WRITE_VERIFIED_PRODUCTS
+from .const import DATA_COORDINATOR, DATA_OFFLINE, DOMAIN, WRITE_VERIFIED_PRODUCTS
 from .entity import home_holidays, is_cloud_relay
+from .offline_tracker import OfflineTracker
 
 if TYPE_CHECKING:
     from pydanfoss_cloud import DanfossDevice
@@ -543,6 +544,50 @@ def relay_room_link_writable(store: dict, relay: str) -> bool:
     return companion is not None and companion.supports_device_set(relay, RELAY_ROOM_LINK_KEY)
 
 
+def _offline_devices(homes: list[dict[str, Any]], store: dict) -> list[dict[str, Any]]:
+    """Every device offline, whatever its kind, for the panel's "To check" list (contract §3.6).
+
+    ``since`` comes from what Home Assistant saw (``offline_tracker``), None when it saw nothing;
+    ``since_exact`` is False when the device was already offline at the first reading.
+    """
+    coordinator: DanfossCoordinator = store[DATA_COORDINATOR]
+    tracker: OfflineTracker | None = store.get(DATA_OFFLINE)
+    out: list[dict[str, Any]] = []
+
+    def add(kind: str, dev_id: str, name: str, home: dict, room: dict | None = None) -> None:
+        since = tracker.since(dev_id) if tracker is not None else None
+        out.append(
+            {
+                "kind": kind,
+                "device_id": dev_id,
+                "name": name,
+                "home": home["name"],
+                "room": room["name"] if room else None,
+                "since": dt_util.utc_from_timestamp(since.at).isoformat() if since else None,
+                "since_exact": bool(since and since.exact),
+            }
+        )
+
+    for home in homes:
+        rooms = {r["id"]: r for r in home["rooms"]}
+        for relay in home["relays"]:
+            if not relay["online"]:
+                add("relay", relay["device_id"], relay["name"], home)
+        for gateway in home["gateways"]:
+            if not gateway["online"]:
+                add("gateway", gateway["device_id"], gateway["name"], home)
+        for dev in coordinator.data.values():
+            room = rooms.get(coordinator.group_of(dev.id) or dev.id) if dev.is_head else None
+            if room is not None and not dev.online:
+                add("head", dev.id, dev.name, home, room)
+        for sensor in home["sensors"]:
+            if not sensor["online"]:
+                room = rooms.get(sensor["room_id"])
+                add("sensor", sensor["device_id"], sensor["name"], home, room)
+    order = ("relay", "gateway", "head", "sensor")
+    return sorted(out, key=lambda d: (order.index(d["kind"]), str(d["name"]).casefold()))
+
+
 def overview_payload(store: dict) -> dict:
     """Building / fleet overview (contract §3.6). Read-only, from the coordinator cache only.
 
@@ -643,7 +688,7 @@ def overview_payload(store: dict) -> dict:
         "relays_on": sum(1 for d in relays if d.relay_on and d.online),
         "sensors": len(sensors),
     }
-    return {"homes": homes, "totals": totals}
+    return {"homes": homes, "totals": totals, "offline": _offline_devices(homes, store)}
 
 
 def holidays_payload(store: dict) -> dict:

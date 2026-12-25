@@ -1076,6 +1076,10 @@
    "title": "Passerelle Danfoss Ally hors ligne : {name}",
    "description": "La passerelle **{name}** est vue hors ligne par le cloud Danfoss. Ses têtes restent injoignables tant qu'elle ne s'est pas reconnectée."
   },
+  "relay_offline": {
+   "title": "Relais de chaudière {name} hors ligne",
+   "description": "Home Assistant ne reçoit plus le relais de chaudière **{name}** depuis au moins {since}. Son état réel est inconnu : la demande de chauffe des pièces qu'il dessert, hors gel compris, peut ne pas atteindre la chaudière. Vérifiez l'alimentation du relais, sa passerelle ou sa liaison Zigbee, et la chaudière. Cet avertissement disparaît seul dès que le relais revient."
+  },
   "head_fault": {
    "title": "Défaut matériel Danfoss Ally sur {name}",
    "description": "La tête thermostatique **{name}** signale un ou plusieurs défauts actifs : **{faults}**. Vérifiez le montage, les piles ou le pointeau sur place."

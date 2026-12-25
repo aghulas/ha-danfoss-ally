@@ -46,8 +46,8 @@
  * registres du frontend. Lecture seule, comme le reste du panneau.
  */
 import { LitElement, type TemplateResult, html, nothing } from "lit";
-import { climateLine, headNameHint, isSingleHead } from "./fleet";
-import { renderHome, renderOtherAreas, renderRoomFlags, renderStat } from "./panel-fleet";
+import { climateLine, headNameHint, isSingleHead, offlineCount, offlineSensors } from "./fleet";
+import { renderHome, renderOtherAreas, renderRoomFlags, renderStat, renderTroubles } from "./panel-fleet";
 import { panelStyles } from "./panel-styles";
 import { property, state } from "lit/decorators.js";
 import { customElement } from "./define";
@@ -434,12 +434,14 @@ export class DanfossAllyPanel extends LitElement {
 
   private _renderBody(overview: FleetOverview): TemplateResult {
     const tot = overview.totals;
+    const offline = offlineCount(overview);
     return html`
+      ${renderTroubles(this.hass, this._nav, overview)}
       <section class="totals">
         ${renderStat(tot.rooms, t(this.hass, "fleet_rooms"), "")}
         ${renderStat(tot.heads, t(this.hass, "fleet_heads"), "")}
         ${renderStat(tot.gateways, t(this.hass, "fleet_gateways"), "")}
-        ${renderStat(tot.offline, t(this.hass, "fleet_offline"), tot.offline ? "warn" : "")}
+        ${renderStat(offline, t(this.hass, "fleet_offline"), offline ? "warn" : "")}
         ${renderStat(tot.low_battery, t(this.hass, "fleet_low_battery"), tot.low_battery ? "warn" : "")}
         ${renderStat(tot.heating, t(this.hass, "fleet_heating"), tot.heating ? "hot" : "")}
         ${renderStat(tot.faults, t(this.hass, "fleet_faults"), tot.faults ? "bad" : "")}
@@ -500,7 +502,7 @@ export class DanfossAllyPanel extends LitElement {
         </div>
         ${hint ? html`<div class="room-sub">${hint}</div>` : nothing}
         ${climate ? html`<div class="room-climate">${climate}</div>` : nothing}
-        ${renderRoomFlags(this.hass, room)}
+        ${renderRoomFlags(this.hass, room, offlineSensors(home, room))}
         ${single
           ? html`<div class="room-sub wrap note">${t(this.hass, "nav_single_head_note")}</div>`
           : nothing}

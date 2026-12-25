@@ -302,7 +302,8 @@ cached state** — no extra cloud call (added in 0.6.0, axis D).
   "totals": {
     "homes": 1, "gateways": 1, "rooms": 2, "heads": 4,
     "offline": 0, "low_battery": 1, "heating": 1, "faults": 1, "relays_on": 1, "sensors": 1
-  }
+  },
+  "offline": []
 }
 ```
 - **Relay rooms** (`linked_room_names`, unreleased): the names of the rooms that drive the relay
@@ -366,7 +367,14 @@ cached state** — no extra cloud call (added in 0.6.0, axis D).
   normalised name (case-folded, alphanumerics only). With a single home every relay belongs to it.
 - `totals` sums the per-home figures over **every** room, single-head rooms included, so `heads`
   is the whole fleet's head count (building-wide health at a glance); `relays_on` counts relays
-  that are on **and online** (an offline relay's state is stale). Everything is **read only**.
+  that are on **and online** (an offline relay's state is stale). `totals.offline` counts **heads** only.
+  Everything is **read only**.
+- **`offline`** (list, unreleased): every device offline, relays first, then gateways, heads and room
+  sensors. Each entry: `kind` (`relay` / `gateway` / `head` / `sensor`), `device_id`, `name`, `home`,
+  `room` (name or `null`), `since` (ISO 8601 or `null`) and `since_exact`. No source gives the time of a
+  loss, so `since` is when Home Assistant saw it; `since_exact` is false when the device was already
+  offline at the first reading, or when its bridge or the cloud answered again (offline **at least**
+  since then). It is kept in memory: a restart starts again.
 
 ### 3.7 Heating indicators (`HeatingAnalysis`, read only)
 
@@ -1288,6 +1296,15 @@ sidebar entry; `require_admin` is false (read-only view). Reads `overview` (§3.
   room named after its head (no app room matched) says so. No room write is offered for them (they
   have none); the boiler relays (on/off, online, number of rooms calling for heat). A
   totals header gives building-wide health at a glance.
+- **To check** (unreleased): above the totals, what is down, each line a link: the devices of `offline`
+  (§3.6) with the time when known, then the rooms with a head in fault. Absent when nothing is down; beyond
+  eight lines the rest is folded. The "Offline" total is the length of that list, and a room whose sensor
+  is offline is not "OK". Low batteries stay in their own total.
+- **Boiler relay offline** (both modes, unreleased): a relay offline without a break for 30 minutes
+  raises the Repairs issue `relay_offline`, which says that the call for heat *may* not reach the boiler. It
+  clears by itself when the relay is back. Nothing is raised while the source does not answer (bridge
+  offline, failed cloud poll), and an issue already open then stands. The delay restarts with Home
+  Assistant; the issue id is stable, so a relay never has two.
 - **Navigation** (unreleased): the panel has one address per level under its URL prefix, read from
   the `route` Home Assistant gives a custom panel (`{ prefix, path }`): an empty path is the
   building (the overview above), `/room/<id>` is a room, `<id>` being the room's `id` in `overview`

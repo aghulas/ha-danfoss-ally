@@ -1076,6 +1076,10 @@
       "title": "Danfoss Ally gateway offline: {name}",
       "description": "Gateway **{name}** is reported offline by the Danfoss cloud. Heads paired to it cannot be reached until the gateway reconnects."
     },
+    "relay_offline": {
+      "title": "Boiler relay {name} is offline",
+      "description": "Home Assistant has not received boiler relay **{name}** since at least {since}. Its real state is unknown: the heating of the rooms it serves, frost protection included, may not reach the boiler. Check the relay's power supply, its gateway or Zigbee link, and the boiler. This warning clears by itself once the relay is back."
+    },
     "head_fault": {
       "title": "Danfoss Ally hardware fault on {name}",
       "description": "Radiator thermostat **{name}** reports active fault(s): **{faults}**. Inspect the valve mounting, battery or pin on site."

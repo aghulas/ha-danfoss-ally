@@ -1,5 +1,5 @@
-"""Home Assistant Repairs issues: offline gateways, head faults, head <-> cloud divergence,
-alarms of a boiler relay driven by a room coordinator.
+"""Home Assistant Repairs issues: offline gateways and boiler relays, head faults, head <-> cloud
+divergence, alarms of a boiler relay driven by a room coordinator.
 
 Issues are non-fixable warnings that are created automatically when a problem is observed in the
 coordinator fleet state and deleted automatically as soon as the device recovers (or the entry is
@@ -8,13 +8,14 @@ unloaded). No secret is ever included in issue placeholders.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.util import dt as dt_util
 from pydanfoss_cloud import DanfossDevice
 from pydanfoss_cloud.decode import holiday_temperature
 from pydanfoss_cloud.head_schedule import (
@@ -34,6 +35,7 @@ from .companion_relays import (
     status_is_fresh,
 )
 from .const import CONF_CONNECTION_MODE, CONNECTION_MODE_MQTT_COMPANION, DOMAIN
+from .offline_tracker import OfflineTracker
 
 # Tracks issue_ids currently raised per config entry so cleared/removed devices are deleted cleanly.
 _ACTIVE_ISSUES: dict[str, set[str]] = {}
@@ -58,6 +60,10 @@ _ACTIVE_RELAY_ISSUES: dict[str, set[str]] = {}
 # retained topics arriving out of order at Home Assistant start raise nothing.
 _RELAY_STALE_SINCE: dict[str, dict[str, float]] = {}
 RELAY_STATUS_LOST_GRACE_S = 120.0
+# Boiler relays that stay offline, tracked apart: they depend on the clock.
+_ACTIVE_RELAY_OFFLINE: dict[str, set[str]] = {}
+# A relay that drops out for a few minutes and comes back raises nothing.
+RELAY_OFFLINE_GRACE_S = 1800.0
 
 
 def _gateway_issue_id(entry_id: str, dev_id: str) -> str:
@@ -435,6 +441,60 @@ def sync_coordinator_relays(
 
 
 @callback
+def sync_relay_offline(
+    hass: HomeAssistant,
+    entry_id: str,
+    devices: Mapping[str, DanfossDevice],
+    tracker: OfflineTracker,
+    is_current: Callable[[str], bool],
+    now: float | None = None,
+) -> None:
+    """Raise / clear ``relay_offline``: a boiler relay offline for ``RELAY_OFFLINE_GRACE_S``.
+
+    ``tracker`` is brought up to date here. ``is_current(device id)``: does its source answer
+    right now (bridge online, last cloud poll succeeded): when it does not, the relay's state is
+    unknown, so nothing is raised and an issue already open stands. The issue goes away as soon as
+    the relay is back or leaves the fleet. Its id is stable: never two for one relay.
+    """
+    clock = companion_relays._wall_now() if now is None else now
+    tracker.update(devices.values(), clock, is_current)
+    previous = _ACTIVE_RELAY_OFFLINE.get(entry_id, set())
+    current: set[str] = set()
+    for dev in devices.values():
+        since = tracker.since(dev.id) if dev.is_relay else None
+        if since is None:
+            continue
+        issue_id = f"relay_offline_{entry_id}_{dev.id}"
+        if not is_current(dev.id):
+            if issue_id in previous:
+                current.add(issue_id)
+            continue
+        if clock - since.at < RELAY_OFFLINE_GRACE_S:
+            continue
+        current.add(issue_id)
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.ERROR,
+            translation_key="relay_offline",
+            translation_placeholders={
+                "name": dev.name or "Boiler relay",
+                "since": dt_util.as_local(dt_util.utc_from_timestamp(since.at)).strftime(
+                    "%Y-%m-%d %H:%M"
+                ),
+            },
+        )
+    for stale_id in previous - current:
+        ir.async_delete_issue(hass, DOMAIN, stale_id)
+    if current:
+        _ACTIVE_RELAY_OFFLINE[entry_id] = current
+    else:
+        _ACTIVE_RELAY_OFFLINE.pop(entry_id, None)
+
+
+@callback
 def clear_repairs(hass: HomeAssistant, entry_id: str) -> None:
     """Remove all Repairs issues owned by ``entry_id`` (called on unload)."""
     for issue_id in _ACTIVE_ISSUES.pop(entry_id, ()):
@@ -444,6 +504,8 @@ def clear_repairs(hass: HomeAssistant, entry_id: str) -> None:
     for issue_id in _ACTIVE_DRIFT_ISSUES.pop(entry_id, ()):
         ir.async_delete_issue(hass, DOMAIN, issue_id)
     for issue_id in _ACTIVE_RELAY_ISSUES.pop(entry_id, ()):
+        ir.async_delete_issue(hass, DOMAIN, issue_id)
+    for issue_id in _ACTIVE_RELAY_OFFLINE.pop(entry_id, ()):
         ir.async_delete_issue(hass, DOMAIN, issue_id)
     _RELAY_STALE_SINCE.pop(entry_id, None)
     _HOLIDAY_SEEN.pop(entry_id, None)

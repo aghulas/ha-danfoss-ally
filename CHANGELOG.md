@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+**Added**
+
+- Side panel: a "To check" list at the top of the building view names what is down (boiler relays first,
+  gateways, thermostats, room sensors), since when if known, each with a link to its page. The
+  `overview` command carries it as `offline`.
+- A boiler relay that stays offline for 30 minutes raises a Home Assistant repair, which clears by
+  itself when the relay is back. Short dropouts raise nothing. Both modes (Companion and direct cloud).
+
+**Fixed**
+
+- Side panel: the "Offline" total counted thermostats only and showed 0 with a boiler relay offline. It
+  now counts relays, gateways and room sensors too, and a room whose sensor is offline is no longer "OK".
+
 ## 2.9.0 — Journal of heating adjustments
 
 **Added**

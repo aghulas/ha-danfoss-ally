@@ -291,6 +291,8 @@ export const panelStyles = css`
   }
   a.room.link:focus-visible,
   a.relay.chip:focus-visible,
+  .troubles a:focus-visible,
+  .troubles summary:focus-visible,
   .ent-row:focus-visible,
   .crumb-link:focus-visible {
     outline: 2px solid var(--primary-color, #03a9f4);
@@ -395,6 +397,44 @@ export const panelStyles = css`
   .flag.hot {
     background: var(--danfoss-comfort-color, #ff8a33);
     color: var(--text-primary-color, #fff);
+  }
+  .troubles {
+    margin-bottom: 16px;
+    padding: 12px 16px;
+    border-radius: var(--ha-card-border-radius, 12px);
+    border-left: 4px solid var(--error-color, #c62828);
+    background: var(--card-background-color, #fff);
+    color: var(--primary-text-color);
+  }
+  .troubles h2 {
+    margin: 0 0 4px;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+  .troubles ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .troubles li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 10px;
+    font-size: 0.9rem;
+  }
+  .troubles a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    font-weight: 500;
+    color: inherit;
+    text-decoration: underline;
+  }
+  .troubles summary {
+    padding: 8px 0;
+    font-size: 0.9rem;
+    cursor: pointer;
   }
   .relays {
     display: flex;

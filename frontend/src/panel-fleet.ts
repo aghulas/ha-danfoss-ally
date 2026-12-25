@@ -3,11 +3,20 @@ import { type TemplateResult, html, nothing } from "lit";
 
 import { type AreaClimates, areaClimateLine, areaSummary, areasWithClimates, roomHeadDevices } from "./area";
 import { roundedReading, unplacedSensors } from "./element";
-import { climateLine, headNameHint, isHealthy, isSingleHead, namedAfterHead } from "./fleet";
+import {
+  type Trouble,
+  climateLine,
+  headNameHint,
+  isHealthy,
+  isSingleHead,
+  namedAfterHead,
+  offlineSensors,
+  troubles,
+} from "./fleet";
 import { language, t } from "./localize";
 import { type PanelNav, elementPath, roomPath } from "./nav";
 import { formatDayTime } from "./schedule";
-import type { FleetHome, FleetRelay, FleetRoom, HassLike, Room } from "./types";
+import type { FleetHome, FleetOverview, FleetRelay, FleetRoom, HassLike, Room } from "./types";
 
 export function renderStat(value: number, label: string, kind: string): TemplateResult {
   return html`
@@ -16,6 +25,70 @@ export function renderStat(value: number, label: string, kind: string): Template
       <span class="stat-label">${label}</span>
     </div>
   `;
+}
+
+/** Lignes montrées d'emblée ; au-delà (un pont entier en panne), le reste est replié. */
+const TROUBLES_SHOWN = 8;
+
+/** « À vérifier », en tête du bâtiment : rien si tout va bien. */
+export function renderTroubles(
+  hass: HassLike | undefined,
+  nav: PanelNav,
+  overview: FleetOverview,
+): TemplateResult | typeof nothing {
+  const items = troubles(overview);
+  if (items.length === 0) {
+    return nothing;
+  }
+  const several = overview.homes.length > 1;
+  const line = (item: Trouble): TemplateResult => html`
+    <li>
+      <a href=${nav.href(item.path)} @click=${(ev: Event) => nav.navigate(item.path, ev)}
+        >${item.name}</a
+      >
+      <span>${troubleText(hass, item, several)}</span>
+    </li>
+  `;
+  const rest = items.slice(TROUBLES_SHOWN);
+  return html`
+    <section class="troubles" aria-labelledby="troubles-title">
+      <h2 id="troubles-title">${t(hass, "troubles_title", { n: items.length })}</h2>
+      <ul>
+        ${items.slice(0, TROUBLES_SHOWN).map(line)}
+      </ul>
+      ${rest.length > 0
+        ? html`<details>
+            <summary>${t(hass, "troubles_more", { n: rest.length })}</summary>
+            <ul>
+              ${rest.map(line)}
+            </ul>
+          </details>`
+        : nothing}
+    </section>
+  `;
+}
+
+/** « tête hors ligne depuis le 24 déc., 11:33 », puis où la trouver. */
+export function troubleText(
+  hass: HassLike | undefined,
+  item: Trouble,
+  severalHomes: boolean,
+): string {
+  if (item.kind === "faults") {
+    const text = t(hass, "trouble_heads_faults", { n: item.count });
+    return severalHomes ? `${text} · ${item.home}` : text;
+  }
+  const { kind, room, home, since, since_exact } = item.device;
+  const date = formatDayTime(since, language(hass));
+  const state = [
+    t(hass, `trouble_${kind}`),
+    date === null ? "" : t(hass, since_exact ? "trouble_since" : "trouble_since_least", { date }),
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const place = [room !== item.name ? room : null, severalHomes ? home : null];
+  const line = [state, ...place].filter(Boolean).join(" · ");
+  return kind === "relay" ? `${line}. ${t(hass, "trouble_relay_effect")}` : line;
 }
 
 /** « Vacances », avec le compte si une partie seulement des pièces l'est, et la fin si connue. */
@@ -52,7 +125,7 @@ export function renderHome(
             : nothing}
         </span>
       </div>
-      <div class="rooms">${home.rooms.map((room) => renderRoomTile(hass, nav, room))}</div>
+      <div class="rooms">${home.rooms.map((room) => renderRoomTile(hass, nav, room, offlineSensors(home, room)))}</div>
       ${home.relays.length > 0
         ? html`<div class="relays">${home.relays.map((relay) => renderRelayTile(hass, nav, relay))}</div>`
         : nothing}
@@ -95,8 +168,9 @@ export function renderRoomTile(
   hass: HassLike | undefined,
   nav: PanelNav,
   room: FleetRoom,
+  sensorsOffline = 0,
 ): TemplateResult {
-  const healthy = isHealthy(room);
+  const healthy = isHealthy(room) && sensorsOffline === 0;
   const single = isSingleHead(room);
   const hint = headNameHint(room);
   const climate = climateLine(room);
@@ -121,12 +195,16 @@ export function renderRoomTile(
           </div>`
         : nothing}
       ${climate ? html`<div class="room-climate">${climate}</div>` : nothing}
-      ${renderRoomFlags(hass, room)}
+      ${renderRoomFlags(hass, room, sensorsOffline)}
     </a>
   `;
 }
 
-export function renderRoomFlags(hass: HassLike | undefined, room: FleetRoom): TemplateResult {
+export function renderRoomFlags(
+  hass: HassLike | undefined,
+  room: FleetRoom,
+  sensorsOffline = 0,
+): TemplateResult {
   return html`
     <div class="flags">
       ${room.heating ? html`<span class="flag hot">${t(hass, "room_calling")}</span>` : nothing}
@@ -134,7 +212,8 @@ export function renderRoomFlags(hass: HassLike | undefined, room: FleetRoom): Te
       ${room.offline ? html`<span class="flag warn">${t(hass, "room_offline_n", { n: room.offline })}</span>` : nothing}
       ${room.low_battery ? html`<span class="flag warn">${t(hass, "room_low_battery_n", { n: room.low_battery })}</span>` : nothing}
       ${room.faults ? html`<span class="flag bad">${t(hass, "room_faults_n", { n: room.faults })}</span>` : nothing}
-      ${isHealthy(room) ? html`<span class="flag ok">${t(hass, "room_ok")}</span>` : nothing}
+      ${sensorsOffline ? html`<span class="flag warn">${t(hass, "room_sensor_offline")}</span>` : nothing}
+      ${isHealthy(room) && sensorsOffline === 0 ? html`<span class="flag ok">${t(hass, "room_ok")}</span>` : nothing}
     </div>
   `;
 }

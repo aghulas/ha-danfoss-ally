@@ -4,7 +4,8 @@ from pydanfoss_cloud import DanfossDevice
 from pydanfoss_cloud.rooms import Room, aggregate_room
 
 from custom_components.danfoss_ally_cloud import operations as ops
-from custom_components.danfoss_ally_cloud.const import DATA_COORDINATOR
+from custom_components.danfoss_ally_cloud.const import DATA_COORDINATOR, DATA_OFFLINE
+from custom_components.danfoss_ally_cloud.offline_tracker import OfflineTracker
 
 from .common import head, relay
 
@@ -504,3 +505,24 @@ def test_home_known_only_from_its_single_heads():
     h2 = next(h for h in data["homes"] if h["gid"] == "h2")
     assert h2["name"] == "Home h2"
     assert {r["kind"] for r in h2["rooms"]} == {"single_head"}
+
+
+def test_offline_lists_every_kind_with_its_time():
+    store, coord = _store()
+    coord.data["s1"] = _sensor("s1", "Capteur Hall", online=False)
+    coord.data["r"].online = False
+    assert {d["since"] for d in ops.overview_payload(store)["offline"]} == {None}  # nothing seen
+
+    tracker = store[DATA_OFFLINE] = OfflineTracker()
+    tracker.update(coord.data.values(), 1_700_000_000.0)
+    data = ops.overview_payload(store)
+    assert [(d["kind"], d["device_id"]) for d in data["offline"]] == [
+        ("relay", "r"),
+        ("head", "b"),
+        ("sensor", "s1"),
+    ]
+    first, b, _ = data["offline"]
+    assert b["name"] == "Salle 1 #2" and b["room"] == data["homes"][0]["rooms"][0]["name"]
+    assert first["room"] is None and first["home"] == data["homes"][0]["name"]
+    assert first["since"] == "2023-11-14T22:13:20+00:00" and first["since_exact"] is False
+    assert data["totals"]["offline"] == 1  # heads only, unchanged
