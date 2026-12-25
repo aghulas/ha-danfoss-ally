@@ -59,6 +59,7 @@ import {
   sortRanges,
 } from "./edit";
 import { dayLabel, errorText, t } from "./localize";
+import { type LeaveGuard, confirmLeave, holdLeave, releaseLeave } from "./leave-guard";
 import { heldByHoliday, roomNeedsRestore } from "./room";
 import { DAY_KEYS, type IndexedBar, indexedDayBars } from "./schedule";
 import type {
@@ -119,6 +120,15 @@ export class DanfossAllyScheduleCard extends LitElement {
   private _validateTimer: ReturnType<typeof setTimeout> | null = null;
   /** Numéro de la dernière validation serveur lancée : une réponse plus ancienne est ignorée. */
   private _validateSeq = 0;
+  /** Configuration d'une autre pièce, refusée pour garder l'édition ; appliquée à sa sortie. */
+  private _heldConfig: ScheduleCardConfig | null = null;
+  private readonly _guard: LeaveGuard = ((card: DanfossAllyScheduleCard) => ({
+    get unsaved() {
+      return card.unsaved;
+    },
+    question: () => t(card.hass, "leave_confirm"),
+    discard: () => card._leaveEdit(true),
+  }))(this);
   private _drag?: {
     pointerId: number;
     day: DayKey;
@@ -142,10 +152,17 @@ export class DanfossAllyScheduleCard extends LitElement {
       throw new Error("Configuration invalide");
     }
     const roomChanged = config.room_id !== this._config?.room_id;
-    // Changer de pièce abandonne une édition en cours (pas de fuite entre pièces).
     if (this._editing && roomChanged) {
+      // Changer de pièce abandonne une édition en cours (pas de fuite entre pièces), avec l'accord
+      // de l'utilisateur s'il y a quelque chose à perdre. Un refus n'est pas redemandé.
+      const refused = this._heldConfig?.room_id === config.room_id && this.unsaved;
+      if (refused || !confirmLeave(this._guard)) {
+        this._heldConfig = config;
+        return;
+      }
       this._leaveEdit(false);
     }
+    this._heldConfig = null;
     this._config = config;
     if (roomChanged && this._loaded) {
       // Rien de l'ancienne pièce ne doit rester affiché — ni servir de base à une
@@ -167,6 +184,16 @@ export class DanfossAllyScheduleCard extends LitElement {
     this._beginEdit();
   }
 
+  /** Des jours sont modifiés et pas enregistrés. */
+  public get unsaved(): boolean {
+    return this._editing && this._modified.length > 0;
+  }
+
+  /** Peut-on fermer cet éditeur ? Demande s'il y a quelque chose à perdre ; oui l'abandonne. */
+  public confirmLeave(): boolean {
+    return confirmLeave(this._guard);
+  }
+
   /** Demande la sortie d'édition avec confirmation si des jours ont été modifiés. */
   public cancelEdit(): void {
     this._cancelEdit();
@@ -180,8 +207,19 @@ export class DanfossAllyScheduleCard extends LitElement {
       void this._subscribe();
     }
     if (this._editing) {
-      globalThis.addEventListener?.("beforeunload", this._onBeforeUnload);
+      this._holdPage();
     }
+  }
+
+  /** L'éditeur est ouvert : toute sortie demande avant de perdre une modification. */
+  private _holdPage(): void {
+    globalThis.addEventListener?.("beforeunload", this._onBeforeUnload);
+    holdLeave(this._guard);
+  }
+
+  private _releasePage(): void {
+    globalThis.removeEventListener?.("beforeunload", this._onBeforeUnload);
+    releaseLeave(this._guard);
   }
 
   public disconnectedCallback(): void {
@@ -189,7 +227,7 @@ export class DanfossAllyScheduleCard extends LitElement {
     this._unsubscribe?.();
     this._unsubscribe = null;
     this._teardownDrag();
-    globalThis.removeEventListener?.("beforeunload", this._onBeforeUnload);
+    this._releasePage();
   }
 
   protected updated(changed: Map<string, unknown>): void {
@@ -300,7 +338,7 @@ export class DanfossAllyScheduleCard extends LitElement {
     this._editing = true;
     this._error = null;
     this._copyFrom = null;
-    globalThis.addEventListener?.("beforeunload", this._onBeforeUnload);
+    this._holdPage();
   }
 
   private _leaveEdit(notifyParent = true, saved = false): void {
@@ -314,7 +352,7 @@ export class DanfossAllyScheduleCard extends LitElement {
       clearTimeout(this._validateTimer);
       this._validateTimer = null;
     }
-    globalThis.removeEventListener?.("beforeunload", this._onBeforeUnload);
+    this._releasePage();
     if (this.embedded && notifyParent) {
       this.dispatchEvent(
         new CustomEvent("schedule-edit-close", {
@@ -326,20 +364,23 @@ export class DanfossAllyScheduleCard extends LitElement {
         }),
       );
     }
+    const held = this._heldConfig;
+    if (held) {
+      this._heldConfig = null;
+      this.setConfig(held);
+    }
   }
 
   private _cancelEdit(): void {
-    if (this._modified.length > 0) {
-      const ok = globalThis.confirm?.(t(this.hass, "leave_confirm"));
-      if (ok === false) {
-        return;
-      }
+    if (this.unsaved) {
+      confirmLeave(this._guard); // oui : `discard` sort de l'édition
+      return;
     }
     this._leaveEdit(true);
   }
 
   private readonly _onBeforeUnload = (ev: BeforeUnloadEvent): void => {
-    if (this._editing && this._modified.length > 0) {
+    if (this.unsaved) {
       ev.preventDefault();
       ev.returnValue = t(this.hass, "beforeunload");
     }

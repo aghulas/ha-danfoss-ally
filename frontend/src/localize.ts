@@ -448,6 +448,8 @@ const STRINGS = {
     // Panneau (vue d'ensemble)
     panel_title: "Danfoss Ally — Building",
     panel_menu: "Menu",
+    panel_read_at: "State read from Home Assistant: {when}",
+    panel_read_failed: "The latest read failed or came back empty: this earlier state stays shown.",
     overview_unavailable: "Fleet overview unavailable (the integration may not expose it yet).",
     troubles_title: "To check: {n}",
     troubles_more: "{n} more",
@@ -1037,6 +1039,9 @@ const STRINGS = {
     jrn_why_after: "Les jours d'après ne suffisent pas.",
     panel_title: "Danfoss Ally — Bâtiment",
     panel_menu: "Menu",
+    panel_read_at: "État lu dans Home Assistant : {when}",
+    panel_read_failed:
+      "La dernière lecture a échoué ou est revenue vide : cet état plus ancien reste affiché.",
     overview_unavailable:
       "Vue d'ensemble indisponible (l'intégration ne l'expose peut-être pas encore).",
     troubles_title: "À vérifier : {n}",

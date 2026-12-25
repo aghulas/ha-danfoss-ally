@@ -1388,6 +1388,24 @@ sidebar entry; `require_admin` is false (read-only view). Reads `overview` (§3.
   the above; its addresses are unchanged), "Room" (§8.4), "Balancing" (§8.5), "Heating curve"
   (§8.6) and "Journal" (§8.7). A room or element page belongs to "Building". The list is `PANEL_TABS`
   (`frontend/src/nav.ts`).
+- **Automatic read** (unreleased): the panel reads `overview` and `rooms` again by itself, one read at a
+  time: 2 s after a state change of this integration's entities (or of a head's `reading_entities`), at most
+  every 10 s; every 2 minutes otherwise (30 s after a failure). Nothing is read while the page is
+  hidden; it is read again when it comes back. Both commands answer from Home Assistant's memory; `schedule/get`, which
+  reads the cloud or the bridge once its cache is an hour old, is **never** called this way. The embedded room card gets
+  the same `rooms`, not its schedule. The "Room", "Balancing", "Heating curve" and "Journal" tabs keep the
+  `overview` / `rooms` they opened with until the user moves or presses "Refresh": their heavy reads never start
+  because of an automatic read.
+- **Reading time** (unreleased): the building, room and element pages show when the state shown was read
+  **from Home Assistant** (not from the device). A read that fails, or suddenly comes back without any room, changes
+  neither the state shown nor its time, and the page says so. The room and element pages use the older of
+  the two reads.
+- **Unsaved schedule** (unreleased, also for the cards of §8.1): once a day has been changed, leaving the
+  editor asks first: cancel, another room given to the card, any link (panel tabs, breadcrumb, Home Assistant's
+  sidebar), the browser's back button, closing or reloading the page. Nothing is asked when nothing changed. If the
+  user stays, a room change is applied when the editor closes. The back button and the navigations Home Assistant starts by
+  code can be cancelled only where the browser has the Navigation API and lets the page cancel; elsewhere, back is
+  caught between pages of the panel but not when it leaves the panel.
 - **No device write of its own**: the panel adds no write path to a device. Its only own writes are
   those of the journal of adjustments (§8.7), kept in Home Assistant. Otherwise it calls no command beyond `overview`
   and `rooms`, but for the read-only history commands of §8.4 and

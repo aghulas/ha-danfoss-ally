@@ -7,8 +7,13 @@
  * défauts, température → consigne), relais de chaudière. Les pièces d'une seule
  * tête (sans groupe, contrat §3.6) sont dans la même grille, marquées « 1× » et
  * « tête seule ». Un bandeau de totaux donne la santé du bâtiment d'un coup d'œil.
- * N'appelle que la commande WebSocket `overview` (§5.3), jamais le cloud, et se
+ * N'appelle que les commandes WebSocket `overview` et `rooms` (§5.3), jamais le cloud, et se
  * dégrade proprement.
+ *
+ * Relecture (§8.2) : la page se relit seule (`live-read.ts`), sur un changement d'état des
+ * entités de l'intégration et à intervalle lent, jamais masquée. Une lecture en échec ou vide
+ * laisse l'état affiché et le dit, avec son heure. Les onglets d'analyse gardent les données de
+ * leur ouverture : leurs lectures lourdes ne partent que sur un geste.
  *
  * Navigation (§8.2) : chaque tuile de pièce est un lien vers la page de la pièce
  * (`/room/<id>` sous le préfixe du panneau), avec un fil d'Ariane pour revenir. La
@@ -66,7 +71,10 @@ import {
   roundedReading,
   roomSensors,
 } from "./element";
-import { modeLabel, numberText, t } from "./localize";
+import { ALLY_PLATFORM } from "./area";
+import { confirmLeave, withoutAsking } from "./leave-guard";
+import { LiveReader } from "./live-read";
+import { language, modeLabel, numberText, t } from "./localize";
 import {
   BALANCING_PATH,
   CURVE_PATH,
@@ -90,6 +98,7 @@ import { HeatingSession } from "./heating-session";
 import { type NoteDetail, newDraft } from "./journal";
 import { JournalSession } from "./journal-session";
 import { headMode, heldByHoliday } from "./room";
+import { formatReadAt } from "./schedule";
 import { type RelayPending, pendingConfirmed, relayRoomRows } from "./relay";
 import {
   type SensorRoomPending,
@@ -112,11 +121,22 @@ import type {
   RoomCardConfig,
 } from "./types";
 import { CARD_VERSION } from "./version";
-import { fetchOverview, fetchRooms, linkRelayRoom, setSensorRoom } from "./ws";
+import { fetchOverview, linkRelayRoom, readRooms, readTicket, setSensorRoom } from "./ws";
 
 /** Relecture de la vue d'ensemble après une demande `room_link` : tous les 3 s, 2 min au plus. */
 export const RELAY_WATCH_MS = 3000;
 export const RELAY_WATCH_TRIES = 40;
+
+/** Une lecture du panneau : les deux commandes, `null` pour celle qui a échoué. */
+interface Reading {
+  overview: FleetOverview | null;
+  rooms: Room[] | null;
+  ticket: number;
+  at: number;
+}
+
+const hasRooms = (overview: FleetOverview | null): boolean =>
+  (overview?.homes ?? []).some((h) => h.rooms.length > 0);
 
 @customElement("danfoss-ally-panel")
 export class DanfossAllyPanel extends LitElement {
@@ -135,6 +155,11 @@ export class DanfossAllyPanel extends LitElement {
   @state() private _path = FLEET_PATH;
   /** La première lecture est finie, réussie ou non. */
   @state() private _ready = false;
+  /** Heure des données affichées (départ de la lecture), et échec de la dernière lecture. */
+  @state() private _overviewAt: number | null = null;
+  @state() private _roomsAt: number | null = null;
+  @state() private _overviewFailed = false;
+  @state() private _roomsFailed = false;
   /** Appuis sur « Actualiser » : l'onglet « Pièce » relit alors son historique. */
   @state() private _refreshes = 0;
   /** Onglet déjà amené à l'écran. */
@@ -166,11 +191,41 @@ export class DanfossAllyPanel extends LitElement {
   /** Carte pièce embarquée dans la page d'une pièce, et la pièce qu'elle montre. */
   private _roomCard?: EmbeddedRoomCard;
   private _roomCardId?: string;
+  private readonly _live = new LiveReader<Reading>(
+    () => this._fetch(),
+    (reading) => this._show(reading),
+  );
+  /** Entités dont un changement fait relire, et ce dont la liste est tirée. */
+  private _watched: { entities: unknown; rooms: Room[]; ids: string[] } | null = null;
+  /** Données des onglets d'analyse, figées jusqu'au prochain geste (`_analysisData`). */
+  private _frozen: { key: string; overview: FleetOverview; rooms: Room[] } | null = null;
+  /** Lectures demandées par « Actualiser » et finies. */
+  private _refreshed = 0;
+  /** Lien qui avait le focus avant une relecture. */
+  private _focusedHref: string | null = null;
+  /** Adresse à remettre : l'utilisateur a refusé de quitter un programme modifié. */
+  private _restorePath: string | null = null;
+
+  public connectedCallback(): void {
+    super.connectedCallback();
+    if (this._loaded) {
+      this._live.start();
+    }
+  }
+
+  public disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._live.stop();
+  }
 
   protected willUpdate(changed: Map<string, unknown>): void {
     if (changed.has("route")) {
-      this._path = this.route?.path ?? FLEET_PATH;
+      this._followRoute(this.route?.path ?? FLEET_PATH);
     }
+    this._focusedHref =
+      changed.has("_overview") && !changed.has("_path")
+        ? (this.shadowRoot?.activeElement?.getAttribute("href") ?? null)
+        : null;
     if (changed.has("_path")) {
       // Le choix de pièce d'un capteur ne suit pas l'utilisateur d'une page à l'autre.
       this._sensorChoice = "";
@@ -187,19 +242,101 @@ export class DanfossAllyPanel extends LitElement {
         .querySelector('.tab[aria-current="page"]')
         ?.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
-    if (changed.has("hass") && this.hass && !this._loaded) {
-      this._loaded = true;
-      void this._load();
+    if (this._restorePath !== null) {
+      const path = this._restorePath;
+      this._restorePath = null;
+      withoutAsking(() => this._pushPath(path));
+    }
+    this._keepFocus();
+    if (changed.has("hass") && this.hass) {
+      if (!this._loaded) {
+        if (this.isConnected !== false) {
+          this._loaded = true;
+          this._live.start();
+        }
+      } else if (this._statesChanged(changed.get("hass") as HassLike | undefined, this.hass)) {
+        this._live.changed();
+      }
     }
   }
 
-  private async _load(): Promise<void> {
-    if (this.hass) {
-      const [overview, rooms] = await Promise.all([fetchOverview(this.hass), fetchRooms(this.hass)]);
-      this._overview = overview;
-      this._rooms = rooms;
-      this._ready = true;
+  /**
+   * La route vient de Home Assistant. Le plus souvent `leave-guard.ts` a déjà demandé ; ici, le
+   * bouton retour que le navigateur n'a pas laissé annuler (pas d'API Navigation, ou deux retours
+   * de suite sans toucher la page) : l'adresse a changé, elle est remise.
+   */
+  private _followRoute(path: string): void {
+    const same = path === this._path || (path === "/" && this._path === FLEET_PATH);
+    if (!same && !confirmLeave()) {
+      this._restorePath = this._path;
+      return;
     }
+    this._path = path;
+  }
+
+  /** Une ligne ajoutée ou retirée ne doit pas laisser le focus sur le lien d'à côté. */
+  private _keepFocus(): void {
+    const href = this._focusedHref;
+    if (href === null || this.shadowRoot?.activeElement?.getAttribute("href") === href) {
+      return;
+    }
+    const links = this.shadowRoot?.querySelectorAll<HTMLElement>("a[href]") ?? [];
+    [...links].find((a) => a.getAttribute("href") === href)?.focus({ preventScroll: true });
+  }
+
+  /**
+   * Un état de l'intégration a-t-il changé ? Ses entités, et celles que Zigbee2MQTT crée pour ses
+   * têtes (`reading_entities`). Home Assistant remplace l'objet d'un état à chaque changement.
+   */
+  private _statesChanged(before: HassLike | undefined, now: HassLike): boolean {
+    if (!before || before.entities !== now.entities) {
+      return true;
+    }
+    if (before.states === now.states) {
+      return false;
+    }
+    if (this._watched?.entities !== now.entities || this._watched?.rooms !== this._rooms) {
+      const own = Object.values(now.entities ?? {})
+        .filter((e) => e.platform === ALLY_PLATFORM)
+        .map((e) => e.entity_id);
+      const readings = this._rooms.flatMap((r) =>
+        r.heads.flatMap((h) => Object.values(h.reading_entities ?? {})),
+      );
+      this._watched = { entities: now.entities, rooms: this._rooms, ids: [...own, ...readings] };
+    }
+    return this._watched.ids.some((id) => before.states?.[id] !== now.states?.[id]);
+  }
+
+  /** Mémoire de Home Assistant seulement : ni `schedule/get` ni `refresh`, qui liraient le cloud. */
+  private async _fetch(): Promise<Reading> {
+    const hass = this.hass!;
+    const at = Date.now();
+    const ticket = readTicket();
+    const [overview, rooms] = await Promise.all([fetchOverview(hass), readRooms(hass)]);
+    return { overview, rooms, ticket, at };
+  }
+
+  /** Montre une lecture. Ce qui a échoué, ou s'est vidé d'un coup, laisse l'état d'avant et son heure. */
+  private _show(reading: Reading | null): boolean {
+    this._ready = true;
+    const overview = reading?.overview ?? null;
+    this._overviewFailed = overview === null || (hasRooms(this._overview) && !hasRooms(overview));
+    if (reading && !this._overviewFailed) {
+      this._overview = overview;
+      this._overviewAt = reading.at;
+    }
+    const rooms = reading?.rooms ?? null;
+    // Aucune pièce : normal si l'installation n'a que des têtes seules.
+    const expected =
+      this._rooms.length > 0 ||
+      (this._overview?.homes ?? []).some((h) => h.rooms.some((r) => !isSingleHead(r)));
+    this._roomsFailed = rooms === null || (rooms.length === 0 && expected);
+    if (reading && rooms && !this._roomsFailed) {
+      this._rooms = rooms;
+      this._roomsAt = reading.at;
+      this._roomCard?.showRooms(rooms, reading.ticket);
+    }
+    return !this._overviewFailed && !this._roomsFailed;
   }
 
   private async _refresh(): Promise<void> {
@@ -209,17 +346,42 @@ export class DanfossAllyPanel extends LitElement {
     this._refreshing = true;
     this._refreshes += 1;
     try {
-      const [overview, rooms] = await Promise.all([
-        fetchOverview(this.hass),
-        fetchRooms(this.hass),
-      ]);
-      if (overview) {
-        this._overview = overview;
-        this._rooms = rooms;
-      }
+      await this._live.read();
     } finally {
+      this._refreshed += 1;
       this._refreshing = false;
     }
+  }
+
+  /**
+   * Données des onglets d'analyse : celles de l'ouverture de la page ou du dernier
+   * « Actualiser ». Une relecture automatique ne les change pas : elle relancerait leurs lectures
+   * lourdes (pièce ou relais modifié, passage de minuit) et bougerait une saisie en cours.
+   */
+  private _analysisData(): { overview: FleetOverview; rooms: Room[] } | null {
+    const key = `${this._path}|${this._refreshed}`;
+    if (this._overview && this._frozen?.key !== key) {
+      this._frozen = { key, overview: this._overview, rooms: this._rooms };
+    }
+    return this._frozen;
+  }
+
+  /** Heure de l'état affiché ; un échec le dit, sans rien effacer. */
+  private _renderReadAt(view: PanelView): TemplateResult {
+    const fleet = view.view === "fleet";
+    // Pages de pièce et d'élément : deux lectures, la plus ancienne fait foi.
+    const at = fleet
+      ? this._overviewAt
+      : Math.min(this._overviewAt ?? Infinity, this._roomsAt ?? Infinity);
+    const when =
+      at !== null && Number.isFinite(at)
+        ? formatReadAt(new Date(at).toISOString(), language(this.hass))
+        : null;
+    const failed = this._overviewFailed || (!fleet && this._roomsFailed);
+    return html`<div class="read-at ${failed && when ? "failed" : ""}">
+      ${when ? html`<span>${t(this.hass, "panel_read_at", { when })}</span>` : nothing}
+      <span role="status">${failed && when ? t(this.hass, "panel_read_failed") : nothing}</span>
+    </div>`;
   }
 
   /** Adresse d'un niveau, pour l'attribut `href` (clic milieu, copie du lien). */
@@ -238,10 +400,19 @@ export class DanfossAllyPanel extends LitElement {
       return; // nouvel onglet / fenêtre : laisser faire le navigateur
     }
     ev?.preventDefault();
-    if (path === this._path) {
+    if (path === this._path || !confirmLeave()) {
       return;
     }
     this._path = path;
+    this._pushPath(path);
+    if (this.route && typeof window !== "undefined") {
+      // Une page s'ouvre en haut. Après `pushState` seulement : la page quittée garde ainsi sa
+      // position, que le navigateur rend avec le bouton retour.
+      window.scrollTo(0, 0);
+    }
+  }
+
+  private _pushPath(path: string): void {
     if (this.route && typeof history !== "undefined" && typeof window !== "undefined") {
       history.pushState(null, "", `${this.route.prefix}${path}`);
       window.dispatchEvent(
@@ -251,9 +422,6 @@ export class DanfossAllyPanel extends LitElement {
           composed: true,
         }),
       );
-      // Une page s'ouvre en haut. Après `pushState` seulement : la page quittée garde ainsi sa
-      // position, que le navigateur rend avec le bouton retour.
-      window.scrollTo(0, 0);
     }
   }
 
@@ -321,12 +489,13 @@ export class DanfossAllyPanel extends LitElement {
           </span>
         </header>
         ${this._renderTabs(view)}
+        ${tabOf(view) === "building" ? this._renderReadAt(view) : nothing}
         ${view.view === "history"
-          ? this._renderHistoryPage(overview, view.roomId ?? this._historyRoom)
+          ? this._renderHistoryPage(view.roomId ?? this._historyRoom)
           : view.view === "balancing" || view.view === "curve"
-          ? this._renderHeating(overview, view.view)
+          ? this._renderHeating(view.view)
           : view.view === "journal"
-          ? this._renderJournal(overview)
+          ? this._renderJournal()
           : view.view === "room"
           ? this._renderRoomPage(overview, view.roomId)
           : view.view === "element"
@@ -366,19 +535,17 @@ export class DanfossAllyPanel extends LitElement {
   }
 
   /** Onglet « Pièce » (§8.4) : historique d'une pièce, en lecture seule. */
-  private _renderHistoryPage(
-    overview: FleetOverview | null,
-    roomId: string | undefined,
-  ): TemplateResult {
-    if (!overview) {
+  private _renderHistoryPage(roomId: string | undefined): TemplateResult {
+    const data = this._analysisData();
+    if (!data) {
       return this._ready
         ? this._renderUnavailable()
         : html`<div class="unavailable">${t(this.hass, "loading")}</div>`;
     }
     return html`<danfoss-ally-room-history
       .hass=${this.hass}
-      .overview=${overview}
-      .rooms=${this._rooms}
+      .overview=${data.overview}
+      .rooms=${data.rooms}
       .roomId=${roomId}
       .refreshKey=${this._refreshes}
       @room-picked=${(ev: CustomEvent<{ roomId: string }>) =>
@@ -387,18 +554,16 @@ export class DanfossAllyPanel extends LitElement {
   }
 
   /** Onglets « Équilibrage » et « Loi d'eau » (§8.5, §8.6) : un seul élément, une seule analyse. */
-  private _renderHeating(
-    overview: FleetOverview | null,
-    tab: "balancing" | "curve",
-  ): TemplateResult {
-    if (!overview) {
+  private _renderHeating(tab: "balancing" | "curve"): TemplateResult {
+    const data = this._analysisData();
+    if (!data) {
       return this._ready
         ? this._renderUnavailable()
         : html`<div class="unavailable">${t(this.hass, "loading")}</div>`;
     }
     return html`<danfoss-ally-heating
       .hass=${this.hass}
-      .overview=${overview}
+      .overview=${data.overview}
       .session=${this._heating}
       .nav=${this._nav}
       .tab=${tab}
@@ -415,16 +580,17 @@ export class DanfossAllyPanel extends LitElement {
   }
 
   /** Onglet « Journal » (§8.7) : réglages faits à la main, et comparaison avant / après. */
-  private _renderJournal(overview: FleetOverview | null): TemplateResult {
-    if (!overview) {
+  private _renderJournal(): TemplateResult {
+    const data = this._analysisData();
+    if (!data) {
       return this._ready
         ? this._renderUnavailable()
         : html`<div class="unavailable">${t(this.hass, "loading")}</div>`;
     }
     return html`<danfoss-ally-journal
       .hass=${this.hass}
-      .overview=${overview}
-      .rooms=${this._rooms}
+      .overview=${data.overview}
+      .rooms=${data.rooms}
       .session=${this._journal}
       .heating=${this._heating}
       .refreshKey=${this._refreshes}
@@ -493,7 +659,8 @@ export class DanfossAllyPanel extends LitElement {
     const found = findRoom(overview, roomId);
     if (!found) {
       return html`${this._renderCrumbs([])}
-        <div class="unavailable">${t(this.hass, "nav_room_not_found")}</div>`;
+        <div class="unavailable">${t(this.hass, "nav_room_not_found")}</div>
+        ${this._unsavedRoom(roomId) ? this._roomCardSlot(roomId) : nothing}`;
     }
     const { home, room } = found;
     const single = isSingleHead(room);
@@ -519,7 +686,7 @@ export class DanfossAllyPanel extends LitElement {
           >${t(this.hass, "hist_open")}</a
         >
       </section>
-      ${single ? nothing : html`<div class="room-card-slot">${this._embeddedRoomCard(room.id)}</div>`}
+      ${single && !this._unsavedRoom(roomId) ? nothing : this._roomCardSlot(roomId)}
       ${this._renderRoomElements(home, room)}
       ${single
         ? nothing
@@ -766,10 +933,9 @@ export class DanfossAllyPanel extends LitElement {
     try {
       for (let i = 0; i < RELAY_WATCH_TRIES; i += 1) {
         await this._sleep(RELAY_WATCH_MS);
-        const overview = await fetchOverview(this.hass);
-        if (overview) {
-          this._overview = overview;
-          if (pendingConfirmed(overview, pending)) {
+        await this._live.read();
+        if (this._overview && !this._overviewFailed) {
+          if (pendingConfirmed(this._overview, pending)) {
             return;
           }
         }
@@ -834,19 +1000,19 @@ export class DanfossAllyPanel extends LitElement {
                   this._sensorChoice = (ev.target as HTMLSelectElement).value;
                 }}
               >
-                <option value="" ?selected=${this._sensorChoice === ""}>
+                <option value="" .selected=${this._sensorChoice === ""}>
                   ${t(this.hass, "sensor_room_choose")}
                 </option>
                 ${choices.map(
                   (room) =>
-                    html`<option value=${room.room_id} ?selected=${this._sensorChoice === room.room_id}>
+                    html`<option value=${room.room_id} .selected=${this._sensorChoice === room.room_id}>
                       ${room.name ?? room.room_id}
                     </option>`,
                 )}
               </select>
               <button
                 class="relay-room-action"
-                ?disabled=${this._sensorChoice === ""}
+                ?disabled=${!choices.some((room) => room.room_id === this._sensorChoice)}
                 @click=${() => void this._changeSensorRoom(sensor, this._sensorChoice)}
               >
                 ${t(this.hass, action === "remove" ? "sensor_room_move" : "sensor_room_assign")}
@@ -905,10 +1071,9 @@ export class DanfossAllyPanel extends LitElement {
     try {
       for (let i = 0; i < RELAY_WATCH_TRIES; i += 1) {
         await this._sleep(RELAY_WATCH_MS);
-        const overview = await fetchOverview(this.hass);
-        if (overview) {
-          this._overview = overview;
-          if (sensorPendingConfirmed(overview, pending)) {
+        await this._live.read();
+        if (this._overview && !this._overviewFailed) {
+          if (sensorPendingConfirmed(this._overview, pending)) {
             this._sensorChoice = "";
             return;
           }
@@ -1074,6 +1239,15 @@ export class DanfossAllyPanel extends LitElement {
    * Carte pièce de la page : une seule instance par pièce affichée (créée à la main car
    * sa configuration passe par `setConfig`), à qui `hass` est repassé à chaque rendu.
    */
+  private _roomCardSlot(roomId: string): TemplateResult {
+    return html`<div class="room-card-slot">${this._embeddedRoomCard(roomId)}</div>`;
+  }
+
+  /** Programme modifié dans la carte de cette pièce : elle reste, même si la pièce a disparu. */
+  private _unsavedRoom(roomId: string): boolean {
+    return this._roomCardId === roomId && this._roomCard?.unsaved === true;
+  }
+
   private _embeddedRoomCard(roomId: string): EmbeddedRoomCard | typeof nothing {
     if (typeof document === "undefined") {
       return nothing;
@@ -1127,6 +1301,8 @@ interface Crumb {
 type EmbeddedRoomCard = HTMLElement & {
   hass?: HassLike;
   setConfig(config: RoomCardConfig): void;
+  showRooms(rooms: Room[], ticket: number): void;
+  readonly unsaved: boolean;
 };
 
 declare global {
