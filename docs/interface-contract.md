@@ -144,7 +144,7 @@ All times are `HH:MM` strings over 24 h, from `00:00` to `23:59`. Days are named
   / fault; they add **no** cloud call (all come from `tuya.m.my.group.device.list`, §4.3).
 - `mode_displayed` is the head's own mode: `null` for a Zigbee2MQTT head, which has none. The UI then
   shows the mode of its room.
-- `valve_exercise` (unreleased): this head's `heat_request` is proven to be a valve exercise, not a
+- `valve_exercise` (2.11.0): this head's `heat_request` is proven to be a valve exercise, not a
   need for heat (§3.6). `heat_request` stays what the head reports.
 - `reading_entities` (optional, Companion): for a Zigbee2MQTT head, the entity ids of the readings
   **Zigbee2MQTT** creates, among `temperature`, `valve_opening` (its `pi_heating_demand`), `window`
@@ -179,7 +179,7 @@ All times are `HH:MM` strings over 24 h, from `00:00` to `23:59`. Days are named
 - `temperature`, `setpoint`, `mode`, `heating`, `online`: the aggregated room state (same values the
   room `climate` entity exposes). Added in 0.6.0 (axis D) so the room card shows the live climate
   without a second round-trip; read only.
-- `valve_exercise` (unreleased): the room's heads open their valve for an exercise only (§3.6);
+- `valve_exercise` (2.11.0): the room's heads open their valve for an exercise only (§3.6);
   `heating` is then `false`, while the thermostat's `hvac_action` still follows the valves. The
   thermostat of a room coordinator's room has the same `valve_exercise` attribute, which the
   recorder keeps for §8.4.
@@ -372,7 +372,7 @@ cached state** — no extra cloud call (added in 0.6.0, axis D).
   `low_battery` counts heads with an `E14`/`E15` fault **or** `battery` ≤ 10 %; `heating` is true if
   any member head requests heat (`heat_request`) or the aggregated room is heating; `window_open` is
   true if any member head reports an open window.
-- **`valve_exercise`** (per room, unreleased): true when every heat demand of the room is **proven**
+- **`valve_exercise`** (per room, 2.11.0): true when every heat demand of the room is **proven**
   to be a valve exercise (the head's adaptation run: it opens its valve to learn its travel,
   whatever the room needs). `heating` is then `false`, so `totals.heating` leaves the room out. The
   only proof is the room coordinator's (`pydanfoss-cloud` >= 0.16.0) on `<prefix>/bridge/heat_demand`:
@@ -823,7 +823,7 @@ Head settings (DP 30 child lock, DP 116 window detection) — **real-hardware re
   disarmed or moved to another head), the entity is no longer provided **and its
   registry entry is removed**, so nothing lingers as restored and unavailable. If the link merely
   failed to start, the entry is kept. A grouped head has no bound entity (no proven path here).
-  With the v2 Companion (unreleased), a `danfoss2mqtt` head has no "lower setpoint bound" when its
+  With the v2 Companion (2.11.0), a `danfoss2mqtt` head has no "lower setpoint bound" when its
   bridge advertises the upper bound without the lower one (`danfoss.set_keys`): that is a grouped
   head, and no proven route writes a room's lower bound. An entity registered earlier is removed only
   while that bridge is connected; it comes back when the bound is advertised (head taken out of its
@@ -1388,7 +1388,7 @@ sidebar entry; `require_admin` is false (read-only view). Reads `overview` (§3.
   the above; its addresses are unchanged), "Room" (§8.4), "Balancing" (§8.5), "Heating curve"
   (§8.6) and "Journal" (§8.7). A room or element page belongs to "Building". The list is `PANEL_TABS`
   (`frontend/src/nav.ts`).
-- **Automatic read** (unreleased): the panel reads `overview` and `rooms` again by itself, one read at a
+- **Automatic read** (2.11.0): the panel reads `overview` and `rooms` again by itself, one read at a
   time: 2 s after a state change of this integration's entities (or of a head's `reading_entities`), at most
   every 10 s; every 2 minutes otherwise (30 s after a failure). Nothing is read while the page is
   hidden; it is read again when it comes back. Both commands answer from Home Assistant's memory; `schedule/get`, which
@@ -1396,12 +1396,12 @@ sidebar entry; `require_admin` is false (read-only view). Reads `overview` (§3.
   the same `rooms`, not its schedule. The "Room", "Balancing", "Heating curve" and "Journal" tabs keep the
   `overview` / `rooms` they opened with until the user moves or presses "Refresh": their heavy reads never start
   because of an automatic read. One exception: a tab opened before the rooms were known is completed when they arrive.
-- **Reading time** (unreleased): the building, room and element pages show when the state shown was read
+- **Reading time** (2.11.0): the building, room and element pages show when the state shown was read
   **from Home Assistant** (not from the device). A read that fails, or suddenly comes back without any room, changes
   neither the state shown nor its time, and the page says so. An `overview` that stays empty for 3 minutes, with no
   failed read in between, is taken as the real state; an empty `rooms` is one as soon as `overview` has no grouped room. The room and element pages use the older of
   the two reads.
-- **Unsaved schedule** (unreleased, also for the cards of §8.1): once a day has been changed, leaving the
+- **Unsaved schedule** (2.11.0, also for the cards of §8.1): once a day has been changed, leaving the
   editor asks first: cancel, another room given to the card, any link (panel tabs, breadcrumb, Home Assistant's
   sidebar), the browser's back button, closing or reloading the page. Nothing is asked when nothing changed. If the
   user stays, a room change is applied when the editor closes. While the schedule is being sent, the question says
@@ -1498,7 +1498,7 @@ The past of one room, **read only**: it shows and states facts, it advises and s
 | Head temperature | `reading_entities.temperature` (§3.3), else the `temperature` sensor of the head's device, else, for a single head, `current_temperature` of its thermostat |
 | Valve opening | this integration's `valve_opening` sensor, else `reading_entities.valve_opening` |
 | Heat demand | `reading_entities.heat_required`, else this integration's `heat_required` |
-| Valve exercise (unreleased) | `valve_exercise` attribute of the room thermostat (§3.4); none for a single head |
+| Valve exercise (2.11.0) | `valve_exercise` attribute of the room thermostat (§3.4); none for a single head |
 | Setpoint | `temperature` attribute of the room thermostat (`climate_entity_id`), or of a single head's own |
 | Room sensor | `temperature` of the sensors whose `room_id` (§3.6) is the room |
 | Relay | see below |
@@ -1515,7 +1515,7 @@ The past of one room, **read only**: it shows and states facts, it advises and s
   setpoint" sensor of §5.1), heat demand and relay have no statistics: they go back only
   as far as the recorder keeps history, and the tab says so. A read that fails is retried entity by
   entity, so one unreadable series does not hide the others.
-- **Valve exercise** (unreleased): where the thermostat recorded `valve_exercise: true`, a head's
+- **Valve exercise** (2.11.0): where the thermostat recorded `valve_exercise: true`, a head's
   demand is shown as "valve exercise", with its own colour, and is not counted as demand. Nothing was
   recorded before that version: an older demand stays a demand.
 - **Gaps**: a state holds until the next one; `unavailable` and `unknown` are a gap, and so is a
@@ -1568,9 +1568,9 @@ explains, the user decides, nothing is set. Address `/balancing`. Reads `heating
 | Not heated | `not_heated` |
 | Not known | `unknown`, and any code this frontend does not know |
 
-- **Summary** (unreleased): the rooms and the radiators short of heat (`short_net`,
+- **Summary** (2.11.0): the rooms and the radiators short of heat (`short_net`,
   `short_sometimes`) are both counted; the groups above are counted in radiators.
-- **Order of the table** (unreleased): radiators grouped by room (`target`; name from
+- **Order of the table** (2.11.0): radiators grouped by room (`target`; name from
   `circuit.rooms`), each room under its own heading.
   - Rooms with a radiator short of heat come first, by **missing degrees** (−`gap`), whether the lack
     is clear or at times. A room counts the largest lack among its radiators short of heat; its other
@@ -1589,7 +1589,7 @@ explains, the user decides, nothing is set. Address `/balancing`. Reads `heating
   in the "Room" tab when the room is in `overview`.
 - **Errors**: each code of §5.4 this command can return has its sentence, as do a refusal of rights
   and an older integration that does not know the command.
-- **Touch** (unreleased): on a phone or a touch screen, the buttons, links and fields of this tab and
+- **Touch** (2.11.0): on a phone or a touch screen, the buttons, links and fields of this tab and
   of "Room" (§8.4), "Heating curve" (§8.6) and "Journal" (§8.7) are at least 44 px high.
 
 ### 8.6 Heating curve (panel tab "Heating curve", 2.8.0)
