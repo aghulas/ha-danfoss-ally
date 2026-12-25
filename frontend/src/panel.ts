@@ -976,10 +976,17 @@ export class DanfossAllyPanel extends LitElement {
       ${head.valve_opening !== null
         ? html`<span class="flag">${t(this.hass, "head_valve", { value: head.valve_opening })}</span>`
         : nothing}
-      ${head.heat_request === null
+      ${head.heat_request === null && !head.valve_exercise
         ? nothing
-        : html`<span class="flag ${head.heat_request ? "hot" : ""}"
-            >${t(this.hass, head.heat_request ? "el_heat_request" : "el_no_heat_request")}</span
+        : html`<span class="flag ${head.heat_request && !head.valve_exercise ? "hot" : ""}"
+            >${t(
+              this.hass,
+              head.valve_exercise
+                ? "valve_exercise"
+                : head.heat_request
+                  ? "el_heat_request"
+                  : "el_no_heat_request",
+            )}</span
           >`}
       ${head.window_open === null
         ? nothing
