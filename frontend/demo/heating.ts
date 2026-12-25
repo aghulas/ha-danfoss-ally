@@ -63,7 +63,7 @@ const ROWS: Row[] = [
   ["h2", "Salle 1 #2", "13000000", "normal", 21, -0.3, 58, 0.11, 0.05, 1.2, ["no_room_sensor", SITE], "medium"],
   ["h3", "Salle 2 #1", "13000001", "well_served", 20.5, 0.4, 14, 0, 0, 1.9, ["no_room_sensor", "temperature_near_radiator", SITE], "low"],
   ["h4", "Salle 2 #2", "13000001", "well_served", 20.5, 0.2, 21, 0, 0, 1.7, ["no_room_sensor", "temperature_near_radiator", SITE], "low"],
-  ["h5", "Salle 3", "dev-single-1", "short_sometimes", 19, -0.7, 78, 0.44, 0.31, 0.8, ["no_room_sensor", SITE], "medium"],
+  ["h5", "Salle 3", "dev-single-1", "short_sometimes", 19, -2.3, 78, 0.44, 0.31, 0.8, ["no_room_sensor", SITE], "medium"],
   ["h6", "Local 4", "dev-single-2", "unknown", null, null, null, 0, null, null, ["no_valve_history"], "none"],
   ["h7", "Salle 5 #1", "salle_5", "not_heated", 5, 6.2, 2, 0, 0, null, [SITE], "medium"],
   ["h8", "Salle 6 #1", "demo_6", "short_net", 21, -1.9, 96, 0.88, 0.81, 0.4, ["no_room_sensor", SITE], "medium"],
@@ -72,6 +72,8 @@ const ROWS: Row[] = [
   ["h11", "Salle 7 #2", "demo_7", "normal", 21, 0.1, 33, 0.02, 0, 1.5, [SITE], "medium"],
   ["h12", "Couloir 8 #1", "demo_8", "always_open", 18, 1.6, 97, 0.94, 0, null, ["suspect_temperature", "no_room_sensor", SITE], "low"],
   ["h13", "Couloir 8 #2", "demo_8", "closed_setpoint_unknown", null, null, 3, 0, null, null, ["setpoint_not_read", SITE], "low"],
+  // Tête couverte : manque de chaleur, mais degrés manquants non fiables.
+  ["h15", "Atelier 9 #1", "demo_9", "short_net", 19, -2.8, 95, 0.85, 0.7, 0.5, ["suspect_temperature", "no_room_sensor", SITE], "low"],
   // Pièce absente de la vue d'ensemble : le nom reste du texte.
   ["h14", "Réserve", "demo_gone", "normal", 19, -0.2, 41, 0.05, 0.04, 1.1, ["no_room_sensor", SITE], "medium"],
 ];

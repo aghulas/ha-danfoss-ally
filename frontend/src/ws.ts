@@ -38,8 +38,18 @@ export async function fetchInfo(hass: HassLike): Promise<Info | null> {
 /** « Salle #2 » avant « Salle #10 ». */
 const naturalOrder = new Intl.Collator(undefined, { numeric: true });
 
+let tickets = 0;
+
+/** Rang d'une lecture, pris à son départ : une réponse plus ancienne ne remplace pas une plus récente. */
+export const readTicket = (): number => (tickets += 1);
+
 /** Liste les pièces, têtes rangées par nom, ou `[]` si la commande manque (lot 2 non déployé). */
 export async function fetchRooms(hass: HassLike): Promise<Room[]> {
+  return (await readRooms(hass)) ?? [];
+}
+
+/** Comme `fetchRooms`, mais un échec donne `null` : à ne pas confondre avec « aucune pièce ». */
+export async function readRooms(hass: HassLike): Promise<Room[] | null> {
   try {
     const res = await hass.callWS<{ rooms?: Room[] }>({
       type: "danfoss_ally_cloud/rooms",
@@ -49,7 +59,7 @@ export async function fetchRooms(hass: HassLike): Promise<Room[]> {
       heads: [...(room.heads ?? [])].sort((a, b) => naturalOrder.compare(a.name, b.name)),
     }));
   } catch {
-    return [];
+    return null;
   }
 }
 

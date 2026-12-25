@@ -34,6 +34,8 @@ export interface RoomSources {
   heads: HeadSources[];
   sensors: NamedSource[];
   setpoint: Source | null;
+  /** Exercice de vanne prouvé, attribut du thermostat de la pièce ; `null` pour une tête seule. */
+  exercise: Source | null;
   /** Relais liés à la pièce ; vide si aucun lien n'est connu (jamais supposé). */
   relays: NamedSource[];
 }
@@ -163,6 +165,7 @@ export function roomSources(
       source: temperatureOf(hass, ownEntities(hass, s.device_id)),
     })),
     setpoint: climate ? { entity_id: climate, attribute: "temperature" } : null,
+    exercise: climate && !single ? { entity_id: climate, attribute: "valve_exercise" } : null,
     relays: relaySources(hass, home, room),
   };
 }

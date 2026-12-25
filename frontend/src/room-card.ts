@@ -90,6 +90,7 @@ import {
   fetchRooms,
   fetchSchedule,
   pickRoom,
+  readTicket,
   restoreSchedule,
   subscribeJobs,
 } from "./ws";
@@ -99,6 +100,9 @@ type EmbeddedScheduleCard = HTMLElement & {
   embedded?: boolean;
   setConfig(config: { room_id?: string }): void;
   cancelEdit?: () => void;
+  confirmLeave?: () => boolean;
+  readonly unsaved?: boolean;
+  readonly saving?: boolean;
 };
 
 @customElement("danfoss-ally-room-card")
@@ -131,6 +135,12 @@ export class DanfossAllyRoomCard extends LitElement {
   private _unsubscribe: (() => void) | null = null;
   private _subscribing = false;
   private _schedCard?: EmbeddedScheduleCard;
+  /** Pièce dont un programme, quitté pendant son envoi, attend sa réponse : pas d'édition d'ici là. */
+  @state() private _sendingRoom: string | null = null;
+  /** Rang de la lecture dont viennent `_rooms`. */
+  private _roomsTicket = 0;
+  /** Configuration refusée pour garder une édition ; appliquée quand l'éditeur se ferme. */
+  private _heldConfig: RoomCardConfig | null = null;
 
   public static getConfigElement(): HTMLElement {
     return document.createElement("danfoss-ally-room-card-editor");
@@ -147,10 +157,20 @@ export class DanfossAllyRoomCard extends LitElement {
     const roomChanged =
       config.room_id !== this._config?.room_id || config.area_id !== this._config?.area_id;
     if (roomChanged) {
+      // Un refus n'est pas redemandé tant que l'édition dure.
+      const refused =
+        this.unsaved &&
+        this._heldConfig?.room_id === config.room_id &&
+        this._heldConfig?.area_id === config.area_id;
+      if (refused || this._schedCard?.confirmLeave?.() === false) {
+        this._heldConfig = config;
+        return;
+      }
       this._editing = false;
       this._schedCard = undefined;
       this._requested = null;
     }
+    this._heldConfig = null;
     this._config = config;
     if (roomChanged && this._loaded) {
       // Rien de l'ancienne pièce ne doit rester affiché sous le nom de la nouvelle.
@@ -159,6 +179,27 @@ export class DanfossAllyRoomCard extends LitElement {
       this._error = null;
       this._pending = true;
       void this._load();
+    }
+  }
+
+  /** L'éditeur imbriqué a des modifications non enregistrées. */
+  public get unsaved(): boolean {
+    return this._schedCard?.unsaved === true;
+  }
+
+  /**
+   * Pièces que le panneau vient de lire (`ticket` : rang de cette lecture) : la carte montre le
+   * même état que la page qui l'entoure. Ne touche ni au programme ni à l'éditeur ouvert.
+   */
+  public showRooms(rooms: Room[], ticket: number): void {
+    if (ticket < this._roomsTicket || (rooms.length === 0 && this._rooms.length > 0)) {
+      return; // plus ancienne que ce qui est affiché, ou lecture en échec
+    }
+    this._roomsTicket = ticket;
+    this._rooms = rooms;
+    const request = this._request;
+    if (request && requestAnswered(request, this._room?.setpoint)) {
+      this._requested = null;
     }
   }
 
@@ -195,7 +236,7 @@ export class DanfossAllyRoomCard extends LitElement {
       const before = changed.get("hass") as HassLike | undefined;
       const target = this._roomTarget(this.hass);
       if (before && target !== undefined && target !== this._roomTarget(before)) {
-        void this._reloadRooms(true);
+        void this._reloadRooms();
       }
       // Zone : la pièce Ally peut changer avec les registres (appareil déplacé).
       if (
@@ -275,6 +316,7 @@ export class DanfossAllyRoomCard extends LitElement {
     }
     const key = this._configKey;
     const target = this._config?.room_id ? this._target : undefined;
+    const ticket = readTicket();
     this._loading = true;
     try {
       const [info, rooms, schedule] = await Promise.all([
@@ -287,7 +329,7 @@ export class DanfossAllyRoomCard extends LitElement {
         return;
       }
       this._info = info;
-      this._rooms = rooms;
+      this.showRooms(rooms, ticket);
       this._pending = false;
       this._schedule = schedule;
       this._scheduleRoomId = target?.id;
@@ -335,18 +377,10 @@ export class DanfossAllyRoomCard extends LitElement {
     }
   }
 
-  /** `keep` : garder les pièces affichées si la lecture échoue (relecture que personne n'a demandée). */
-  private async _reloadRooms(keep = false): Promise<void> {
+  private async _reloadRooms(): Promise<void> {
     if (this.hass) {
-      const rooms = await fetchRooms(this.hass);
-      if (keep && rooms.length === 0) {
-        return;
-      }
-      this._rooms = rooms;
-      const request = this._request;
-      if (request && requestAnswered(request, this._room?.setpoint)) {
-        this._requested = null;
-      }
+      const ticket = readTicket();
+      this.showRooms(await fetchRooms(this.hass), ticket);
     }
   }
 
@@ -454,21 +488,51 @@ export class DanfossAllyRoomCard extends LitElement {
       }
       return;
     }
+    const roomId = this._roomId;
+    if (this._sendingRoom !== null && this._sendingRoom === roomId) {
+      return; // le programme relu serait celui d'avant l'envoi
+    }
+    this._error = null;
     const el = document.createElement("danfoss-ally-schedule-card") as EmbeddedScheduleCard;
     el.embedded = true;
-    el.setConfig({ room_id: this._roomId ?? "" });
+    el.setConfig({ room_id: roomId ?? "" });
     el.hass = this.hass;
     el.addEventListener("schedule-edit-close", ((
-      ev: CustomEvent<{ schedule?: Schedule | null; job?: WriteJob | null }>,
+      ev: CustomEvent<{
+        schedule?: Schedule | null;
+        job?: WriteJob | null;
+        saved?: boolean;
+        error?: string | null;
+      }>,
     ) => {
-      if (ev.detail?.schedule) {
-        this._schedule = ev.detail.schedule;
+      const current = this._schedCard === el;
+      if (current && el.saving && !ev.detail?.saved) {
+        this._sendingRoom = roomId ?? null;
+      } else if (!current && this._sendingRoom === roomId) {
+        this._sendingRoom = null;
       }
-      if (ev.detail?.job) {
-        this._job = ev.detail.job;
+      // Résultat d'une pièce que la carte ne montre plus (configuration ou zone changée) : pas ici.
+      if (this._roomId === undefined || roomId === this._roomId) {
+        if (ev.detail?.schedule) {
+          this._schedule = ev.detail.schedule;
+        }
+        if (ev.detail?.job) {
+          this._job = ev.detail.job;
+        }
+        if (ev.detail?.error) {
+          this._error = ev.detail.error;
+        }
+      }
+      if (!current) {
+        return; // éditeur quitté pendant son envoi : ne ferme pas le suivant
       }
       this._editing = false;
       this._schedCard = undefined;
+      const held = this._heldConfig;
+      if (held) {
+        this._heldConfig = null;
+        this.setConfig(held);
+      }
     }) as EventListener);
     this._schedCard = el;
     this._editing = true;
@@ -505,7 +569,7 @@ export class DanfossAllyRoomCard extends LitElement {
           ${this._error ? html`<div class="banner error" role="alert">${this._error}</div>` : nothing}
           ${loading
             ? nothing
-            : room || !areaMode
+            : room || !areaMode || this._editing
               ? this._renderAllyBody(room, comfort, setback)
               : nothing}
           ${areaMode ? this._renderAreaClimates(room) : nothing}
@@ -579,6 +643,7 @@ export class DanfossAllyRoomCard extends LitElement {
           ? html`<button
               class="btn primary"
               @click=${this._toggleEdit}
+              ?disabled=${this._sendingRoom !== null && this._sendingRoom === this._roomId}
               aria-expanded="false"
             >
               ${ICON_EDIT}<span>${t(this.hass, "edit_schedule")}</span>
@@ -599,7 +664,9 @@ export class DanfossAllyRoomCard extends LitElement {
           <span class="metric-label"
             >${modeLabel(this.hass, room.mode)}${room.heating
               ? ` · ${t(this.hass, "room_calling")}`
-              : ""}</span
+              : room.valve_exercise
+                ? ` · ${t(this.hass, "valve_exercise")}`
+                : ""}</span
           >
         </div>
         <div class="setpoint">

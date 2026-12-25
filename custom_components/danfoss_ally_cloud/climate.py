@@ -70,6 +70,7 @@ from .coordinator import DanfossCoordinator
 from .entity import DanfossEntity, DanfossRoomEntity
 from .mqtt_companion import CompanionBridgeError
 from .mqtt_write import async_mqtt_write, settings_block, supervised_for
+from .valve_exercise import exercising_heads
 
 # Mode DP 2 -> readable label (state attribute).
 _MODES = {
@@ -238,6 +239,10 @@ class DanfossRoomClimate(DanfossRoomEntity, ClimateEntity):
         if room.mode is not None:
             attrs["mode"] = _MODES.get(room.mode, room.mode)
         attrs.update(_setpoint_attributes(room.setpoint, room.setpoints))
+        companion = getattr(self.coordinator, "companion", None)
+        if companion is not None and companion.is_coordinator_room(self._group_id):
+            # Recorded with the setpoint: the room history tells an exercise from a demand (§8.4).
+            attrs["valve_exercise"] = bool(exercising_heads(self.coordinator, self._group_id))
         return attrs
 
     async def async_set_temperature(self, **kwargs) -> None:

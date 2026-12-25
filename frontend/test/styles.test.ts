@@ -2,7 +2,10 @@
 import { describe, expect, it } from "vitest";
 
 import { cardSharedStyles } from "../src/card-shared";
+import { heatingStyles } from "../src/heating-styles";
+import { DanfossAllyJournal } from "../src/heating-journal";
 import { panelStyles } from "../src/panel-styles";
+import { roomHistoryStyles } from "../src/room-history-styles";
 
 type Theme = Record<string, string>;
 const status: Theme = {
@@ -114,6 +117,28 @@ describe("tailles", () => {
         const px = floor ? Number(floor[1]) : Number(/^([\d.]+)rem$/.exec(size!)![1]) * 14;
         expect(px, size).toBeGreaterThanOrEqual(12);
       }
+    }
+  });
+});
+
+describe("cibles tactiles des onglets Pièce, Équilibrage, Loi d'eau et Journal", () => {
+  const journal = DanfossAllyJournal.styles[2]!.cssText;
+  /** Règles du bloc tactile, et ce qui le précède : à égalité, la dernière règle gagne. */
+  function touch(css: string): { before: string; block: string } {
+    const at = css.indexOf("@media (max-width: 600px), (pointer: coarse) {");
+    expect(at).toBeGreaterThan(0);
+    const block = /\{((?:[^{}]*\{[^{}]*\})*)/.exec(css.slice(at))![1]!;
+    return { before: css.slice(0, at), block };
+  }
+  it.each([
+    [roomHistoryStyles.cssText, ["select", "button", "summary"]],
+    [heatingStyles.cssText, [".choices label", ".reading a", ".detail a", ".heads a"]],
+    [journal, [".kinds label", ".fields input", ".fields select", "textarea"]],
+  ])("%#. 44 px au moins, après les règles de base", (css, selectors) => {
+    const { before, block } = touch(css);
+    for (const selector of selectors) {
+      expect(declared(block, selector, "min-height"), selector).toBe("44px");
+      expect(css.slice(before.length + block.length)).not.toMatch(/min-height: (?!44px)/);
     }
   });
 });

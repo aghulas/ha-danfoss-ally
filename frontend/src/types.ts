@@ -33,6 +33,8 @@ export interface HeadState {
   battery: number | null;
   valve_opening: number | null;
   heat_request: boolean | null;
+  /** Demande due au seul exercice de vanne, prouvé par le coordinateur (absent : backend ancien). */
+  valve_exercise?: boolean;
   window_open: boolean | null;
   window_detection: boolean | null;
   child_lock: boolean | null;
@@ -62,6 +64,8 @@ export interface Room {
   setpoint?: number | null;
   mode?: string | null;
   heating?: boolean | null;
+  /** Exercice de vanne prouvé : `heating` est alors faux (absent : backend ancien). */
+  valve_exercise?: boolean;
   online?: boolean;
   writable?: boolean;
   climate_entity_id?: string | null;
@@ -275,6 +279,8 @@ export interface FleetRoom {
   offline: number;
   low_battery: number;
   heating: boolean;
+  /** Exercice de vanne prouvé : `heating` est alors faux (absent : backend ancien). */
+  valve_exercise?: boolean;
   window_open: boolean;
   inconsistent: number;
   faults: number;

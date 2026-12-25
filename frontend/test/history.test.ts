@@ -6,6 +6,7 @@ import { type RoomHistory, type Series, fetchRoomHistory } from "../src/history-
 import { roomSources } from "../src/history-entities";
 import { roomReading } from "../src/history-reading";
 import {
+  EXERCISE,
   type Span,
   type TimeWindow,
   attributeState,
@@ -20,6 +21,7 @@ import {
   spansFromStatistics,
   timeWindow,
   valueAt,
+  withExercise,
   withOlderStatistics,
 } from "../src/history-series";
 import type { FleetHome, FleetRoom, HassLike, HeadState, Room } from "../src/types";
@@ -152,6 +154,11 @@ describe("tracés", () => {
     ]);
   });
 
+  it("un exercice de vanne a sa propre bande", () => {
+    const demand = withExercise([span(0, 6, 1), span(6, 10, 0)], [span(0, 2, 0), span(2, 8, 1)]);
+    expect(bandBlocks(demand, win).map((b) => b.state)).toEqual(["on", "exercise", "off"]);
+  });
+
   it("les axes sont ronds et contiennent les valeurs", () => {
     expect(niceAxis(20, 20.4)).toEqual({ lo: 18, hi: 23, step: 1 });
     const wide = niceAxis(5, 38);
@@ -248,6 +255,7 @@ describe("entités d'une pièce", () => {
       demand: null,
     });
     expect(s.setpoint?.entity_id).toBe("climate.e");
+    expect(s.exercise).toBeNull(); // aucune source ne le prouve pour une tête seule
   });
 
   it("la sonde est celle que la vue d'ensemble place dans la pièce", () => {
@@ -300,6 +308,29 @@ describe("lecture dans Home Assistant", () => {
     expect(long.temperatures[0]!.spans).toEqual([span(0, 1, 18, true)]);
     // Vanne sans statistiques : ce qui reste de l'historique.
     expect(long.valves[1]!.spans).toEqual([span(0, 10, 7)]);
+  });
+
+  it("l'exercice de vanne enregistré n'est pas compté comme demande", async () => {
+    const read = async (attributes: Record<string, unknown>[], state = "heat") => {
+      const hass = fakeHass(async (msg) => {
+        const rows: Record<string, unknown> = {
+          "binary_sensor.c": [at(0, "on"), at(8, "off")],
+          "climate.x1": attributes.map((a, i) => at(i * 2, state, a)),
+        };
+        const asked = (msg.entity_ids ?? []) as string[];
+        return Object.fromEntries(Object.entries(rows).filter(([id]) => asked.includes(id))) as never;
+      });
+      const h = await fetchRoomHistory(hass, roomSources(hass, home(), group, rooms), 1, win);
+      return h.demands[0]!;
+    };
+    const share = (series: Series) => shareOfTime(series.spans, (v) => v > 0);
+    const proven = await read([{ valve_exercise: false }, { valve_exercise: true }, { valve_exercise: false }]);
+    expect(valueAt(proven.spans, 3 * H)).toBe(EXERCISE);
+    expect(share(proven)).toBeCloseTo(0.6);
+    expect(coverage(proven.spans, win)).toBe(1);
+    // Rien d'enregistré (version plus ancienne), ou thermostat indisponible : reste une demande.
+    expect(share(await read([{ temperature: 5 }]))).toBeCloseTo(0.8);
+    expect(share(await read([{ valve_exercise: true }], "unavailable"))).toBeCloseTo(0.8);
   });
 
   it("distingue échec, absence d'enregistrement et absence d'entité", async () => {

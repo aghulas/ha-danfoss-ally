@@ -21,6 +21,7 @@ import {
 import { roomSources } from "./history-entities";
 import { FULL_VALVE, roomReading, shareText } from "./history-reading";
 import {
+  EXERCISE,
   PERIODS,
   type PeriodDays,
   RECENT_DAYS,
@@ -305,7 +306,8 @@ export class DanfossAllyRoomHistory extends LitElement {
     });
     const degrees = (v: number): string => `${this._number(v)} ${unit}`;
     const percent = (v: number): string => `${Math.round(v)} %`;
-    const onOff = (v: number): string => t(this.hass, v > 0 ? "hist_on" : "hist_off");
+    const onOff = (v: number): string =>
+      t(this.hass, v === EXERCISE ? "valve_exercise" : v > 0 ? "hist_on" : "hist_off");
     const temperatureTitle = t(this.hass, "hist_temperature", { unit });
     return html`
       ${this._renderReading(h, unit)}
@@ -531,6 +533,7 @@ export class DanfossAllyRoomHistory extends LitElement {
     const height = bottom + 20;
     const title = t(this.hass, titleKey);
     const id = `hatch-${titleKey}`;
+    const exercised = known.some((m) => m.series.spans.some((s) => s.value === EXERCISE));
     const pattern = svg`<defs><pattern id=${id} width="6" height="6" patternUnits="userSpaceOnUse"
       patternTransform="rotate(45)"><line class="hatch" x1="0" x2="0" y1="0" y2="6"></line></pattern></defs>`;
     return html`
@@ -549,6 +552,12 @@ export class DanfossAllyRoomHistory extends LitElement {
                 ><svg class="swatch" aria-hidden="true"><rect class="off" width="14" height="10"></rect></svg
                 >${t(this.hass, "hist_off")}</span
               >
+              ${exercised
+                ? html`<span
+                    ><svg class="swatch" aria-hidden="true"><rect class="exercise" width="14" height="10"></rect></svg
+                    >${t(this.hass, "valve_exercise")}</span
+                  >`
+                : nothing}
               <span
                 ><svg class="swatch" aria-hidden="true">
                   <rect class="hatch-box" width="14" height="10" fill="url(#${id})"></rect></svg
@@ -572,7 +581,7 @@ export class DanfossAllyRoomHistory extends LitElement {
                   ${bandBlocks(m.series.spans, h.window).map(
                     (b) => svg`<rect x=${x(b.start)} y=${i * pitch + 16}
                       width=${Math.max(0.5, x(b.end) - x(b.start))} height="10"
-                      class=${b.state === "off" ? "off" : b.state === "unknown" ? "hatch-box" : ""}
+                      class=${b.state === "off" || b.state === "exercise" ? b.state : b.state === "unknown" ? "hatch-box" : ""}
                       style=${b.state === "on" ? `fill:${m.color}` : ""}
                       fill=${b.state === "unknown" ? `url(#${id})` : nothing}></rect>`,
                   )}`,
@@ -671,9 +680,18 @@ export class DanfossAllyRoomHistory extends LitElement {
       if (!s) {
         return ["–", "–", "–", "–"];
       }
-      return binary
-        ? ["–", "–", "–", this._share(shareOfTime(spans, (v) => v > 0) ?? 0)]
-        : [this._number(s.mean, digits), this._number(s.min, digits), this._number(s.max, digits), "–"];
+      if (binary) {
+        // L'exercice est dit à part : sans lui, son temps passerait pour un arrêt.
+        const exercise = shareOfTime(spans, (v) => v === EXERCISE) ?? 0;
+        const on = this._share(shareOfTime(spans, (v) => v > 0) ?? 0);
+        return [
+          "–",
+          "–",
+          "–",
+          exercise > 0 ? `${on} (${t(this.hass, "valve_exercise")} ${this._share(exercise)})` : on,
+        ];
+      }
+      return [this._number(s.mean, digits), this._number(s.min, digits), this._number(s.max, digits), "–"];
     };
     return html`<details>
       <summary>${t(this.hass, "hist_table")}</summary>

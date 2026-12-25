@@ -528,6 +528,27 @@ const DEMO_ENTITIES = [
 
 const params = new URLSearchParams(location.search);
 
+// `&live=offline|fail|empty` : 8 s après l'ouverture, une tête passe hors ligne, ou les lectures
+// du panneau échouent, ou reviennent vides ; Home Assistant annonce un changement d'état.
+let liveEvent = "";
+if (params.has("live")) {
+  setTimeout(() => {
+    liveEvent = params.get("live") ?? "";
+    if (liveEvent === "offline") {
+      const head = ROOMS[0]!.heads[0]!;
+      head.online = false;
+      OVERVIEW.homes[0]!.rooms[0]!.offline = 1;
+      OVERVIEW.offline?.unshift({
+        kind: "head", device_id: head.device_id, name: head.name, home: "Maison", room: "Salle 1",
+        since: new Date().toISOString(), since_exact: true,
+      });
+    }
+    const id = "sensor.salle_1_1_battery";
+    fakeHass.states = { ...fakeHass.states, [id]: { ...fakeHass.states![id]! } };
+    pushHass();
+  }, 8000);
+}
+
 const fakeHass: HassLike = {
   language: params.get("lang") ?? "fr",
   themes: { darkMode: params.has("dark") },
@@ -591,10 +612,16 @@ const fakeHass: HassLike = {
     }
     if (msg.type === "danfoss_ally_cloud/rooms") {
       // Têtes en désordre, comme le backend peut les donner.
-      return { rooms: ROOMS.map((r) => ({ ...r, heads: [...r.heads].reverse() })) } as unknown as T;
+      // Une copie, comme par le réseau : le panneau reçoit un nouvel objet à chaque lecture.
+      return structuredClone({
+        rooms: liveEvent === "empty" ? [] : ROOMS.map((r) => ({ ...r, heads: [...r.heads].reverse() })),
+      }) as unknown as T;
     }
     if (msg.type === "danfoss_ally_cloud/overview") {
-      return OVERVIEW as unknown as T;
+      if (liveEvent === "fail") {
+        throw new Error("lecture en échec (démo)");
+      }
+      return structuredClone(liveEvent === "empty" ? { ...OVERVIEW, homes: [] } : OVERVIEW) as unknown as T;
     }
     if (msg.type === "danfoss_ally_cloud/sensor/set_room") {
       // Simule le pont : la pièce relue n'apparaît qu'après quelques secondes.
@@ -665,12 +692,13 @@ const fakeHass: HassLike = {
 };
 
 const panel = document.createElement("danfoss-ally-panel") as DanfossAllyPanel;
-panel.hass = fakeHass;
+// Une copie : `fakeHass` est modifié sur place, alors que Home Assistant ne touche jamais l'ancien `hass`.
+panel.hass = { ...fakeHass };
 // `?panel` : le panneau seul, en pleine largeur ; `&dark` : thème sombre ; `&lang=en` ;
 // `&path=/history/13000000` : une page précise (l'adresse suit alors la navigation).
 if (params.has("panel")) {
   document.body.classList.add("panel-only");
-  const keep = ["dark", "lang", "heat", "user"].filter((k) => params.has(k)).map((k) => `&${k}=${params.get(k)}`);
+  const keep = ["dark", "lang", "heat", "user", "live"].filter((k) => params.has(k)).map((k) => `&${k}=${params.get(k)}`);
   const prefix = `${location.pathname}?panel${keep.join("")}&path=`;
   const sync = (): void => {
     panel.route = { prefix, path: new URLSearchParams(location.search).get("path") ?? "" };
@@ -691,19 +719,19 @@ function pushHass(): void {
 
 const roomCard = document.createElement("danfoss-ally-room-card") as DanfossAllyRoomCard;
 roomCard.setConfig({ room_id: "13000000" });
-roomCard.hass = fakeHass;
+roomCard.hass = { ...fakeHass };
 document.getElementById("room")?.appendChild(roomCard);
 
 const card = document.createElement("danfoss-ally-schedule-card") as DanfossAllyScheduleCard;
 card.setConfig({ room_id: "13000000" });
-card.hass = fakeHass;
+card.hass = { ...fakeHass };
 document.getElementById("app")?.appendChild(card);
 
 const editor = document.createElement(
   "danfoss-ally-schedule-card-editor",
 ) as DanfossAllyScheduleCardEditor;
 editor.setConfig({ room_id: "13000000" });
-editor.hass = fakeHass;
+editor.hass = { ...fakeHass };
 editor.addEventListener("config-changed", (ev) => {
   const config = (ev as CustomEvent).detail.config;
   card.setConfig(config);

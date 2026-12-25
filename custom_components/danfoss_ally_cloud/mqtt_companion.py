@@ -284,6 +284,16 @@ class MqttCompanionCoordinator:
             return z2m_key in CLOUD_BRIDGE_SUPPORTED_SET_KEYS
         return True
 
+    def lacks_lower_bound_route(self, dev_id: str) -> bool:
+        """True when the bridge advertises a head's upper setpoint bound without the lower one.
+
+        That is how ``danfoss2mqtt`` announces a head grouped in a room: no proven route writes the
+        lower bound of a room. Neither key says something else (writes closed, or an isolated head
+        whose cloud-MQTT link is down for now), so it proves nothing.
+        """
+        keys = self._advertised_set_keys.get(dev_id, frozenset())
+        return "max_heat_setpoint_limit" in keys and "min_heat_setpoint_limit" not in keys
+
     @callback
     def async_add_listener(
         self, update_callback: Callable[[], None], context: Any = None
