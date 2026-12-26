@@ -243,8 +243,12 @@ def _part_dict(figures: Figures | None) -> dict[str, float | None] | None:
 
 
 def _place(name: str) -> str:
-    """First word of a room's name ("E-0" in "E-0 Hall"): all that tells which rooms are near."""
-    return (name.split() or [""])[0].casefold()
+    """First word of a room's name ("E-0" in "E-0 Hall"): all that tells which rooms are near.
+
+    Compared by its letters and digits: names are typed by hand, and "E0" is the same place.
+    """
+    word = (name.split() or [""])[0].casefold()
+    return "".join(char for char in word if char.isalnum()) or word
 
 
 def compare_heads(
