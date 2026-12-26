@@ -152,6 +152,8 @@ export class DanfossAllyHeating extends LitElement {
             .analysis=${a}
             .dark=${this.dark}
             .canNote=${this._canNote()}
+            .busy=${this.session.busy}
+            @volumes-changed=${() => this.session.volumesChanged()}
           ></danfoss-ally-balancing>`}
     `;
   }

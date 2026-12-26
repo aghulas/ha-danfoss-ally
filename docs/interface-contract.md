@@ -442,6 +442,7 @@ can raise it.
 | `days` | — | `YYYY-MM-DD` days to keep instead of the occupied days found, all past and at most 35 days old; replaces `period_days` |
 | `exclude_days` | `[]` | days to leave out (holidays, boiler off) |
 | `start_hour`, `end_hour` | — | occupied hours (local, end excluded) instead of those found; both or neither |
+| `volumes` | `false` | `true`: `comparisons` follow the volumes the user defined (§3.10) |
 
 **Response** (`HeatingAnalysis`):
 
@@ -577,6 +578,19 @@ head, relay or boiler is ever sent anything. Storage: `heating_journal.py`; comp
 | `value_before`, `value_after` | free text, 60 characters at most (turns, a slope…). `value_before` may be empty |
 | `note` | free text, 2000 characters at most |
 | `exclude_days` | days left out of the comparison by the user (holidays) |
+| `comparison` | the comparison of §3.9 that led to a `radiator` adjustment, or `null` (see below) |
+
+**Comparison that led to it** (`comparison`): `{"places": [{"name": "Room 1", "heads":
+[{"head_id": "…", "name": "Room 1 #1"}]}], "pair": ["<head id>", "<head id>"]}`. One place: its
+radiators, and in `pair` the two the verdict designated (better served, then the other), or `null`.
+Two places: in that same order, and no `pair`. In a request `heads` are ids only.
+
+- It names radiators, not a room or a volume: **the grouping of that day is frozen**, whatever is
+  divided otherwise since.
+- The radiator adjusted is one of them, and all are in the circuit, or `invalid_comparison` /
+  `unknown_target`.
+- `update` without `comparison` keeps it while the kind and the circuit are the same and the radiator is one
+  of them, and drops it otherwise; an explicit `null` removes it.
 
 **Storage.** Home Assistant's `Store`, one versioned file per config entry
 (`danfoss_ally_cloud.<entry_id>.heating_journal`), kept over restarts and updates, included in Home
@@ -588,6 +602,10 @@ Assistant's backups, deleted with the config entry. It is not in the diagnostics
 - A file written by a newer version, or that cannot be read, is left untouched and the commands answer
   `journal_unavailable`. A file with invalid JSON is handled by Home Assistant itself: it is renamed
   `….corrupt.<timestamp>`, a repair is opened, and the journal starts again empty.
+- The file is at version **1.2**. Version 1.1 (2.9.0 to 2.12.0) had no `comparison`: it is read without a
+  loss, `comparison` is `null` and the summaries already taken still answer. Only the minor version
+  changed, so an older integration still reads the file after a downgrade; it leaves the comparisons
+  there, except that of an adjustment it corrects.
 
 **Summary of the days before.** The recorder purges the detail after about 10 days, so three days
 after an adjustment too little is left of the 14 days before it. The 15-minute figures of the days before (not the history
@@ -596,6 +614,12 @@ lose the change. The summary is used only while it still answers: same object, s
 `exclude_days` among them. A summary that is missing or no longer answers is taken again, as long as the detail is still
 there: after every write to the journal, for all the changes (noting an older one can shorten the
 days of another), and one minute after Home Assistant has started or the entry was reloaded.
+For a change with a `comparison`, the summary also has the two periods and, for each radiator compared,
+what §3.9 needs of it (setpoint, figures of each period, where its temperature is read): enough to make the comparison again without
+the history. It is taken again when one of these radiators has no figures in it and is in the circuit,
+and replaced only if that adds a radiator. When a new summary (other days, other `exclude_days`) has lost
+a radiator gone since, the earlier one is kept beside it, never merged, and serves this comparison again as soon as its
+days are those asked for.
 No such summary is kept of the days after. With the default 10 days of recorder and no `cut`, the
 detailed comparison therefore works until the 17th day; later both sides are read on hourly means.
 
@@ -616,7 +640,7 @@ detailed comparison therefore works until the 17th day; later both sides are rea
 (`null` when no whole day has passed), `other_changes` (ids), `cut`, `more_until`,
 `recorder_keep_days`. A side: `first_day`, `last_day`, `days`, `start_hour`, `end_hour`,
 `left_out_days` (dates), `circuit` (figures of §3.7; `short_heads` is a number, `setpoint` a mean)
-and `head` (the radiator's figures, `rise` in °C/h; `null` for a `curve`).
+and `head` (the radiator's figures, `rise` in °C/h; `null` for a `curve`). And `comparison`, below.
 
 | `status` | Case |
 |---|---|
@@ -632,6 +656,45 @@ to `low`: `setpoint_changed` (≥ 0.5 °C), `sensor_changed` (head on one side, 
 other), `heads_changed` (curve: more than 10 % of the radiators counted differ), `days_left_out` (more days left out after than before: boiler off, or an
 adjustment that leaves every room cold, the figures being the same), and those of §3.7. The
 14, 5 and 7 days, 0.5 °C and 10 % are choices of this integration, not proven on site.
+
+**The same comparison before and after** (`comparison` of the response; `null` when the change has
+none): that of §3.9 made again on the days of each side, themselves cut in two periods, with the same rules.
+
+```json
+{
+  "places": [{"name": "Room 1", "heads": [{"head_id": "a", "name": "Room 1 #1"}, {"head_id": "b", "name": "Room 1 #2"}]}],
+  "pair": ["a", "b"],
+  "step": "15min",
+  "before": {
+    "reading": "uneven", "favoured": "a", "short": "b", "doubts": [], "by_head": false,
+    "items": [{"key": "a", "setpoint": 21.0, "valve_mean": 35.0, "gap": 0.1, "head_temperature": 24.0}, {"key": "b", "…": "…"}],
+    "periods": [["2026-01-05", "2026-01-06"], ["2026-01-07", "2026-01-08"]],
+    "difference": {"valve_mean": -55.0, "gap": 1.4, "head_temperature": 1.0}
+  },
+  "after": null,
+  "left_out": [],
+  "status": "unknown",
+  "confidence": {"level": "none", "reasons": ["too_early"]}
+}
+```
+
+- `pair`: the two put side by side, the same on both sides even when the verdict designates others after.
+  Head ids for one place, `[0, 1]` for two, `null` with more than two radiators and none designated. `items` uses the same
+  keys. `difference` is the first of `pair` minus the second. `by_head`: told apart by what their own heads read (§3.9).
+- **The same radiators on both sides**: only those read on both, the others are in `left_out`
+  (reason `heads_left_out` when they were read on one side only). When what is left no longer makes the
+  comparison, neither side is given.
+- It needs 4 occupied days on each side, 2 per period: it can be `too_early` when the change itself is
+  already `comparable`. A side alone is still given. `step` is its own: when only the hourly means go far
+  back enough for it, it is read on them, on both sides, and the radiator's figures keep the detail.
+- `status`, `not_attributable` and the absence of "better" or "worse" are those above, and so is the confidence
+  (`medium` at most). `low` with `setpoint_changed`, `sensor_changed`, `heads_left_out`,
+  `days_left_out`, or a radiator whose own confidence is low.
+- Compared by the openings on one side and by the heads on the other (a room sensor came or went):
+  `unknown` with `sensor_changed`, and no `difference`.
+- `volumes_changed`: these radiators are no longer grouped that way (§3.10; another name does not
+  count). The figures do not change, since the grouping is frozen; the confidence is `low`, as the
+  comparison is not the one the "Balancing" tab shows now. A radiator gone is not a change. `volumes_unavailable`: this cannot be known.
 
 ### 3.9 Radiators compared (`comparisons` of `HeatingAnalysis`, read only, 2.12.0)
 
@@ -654,6 +717,8 @@ circuit. Computation: `heating_pairs.py` (pure).
 ```
 
 - `rooms` has the order of `circuit.rooms`, and a room is designated everywhere by its position there.
+  With `volumes: true` in the request, `rooms` are the **volumes** of §3.10 and a position is one in
+  `comparisons.rooms`; everything said below of a room is then said of a volume.
   The reading of a room compares its radiators with one another; `pairs` compares two rooms, each as
   the mean of its radiators. A pair that cannot be judged (`unknown`) is left out of `pairs`.
 - **Two periods**: the occupied days used are cut in two, the older ones and the newer ones. A
@@ -683,7 +748,7 @@ circuit. Computation: `heating_pairs.py` (pure).
 | `not_confirmed` | a difference, or its lack of heat, in one period only |
 | `all_open` | no clear difference, all at 80 % or more |
 | `even` | no clear difference |
-| `setpoints_differ` | two rooms, setpoints more than 0.5 °C apart (the radiators of a room share one) |
+| `setpoints_differ` | setpoints more than 0.5 °C apart: two rooms, or radiators of several rooms in one volume (those of a room share one) |
 | `unknown` | fewer than two radiators, or rooms, can be compared |
 
 A room takes the reading of its most telling pair, `uneven` first, then `no_spare`: the radiator that
@@ -701,16 +766,69 @@ it looks).
 `to_look_at`: for each room with a radiator that lacks heat, most missing degrees first, the one
 comparison to open: `[room]` when it is `uneven` inside; else `[room that can give, room]`, with the
 least open of those that can; else `[room]` if its radiators could be compared. When the first word
-of the room's name ("E-0" in "E-0 Hall") is shared with another room, only rooms with that same word
+of the room's name ("E-0" in "E-0 Hall") is shared with another room (or the other half of a split room), only rooms with that same word
 are proposed; its letters and digits alone count, so "E0" is "E-0". `short_alone`: the rooms left,
 which lack heat with nothing to be compared with.
 
 **Not known**: which radiators share a riser, and whether the radiators of a Danfoss room share the
-same air (toilets, floors of a staircase). On an Ally gateway, load balancing may also bring the
+same air (toilets, floors of a staircase): the user can say it, §3.10. On an Ally gateway, load balancing may also bring the
 openings of a room's heads closer to one another. The thresholds are choices of this integration, made
 on one install: over two weeks of December there, the clear differences between rooms were found again
 the second week 273 times out of 300, those between radiators of a room, by the opening alone, 9 times
 out of 16. Hence the two periods.
+
+### 3.10 Volumes (`Volume`): the radiators that share the same air
+
+By default a Danfoss room is a volume. The user can split the radiators of a room, or put together
+those of several rooms of a circuit. **It serves the comparisons of §3.9 only**: no Danfoss or
+Zigbee2MQTT room, no schedule is changed, and nothing is sent to a device. Storage: `heating_volumes.py`;
+division: `heating_pairs.divide` (pure).
+
+**Volume** (`heating/volumes`): `{"id": "…", "name": "…", "heads": [{"head_id": "…", "name": "…",
+"room": "<room id>"}]}`. `name` (60 characters at most) and `room` of a radiator are those of the day it was saved.
+
+- **Only the volumes the user defined are stored.** A radiator in none of them stays with the rest of
+  its room, under the name of the room. So nothing defined is exactly one room, one volume; and
+  deleting a volume gives its radiators back to their rooms.
+- **A radiator is in one volume only**: saving one takes its radiators out of the others, in the same
+  write, and a volume left empty is dropped.
+- `heating/volumes/save` replaces the name and all the radiators. They belong to the circuit given;
+  one that has left it may only stay in a volume it was already in. A name is used once among the
+  volumes and rooms of the circuit (`name_taken`), a room wholly taken by volumes included: it is back as soon as one
+  of them is undone.
+
+**Storage.** As for the journal (§3.8): a versioned `Store` per config entry
+(`danfoss_ally_cloud.<entry_id>.heating_volumes`), every write read back (`volumes_not_saved`), a file that
+cannot be read left as it is (`volumes_unavailable`), deletion with the entry, nothing in the diagnostics.
+The file is never trimmed by itself: a head can be missing for a moment, after a start.
+
+**In the analysis** (`volumes: true`), `comparisons.rooms` has first what is left of each room, in the
+order of `circuit.rooms`, then the user's volumes by name. Each entry also has:
+
+| Field | Meaning |
+|---|---|
+| `volume` | id of the user's volume; `null` for a room, or the rest of one |
+| `name`, `head_ids` | its name and radiators. `target` is `null` for a user's volume |
+| `absent` | `[{"head_id", "name", "known"}]`: its radiators this circuit does not have; `known`: the head is still there, on another circuit |
+| `moved` | names of its radiators whose Danfoss room has changed since; they stay in it |
+
+`parts` then have a `head_temperature`; each pair has `by_head`; and `comparisons` has
+`lost_volumes` (`[{"volume", "name", "heads": [names]}]`: no radiator is known any more) and
+`volumes_unavailable` (the file cannot be read: the rooms are used). Without `volumes: true`, the
+answer is that of 2.12.0, so an older page still open is not misled by positions it does not know.
+
+**What a volume made by hand changes in §3.9**
+
+- A head **replaced** is a new head: it falls in the rest of its room, and the old one is `absent`.
+- Radiators of several rooms may have **different setpoints**. Two more than 0.5 °C apart are not compared; `uneven` or `no_spare` between two others is
+  still given. Otherwise the volume is `setpoints_differ`, even when two others are `harmless`: that would say that nobody
+  lacks heat, of radiators that were not all compared. Such a volume
+  has no mean (`setpoint` `null`) and does not compare with another.
+- **A room sensor** serves a room, not a volume. As soon as one radiator of a volume follows one, all are
+  compared by their own head. Two volumes that share a room served by a sensor would carry the same
+  temperature: they are compared by their own heads too (`by_head`).
+- **Near places** (`to_look_at`) come from the names of the radiators' Danfoss rooms, never from the name the user
+  gave.
 
 ## 4. Cloud calls (`api/` layer)
 
@@ -1271,10 +1389,13 @@ on for a supervised real-hardware validation session. Values are validated befor
 | `danfoss_ally_cloud/relays` | `entry_id` (optional) | `{"relays": [Relay]}` | all |
 | `danfoss_ally_cloud/overview` | `entry_id` (optional) | `FleetOverview` (§3.6) | all |
 | `danfoss_ally_cloud/heating/circuits` | `entry_id` (optional) | `{"circuits": [Circuit]}` (§3.7) | all |
-| `danfoss_ally_cloud/heating/analysis` | `circuit` or `targets`, `step`?, `period_days`?, `days`?, `exclude_days`?, `start_hour`?, `end_hour`? | `HeatingAnalysis` (§3.7) | all |
+| `danfoss_ally_cloud/heating/analysis` | `circuit` or `targets`, `step`?, `period_days`?, `days`?, `exclude_days`?, `start_hour`?, `end_hour`?, `volumes`? | `HeatingAnalysis` (§3.7) | all |
+| `danfoss_ally_cloud/heating/volumes` | `entry_id` (optional) | `{"volumes": [Volume]}` (§3.10) | all |
+| `danfoss_ally_cloud/heating/volumes/save` | `name`, `heads` (ids), `circuit` or `targets`, `volume`? (id: change that one) | `{"volume": Volume}` | administrator |
+| `danfoss_ally_cloud/heating/volumes/delete` | `volumes` (ids) | `{"volumes": ["…"]}`, those deleted | administrator |
 | `danfoss_ally_cloud/heating/journal` | `entry_id` (optional) | `{"changes": [Change]}` (§3.8) | all |
 | `danfoss_ally_cloud/heating/journal/compare` | `change` | comparison (§3.8) | all |
-| `danfoss_ally_cloud/heating/journal/add` | `kind`, `at`, `circuit` or `targets`, `head` (radiator), `value_after`, `value_before`?, `note`?, `exclude_days`? | `{"change": Change}` | administrator |
+| `danfoss_ally_cloud/heating/journal/add` | `kind`, `at`, `circuit` or `targets`, `head` (radiator), `value_after`, `value_before`?, `note`?, `exclude_days`?, `comparison`? | `{"change": Change}` | administrator |
 | `danfoss_ally_cloud/heating/journal/update` | `change`, and every field of `add` | `{"change": Change}` | administrator |
 | `danfoss_ally_cloud/heating/journal/delete` | `change` | `{"id": "…"}` | administrator |
 | `danfoss_ally_cloud/room/get` | `target` | `{"room": Room, "schedule": Schedule}` | all |
@@ -1332,6 +1453,12 @@ stable.
 | `journal_not_saved` | `heating/journal/add`, `update`, `delete`: the disk refused the write, nothing is changed (§3.8) |
 | `missing_value` | `heating/journal/add`, `update`: `value_after` empty |
 | `journal_unavailable` | `heating/journal*`: the journal file cannot be read (§3.8) |
+| `invalid_comparison` | `heating/journal/add`, `update`: a comparison without the radiator adjusted, with a radiator twice or fewer than two (§3.8) |
+| `unknown_volume` | `heating/volumes/save`, `delete`: no such volume |
+| `missing_name` | `heating/volumes/save`: `name` empty |
+| `name_taken` | `heating/volumes/save`: another place of the circuit has this name |
+| `volumes_not_saved` | `heating/volumes/save`, `delete`: the disk refused the write, nothing is changed (§3.10) |
+| `volumes_unavailable` | `heating/volumes*`: the file of the volumes cannot be read (§3.10) |
 | `empty_devices` | a room create/attach was given no head |
 | `no_members_left` | detaching would leave the room with no head (use `delete_room`) |
 
@@ -1619,7 +1746,7 @@ Which radiator of a room gives off more than another, which place has heat to sp
 what to check on site before touching a lockshield valve. Since 2.12.0 the tab compares, instead of
 ranking a whole circuit. **Read only**: it shows and
 explains, the user decides, nothing is set. Address `/balancing`. Reads `heating/circuits` and
-`heating/analysis` (§3.7) only; open to every user, like those commands.
+`heating/analysis` (§3.7), open to every user; an administrator can also write the volumes (§3.10).
 
 - **Shared with §8.6**: both tabs show the same analysis of the same choices, kept by the panel
   (`HeatingSession`) while it is open: changing tab, or opening a room and coming back, reads nothing
@@ -1653,8 +1780,23 @@ explains, the user decides, nothing is set. Address `/balancing`. Reads `heating
 - **What to do** (2.12.0) is given for `uneven`, `no_spare` and `short_alike`; `harmless` shows its doubts
   only. The doubts and the checks on site
   come first; closing a lockshield valve a little comes last, for `uneven` only, on one radiator.
-  An administrator can then note the change in the journal, when a single radiator is concerned.
-- **Older integration**: without `comparisons` in the answer, the tab says to restart Home Assistant,
+  For these three readings an administrator can note the adjustment in the journal, with the comparison
+  (§8.7); the radiator is filled in when a single one could be throttled, and left to choose otherwise.
+- **Volumes**: the tab always asks for `volumes: true`, and its list, choices and names follow them; what is left of a split
+  room is shown as "(the rest)". A folded line under the comparison, "Radiators that do not share the
+  same air?", explains them; there an administrator can group radiators, change or undo a group, or
+  go back to the Danfoss rooms for the circuit shown, the groups of the other circuits staying (both ask for confirmation).
+  - One form splits and joins: a name, and radiators to tick, by Danfoss room, those of the comparison
+    first and the rest of the circuit folded. From a comparison of two places both are ticked already.
+    A radiator already in another group says which. What is typed is dropped when the user opens another
+    comparison or circuit, not when a new analysis changes the first one shown.
+  - After saving, the analysis runs again and opens on the new group, or on that group and the rest of its room when it
+    has a single radiator.
+  - Absent and moved radiators, groups with no known radiator, and an unreadable file are told. A refusal is
+    told next to the button used.
+  - The table stays by Danfoss room.
+- **Older integration**: when it refuses `volumes`, the analysis is asked again without it, and the
+  volumes are not offered, nor a comparison sent with an adjustment. Without `comparisons` in the answer, the tab says to restart Home Assistant,
   and still shows the table.
 - **Groups** of the table, from the `reading` of §3.7 and never judged again by the frontend:
 
@@ -1725,5 +1867,10 @@ journal** (§3.8): nothing is sent to a device.
   weather is not corrected. Then the figures side by side with their change: the radiator, and the
   whole circuit over the same days. The other adjustments that fall in the days compared are named, and
   the heading then says that no effect can be attributed. Shares differ in points.
+- **The comparison that led to it** (§3.8): noted from a comparison of "Balancing", an adjustment keeps
+  it. The form says which, or that the radiator or the circuit chosen is not its own and that they will not be
+  linked; the list names it. The comparison before / after then shows it too: the verdict of each side in neutral words,
+  each of the two with its opening and gap to the setpoint (and its head's temperature when
+  `by_head`), the difference between them, and the change. Its reasons and confidence are its own.
 - **Days left out**: an administrator can untick days in the comparison; the choice is stored with the
   change (`exclude_days`), and in the form when it is open on that change.

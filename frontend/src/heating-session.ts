@@ -46,6 +46,8 @@ export class HeatingSession {
   private _circuitsKey: number | null = null;
   /** Demande de `analysis` ou de `error`. */
   private _doneKey = "";
+  /** Change quand les volumes changent : l'analyse affichée ne les suit plus. */
+  private _volumes = 0;
   private _subject = "";
   private _running = false;
 
@@ -76,6 +78,12 @@ export class HeatingSession {
     void this._pump();
   }
 
+  /** Les volumes ont changé : la même demande n'a plus la même réponse. */
+  public volumesChanged(): void {
+    this._volumes += 1;
+    void this._pump();
+  }
+
   /** Demande des choix courants, `null` s'il en manque. */
   public request(): HeatingRequest | null {
     return buildRequest(this.choice, this.circuits ?? [], this._overview);
@@ -91,7 +99,7 @@ export class HeatingSession {
 
   private _key(request: HeatingRequest): string {
     // Le jour : rouvert le lendemain, l'onglet relit une fois, pour le jour de plus.
-    return JSON.stringify([request, this._refreshKey, new Date().toDateString()]);
+    return JSON.stringify([request, this._refreshKey, this._volumes, new Date().toDateString()]);
   }
 
   /** Lit ce qui manque, une demande après l'autre ; la dernière demandée gagne. */

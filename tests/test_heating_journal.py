@@ -6,6 +6,7 @@ Same synthetic fleet and in-memory recorder as the heating indicators.
 from __future__ import annotations
 
 import asyncio
+import copy
 from datetime import date, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
@@ -26,10 +27,12 @@ from pytest_homeassistant_custom_component.common import (
 from custom_components.danfoss_ally_cloud import async_remove_entry
 from custom_components.danfoss_ally_cloud import heating_history as heating
 from custom_components.danfoss_ally_cloud import heating_journal as hj
+from custom_components.danfoss_ally_cloud import heating_volumes as hv
 from custom_components.danfoss_ally_cloud import websocket_api as ws
 from custom_components.danfoss_ally_cloud.const import (
     DATA_COORDINATOR,
     DATA_HEATING_JOURNAL,
+    DATA_HEATING_VOLUMES,
     DOMAIN,
 )
 from custom_components.danfoss_ally_cloud.ops_common import OperationError
@@ -199,6 +202,7 @@ async def test_add_list_update_delete(hass: HomeAssistant, hass_storage: dict[st
         "value_after": "2 turns",
         "note": "noisy",
         "exclude_days": [],
+        "comparison": None,
     }
     assert listed[0]["head_id"] is None and len(listed[0]["exclude_days"]) == 1
 
@@ -637,3 +641,349 @@ async def test_too_early_keeps_the_detail_of_the_days_before(
     assert read.call_count == 1  # the days after only
     assert out["step"] == "15min" and out["confidence"]["reasons"] == ["too_early"]
     assert len(out["before"]["days"]) == 9
+
+
+# --- The comparison that led to an adjustment ---------------------------------------------------
+
+
+PAIR = {
+    "places": [{"name": "Room 1", "heads": ["0xA2", "0xA1"]}],
+    "pair": ["0xA2", "0xA1"],
+}
+ROOMS_COMPARED = {
+    "places": [{"name": "Room 2", "heads": ["0xA3"]}, {"name": "Room 1", "heads": ["0xA1", "0xA2"]}]
+}
+
+
+async def _setup_both(hass: HomeAssistant) -> dict[str, Any]:
+    store = await _setup(hass)
+    await hv.async_setup(hass, store, ENTRY)
+    return store
+
+
+async def test_an_adjustment_keeps_the_comparison_that_led_to_it(hass: HomeAssistant) -> None:
+    store = await _setup_both(hass)
+    change = await _add(hass, _radiator(head="0xA2", comparison=PAIR))
+    kept = hj.of(store).changes[change]["comparison"]
+    assert kept == {
+        "places": [
+            {
+                "name": "Room 1",
+                "heads": [
+                    {"head_id": "0xA2", "name": "Tete 2"},
+                    {"head_id": "0xA1", "name": "Tete 1"},
+                ],
+            }
+        ],
+        "pair": ["0xA2", "0xA1"],
+    }
+
+    async def update(**fields: Any) -> Any:
+        done = await _call(
+            hass, ws.ws_heating_journal_update, change=change, **{**_radiator(), **fields}
+        )
+        assert done.errors == {}
+        return done.results[1]["change"]["comparison"]
+
+    # Days left out, a corrected note, the other radiator of the comparison: still the same one.
+    assert await update(head="0xA2", exclude_days=[_midnight(4).date().isoformat()]) == kept
+    assert await update(head="0xA1") == kept
+    # A radiator outside it: the comparison no longer says anything about the adjustment.
+    assert await update(head="0xA3") is None
+    assert await update(head="0xA2", comparison=PAIR) == kept
+    assert await update(head="0xA2", comparison=None) is None
+
+
+@pytest.mark.parametrize(
+    ("change", "code"),
+    [
+        (_radiator(head="0xA3", comparison=PAIR), "invalid_comparison"),
+        (_curve(comparison=PAIR), "invalid_comparison"),
+        (
+            _radiator(comparison={"places": [{"name": "x", "heads": ["0xA1"]}]}),
+            "invalid_comparison",
+        ),
+        (
+            _radiator(comparison={"places": [{"name": " ", "heads": ["0xA1", "0xA2"]}]}),
+            "invalid_comparison",
+        ),
+        (
+            _radiator(comparison={"places": [{"name": n, "heads": ["0xA1"]} for n in "xy"]}),
+            "invalid_comparison",
+        ),
+        (_radiator(comparison={**PAIR, "pair": ["0xA1", "0xA1"]}), "invalid_comparison"),
+        (_radiator(comparison={**PAIR, "pair": ["0xA1", "0xA3"]}), "invalid_comparison"),
+        (
+            _radiator(comparison={"places": [{"name": "x", "heads": ["0xA1", "devC"]}]}),
+            "unknown_target",
+        ),
+    ],
+)
+async def test_a_comparison_that_makes_no_sense_is_refused(
+    hass: HomeAssistant, change: dict[str, Any], code: str
+) -> None:
+    store = await _setup_both(hass)
+    connection = await _call(hass, ws.ws_heating_journal_add, **change)
+    assert connection.errors[1][0] == code and hj.of(store).changes == {}
+
+
+def _throttled(since: int) -> Any:
+    """0xA1 lacks heat beside 0xA2 until ``since`` days ago; 0xA2 is then throttled."""
+
+    def value(head: str, ago: int) -> tuple[float, float]:
+        if head == "0xA3":
+            return 50.0, 20.0
+        old = ago > since
+        return (
+            ((95.0, 18.0) if old else (70.0, 20.0))
+            if head == "0xA1"
+            else ((30.0, 20.2) if old else (52.0, 20.0))
+        )
+
+    return value
+
+
+async def test_the_same_comparison_before_and_after(hass: HomeAssistant, recorded: Any) -> None:
+    await _setup_both(hass)
+    recorded(_throttled(7))
+    change = await _add_then(hass, _radiator(8, head="0xA2", comparison=PAIR), 8)
+    # Two weeks after, the recorder has nothing left of the days before: the summary has both sides.
+    with patch.object(heating, "analysis", wraps=heating.analysis) as read:
+        out = await _compare(hass, change)
+    assert read.call_count == 1 and out["step"] == "15min"
+    same = out["comparison"]
+    assert same["status"] == "comparable" and same["confidence"]["level"] == "medium"
+    assert same["pair"] == ["0xA2", "0xA1"] and same["left_out"] == []
+    before, after = same["before"], same["after"]
+    assert (before["reading"], before["favoured"], before["short"]) == ("uneven", "0xA2", "0xA1")
+    assert after["reading"] == "harmless"
+    assert before["difference"] == {"valve_mean": -65.0, "gap": 2.2, "head_temperature": 2.2}
+    assert after["difference"]["valve_mean"] == -18.0
+    assert len(before["periods"]) == 2
+    # What only serves the computation is not sent.
+    assert not {"compared", "periods", "judged"} & set(out["before"])
+
+
+async def test_the_comparison_alone_is_read_on_hourly_means_when_the_detail_is_too_short(
+    hass: HomeAssistant, recorded: Any
+) -> None:
+    """Three days in detail are enough for the radiator, not for the comparison (two periods)."""
+    await _setup_both(hass)
+    recorded(_throttled(7))
+    # Nine days in detail, six of them left out by the user.
+    left_out = [_midnight(ago).date().isoformat() for ago in range(12, 18)]
+    fields = _radiator(8, head="0xA2", exclude_days=left_out)
+    change = await _add_then(hass, {**fields, "comparison": PAIR}, 8)
+    out = await _compare(hass, change)
+    # The same without a comparison.
+    assert (await _call(hass, ws.ws_heating_journal_delete, change=change)).errors == {}
+    alone = await _add_then(hass, fields, 8)
+    with patch.object(heating, "analysis", wraps=heating.analysis) as read:
+        plain = await _compare(hass, alone)
+    assert len(out["before"]["days"]) == 3 and out["step"] == "15min"
+    # The radiator keeps its reading in detail.
+    assert (out["before"], out["after"]) == (plain["before"], plain["after"])
+    assert all(call.kwargs["step"] == "15min" for call in read.call_args_list)
+    same = out["comparison"]
+    assert same["step"] == "hour" and same["before"]["reading"] == "uneven"
+    assert same["after"] is not None and "hourly_means" in same["confidence"]["reasons"]
+
+
+async def test_two_places_before_and_after(hass: HomeAssistant, recorded: Any) -> None:
+    await _setup_both(hass)
+    recorded(_throttled(7))
+    change = await _add_then(hass, _radiator(8, head="0xA3", comparison=ROOMS_COMPARED), 8)
+    same = (await _compare(hass, change))["comparison"]
+    assert same["status"] == "comparable" and same["pair"] == [0, 1]
+    # One radiator of two lacks heat: the mean of the room does not.
+    assert [i["key"] for i in same["before"]["items"]] == [0, 1]
+    assert same["before"]["items"][1]["valve_mean"] == 62.5
+    assert same["before"]["difference"]["valve_mean"] == -12.5
+
+
+async def test_an_adjustment_without_a_comparison_says_so(
+    hass: HomeAssistant, recorded: Any
+) -> None:
+    store = await _setup_both(hass)
+    recorded(_throttled(7))
+    change = await _add_then(hass, _radiator(8), 8)
+    assert "compared" not in hj.of(store).changes[change]["before"]["summary"]
+    assert (await _compare(hass, change))["comparison"] is None
+
+
+async def test_volumes_changed_since_are_said_and_change_no_figure(
+    hass: HomeAssistant, recorded: Any
+) -> None:
+    store = await _setup_both(hass)
+    recorded(_throttled(7))
+    change = await _add_then(hass, _radiator(8, head="0xA2", comparison=PAIR), 8)
+    first = (await _compare(hass, change))["comparison"]
+    circuit = {"circuit": ZIGBEE_CIRCUIT}
+    # Another name for the same radiators is not another division.
+    done = await hv.of(store).async_put({**circuit, "name": "Z", "heads": ["0xA1", "0xA2"]})
+    assert (await _compare(hass, change))["comparison"] == first
+    await hv.of(store).async_put(
+        {**circuit, "name": "Z", "heads": ["0xA1", "0xA3"], "volume": done["volume"]["id"]}
+    )
+    now = (await _compare(hass, change))["comparison"]
+    assert "volumes_changed" in now["confidence"]["reasons"]
+    assert now["confidence"]["level"] == "low" and now["status"] == "comparable"
+    assert (now["before"], now["after"]) == (first["before"], first["after"])
+    del store[DATA_HEATING_VOLUMES]
+    told = (await _compare(hass, change))["comparison"]["confidence"]
+    assert "volumes_unavailable" in told["reasons"] and told["level"] == "low"
+
+
+async def test_a_radiator_gone_leaves_what_was_kept_of_it(
+    hass: HomeAssistant, recorded: Any
+) -> None:
+    store = await _setup_both(hass)
+    recorded(_throttled(7))
+    book = hj.of(store)
+    change = await _add_then(hass, _radiator(8, head="0xA2", comparison=PAIR), 8)
+    before = book.changes[change]["before"]
+    assert before["earlier"] is None
+    data = store[DATA_COORDINATOR].data
+    data.pop("0xA1")
+
+    fields = _radiator(8, head="0xA2")
+    left_out, curve = _midnight(12).date().isoformat(), _curve(14)
+
+    async def exclude(*days: str) -> dict[str, Any]:
+        fields["exclude_days"] = list(days)
+        reply = await _call(hass, ws.ws_heating_journal_update, change=change, **fields)
+        assert reply.errors == {}
+        return book.changes[change]["before"]
+
+    with _on(7):
+        # Other days: a new summary, without that radiator. The earlier one stays beside it...
+        kept = await exclude(left_out)
+        assert set(kept["summary"]["compared"]) == {"0xA2"}
+        assert kept["earlier"]["summary"] == before["summary"]
+        same = (await _compare(hass, change))["comparison"]
+        assert same["before"] is None and "before_unknown" in same["confidence"]["reasons"]
+        # ...and serves again with its own days.
+        kept = await exclude()
+        assert kept["earlier"]["summary"] == before["summary"]
+        # Another adjustment that cuts the days, then deleted: the same.
+        other = await _add(hass, curve)
+        await _call(hass, ws.ws_heating_journal_delete, change=other)
+        assert book.changes[change]["before"]["earlier"]["summary"] == before["summary"]
+        same = (await _compare(hass, change))["comparison"]
+        await exclude(left_out)
+    # Its days asked for again once the detail is purged: the earlier summary answers alone.
+    await exclude()
+    assert set(book.changes[change]["before"]["summary"]["compared"]) == {"0xA2"}
+    purged = await _compare(hass, change)
+    assert purged["step"] == "15min" and purged["before"]["days"] == before["summary"]["days"]
+    assert purged["comparison"]["before"]["reading"] == "uneven"
+    assert same["status"] == "unknown" and same["before"]["reading"] == "uneven"
+    assert "too_early" in same["confidence"]["reasons"] and same["after"] is None
+    # Gone is not divided otherwise.
+    assert "volumes_changed" not in same["confidence"]["reasons"]
+
+
+async def test_a_radiator_in_the_circuit_without_figures_shortens_nothing(
+    hass: HomeAssistant, recorded: Any
+) -> None:
+    store = await _setup_both(hass)
+    recorded(_throttled(7))
+    book = hj.of(store)
+    change = await _add_then(hass, _radiator(8, head="0xA2", comparison=PAIR), 8)
+    before = book.changes[change]["before"]
+    before["summary"]["compared"]["0xA1"]["parts"] = [None, None]
+    resolved = heating._resolve_heads
+
+    def without(*args: Any) -> Any:
+        return [h for h in resolved(*args) if h.dev.id != "0xA1"]
+
+    with _on(7), patch.object(heating, "_resolve_heads", without):
+        await book._keep_before(change)
+    assert book.changes[change]["before"] is before
+    # In another circuit: not even read.
+    with (
+        _on(7),
+        patch.object(book, "_circuit_heads", return_value={"0xA2"}),
+        patch.object(heating, "analysis") as read,
+    ):
+        await book._keep_before(change)
+    read.assert_not_called()
+    # Read at last: taken again, though a day shorter.
+    with _on(7):
+        await book._keep_before(change)
+    assert None not in book.changes[change]["before"]["summary"]["compared"]["0xA1"]["parts"]
+
+
+async def test_a_circuit_gone_says_nothing_of_the_volumes(hass: HomeAssistant) -> None:
+    store = await _setup_both(hass)
+    book = hj.of(store)
+    change = await _add(hass, _radiator(1, head="0xA2", comparison=PAIR))
+    gone = OperationError("unknown_target", "gone")
+    with patch.object(heating, "circuit_rooms", side_effect=gone):
+        assert book._division(book.changes[change]) is None
+
+
+async def test_a_summary_taken_without_a_radiator_is_completed(
+    hass: HomeAssistant, recorded: Any
+) -> None:
+    store = await _setup_both(hass)
+    recorded(_throttled(0))
+    book = hj.of(store)
+    change = await _add(hass, _radiator(1, head="0xA2", comparison=PAIR))
+    kept = book.changes[change]["before"]["summary"]["compared"]
+    assert set(kept) == {"0xA1", "0xA2"}
+    del kept["0xA1"]  # as if it had not been known yet, just after a start
+    await book._keep_before(change)
+    assert set(book.changes[change]["before"]["summary"]["compared"]) == {"0xA1", "0xA2"}
+    with patch.object(heating, "analysis") as read:
+        await book._keep_before(change)
+    read.assert_not_called()
+
+
+# --- The file of 2.12.0 -------------------------------------------------------------------------
+
+
+async def test_the_journal_of_the_version_before_is_read_without_a_loss(
+    hass: HomeAssistant, hass_storage: dict[str, Any], recorded: Any
+) -> None:
+    await _setup(hass)
+    recorded(_improved(5))
+    change = await _add_then(hass, _radiator(6, note="kept"), 6)
+    curve = await _add_then(hass, _curve(40), 40)
+    # As 2.12.0 wrote it: minor version 1, no ``comparison``.
+    changes = [
+        {k: v for k, v in c.items() if k != "comparison"}
+        for c in hass_storage[KEY]["data"]["changes"]
+    ]
+    old = {"version": 1, "minor_version": 1, "key": KEY, "data": {"changes": changes}}
+    hass_storage[KEY] = copy.deepcopy(old)
+
+    store = await _setup_both(hass)
+    book = hj.of(store).changes
+    assert set(book) == {change, curve}
+    for before in changes:
+        assert book[before["id"]] == {**before, "comparison": None}
+    assert hass_storage[KEY]["minor_version"] == 2
+    # Its summary still answers: only the days after are read.
+    with patch.object(heating, "analysis", wraps=heating.analysis) as read:
+        out = await _compare(hass, change)
+    assert read.call_count == 1 and out["step"] == "15min"
+    assert out["comparison"] is None
+
+    # Back on 2.12.0, which only knows minor version 1, then here again.
+    plain = Store(hass, 1, KEY)
+    assert (await plain.async_load())["changes"][0]["note"] == "kept"
+    assert hass_storage[KEY]["minor_version"] == 1
+    assert hj.of(await _setup(hass)).changes == book
+
+
+async def test_a_journal_that_cannot_be_migrated_is_left_alone(
+    hass: HomeAssistant, hass_storage: dict[str, Any]
+) -> None:
+    for content in (
+        {"version": 1, "minor_version": 1, "data": {"adjustments": []}},
+        {"version": 0, "minor_version": 1, "data": {"changes": []}},
+    ):
+        hass_storage[KEY] = {**content, "key": KEY}
+        assert DATA_HEATING_JOURNAL not in await _setup(hass)
+        assert hass_storage[KEY] == {**content, "key": KEY}

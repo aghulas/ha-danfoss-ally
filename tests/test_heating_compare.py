@@ -135,3 +135,155 @@ def test_more_days_left_out_after_the_adjustment_are_told(kind):
 def test_nothing_is_said_of_a_radiator_that_is_not_heated(before, after):
     out = _compare("radiator", before, after, more_to_come=True)
     assert out == {"status": "unknown", "confidence": {"level": "none", "reasons": ["not_heated"]}}
+
+
+# --- The comparison that led to the adjustment, made again ----------------------------------------
+
+
+def _facts(
+    valve: float = 50, gap: float = 0.0, own: float | None = 22.0, **more: Any
+) -> dict[str, Any]:
+    part = [valve, gap, own]
+    return {
+        "reading": "normal",
+        "confidence": {"level": "medium", "reasons": ["not_verified_on_site"]},
+        "setpoint": 20.0,
+        "room": "r1",
+        "by_sensor": False,
+        "parts": [part, part],
+        "short_net": [False, False],
+        "suspect_own": False,
+        **more,
+    }
+
+
+SHORT = {"valve": 95, "gap": -1.0}
+AMPLE = {"valve": 30}
+
+
+def _summary(left_out: tuple[str, ...] = (), **heads: dict[str, Any]) -> dict[str, Any]:
+    return {"periods": [[], []], "compared": heads, "left_out_days": list(left_out)}
+
+
+def _again(
+    before: dict[str, Any],
+    after: dict[str, Any] | None,
+    *places: str,
+    pair: list[str] | None = None,
+    **kw: Any,
+) -> dict[str, Any]:
+    comparison = {
+        "places": [{"name": p, "heads": [{"head_id": h, "name": h} for h in p]} for p in places],
+        "pair": pair,
+    }
+    options = {"others": False, "more_to_come": False, "division": None, **kw}
+    return hc.same_comparison(comparison, before, after, **options)
+
+
+def test_the_two_are_the_same_on_both_sides_whoever_tells_most_after():
+    before = _summary(a=_facts(**AMPLE), b=_facts(**SHORT), c=_facts())
+    after = _summary(a=_facts(), b=_facts(), c=_facts(**SHORT))
+    out = _again(before, after, "abc", pair=["a", "b"])
+    assert (out["before"]["short"], out["after"]["short"]) == ("b", "c")
+    assert out["before"]["difference"]["valve_mean"] == -65
+    assert out["after"]["difference"]["valve_mean"] == 0  # a and b, not a and c
+    # Three and none designated: figures and verdict, no difference between two.
+    out = _again(before, after, "abc")
+    assert out["pair"] is None and out["after"]["difference"] is None
+
+
+def test_only_the_radiators_read_on_both_sides_make_the_mean_of_a_place():
+    before = _summary(a=_facts(20), b=_facts(60), c=_facts(**SHORT))
+    after = _summary(a=_facts(20), b=_facts(reading="unknown"), c=_facts(**SHORT))
+    out = _again(before, after, "ab", "c")
+    assert out["left_out"] == ["b"] and out["status"] == "comparable"
+    assert [s["items"][0]["valve_mean"] for s in (out["before"], out["after"])] == [20, 20]
+    assert "heads_left_out" in out["confidence"]["reasons"]
+    assert out["confidence"]["level"] == "low"
+    # Never read, neither before nor after: said, but the two sides are alike.
+    silent = _facts(parts=[None, None])
+    out = _again(
+        _summary(a=_facts(20), b=silent, c=_facts()),
+        _summary(a=_facts(20), b=silent, c=_facts()),
+        "ab",
+        "c",
+    )
+    assert out["left_out"] == ["b"] and out["confidence"]["level"] == "medium"
+
+
+def test_two_sides_with_no_common_radiator_are_not_compared():
+    gone = _facts(reading="unknown")
+    out = _again(
+        _summary(a=_facts(), b=gone, c=_facts()),
+        _summary(a=gone, b=_facts(), c=_facts()),
+        "ab",
+        "c",
+    )
+    assert out["status"] == "unknown" and out["confidence"]["reasons"] == ["heads_left_out"]
+    assert out["before"] is None and out["after"] is None
+
+
+@pytest.mark.parametrize(
+    ("after", "kw", "reasons"),
+    [
+        (None, {"more_to_come": True}, ["too_early"]),
+        (_summary(a=_facts(parts=[None, None])), {"more_to_come": True}, ["too_early"]),
+        (_summary(a=_facts()), {}, ["after_unknown"]),
+        (_summary(a=_facts(), b=_facts(reading="not_heated")), {}, ["not_heated"]),
+        (None, {"division": "volumes_changed"}, ["after_unknown", "volumes_changed"]),
+    ],
+)
+def test_one_side_alone_is_shown_without_a_conclusion(after, kw, reasons):
+    out = _again(_summary(a=_facts(**AMPLE), b=_facts(**SHORT)), after, "ab", **kw)
+    assert out["status"] == "unknown" and out["confidence"]["reasons"] == reasons
+    assert out["before"]["reading"] == "uneven" and out["after"] is None
+
+
+def test_a_summary_that_never_had_these_radiators_answers_nothing():
+    out = _again({"left_out_days": []}, _summary(a=_facts(), b=_facts()), "ab")
+    assert out["confidence"]["reasons"] == ["before_unknown"]
+
+
+@pytest.mark.parametrize(
+    ("after", "kw", "reason"),
+    [
+        (_summary(a=_facts(setpoint=19.0), b=_facts(setpoint=19.0)), {}, "setpoint_changed"),
+        (_summary(("2026-01-22",), a=_facts(), b=_facts()), {}, "days_left_out"),
+        (_summary(a=_facts(), b=_facts()), {"division": "volumes_changed"}, "volumes_changed"),
+    ],
+)
+def test_what_else_changed_in_the_comparison_lowers_the_confidence(after, kw, reason):
+    out = _again(_summary(a=_facts(), b=_facts()), after, "ab", **kw)
+    assert out["status"] == "comparable" and out["confidence"]["level"] == "low"
+    assert out["confidence"]["reasons"][:2] == ["weather_not_corrected", reason]
+
+
+def test_another_way_to_measure_gives_no_difference():
+    before = _summary(a=_facts(), b=_facts())
+    after = _summary(a=_facts(by_sensor=True), b=_facts(by_sensor=True))
+    out = _again(before, after, "ab")
+    assert out["status"] == "unknown" and out["confidence"]["reasons"] == ["sensor_changed"]
+    assert out["before"]["difference"] is None and out["after"]["difference"] is None
+    # Two places keep the same way to compare; the sensor is still told.
+    after["compared"]["b"]["room"] = "r2"
+    out = _again(before, after, "a", "b")
+    assert out["status"] == "comparable" and "sensor_changed" in out["confidence"]["reasons"]
+
+
+def test_another_adjustment_forbids_to_conclude_here_too():
+    out = _again(
+        _summary(a=_facts(), b=_facts()), _summary(a=_facts(), b=_facts()), "ab", others=True
+    )
+    assert out["status"] == "not_attributable" and out["confidence"]["level"] == "none"
+    assert out["after"]["difference"] is not None
+
+
+def test_a_place_of_mixed_setpoints_has_none():
+    heads = {"a": _facts(setpoint=19.0), "b": _facts(setpoint=21.0, room="r2"), "c": _facts()}
+    out = _again(_summary(**heads), _summary(**heads), "ab", "c")
+    assert out["before"]["reading"] == "setpoints_differ"
+    assert out["before"]["items"][0]["setpoint"] is None and out["status"] == "comparable"
+    # The mean of one side only stands for nothing: the setpoints did change.
+    after = _summary(**{**heads, "b": _facts(setpoint=19.0, room="r2")})
+    out = _again(_summary(**heads), after, "ab", "c")
+    assert "setpoint_changed" in out["confidence"]["reasons"]

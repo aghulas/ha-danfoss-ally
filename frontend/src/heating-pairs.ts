@@ -4,6 +4,8 @@
  */
 import type { StringKey } from "./localize";
 import type {
+  ComparedPlace,
+  ComparisonFields,
   ComparePart,
   Comparison,
   ComparisonReading,
@@ -11,7 +13,7 @@ import type {
   HeatingComparisons,
 } from "./types";
 
-/** Une pièce (ses radiateurs entre eux) ou deux, par leur place dans `comparisons.rooms`. */
+/** Un volume (ses radiateurs entre eux) ou deux, par leur place dans `comparisons.rooms`. */
 export type Choice = readonly [number] | readonly [number, number];
 
 /** Cas montrés d'emblée ; les suivants sont derrière un bouton. */
@@ -37,6 +39,8 @@ export interface CompareCase {
   byHeadTemperature: boolean;
   /** Radiateur à noter dans le journal : celui que l'on freinerait, s'il est seul en cause. */
   noteHead: string | null;
+  /** Radiateurs de plusieurs pièces Danfoss : rien ne dit qu'ils ont la même tuyauterie. */
+  severalRooms: boolean;
   /** La pièce qui a de la marge a plusieurs radiateurs : dire de choisir lequel. */
   severalToGive: boolean;
 }
@@ -57,22 +61,65 @@ export function isPicked(a: Choice, b: Choice | null): boolean {
   return b !== null && same(a, b);
 }
 
-/** Pièces dont les radiateurs peuvent se comparer entre eux. */
-export function hasSeveral(analysis: HeatingAnalysis, room: number): boolean {
-  return (analysis.circuit.rooms[room]?.head_ids.length ?? 0) > 1;
+/** Volumes comparés. Une intégration 2.12.0 ne les nomme pas : ce sont les pièces du circuit. */
+export function placesOf(
+  analysis: HeatingAnalysis,
+): (ComparedPlace & Required<Pick<ComparedPlace, "name" | "head_ids">>)[] {
+  return (analysis.comparisons?.rooms ?? []).map((place, i) => ({
+    ...place,
+    name: place.name ?? analysis.circuit.rooms[i]?.name ?? "?",
+    head_ids: place.head_ids ?? analysis.circuit.rooms[i]?.head_ids ?? [],
+  }));
 }
 
-/** Noms des pièces, par leur place ; `homeOf` distingue celles qui portent le même. */
+/** Découpage des radiateurs : une place dans la liste ne vaut que pour lui. */
+export function divisionKey(analysis: HeatingAnalysis): string {
+  return JSON.stringify([
+    analysis.circuit.rooms.map((r) => r.target.id),
+    placesOf(analysis).map((p) => [p.volume ?? null, p.head_ids]),
+  ]);
+}
+
+/** Volumes dont les radiateurs peuvent se comparer entre eux. */
+export function hasSeveral(analysis: HeatingAnalysis, place: number): boolean {
+  return (placesOf(analysis)[place]?.head_ids.length ?? 0) > 1;
+}
+
+/**
+ * Noms des volumes, par leur place ; `homeOf` distingue les pièces qui portent le même, `rest` dit
+ * d'une pièce qu'une partie de ses radiateurs est dans un autre volume.
+ */
 export function roomNames(
   analysis: HeatingAnalysis,
   homeOf: (roomId: string) => string | undefined = () => undefined,
+  rest: (name: string) => string = (name) => name,
 ): string[] {
   const { rooms } = analysis.circuit;
-  return rooms.map((room) => {
+  return placesOf(analysis).map((place) => {
+    const room = rooms.find((r) => r.target.id === place.target?.id);
+    if (!room) {
+      return place.name;
+    }
     const twin = rooms.some((other) => other !== room && other.name === room.name);
     const home = twin ? homeOf(room.target.id) : undefined;
-    return home ? `${room.name} (${home})` : room.name;
+    const name = home ? `${room.name} (${home})` : room.name;
+    return place.head_ids.length < room.head_ids.length ? rest(name) : name;
   });
+}
+
+/** Comparaison à montrer après l'enregistrement d'un volume : le sien, sinon avec le reste de la pièce. */
+export function choiceOf(analysis: HeatingAnalysis, volume: string): Choice | null {
+  const all = placesOf(analysis);
+  const at = all.findIndex((p) => p.volume === volume);
+  if (at < 0) {
+    return null;
+  }
+  if (all[at]!.head_ids.length > 1) {
+    return [at];
+  }
+  const room = analysis.heads.find((h) => h.head_id === all[at]!.head_ids[0])?.target.id;
+  const rest = all.findIndex((p) => p.target?.id === room);
+  return rest < 0 ? null : [rest, at];
 }
 
 /** Radiateurs chauffés du circuit, et combien ont pu être comparés. */
@@ -122,7 +169,7 @@ export function readCase(
   const all = analysis.comparisons!;
   if (choice.length === 1) {
     const room = all.rooms[choice[0]]!;
-    const ids = new Set(analysis.circuit.rooms[choice[0]]?.head_ids);
+    const ids = new Set(placesOf(analysis)[choice[0]]!.head_ids);
     const heads = analysis.heads.filter((h) => ids.has(h.head_id));
     const nameOf = (id: string | null): string | null =>
       heads.find((h) => h.head_id === id)?.name ?? null;
@@ -146,6 +193,7 @@ export function readCase(
       short: nameOf(room.short),
       byHeadTemperature,
       noteHead: room.reading === "uneven" ? room.favoured : null,
+      severalRooms: new Set(heads.map((h) => h.target.id)).size > 1,
       severalToGive: false,
     };
   }
@@ -156,8 +204,9 @@ export function readCase(
     typeof i === "number" ? (names[i] ?? null) : null;
   const giver =
     pair.reading === "uneven" && typeof pair.favoured === "number"
-      ? analysis.circuit.rooms[pair.favoured]!.head_ids
+      ? placesOf(analysis)[pair.favoured]!.head_ids
       : [];
+  const byHeadTemperature = "by_head" in pair && pair.by_head === true;
   return {
     choice,
     result: pair,
@@ -168,14 +217,48 @@ export function readCase(
         setpoint: all.rooms[i]!.setpoint,
         parts: all.rooms[i]!.parts,
       })),
-      false,
+      byHeadTemperature,
       pair,
     ),
     favoured: nameOf(pair.favoured),
     short: nameOf(pair.short),
-    byHeadTemperature: false,
+    byHeadTemperature,
+    severalRooms: true,
     noteHead: giver.length === 1 ? giver[0]! : null,
     severalToGive: giver.length > 1,
+  };
+}
+
+/** Un réglage peut suivre : il manque de la chaleur, et un té est peut-être en cause. */
+export function mayAdjust({ result }: CompareCase): boolean {
+  return verdictTone(result) === "alert";
+}
+
+/** L'intégration connaît les volumes ; une plus ancienne les refuse, comme la comparaison d'un réglage. */
+export function knowsVolumes(all: HeatingComparisons): boolean {
+  return all.rooms.some((room) => room.volume !== undefined);
+}
+
+/**
+ * La comparaison telle que le journal la garde : ses radiateurs, un par un, et les deux que le
+ * verdict désigne. Un volume redécoupé ensuite ne la change pas. Rien pour une intégration plus
+ * ancienne, qui refuserait le réglage entier.
+ */
+export function comparisonFields(
+  analysis: HeatingAnalysis,
+  { choice, result }: CompareCase,
+  names: string[],
+): ComparisonFields | undefined {
+  if (!analysis.comparisons || !knowsVolumes(analysis.comparisons)) {
+    return undefined;
+  }
+  const all = placesOf(analysis);
+  const { favoured, short } = result;
+  const named = favoured !== null && short !== null;
+  const order = choice.length === 2 && named ? [Number(favoured), Number(short)] : choice;
+  return {
+    places: order.map((i) => ({ name: names[i] ?? "?", heads: all[i]!.head_ids })),
+    ...(choice.length === 1 && named ? { pair: [String(favoured), String(short)] } : {}),
   };
 }
 
@@ -237,7 +320,7 @@ export function steps(c: CompareCase): StringKey[] {
     ...first,
     "heat_cmp_step_check",
     "heat_cmp_step_touch",
-    ...(c.choice.length === 2 ? (["heat_cmp_step_pipes"] as const) : []),
+    ...(c.severalRooms ? (["heat_cmp_step_pipes"] as const) : []),
     c.severalToGive ? "heat_cmp_step_throttle_room" : "heat_cmp_step_throttle",
     "heat_cmp_step_wait",
   ];

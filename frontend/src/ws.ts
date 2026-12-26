@@ -15,6 +15,7 @@ import type {
   HeatingAnalysis,
   HeatingCircuit,
   HeatingRequest,
+  HeatingVolume,
   Info,
   JournalChange,
   JournalComparison,
@@ -274,16 +275,55 @@ export async function fetchCircuits(hass: HassLike): Promise<HeatingCircuit[]> {
   }
 }
 
-/** Indicateurs d'un circuit (contrat §3.7). Lecture lente : l'enregistreur est relu en entier. */
+/**
+ * Indicateurs d'un circuit (contrat §3.7), comparés selon les volumes de l'utilisateur (§3.10).
+ * Lecture lente : l'enregistreur est relu en entier.
+ */
 export async function fetchHeatingAnalysis(
   hass: HassLike,
   request: HeatingRequest,
 ): Promise<HeatingAnalysis> {
+  const message = { type: "danfoss_ally_cloud/heating/analysis", ...request };
   try {
-    return await hass.callWS<HeatingAnalysis>({
-      type: "danfoss_ally_cloud/heating/analysis",
-      ...request,
+    return await hass.callWS<HeatingAnalysis>({ ...message, volumes: true });
+  } catch (err) {
+    const refused = toCommandError(err);
+    if (refused.code !== "invalid_format") {
+      throw refused;
+    }
+  }
+  // Intégration d'avant les volumes (mise à jour sans redémarrage) : elle refuse ce champ.
+  try {
+    return await hass.callWS<HeatingAnalysis>(message);
+  } catch (err) {
+    throw toCommandError(err);
+  }
+}
+
+/** Définit un volume, ou change celui donné (administrateur). Ne change aucune pièce Danfoss. */
+export async function saveVolume(
+  hass: HassLike,
+  fields: Pick<HeatingRequest, "circuit" | "targets"> & {
+    volume?: string;
+    name: string;
+    heads: string[];
+  },
+): Promise<HeatingVolume> {
+  try {
+    const res = await hass.callWS<{ volume: HeatingVolume }>({
+      type: "danfoss_ally_cloud/heating/volumes/save",
+      ...fields,
     });
+    return res.volume;
+  } catch (err) {
+    throw toCommandError(err);
+  }
+}
+
+/** Rend à leur pièce Danfoss les radiateurs de ces volumes (administrateur). */
+export async function deleteVolumes(hass: HassLike, volumes: string[]): Promise<void> {
+  try {
+    await hass.callWS({ type: "danfoss_ally_cloud/heating/volumes/delete", volumes });
   } catch (err) {
     throw toCommandError(err);
   }

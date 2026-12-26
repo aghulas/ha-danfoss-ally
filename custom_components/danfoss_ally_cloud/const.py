@@ -63,6 +63,7 @@ DATA_LOCAL_SUPERVISED_SETTINGS = "local_supervised_settings"
 # str | None: device id of the ONE head that local-tunnel trial is restricted to.
 DATA_LOCAL_SUPERVISED_HEAD = "local_supervised_head"
 DATA_MQTT_COVERAGE = "cloud_mqtt_coverage"  # CoverageStats | None: only with cloud_mqtt_probe on
+DATA_HEATING_VOLUMES = "heating_volumes"  # HeatingVolumes, absent if its file is unreadable
 DATA_HEATING_JOURNAL = "heating_journal"  # HeatingJournal, absent if its file is unreadable
 DATA_MESSAGES = "messages_coordinator"  # DanfossMessageCoordinator: the app's message center
 

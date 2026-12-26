@@ -1,6 +1,6 @@
 /**
  * Contenu de l'onglet « Équilibrage » (contrat §8.5) : des comparaisons courtes, entre les
- * radiateurs d'une pièce ou entre deux pièces, avec un verdict et une marche à suivre. Les chiffres
+ * radiateurs d'un volume ou entre deux volumes (une pièce, ou le découpage de l'utilisateur), avec un verdict et une marche à suivre. Les chiffres
  * de tous les radiateurs restent plus bas, repliés. L'écran ne règle rien.
  */
 import { LitElement, type TemplateResult, html, nothing, svg } from "lit";
@@ -12,10 +12,16 @@ import {
   type CompareCase,
   type CompareRow,
   FIRST_CASES,
+  choiceOf,
   compared,
+  comparisonFields,
   currentChoice,
+  divisionKey,
   hasSeveral,
   isPicked,
+  mayAdjust,
+  placesOf,
+  knowsVolumes,
   readCase,
   roomNames,
   steps,
@@ -33,6 +39,7 @@ import {
   medianRise,
 } from "./heating-reading";
 import { heatingStyles } from "./heating-styles";
+import "./heating-volumes";
 import {
   dayText,
   degreesText,
@@ -81,18 +88,26 @@ export class DanfossAllyBalancing extends LitElement {
 
   /** L'utilisateur peut noter un réglage dans le journal. */
   @property({ attribute: false }) public canNote = false;
+  /** Une analyse est en cours : celle affichée va être remplacée. */
+  @property({ attribute: false }) public busy = false;
 
   /** Comparaison choisie ; `null` : la première à regarder. */
   @state() private _picked: Choice | null = null;
   @state() private _allCases = false;
+  /** Volume qui vient d'être enregistré : à montrer dès que l'analyse le suit. */
+  private _wanted: string | null = null;
 
   protected willUpdate(changed: Map<string, unknown>): void {
     const old = changed.get("analysis") as HeatingAnalysis | undefined;
-    // Les pièces sont désignées par leur place : elle ne vaut que pour le même circuit.
-    const rooms = (a: HeatingAnalysis): string => a.circuit.rooms.map((r) => r.target.id).join();
-    if (old && rooms(old) !== rooms(this.analysis)) {
+    // Un volume est désigné par sa place : elle ne vaut que pour le même découpage.
+    if (old && divisionKey(old) !== divisionKey(this.analysis)) {
       this._picked = null;
       this._allCases = false;
+    }
+    const saved = old && this._wanted ? choiceOf(this.analysis, this._wanted) : null;
+    if (saved) {
+      this._picked = saved;
+      this._wanted = null;
     }
   }
 
@@ -138,11 +153,28 @@ export class DanfossAllyBalancing extends LitElement {
     return html`
       ${this._renderCases(all, choice)} ${this._renderChoice(choice)}
       ${choice ? this._renderCase(all, readCase(this.analysis, choice, this._names)) : nothing}
+      ${knowsVolumes(all)
+        ? html`<danfoss-ally-volumes
+        .hass=${this.hass}
+        .analysis=${this.analysis}
+        .names=${this._names}
+        .choice=${choice}
+        .canEdit=${this.canNote}
+        .busy=${this.busy}
+        ?dark=${this.dark}
+        @volumes-changed=${(ev: CustomEvent<{ volume: string | null }>) =>
+          (this._wanted = ev.detail.volume)}
+      ></danfoss-ally-volumes>`
+        : nothing}
     `;
   }
 
   private get _names(): string[] {
-    return roomNames(this.analysis, (id) => findRoom(this.overview, id)?.home.name);
+    return roomNames(
+      this.analysis,
+      (id) => findRoom(this.overview, id)?.home.name,
+      (name) => t(this.hass, "heat_vol_rest", { name }),
+    );
   }
 
   private _caseName(choice: Choice): string {
@@ -256,6 +288,8 @@ export class DanfossAllyBalancing extends LitElement {
     const todo = steps(c);
     const names = { a: c.favoured ?? "?", b: c.short ?? "?" };
     const { noteHead } = c;
+    const places = placesOf(this.analysis);
+    const list = (all: string[]): string => all.join(", ");
     const period = (days: string[]): string =>
       days.length === 0
         ? "–"
@@ -284,16 +318,33 @@ export class DanfossAllyBalancing extends LitElement {
               ${todo.map((key) => html`<li>${t(this.hass, key, names)}</li>`)}
             </ol>`
         : nothing}
-      ${this.canNote && noteHead
+      ${this.canNote && mayAdjust(c)
         ? html`<div class="actions">
-            <button @click=${() => noteChange(this, "radiator", noteHead)}>
-              ${t(this.hass, "heat_cmp_note", names)}
+            <button
+              @click=${() =>
+                noteChange(
+                  this,
+                  "radiator",
+                  noteHead ?? undefined,
+                  comparisonFields(this.analysis, c, this._names),
+                )}
+            >
+              ${noteHead ? t(this.hass, "heat_cmp_note", names) : t(this.hass, "jrn_note_one")}
             </button>
           </div>`
         : nothing}
-      ${c.choice.length === 1
-        ? html`<p class="note">${t(this.hass, "heat_cmp_one_volume")}</p>`
-        : nothing}
+      ${c.choice.map((i) => {
+        const { name, absent = [], moved = [] } = places[i]!;
+        return html`${absent.length > 0
+          ? html`<p class="note">
+              ${t(this.hass, "heat_vol_absent", { name, names: list(absent.map((h) => h.name)) })}
+            </p>`
+          : nothing}${moved.length > 0
+          ? html`<p class="note">
+              ${t(this.hass, "heat_vol_moved", { name, names: list(moved) })}
+            </p>`
+          : nothing}`;
+      })}
     </div>`;
   }
 

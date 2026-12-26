@@ -17,8 +17,16 @@ from homeassistant.loader import async_get_integration
 
 from . import heating_history as heating
 from . import heating_journal as journal
+from . import heating_volumes as volumes
 from . import operations as ops
-from .const import DATA_COORDINATOR, DATA_HEATING_JOURNAL, DATA_JOBS, DATA_LOCAL, DOMAIN
+from .const import (
+    DATA_COORDINATOR,
+    DATA_HEATING_JOURNAL,
+    DATA_HEATING_VOLUMES,
+    DATA_JOBS,
+    DATA_LOCAL,
+    DOMAIN,
+)
 
 
 def _command(schema: dict[Any, Any]) -> Callable[[Any], Any]:
@@ -52,6 +60,10 @@ def _owners(entries: dict[str, dict], msg: dict) -> list[dict]:
         change = msg.get("change")
         book = store.get(DATA_HEATING_JOURNAL)
         if change is not None and book is not None and change in book.changes:
+            return True
+        defined = msg.get("volumes")
+        made = store.get(DATA_HEATING_VOLUMES)
+        if isinstance(defined, list) and made is not None and set(defined) & set(made.volumes):
             return True
         relay = msg.get("relay")
         if relay is not None and str(relay) in data:
@@ -150,6 +162,9 @@ def async_register(hass: HomeAssistant) -> None:
     reg(hass, ws_local_survey)
     reg(hass, ws_heating_circuits)
     reg(hass, ws_heating_analysis)
+    reg(hass, ws_heating_volumes)
+    reg(hass, ws_heating_volumes_save)
+    reg(hass, ws_heating_volumes_delete)
     reg(hass, ws_heating_journal)
     reg(hass, ws_heating_journal_compare)
     reg(hass, ws_heating_journal_add)
@@ -302,15 +317,18 @@ def ws_heating_circuits(hass: HomeAssistant, connection, msg: dict) -> None:
         vol.Optional("exclude_days", default=list): [cv.date],
         vol.Optional("start_hour"): vol.All(int, vol.Range(min=0, max=23)),
         vol.Optional("end_hour"): vol.All(int, vol.Range(min=1, max=24)),
+        vol.Optional("volumes", default=False): bool,
         vol.Optional("entry_id"): str,
     }
 )
 @websocket_api.async_response
 async def ws_heating_analysis(hass: HomeAssistant, connection, msg: dict) -> None:
     async def run() -> dict[str, Any]:
-        return await heating.analysis(
+        store = _read_store(hass, msg)
+        book = volumes.find(store) if msg["volumes"] else None
+        result = await heating.analysis(
             hass,
-            _read_store(hass, msg),
+            store,
             circuit_id=msg.get("circuit"),
             targets=msg.get("targets"),
             step=msg["step"],
@@ -319,9 +337,64 @@ async def ws_heating_analysis(hass: HomeAssistant, connection, msg: dict) -> Non
             exclude_days=msg["exclude_days"],
             start_hour=msg.get("start_hour"),
             end_hour=msg.get("end_hour"),
+            volumes=(book.volumes.values() if book else ()) if msg["volumes"] else None,
         )
+        if msg["volumes"]:
+            # Compared by room for want of a readable file: to be said, not passed over.
+            result["comparisons"]["volumes_unavailable"] = book is None
+        return result
 
     await _ws_read(hass, connection, msg, run)
+
+
+# --- Volumes (§3.10): how the comparisons group the radiators; no room is changed by it -----------
+
+
+@_command(
+    {vol.Required("type"): "danfoss_ally_cloud/heating/volumes", vol.Optional("entry_id"): str}
+)
+@websocket_api.async_response
+async def ws_heating_volumes(hass: HomeAssistant, connection, msg: dict) -> None:
+    async def run() -> dict[str, Any]:
+        return volumes.of(_read_store(hass, msg)).payload()
+
+    await _ws_read(hass, connection, msg, run)
+
+
+@websocket_api.require_admin
+@_command(
+    {
+        vol.Required("type"): "danfoss_ally_cloud/heating/volumes/save",
+        vol.Optional("volume"): str,
+        vol.Required("name"): vol.All(str, vol.Length(max=volumes.MAX_NAME_LENGTH)),
+        vol.Required("heads"): vol.All([str], vol.Length(min=1)),
+        vol.Optional("circuit"): str,
+        vol.Optional("targets"): [dict],
+        vol.Optional("entry_id"): str,
+    }
+)
+@websocket_api.async_response
+async def ws_heating_volumes_save(hass: HomeAssistant, connection, msg: dict) -> None:
+    async def run(_hass: HomeAssistant, store: dict) -> dict[str, Any]:
+        return await volumes.of(store).async_put(msg)
+
+    await _ws_write(hass, connection, msg, run)
+
+
+@websocket_api.require_admin
+@_command(
+    {
+        vol.Required("type"): "danfoss_ally_cloud/heating/volumes/delete",
+        vol.Required("volumes"): vol.All([str], vol.Length(min=1)),
+        vol.Optional("entry_id"): str,
+    }
+)
+@websocket_api.async_response
+async def ws_heating_volumes_delete(hass: HomeAssistant, connection, msg: dict) -> None:
+    async def run(_hass: HomeAssistant, store: dict) -> dict[str, Any]:
+        return await volumes.of(store).async_delete(msg["volumes"])
+
+    await _ws_write(hass, connection, msg, run)
 
 
 # --- Journal of the adjustments made by hand (§3.8): a note book, nothing is set by it ------------
@@ -365,6 +438,24 @@ _CHANGE_FIELDS = {
     vol.Required("value_after"): vol.All(str, vol.Length(max=journal.MAX_VALUE_LENGTH)),
     vol.Optional("note", default=""): vol.All(str, vol.Length(max=journal.MAX_NOTE_LENGTH)),
     vol.Optional("exclude_days", default=list): [cv.date],
+    # The comparison of §3.9 that led to it: one place (its radiators) or two.
+    vol.Optional("comparison"): vol.Any(
+        None,
+        {
+            vol.Required("places"): vol.All(
+                [
+                    {
+                        vol.Required("name"): vol.All(
+                            str, vol.Length(max=journal.MAX_PLACE_LENGTH)
+                        ),
+                        vol.Required("heads"): vol.All([str], vol.Length(min=1)),
+                    }
+                ],
+                vol.Length(min=1, max=2),
+            ),
+            vol.Optional("pair"): vol.Any(None, vol.All([str], vol.Length(min=2, max=2))),
+        },
+    ),
     vol.Optional("entry_id"): str,
 }
 
