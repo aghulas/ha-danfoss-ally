@@ -743,8 +743,52 @@ const STRINGS = {
     // Onglets « Équilibrage » et « Loi d'eau »
     tab_balancing: "Balancing",
     tab_curve: "Heating curve",
-    heat_bal_title: "Balancing a circuit",
-    heat_bal_lead: "Each point is a radiator, during the occupied hours. They all receive the same water: one that stays fully open without reaching its setpoint is short of heat. This page shows and explains; you decide, and it sets nothing.",
+    heat_bal_title: "Balancing by comparison",
+    heat_bal_lead: "Balancing is a matter of comparing: which radiator of a room gives off more than another, which place has heat to spare for another. Two periods are compared, so that a passing gap does not count. This page shows and explains; you decide, and it sets nothing.",
+    heat_cmp_title: "Worth a look",
+    heat_cmp_inside: "{room}: its radiators",
+    heat_cmp_more: "Show {n} more",
+    heat_cmp_none: "None of the radiators compared lacks heat over both periods: nothing to adjust.",
+    heat_cmp_none_sometimes: "No comparison to suggest, but some radiators are short of heat at times: see “Radiator by radiator” below.",
+    heat_cmp_missing: "{n} radiators could not be compared: not enough measurements.",
+    heat_cmp_missing_one: "{n} radiator could not be compared: not enough measurements.",
+    heat_cmp_alone: "Short of heat, and no neighbouring place was found with some to spare: {names}. Check the radiator on site first; you can also compare them yourself with another place.",
+    heat_cmp_pick: "Compare",
+    heat_cmp_pick_room: "choose a room",
+    heat_cmp_with: "with",
+    heat_cmp_own: "its own radiators, side by side",
+    heat_cmp_period: "{from} to {to}",
+    heat_cmp_metric_valve: "Average valve opening, during the occupied hours. For the same warmth, the less open one is better served.",
+    heat_cmp_metric_head: "Temperature read by each head, next to its radiator. A room sensor serves this room, so their setpoint gap does not tell them apart: the hotter head probably stands on the radiator that gives off more.",
+    heat_cmp_not_read: "not enough measurements",
+    heat_cmp_gap: "{gap} from the setpoint ({setpoint})",
+    heat_cmp_uneven: "{b} is short of heat, while {a} has some to spare. The same over both periods.",
+    heat_cmp_uneven_sensor: "{b} seems to give off the least and {a} the most, and the room is short of heat. The same over both periods.",
+    heat_cmp_no_spare: "{b} is short of heat. {a} is better served, but has nothing to spare.",
+    heat_cmp_no_spare_sensor: "The room is short of heat. {b} seems to give off less than {a}, but {a} has nothing to spare: do not throttle it.",
+    heat_cmp_short_alike: "Heat is lacking here, and no difference between them shows over both periods. Nothing says that balancing them against each other would help.",
+    heat_cmp_harmless: "Nothing to balance between them. {a} is better served, but {b} holds its setpoint or its valve can still open further.",
+    heat_cmp_harmless_sensor: "Nothing to balance between them. {a} seems to give off more than {b}, but the room does not clearly lack heat.",
+    heat_cmp_even: "Nothing to adjust between them: no clear difference.",
+    heat_cmp_all_open: "All the valves are wide open: comparing them says nothing. Compare with another place.",
+    heat_cmp_not_confirmed: "Not settled: what one period shows, the other does not confirm. Wait before touching anything.",
+    heat_cmp_setpoints: "The setpoints are more than 0.5 °C apart: these two places do not compare.",
+    heat_cmp_unknown: "Nothing to compare yet. It takes two heated radiators or places, each with its setpoint and two occupied days in each of the two periods.",
+    heat_cmp_todo: "What to do, in this order",
+    heat_cmp_doubt_cold: "{b} is 2 °C or more under its setpoint: look first for an open window, an air extraction or a radiator that stays cold.",
+    heat_cmp_doubt_sources: "{a} is measured next to its radiators, at least in part, and {b} by a room sensor: {a} may be cooler than shown. Check with a thermometer before you conclude.",
+    heat_cmp_doubt_head: "A head read 30 °C or more: check that it is neither covered nor badly placed. It may distort this comparison.",
+    heat_cmp_step_check: "On {b}: open window, covered head, air in the radiator, lockshield valve not fully open.",
+    heat_cmp_step_check_all: "On site: open window, covered head, air in the radiator, lockshield valve not fully open.",
+    heat_cmp_step_touch: "Feel both while they heat: {b} should be clearly cooler than {a}. If not, the flow is not the cause.",
+    heat_cmp_step_pipes: "Check that both are fed by the same pipes: this page does not know it. If not, throttling one hardly helps the other.",
+    heat_cmp_step_throttle: "Only then, close the lockshield valve of {a} a little (one radiator only), noting its starting position.",
+    heat_cmp_step_throttle_room: "Only then, close a little the lockshield valve of one radiator of {a}, noting its starting position. Compare its radiators with one another first, to pick one that is well served.",
+    heat_cmp_step_wait: "Note it in the journal, wait for a week of normal use, then come back to this comparison.",
+    heat_cmp_step_elsewhere: "If nothing turns up, compare with another place, one that has some to spare.",
+    heat_cmp_note: "Note a change on {a}",
+    heat_cmp_one_volume: "A Danfoss room may cover several places (toilets, floors of a staircase). Radiators that do not share the same air compare like two rooms.",
+    heat_help_title: "Finding the cause, and what to do before turning a lockshield valve",
     heat_curve_title: "Heating curve of a circuit",
     heat_curve_lead: "Is the water too hot, or not hot enough? The answer comes from what the valves do. This page gives a direction, never a value for the slope.",
     heat_circuit: "Circuit",
@@ -798,25 +842,7 @@ const STRINGS = {
     heat_left_out_title: "Day left out: {days}",
     heat_left_out_text: "Almost every valve was fully open and almost every room cold: the boiler was probably off. It is not counted in the figures.",
     heat_left_out_count: "Count it anyway",
-    heat_bal_short: "Short of heat: {rooms}, {radiators}",
-    heat_n_rooms: "{n} rooms",
-    heat_n_rooms_one: "{n} room",
-    heat_n_radiators: "{n} radiators",
-    heat_n_radiators_one: "{n} radiator",
-    heat_bal_short_text: "Start with these. The cause is not always the flow: check on site before touching a lockshield valve.",
-    heat_bal_none_short: "No lack of heat seen on the radiators read.",
-    heat_bal_none_short_text: "Nothing here calls for touching a lockshield valve.",
-    heat_bal_nothing: "Not enough data to rank the radiators.",
-    heat_bal_nothing_text: "What is missing is written under each radiator.",
     heat_bal_everywhere: "The whole circuit is short of heat: see first",
-    heat_groups: "Radiators by group",
-    heat_group_net: "Clearly short of heat",
-    heat_group_sometimes: "Short at times",
-    heat_group_check: "To check",
-    heat_group_ample: "Amply served",
-    heat_group_normal: "Normal",
-    heat_group_off: "Not heated",
-    heat_group_unknown: "Not known",
     heat_read_short_net: "Clearly short of heat",
     heat_read_short_sometimes: "Short of heat at times",
     heat_read_always_open: "Always fully open, no lack of heat seen",
@@ -825,13 +851,6 @@ const STRINGS = {
     heat_read_normal: "Normal",
     heat_read_not_heated: "Room kept from freezing, not heated",
     heat_read_unknown: "Not known: not enough data",
-    heat_chart_title: "Gap to the setpoint (°C) by average valve opening (%)",
-    heat_chart_aria: "One point per radiator: average valve opening and gap to the setpoint. Left and right arrows go from one radiator to the next. The table below has the same figures.",
-    heat_axis_valve: "average valve opening (%)",
-    heat_at_setpoint: "at the setpoint",
-    heat_detail_none: "Select a point to see its radiator. Bottom right: fully open and cold. Top left: barely open and warm enough.",
-    heat_detail: "{temperature} measured for {setpoint} asked ({gap}). Valve open at {valve} on average.",
-    heat_not_drawn: "Not on the chart (setpoint or measurements missing, or room not heated): {n}. They are in the table.",
     heat_table_title: "Radiator by radiator",
     heat_table_order: "By room: first those short of heat, the most degrees missing at the top. Those without a reliable measurement come after.",
     heat_missing: "{value} missing",
@@ -850,10 +869,10 @@ const STRINGS = {
     heat_rise_unchecked: "(boiler demand not checked)",
     heat_rise_median: "Warm-up: speed in the morning, valve wide open. Median of the circuit: {value}. A much slower radiator is worth a visit.",
     heat_to_check: "To check on site:",
-    heat_check_short: "open window, covered head, air in the radiator; then the flow or the size of the radiator (see “Finding the cause” below).",
+    heat_check_short: "open window, covered head, air in the radiator; then the flow or the size of the radiator (see “Finding the cause” above the table).",
     heat_check_always_open: "setpoint and mode of the head, covered or badly placed head, valve that does not close. Do not touch the lockshield valve before.",
     heat_check_closed: "setpoint and mode of the head: is this room meant to be heated?",
-    heat_check_throttle: "other radiators are short of heat. This one could give up some flow: close its lockshield valve a little, noting its starting position.",
+    heat_check_throttle: "other radiators are short of heat, and this one is amply served. Compare them above before touching its lockshield valve.",
     heat_cause_title: "Finding the cause of a lack of heat",
     heat_cause_text: "Feel the radiator while it heats, valve open:",
     heat_cause_1: "lukewarm inlet: too little flow. Lockshield valve or valve body too closed, or end of the line;",
@@ -1318,8 +1337,52 @@ const STRINGS = {
     // Onglets « Équilibrage » et « Loi d'eau »
     tab_balancing: "Équilibrage",
     tab_curve: "Loi d'eau",
-    heat_bal_title: "Équilibrage d'un circuit",
-    heat_bal_lead: "Chaque point est un radiateur, aux heures d'occupation. Tous reçoivent la même eau : celui qui reste ouvert à fond sans atteindre sa consigne manque de chaleur. Cet écran montre et explique ; vous décidez, il ne règle rien.",
+    heat_bal_title: "Équilibrage par comparaison",
+    heat_bal_lead: "Équilibrer, c'est comparer : quel radiateur d'une pièce chauffe plus qu'un autre, quel lieu a de la marge pour un autre. Deux périodes sont comparées, pour qu'un écart passager ne compte pas. Cet écran montre et explique ; vous décidez, il ne règle rien.",
+    heat_cmp_title: "À regarder",
+    heat_cmp_inside: "{room} : ses radiateurs",
+    heat_cmp_more: "En voir {n} de plus",
+    heat_cmp_none: "Aucun des radiateurs comparés ne manque de chaleur sur les deux périodes : rien à régler.",
+    heat_cmp_none_sometimes: "Pas de comparaison à proposer, mais des radiateurs manquent de chaleur par moments : voir « Radiateur par radiateur », plus bas.",
+    heat_cmp_missing: "{n} radiateurs n'ont pas pu être comparés : pas assez de mesures.",
+    heat_cmp_missing_one: "{n} radiateur n'a pas pu être comparé : pas assez de mesures.",
+    heat_cmp_alone: "Manquent de chaleur, et aucun lieu voisin n'a été trouvé avec de la marge : {names}. Vérifiez d'abord le radiateur sur place ; vous pouvez aussi les comparer vous-même à un autre lieu.",
+    heat_cmp_pick: "Comparer",
+    heat_cmp_pick_room: "choisir une pièce",
+    heat_cmp_with: "avec",
+    heat_cmp_own: "ses radiateurs entre eux",
+    heat_cmp_period: "{from} au {to}",
+    heat_cmp_metric_valve: "Ouverture moyenne de la vanne, aux heures d'occupation. Pour la même chaleur, le moins ouvert est le mieux servi.",
+    heat_cmp_metric_head: "Température lue par chaque tête, près de son radiateur. Une sonde de pièce sert ici, l'écart à la consigne ne les distingue donc pas : la tête la plus chaude est sans doute sur le radiateur qui chauffe le plus.",
+    heat_cmp_not_read: "pas assez de mesures",
+    heat_cmp_gap: "{gap} par rapport à la consigne ({setpoint})",
+    heat_cmp_uneven: "{b} manque de chaleur, alors que {a} a de la marge. C'est le cas sur les deux périodes.",
+    heat_cmp_uneven_sensor: "{b} semble chauffer le moins et {a} le plus, et la pièce manque de chaleur. C'est le cas sur les deux périodes.",
+    heat_cmp_no_spare: "{b} manque de chaleur. {a} est mieux servi, mais n'a pas de marge à céder.",
+    heat_cmp_no_spare_sensor: "La pièce manque de chaleur. {b} semble chauffer moins que {a}, mais {a} n'a pas de marge à céder : ne le freinez pas.",
+    heat_cmp_short_alike: "Il manque de la chaleur ici, et aucun écart entre eux ne se voit sur les deux périodes. Rien n'indique que les équilibrer entre eux aiderait.",
+    heat_cmp_harmless: "Rien à équilibrer entre eux. {a} est mieux servi, mais {b} tient sa consigne ou sa vanne peut encore s'ouvrir.",
+    heat_cmp_harmless_sensor: "Rien à équilibrer entre eux. {a} semble chauffer plus que {b}, mais la pièce ne manque pas nettement de chaleur.",
+    heat_cmp_even: "Rien à régler entre eux : pas d'écart net.",
+    heat_cmp_all_open: "Toutes les vannes sont grandes ouvertes : les comparer n'apprend rien. Comparez avec un autre lieu.",
+    heat_cmp_not_confirmed: "Pas encore sûr : ce que montre une période, l'autre ne le confirme pas. Attendez avant de toucher à quoi que ce soit.",
+    heat_cmp_setpoints: "Les consignes ont plus de 0,5 °C d'écart : ces deux lieux ne se comparent pas.",
+    heat_cmp_unknown: "Rien à comparer pour l'instant. Il faut deux radiateurs ou lieux chauffés, avec pour chacun la consigne et deux jours occupés dans chacune des deux périodes.",
+    heat_cmp_todo: "À faire, dans cet ordre",
+    heat_cmp_doubt_cold: "{b} est à 2 °C ou plus sous sa consigne : cherchez d'abord une fenêtre ouverte, une extraction d'air ou un radiateur qui reste froid.",
+    heat_cmp_doubt_sources: "{a} est mesuré près de ses radiateurs, au moins en partie, et {b} par une sonde de pièce : {a} est peut-être plus frais qu'affiché. Vérifiez au thermomètre avant de conclure.",
+    heat_cmp_doubt_head: "Une tête a lu 30 °C ou plus : vérifiez qu'elle n'est ni couverte ni mal placée. Elle peut fausser cette comparaison.",
+    heat_cmp_step_check: "Sur {b} : fenêtre ouverte, tête couverte, air dans le radiateur, té pas ouvert en grand.",
+    heat_cmp_step_check_all: "Sur place : fenêtre ouverte, tête couverte, air dans le radiateur, té pas ouvert en grand.",
+    heat_cmp_step_touch: "Touchez les deux pendant la chauffe : {b} doit être nettement moins chaud que {a}. Sinon, le débit n'est pas en cause.",
+    heat_cmp_step_pipes: "Vérifiez que les deux sont sur la même tuyauterie : cet écran ne le sait pas. Sinon, freiner l'un n'aide guère l'autre.",
+    heat_cmp_step_throttle: "Ensuite seulement, fermez un peu le té de {a} (un seul radiateur), en notant sa position de départ.",
+    heat_cmp_step_throttle_room: "Ensuite seulement, fermez un peu le té d'un seul radiateur de {a}, en notant sa position de départ. Comparez d'abord ses radiateurs entre eux, pour en choisir un bien servi.",
+    heat_cmp_step_wait: "Notez-le dans le journal, attendez une semaine d'usage normal, puis revenez à cette comparaison.",
+    heat_cmp_step_elsewhere: "Si vous ne trouvez rien, comparez avec un autre lieu, qui a de la marge.",
+    heat_cmp_note: "Noter un réglage sur {a}",
+    heat_cmp_one_volume: "Une pièce Danfoss peut réunir plusieurs lieux (sanitaires, étages d'un escalier). Des radiateurs qui ne partagent pas le même air se comparent comme deux pièces.",
+    heat_help_title: "Reconnaître la cause, et quoi faire avant de tourner un té",
     heat_curve_title: "Loi d'eau d'un circuit",
     heat_curve_lead: "L'eau est-elle trop chaude, ou pas assez ? La réponse vient de ce que font les vannes. Cet écran donne un sens de réglage, jamais une valeur de pente.",
     heat_circuit: "Circuit",
@@ -1373,25 +1436,7 @@ const STRINGS = {
     heat_left_out_title: "Jour écarté : {days}",
     heat_left_out_text: "Presque toutes les vannes étaient à fond et presque toutes les pièces froides : la chaudière était sans doute arrêtée. Ce jour n'est pas compté dans les chiffres.",
     heat_left_out_count: "Le compter quand même",
-    heat_bal_short: "Manque de chaleur : {rooms}, {radiators}",
-    heat_n_rooms: "{n} pièces",
-    heat_n_rooms_one: "{n} pièce",
-    heat_n_radiators: "{n} radiateurs",
-    heat_n_radiators_one: "{n} radiateur",
-    heat_bal_short_text: "Commencez par ceux-là. La cause n'est pas toujours le débit : vérifiez sur place avant de toucher à un té de réglage.",
-    heat_bal_none_short: "Aucun manque de chaleur vu sur les radiateurs lus.",
-    heat_bal_none_short_text: "Rien ici ne demande de toucher à un té de réglage.",
-    heat_bal_nothing: "Pas assez de données pour classer les radiateurs.",
-    heat_bal_nothing_text: "Ce qu'il manque est écrit sous chaque radiateur.",
     heat_bal_everywhere: "Tout le circuit manque de chaleur : voyez d'abord",
-    heat_groups: "Radiateurs par groupe",
-    heat_group_net: "Manque net",
-    heat_group_sometimes: "Manque par moments",
-    heat_group_check: "À vérifier",
-    heat_group_ample: "Servi largement",
-    heat_group_normal: "Normal",
-    heat_group_off: "Non chauffé",
-    heat_group_unknown: "On ne sait pas",
     heat_read_short_net: "Manque net de chaleur",
     heat_read_short_sometimes: "Manque de chaleur par moments",
     heat_read_always_open: "Toujours à fond, sans manque constaté",
@@ -1400,13 +1445,6 @@ const STRINGS = {
     heat_read_normal: "Normal",
     heat_read_not_heated: "Pièce maintenue hors gel, non chauffée",
     heat_read_unknown: "On ne sait pas : données insuffisantes",
-    heat_chart_title: "Écart à la consigne (°C) selon l'ouverture moyenne de la vanne (%)",
-    heat_chart_aria: "Un point par radiateur : ouverture moyenne de la vanne et écart à la consigne. Les flèches gauche et droite passent d'un radiateur à l'autre. Le tableau plus bas donne les mêmes chiffres.",
-    heat_axis_valve: "ouverture moyenne de la vanne (%)",
-    heat_at_setpoint: "à la consigne",
-    heat_detail_none: "Touchez un point pour voir son radiateur. En bas à droite : à fond et froid. En haut à gauche : peu ouvert et assez chaud.",
-    heat_detail: "{temperature} mesurés pour {setpoint} demandés ({gap}). Vanne ouverte à {valve} en moyenne.",
-    heat_not_drawn: "Absents du graphique (consigne ou mesure manquante, ou pièce non chauffée) : {n}. Ils sont dans le tableau.",
     heat_table_title: "Radiateur par radiateur",
     heat_table_order: "Par pièce : d'abord celles qui manquent de chaleur, le plus de degrés manquants en haut. Celles sans mesure fiable viennent après.",
     heat_missing: "Il manque {value}",
@@ -1425,10 +1463,10 @@ const STRINGS = {
     heat_rise_unchecked: "(demande chaudière non vérifiée)",
     heat_rise_median: "Montée : vitesse de réchauffage le matin, vanne grande ouverte. Médiane du circuit : {value}. Un radiateur bien plus lent mérite une visite.",
     heat_to_check: "À vérifier sur place :",
-    heat_check_short: "fenêtre ouverte, tête couverte, air dans le radiateur ; puis le débit ou la taille du radiateur (voir « Reconnaître la cause » plus bas).",
+    heat_check_short: "fenêtre ouverte, tête couverte, air dans le radiateur ; puis le débit ou la taille du radiateur (voir « Reconnaître la cause », au-dessus du tableau).",
     heat_check_always_open: "consigne et mode de la tête, tête couverte ou mal placée, vanne qui ne ferme pas. Ne touchez pas au té avant.",
     heat_check_closed: "consigne et mode de la tête : cette pièce doit-elle être chauffée ?",
-    heat_check_throttle: "d'autres radiateurs manquent de chaleur. Celui-ci peut céder du débit : fermez un peu son té, en notant sa position de départ.",
+    heat_check_throttle: "d'autres radiateurs manquent de chaleur, et celui-ci est servi largement. Comparez-les plus haut avant de toucher à son té.",
     heat_cause_title: "Reconnaître la cause d'un manque de chaleur",
     heat_cause_text: "Touchez le radiateur pendant qu'il chauffe, vanne ouverte :",
     heat_cause_1: "entrée tiède : pas assez de débit. Té ou corps de vanne trop fermé, ou bout de ligne ;",
@@ -4174,13 +4212,13 @@ function roomSensors$1(hass, areaId) {
       hums.push(value);
     }
   }
-  const mean = (xs) => xs.reduce((s2, x2) => s2 + x2, 0) / xs.length;
+  const mean2 = (xs) => xs.reduce((s2, x2) => s2 + x2, 0) / xs.length;
   return {
-    temperature: temps.length ? round1(mean(temps)) : null,
+    temperature: temps.length ? round1(mean2(temps)) : null,
     temperature_count: temps.length,
     temperature_min: temps.length ? round1(Math.min(...temps)) : null,
     temperature_max: temps.length ? round1(Math.max(...temps)) : null,
-    humidity: hums.length ? Math.round(mean(hums)) : null,
+    humidity: hums.length ? Math.round(mean2(hums)) : null,
     humidity_count: hums.length
   };
 }
@@ -6404,269 +6442,161 @@ class LiveReader {
     this._dueAt = Infinity;
   }
 }
-const PERIODS = [1, 3, 7, 30];
-const RECENT_DAYS = 3;
-function timeWindow(days, back, now) {
-  const midnight = (offset) => {
-    const d2 = new Date(now);
-    return new Date(d2.getFullYear(), d2.getMonth(), d2.getDate() + offset).getTime();
-  };
-  const last = 1 - back * days;
-  const start = midnight(last - days);
-  const end = midnight(last);
-  return { start, end, until: Math.max(start, Math.min(end, now)) };
-}
-function numericState(st) {
-  return toNumber(st.s);
-}
-function binaryState(st) {
-  return st.s === "on" ? 1 : st.s === "off" ? 0 : null;
-}
-function attributeState(name) {
-  return (st) => st.s === "unavailable" || st.s === "unknown" ? null : toNumber(st.a?.[name]);
-}
-function flagState(name) {
-  return (st) => {
-    const raw = st.s === "unavailable" || st.s === "unknown" ? null : st.a?.[name];
-    return raw === true ? 1 : raw === false ? 0 : null;
-  };
-}
-const EXERCISE = -1;
-function withExercise(demand, exercise) {
-  const proven = exercise.filter((s2) => s2.value === 1);
-  return proven.length === 0 ? [...demand] : combine([demand, proven], ([d2, e2]) => d2 != null && d2 > 0 && e2 === 1 ? EXERCISE : d2 ?? null);
-}
-function toNumber(raw) {
-  if (raw === null || raw === void 0 || raw === "" || typeof raw === "boolean") {
-    return null;
+const FIRST_CASES = 5;
+const NOT_KNOWN = { reading: "unknown", favoured: null, short: null, doubts: [] };
+const same = (a2, b2) => a2.length === b2.length && a2.every((v2, i3) => v2 === b2[i3]);
+function currentChoice(all, picked) {
+  if (picked && picked.every((i3) => i3 < all.rooms.length)) {
+    return picked;
   }
-  const n3 = Number(raw);
-  return Number.isFinite(n3) ? n3 : null;
+  return all.to_look_at[0] ?? null;
 }
-function spansFromHistory(states, win, read) {
-  const sorted = [...states].sort((a2, b2) => a2.lu - b2.lu);
-  const out = [];
-  sorted.forEach((st, i3) => {
-    const next = sorted[i3 + 1];
-    const start = Math.max(win.start, st.lu * 1e3);
-    const end = Math.min(win.until, next ? next.lu * 1e3 : win.until);
-    if (end <= start) {
-      return;
-    }
-    const value = read(st);
-    const prev = out[out.length - 1];
-    if (prev && prev.end === start && prev.value === value) {
-      prev.end = end;
-    } else {
-      out.push({ start, end, value });
-    }
+function isPicked(a2, b2) {
+  return b2 !== null && same(a2, b2);
+}
+function hasSeveral(analysis, room) {
+  return (analysis.circuit.rooms[room]?.head_ids.length ?? 0) > 1;
+}
+function roomNames(analysis, homeOf = () => void 0) {
+  const { rooms } = analysis.circuit;
+  return rooms.map((room) => {
+    const twin = rooms.some((other) => other !== room && other.name === room.name);
+    const home = twin ? homeOf(room.target.id) : void 0;
+    return home ? `${room.name} (${home})` : room.name;
   });
-  return out;
 }
-function spansFromStatistics(rows, win) {
-  return [...rows].sort((a2, b2) => a2.start - b2.start).map((r2) => {
-    const [min, max] = [toNumber(r2.min), toNumber(r2.max)];
+function compared(analysis) {
+  const judged = new Set(analysis.comparisons?.rooms.flatMap((r2) => r2.judged_heads));
+  const heated = analysis.heads.filter((h2) => h2.reading !== "not_heated");
+  return { judged: judged.size, missing: heated.filter((h2) => !judged.has(h2.head_id)).length };
+}
+const mean = (row, key) => {
+  const found = row.parts.flatMap((p2) => p2?.[key] ?? []);
+  return found.length > 0 ? found.reduce((sum, v2) => sum + v2, 0) / found.length : null;
+};
+function sortRows(rows, hottestFirst, { favoured, short }) {
+  const key = hottestFirst ? "head_temperature" : "valve_mean";
+  const place = (row) => {
+    if (favoured !== null && row.id === String(favoured)) {
+      return -Infinity;
+    }
+    if (short !== null && row.id === String(short)) {
+      return Number.MAX_VALUE;
+    }
+    const value = mean(row, key);
+    return value === null ? Infinity : hottestFirst ? -value : value;
+  };
+  return rows.map((row) => ({ row, at: place(row) })).sort(
+    (a2, b2) => (a2.at === b2.at ? 0 : a2.at - b2.at) || a2.row.name.localeCompare(b2.row.name, void 0, { numeric: true })
+  ).map(({ row }) => row);
+}
+function readCase(analysis, choice, names = roomNames(analysis)) {
+  const all = analysis.comparisons;
+  if (choice.length === 1) {
+    const room = all.rooms[choice[0]];
+    const ids = new Set(analysis.circuit.rooms[choice[0]]?.head_ids);
+    const heads = analysis.heads.filter((h2) => ids.has(h2.head_id));
+    const nameOf2 = (id) => heads.find((h2) => h2.head_id === id)?.name ?? null;
+    const judged = heads.filter((h2) => room.judged_heads.includes(h2.head_id));
+    const byHeadTemperature = judged.length > 1 && judged.some((h2) => h2.temperature_source === "room_sensor");
     return {
-      start: Math.max(win.start, r2.start),
-      end: Math.min(win.until, r2.end),
-      value: toNumber(r2.mean),
-      avg: true,
-      ...min === null ? {} : { min },
-      ...max === null ? {} : { max }
+      choice,
+      result: room,
+      rows: sortRows(
+        heads.map((h2) => ({
+          id: h2.head_id,
+          name: h2.name,
+          setpoint: h2.setpoint,
+          parts: h2.parts ?? [null, null]
+        })),
+        byHeadTemperature,
+        room
+      ),
+      favoured: nameOf2(room.favoured),
+      short: nameOf2(room.short),
+      byHeadTemperature,
+      noteHead: room.reading === "uneven" ? room.favoured : null,
+      severalToGive: false
     };
-  }).filter((s2) => s2.end > s2.start);
-}
-function withOlderStatistics(history2, stats) {
-  const first = history2[0];
-  if (!first) {
-    return [...stats];
   }
-  return [...stats.filter((s2) => s2.end <= first.start), ...history2];
-}
-function valueAt(spans, t2) {
-  let lo = 0;
-  let hi = spans.length - 1;
-  while (lo <= hi) {
-    const mid = lo + hi >> 1;
-    const s2 = spans[mid];
-    if (t2 < s2.start) {
-      hi = mid - 1;
-    } else if (t2 >= s2.end) {
-      lo = mid + 1;
-    } else {
-      return s2.value;
-    }
-  }
-  return null;
-}
-function combine(series, fn) {
-  const cuts = [...new Set(series.flatMap((s2) => s2.flatMap((x2) => [x2.start, x2.end])))].sort(
-    (a2, b2) => a2 - b2
-  );
-  const at = series.map(() => 0);
-  const out = [];
-  for (let i3 = 0; i3 + 1 < cuts.length; i3 += 1) {
-    const start = cuts[i3];
-    const end = cuts[i3 + 1];
-    const values = series.map((s2, k2) => {
-      while (at[k2] < s2.length && s2[at[k2]].end <= start) {
-        at[k2] += 1;
-      }
-      const span = s2[at[k2]];
-      return span && span.start <= start ? span.value : null;
-    });
-    out.push({ start, end, value: fn(values) });
-  }
-  return out;
-}
-function meanOf(values) {
-  const known = values.filter((v2) => v2 !== null);
-  return known.length === 0 ? null : known.reduce((a2, b2) => a2 + b2, 0) / known.length;
-}
-function maxOf(values) {
-  const known = values.filter((v2) => v2 !== null);
-  return known.length === 0 || known.length < values.length ? null : Math.max(...known);
-}
-function spanStats(spans) {
-  let covered = 0;
-  let sum = 0;
-  let min = Infinity;
-  let max = -Infinity;
-  for (const { start, end, value, min: low, max: high } of spans) {
-    if (value === null) {
-      continue;
-    }
-    covered += end - start;
-    sum += value * (end - start);
-    min = Math.min(min, low ?? value);
-    max = Math.max(max, high ?? value);
-  }
-  return covered > 0 ? { covered, mean: sum / covered, min, max } : null;
-}
-function shareOfTime(spans, test) {
-  const stats = spanStats(spans.map(({ start, end, value }) => ({ start, end, value: value === null ? null : +test(value) })));
-  return stats ? stats.mean : null;
-}
-function coverage(spans, win) {
-  const elapsed = win.until - win.start;
-  return elapsed > 0 ? (spanStats(spans)?.covered ?? 0) / elapsed : 0;
-}
-function linear(d0, d1, r0, r1) {
-  return (v2) => r0 + (v2 - d0) * (r1 - r0) / (d1 - d0 || 1);
-}
-function niceAxis(lo, hi) {
-  const pad = Math.max(0, (4 - (hi - lo)) / 2);
-  const [a2, b2] = [lo - pad, hi + pad];
-  const step = [1, 2, 5, 10, 20, 50].find((s2) => (b2 - a2) / s2 <= 5) ?? 100;
-  return { lo: Math.floor(a2 / step) * step, hi: Math.ceil(b2 / step) * step, step };
-}
-const LABEL_PX = 52;
-function timeTicks(win, width) {
-  const room = Math.max(1, Math.floor(width / LABEL_PX));
-  const hours = (win.end - win.start) / 36e5;
-  const step = [3, 6, 12, 24, 48, 120, 168].find((h2) => hours / h2 <= room) ?? 240;
-  const out = [];
-  const d2 = new Date(win.start);
-  while (d2.getTime() <= win.end) {
-    out.push({ t: d2.getTime(), midnight: d2.getHours() === 0 });
-    if (step >= 24) {
-      d2.setDate(d2.getDate() + step / 24);
-    } else {
-      d2.setHours(d2.getHours() + step);
-    }
-  }
-  return out;
-}
-const p$1 = (n3) => String(Math.round(n3 * 10) / 10);
-function linePath(spans, x2, y3) {
-  let d2 = "";
-  let prev = null;
-  for (const s2 of spans) {
-    if (s2.value === null) {
-      if (prev?.avg) {
-        d2 += `H${p$1(x2(prev.end))}`;
-      }
-      prev = null;
-      continue;
-    }
-    const joined = prev !== null && prev.end === s2.start;
-    if (prev?.avg && (!joined || !s2.avg)) {
-      d2 += `H${p$1(x2(prev.end))}`;
-    }
-    d2 += joined && s2.avg && prev?.avg ? "" : `${joined ? "L" : "M"}${p$1(x2(s2.start))} ${p$1(y3(s2.value))}`;
-    d2 += s2.avg ? `L${p$1(x2((s2.start + s2.end) / 2))} ${p$1(y3(s2.value))}` : `H${p$1(x2(s2.end))}`;
-    prev = s2;
-  }
-  return prev?.avg ? `${d2}H${p$1(x2(prev.end))}` : d2;
-}
-function bandState(value) {
-  return value === null ? "unknown" : value === EXERCISE ? "exercise" : value > 0 ? "on" : "off";
-}
-function bandBlocks(spans, win) {
-  const out = [];
-  const push = (start, end, state) => {
-    const prev = out[out.length - 1];
-    if (end <= start) {
-      return;
-    }
-    if (prev && prev.state === state) {
-      prev.end = end;
-    } else {
-      out.push({ start, end, state });
-    }
-  };
-  let at = win.start;
-  for (const s2 of spans) {
-    push(at, s2.start, "unknown");
-    push(s2.start, s2.end, bandState(s2.value));
-    at = s2.end;
-  }
-  push(at, win.until, "unknown");
-  return out;
-}
-const LEFT$1 = 34;
-const RIGHT$1 = 12;
-const TOP = 12;
-const BOTTOM = 38;
-function plottable(head) {
-  return head.reading !== "not_heated" && head.gap !== null && head.valve_mean !== null;
-}
-function plot(heads, width, height) {
-  const shown = heads.filter(plottable);
-  if (shown.length === 0) {
-    return null;
-  }
-  const gaps = shown.map((h2) => h2.gap);
-  const axis = niceAxis(Math.min(0, ...gaps), Math.max(0, ...gaps));
-  const [right, bottom] = [width - RIGHT$1, height - BOTTOM];
-  const x2 = linear(0, 100, LEFT$1, right);
-  const y3 = linear(axis.lo, axis.hi, bottom, TOP);
-  const rows = [];
-  for (let value = axis.lo; value <= axis.hi; value += axis.step) {
-    rows.push({ value, y: y3(value) });
-  }
+  const [low, high] = [Math.min(...choice), Math.max(...choice)];
+  const pair = all.pairs.find((p2) => p2.rooms[0] === low && p2.rooms[1] === high) ?? NOT_KNOWN;
+  const nameOf = (i3) => typeof i3 === "number" ? names[i3] ?? null : null;
+  const giver = pair.reading === "uneven" && typeof pair.favoured === "number" ? analysis.circuit.rooms[pair.favoured].head_ids : [];
   return {
-    width,
-    height,
-    left: LEFT$1,
-    right,
-    bottom,
-    rows,
-    columns: [0, 25, 50, 75, 100].map((value) => ({ value, x: x2(value) })),
-    points: shown.map((head) => ({ head, x: x2(head.valve_mean), y: y3(head.gap) })).sort((a2, b2) => a2.x - b2.x || a2.y - b2.y)
+    choice,
+    result: pair,
+    rows: sortRows(
+      choice.map((i3) => ({
+        id: String(i3),
+        name: names[i3] ?? "?",
+        setpoint: all.rooms[i3].setpoint,
+        parts: all.rooms[i3].parts
+      })),
+      false,
+      pair
+    ),
+    favoured: nameOf(pair.favoured),
+    short: nameOf(pair.short),
+    byHeadTemperature: false,
+    noteHead: giver.length === 1 ? giver[0] : null,
+    severalToGive: giver.length > 1
   };
 }
-function nearest(points, x2, y3, reach = 24) {
-  let best = null;
-  let distance = reach;
-  for (const p2 of points) {
-    const d2 = Math.hypot(p2.x - x2, p2.y - y3);
-    if (d2 <= distance) {
-      best = p2;
-      distance = d2;
-    }
+const VERDICT = {
+  uneven: "heat_cmp_uneven",
+  no_spare: "heat_cmp_no_spare",
+  short_alike: "heat_cmp_short_alike",
+  harmless: "heat_cmp_harmless",
+  even: "heat_cmp_even",
+  all_open: "heat_cmp_all_open",
+  not_confirmed: "heat_cmp_not_confirmed",
+  setpoints_differ: "heat_cmp_setpoints",
+  unknown: "heat_cmp_unknown"
+};
+const VERDICT_SENSOR = {
+  uneven: "heat_cmp_uneven_sensor",
+  no_spare: "heat_cmp_no_spare_sensor",
+  harmless: "heat_cmp_harmless_sensor"
+};
+function verdictText(c2) {
+  const sensor = c2.byHeadTemperature ? VERDICT_SENSOR[c2.result.reading] : void 0;
+  if (sensor) {
+    return sensor;
   }
-  return best;
+  return VERDICT[c2.result.reading] ?? "heat_cmp_unknown";
+}
+function verdictTone({ reading, doubts }) {
+  if (reading === "uneven" || reading === "no_spare" || reading === "short_alike") {
+    return "alert";
+  }
+  return (reading === "even" || reading === "harmless") && doubts.length === 0 ? "fine" : "";
+}
+const DOUBT = {
+  very_cold: "heat_cmp_doubt_cold",
+  mixed_sources: "heat_cmp_doubt_sources",
+  suspect_temperature: "heat_cmp_doubt_head"
+};
+function steps(c2) {
+  const { reading, doubts } = c2.result;
+  const first = doubts.flatMap((d2) => DOUBT[d2] ?? []);
+  if (reading === "short_alike") {
+    return [...first, "heat_cmp_step_check_all", "heat_cmp_step_elsewhere"];
+  }
+  if (reading !== "uneven" && reading !== "no_spare") {
+    return first;
+  }
+  if (reading === "no_spare") {
+    return [...first, "heat_cmp_step_check", "heat_cmp_step_elsewhere"];
+  }
+  return [
+    ...first,
+    "heat_cmp_step_check",
+    "heat_cmp_step_touch",
+    ...c2.choice.length === 2 ? ["heat_cmp_step_pipes"] : [],
+    c2.severalToGive ? "heat_cmp_step_throttle_room" : "heat_cmp_step_throttle",
+    "heat_cmp_step_wait"
+  ];
 }
 const HEAD_GROUPS = ["net", "sometimes", "check", "ample", "normal", "off", "unknown"];
 const GROUP_OF = {
@@ -6731,19 +6661,6 @@ function groupRooms(analysis) {
     };
     return { room, place: { ...first.place, name, id } };
   }).sort((a2, b2) => byPlace(a2.place, b2.place)).map(({ room }) => room);
-}
-function countGroups(heads) {
-  const out = { net: 0, sometimes: 0, check: 0, ample: 0, normal: 0, off: 0, unknown: 0 };
-  for (const head of heads) {
-    out[groupOf(head)] += 1;
-  }
-  return out;
-}
-function balanceHeadline(counts) {
-  if (counts.net + counts.sometimes > 0) {
-    return "heat_bal_short";
-  }
-  return counts.ample + counts.normal > 0 ? "heat_bal_none_short" : "heat_bal_nothing";
 }
 const HEAD_TEXT = {
   short_net: "heat_read_short_net",
@@ -6975,15 +6892,6 @@ const heatingStyles = i$4`
     margin: 4px 0 0;
     padding-left: 20px;
   }
-  .counts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 16px;
-    margin: 14px 0 0;
-    padding: 0;
-    font-size: max(12px, 0.85rem);
-    list-style: none;
-  }
   .tag {
     display: inline-flex;
     align-items: center;
@@ -7013,34 +6921,73 @@ const heatingStyles = i$4`
     stroke: var(--neutral);
     stroke-width: 2;
   }
-  .ring {
-    fill: var(--surface);
-    stroke: var(--surface);
-    stroke-width: 4;
+  .reading.fine {
+    border-left-color: var(--ample);
   }
-  .picked {
-    fill: none;
-    stroke: var(--ink);
-    stroke-width: 2;
+  .cases {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
   }
-  .zero {
-    stroke: var(--axis);
-    stroke-width: 1.5;
+  .cases button {
+    text-align: left;
   }
-  .plot {
-    cursor: pointer;
+  .cases button[aria-pressed="true"] {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--surface);
   }
-  .detail {
-    box-sizing: border-box;
-    min-height: 5.6em;
-    padding: 8px 12px;
+  .cases .more-cases {
+    border-style: dashed;
+  }
+  .compare {
+    margin-top: 12px;
+  }
+  .compare label {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    max-width: 100%;
+  }
+  .case {
+    margin-top: 14px;
+    padding: 0 12px 12px;
     border: 1px solid var(--grid);
     border-radius: 8px;
-    font-size: max(12px, 0.85rem);
+    font-size: 0.92rem;
     line-height: 1.45;
   }
-  .detail p {
-    margin: 0;
+  .case h3 {
+    margin-top: 12px;
+    font-size: 1rem;
+    color: var(--ink);
+  }
+  .case ol {
+    margin: 4px 0 0;
+    padding-left: 20px;
+  }
+  .case .actions {
+    margin-top: 10px;
+  }
+  .rows {
+    margin: 4px 0 12px;
+    padding: 0;
+    list-style: none;
+  }
+  .rows li {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 4fr) minmax(0, 4fr);
+    gap: 4px 12px;
+    align-items: center;
+    padding: 8px 0;
+    border-top: 1px solid var(--grid);
+  }
+  .bars i {
+    display: block;
+    height: 8px;
+    margin: 2px 0;
+    border-radius: 0 3px 3px 0;
   }
   .heads td:first-child,
   .days td:first-child {
@@ -7122,6 +7069,9 @@ const heatingStyles = i$4`
     font-size: max(12px, 0.85rem);
   }
   @media (max-width: 640px) {
+    .rows li {
+      grid-template-columns: minmax(0, 1fr);
+    }
     .heads thead,
     .days thead {
       position: absolute;
@@ -7196,7 +7146,6 @@ const heatingStyles = i$4`
       padding: 14px 0;
     }
     .reading a,
-    .detail a,
     .heads a {
       display: inline-flex;
       align-items: center;
@@ -7287,7 +7236,154 @@ function settingsProblem(selected, start, end, hoursKnown) {
   }
   return start < end ? null : "hours_order";
 }
-const FULL_VALVE = 90;
+const PERIODS = [1, 3, 7, 30];
+const RECENT_DAYS = 3;
+function timeWindow(days, back, now) {
+  const midnight = (offset) => {
+    const d2 = new Date(now);
+    return new Date(d2.getFullYear(), d2.getMonth(), d2.getDate() + offset).getTime();
+  };
+  const last = 1 - back * days;
+  const start = midnight(last - days);
+  const end = midnight(last);
+  return { start, end, until: Math.max(start, Math.min(end, now)) };
+}
+function numericState(st) {
+  return toNumber(st.s);
+}
+function binaryState(st) {
+  return st.s === "on" ? 1 : st.s === "off" ? 0 : null;
+}
+function attributeState(name) {
+  return (st) => st.s === "unavailable" || st.s === "unknown" ? null : toNumber(st.a?.[name]);
+}
+function flagState(name) {
+  return (st) => {
+    const raw = st.s === "unavailable" || st.s === "unknown" ? null : st.a?.[name];
+    return raw === true ? 1 : raw === false ? 0 : null;
+  };
+}
+const EXERCISE = -1;
+function withExercise(demand, exercise) {
+  const proven = exercise.filter((s2) => s2.value === 1);
+  return proven.length === 0 ? [...demand] : combine([demand, proven], ([d2, e2]) => d2 != null && d2 > 0 && e2 === 1 ? EXERCISE : d2 ?? null);
+}
+function toNumber(raw) {
+  if (raw === null || raw === void 0 || raw === "" || typeof raw === "boolean") {
+    return null;
+  }
+  const n3 = Number(raw);
+  return Number.isFinite(n3) ? n3 : null;
+}
+function spansFromHistory(states, win, read) {
+  const sorted = [...states].sort((a2, b2) => a2.lu - b2.lu);
+  const out = [];
+  sorted.forEach((st, i3) => {
+    const next = sorted[i3 + 1];
+    const start = Math.max(win.start, st.lu * 1e3);
+    const end = Math.min(win.until, next ? next.lu * 1e3 : win.until);
+    if (end <= start) {
+      return;
+    }
+    const value = read(st);
+    const prev = out[out.length - 1];
+    if (prev && prev.end === start && prev.value === value) {
+      prev.end = end;
+    } else {
+      out.push({ start, end, value });
+    }
+  });
+  return out;
+}
+function spansFromStatistics(rows, win) {
+  return [...rows].sort((a2, b2) => a2.start - b2.start).map((r2) => {
+    const [min, max] = [toNumber(r2.min), toNumber(r2.max)];
+    return {
+      start: Math.max(win.start, r2.start),
+      end: Math.min(win.until, r2.end),
+      value: toNumber(r2.mean),
+      avg: true,
+      ...min === null ? {} : { min },
+      ...max === null ? {} : { max }
+    };
+  }).filter((s2) => s2.end > s2.start);
+}
+function withOlderStatistics(history2, stats) {
+  const first = history2[0];
+  if (!first) {
+    return [...stats];
+  }
+  return [...stats.filter((s2) => s2.end <= first.start), ...history2];
+}
+function valueAt(spans, t2) {
+  let lo = 0;
+  let hi = spans.length - 1;
+  while (lo <= hi) {
+    const mid = lo + hi >> 1;
+    const s2 = spans[mid];
+    if (t2 < s2.start) {
+      hi = mid - 1;
+    } else if (t2 >= s2.end) {
+      lo = mid + 1;
+    } else {
+      return s2.value;
+    }
+  }
+  return null;
+}
+function combine(series, fn) {
+  const cuts = [...new Set(series.flatMap((s2) => s2.flatMap((x2) => [x2.start, x2.end])))].sort(
+    (a2, b2) => a2 - b2
+  );
+  const at = series.map(() => 0);
+  const out = [];
+  for (let i3 = 0; i3 + 1 < cuts.length; i3 += 1) {
+    const start = cuts[i3];
+    const end = cuts[i3 + 1];
+    const values = series.map((s2, k2) => {
+      while (at[k2] < s2.length && s2[at[k2]].end <= start) {
+        at[k2] += 1;
+      }
+      const span = s2[at[k2]];
+      return span && span.start <= start ? span.value : null;
+    });
+    out.push({ start, end, value: fn(values) });
+  }
+  return out;
+}
+function meanOf(values) {
+  const known = values.filter((v2) => v2 !== null);
+  return known.length === 0 ? null : known.reduce((a2, b2) => a2 + b2, 0) / known.length;
+}
+function maxOf(values) {
+  const known = values.filter((v2) => v2 !== null);
+  return known.length === 0 || known.length < values.length ? null : Math.max(...known);
+}
+function spanStats(spans) {
+  let covered = 0;
+  let sum = 0;
+  let min = Infinity;
+  let max = -Infinity;
+  for (const { start, end, value, min: low, max: high } of spans) {
+    if (value === null) {
+      continue;
+    }
+    covered += end - start;
+    sum += value * (end - start);
+    min = Math.min(min, low ?? value);
+    max = Math.max(max, high ?? value);
+  }
+  return covered > 0 ? { covered, mean: sum / covered, min, max } : null;
+}
+function shareOfTime(spans, test) {
+  const stats = spanStats(spans.map(({ start, end, value }) => ({ start, end, value: value === null ? null : +test(value) })));
+  return stats ? stats.mean : null;
+}
+function coverage(spans, win) {
+  const elapsed = win.until - win.start;
+  return elapsed > 0 ? (spanStats(spans)?.covered ?? 0) / elapsed : 0;
+}
+const FULL_VALVE$1 = 90;
 const MIN_COVERED_MS = 36e5;
 function enough(stats) {
   return stats && stats.covered >= MIN_COVERED_MS ? stats : null;
@@ -7317,7 +7413,7 @@ function roomReading(history2, margin) {
     below: enough(spanStats(gap)) && shareOfTime(gap, (v2) => v2 < -margin),
     valve: valve && {
       mean: valve.mean,
-      full: enough(spanStats(widest)) && shareOfTime(widest, (v2) => v2 >= FULL_VALVE)
+      full: enough(spanStats(widest)) && shareOfTime(widest, (v2) => v2 >= FULL_VALVE$1)
     },
     relay: enough(spanStats(relay)) && shareOfTime(relay, (v2) => v2 > 0)
   };
@@ -7794,7 +7890,8 @@ var __decorateClass$4 = (decorators, target, key, kind) => {
   if (kind && result) __defProp$4(target, key, result);
   return result;
 };
-const HEIGHT = 300;
+const FULL_VALVE = 100;
+const FULL_TEMPERATURE = 35;
 function shape(group, x2, y3, cls = `mark-${group}`) {
   switch (group) {
     case "net":
@@ -7813,164 +7910,201 @@ let DanfossAllyBalancing = class extends i$1 {
     this.overview = null;
     this.dark = false;
     this.canNote = false;
-    this._width = 600;
-    this._shown = null;
-    this._pinned = false;
-  }
-  connectedCallback() {
-    super.connectedCallback();
-    if (this.hasUpdated) {
-      this._observe();
-    }
-  }
-  firstUpdated() {
-    this._observe();
-  }
-  disconnectedCallback() {
-    super.disconnectedCallback();
-    this._observer?.disconnect();
-  }
-  _observe() {
-    if (typeof ResizeObserver === "undefined") {
-      return;
-    }
-    this._observer = new ResizeObserver(([entry]) => {
-      const width = Math.round(entry?.contentRect.width ?? 0);
-      if (width > 0) {
-        this._width = width;
-      }
-    });
-    this._observer.observe(this.renderRoot.querySelector(".measure"));
+    this._picked = null;
+    this._allCases = false;
   }
   willUpdate(changed) {
-    if (changed.has("analysis")) {
-      this._shown = null;
-      this._pinned = false;
+    const old = changed.get("analysis");
+    const rooms = (a2) => a2.circuit.rooms.map((r2) => r2.target.id).join();
+    if (old && rooms(old) !== rooms(this.analysis)) {
+      this._picked = null;
+      this._allCases = false;
     }
   }
   render() {
     const rooms = groupRooms(this.analysis);
     const heads = rooms.flatMap((r2) => r2.heads);
-    const counts = countGroups(heads);
-    const headline = balanceHeadline(counts);
-    const drawn = plot(heads, this._width, HEIGHT);
-    const absent = heads.filter((h2) => !plottable(h2)).length;
-    const everywhere = this.analysis.indicators.reading === "water_too_cold";
+    const all = this.analysis.comparisons;
     return b`
-      <div class="reading ${counts.net > 0 ? "net" : counts.sometimes > 0 ? "alert" : ""}">
-        <b>${t$1(this.hass, headline, {
-      rooms: t$1(this.hass, "heat_n_rooms", { n: rooms.filter((r2) => r2.short).length }),
-      radiators: t$1(this.hass, "heat_n_radiators", { n: heads.filter(isShort).length })
-    })}</b>
-        ${t$1(this.hass, `${headline}_text`)}
-        ${everywhere ? b`<p>
-              ${t$1(this.hass, "heat_bal_everywhere")}
-              <a
-                href=${this.nav.href(CURVE_PATH)}
-                @click=${(ev) => this.nav.navigate(CURVE_PATH, ev)}
-                >${t$1(this.hass, "tab_curve")}</a
-              >
-            </p>` : A}
-      </div>
-      <ul class="counts" aria-label=${t$1(this.hass, "heat_groups")}>
-        ${HEAD_GROUPS.filter((g2) => counts[g2] > 0).map(
-      (g2) => b`<li class="tag">
-            ${this._renderShape(g2)}<span>${t$1(this.hass, `heat_group_${g2}`)}</span><b>${counts[g2]}</b>
-          </li>`
-    )}
-      </ul>
-      <div class="measure"></div>
-      ${drawn ? b`<h3>${t$1(this.hass, "heat_chart_title")}</h3>
-            ${this._renderPlot(drawn)} ${this._renderDetail(heads)}` : A}
-      ${absent > 0 ? b`<p class="note">${t$1(this.hass, "heat_not_drawn", { n: absent })}</p>` : A}
-      ${heads.length > 0 ? this._renderTable(rooms, heads) : A}
-      ${counts.net + counts.sometimes > 0 ? this._renderCauses() : A} ${this._renderMethod()}
+      ${this.analysis.indicators.reading === "water_too_cold" ? b`<div class="reading alert">
+            ${t$1(this.hass, "heat_bal_everywhere")}
+            <a
+              href=${this.nav.href(CURVE_PATH)}
+              @click=${(ev) => this.nav.navigate(CURVE_PATH, ev)}
+              >${t$1(this.hass, "tab_curve")}</a
+            >
+          </div>` : A}
+      ${all ? this._renderComparisons(all) : b`<div class="reading alert">${t$1(this.hass, "heat_err_old")}</div>`}
+      <details class="settings">
+        <summary>${t$1(this.hass, "heat_help_title")}</summary>
+        ${this._renderCauses()} ${this._renderMethod()}
+      </details>
+      ${heads.length > 0 ? b`<details class="settings">
+            <summary>${t$1(this.hass, "heat_table_title")}</summary>
+            ${this._renderTable(rooms, heads)}
+          </details>` : A}
     `;
   }
   _renderShape(group) {
     return b`<svg class="shape" viewBox="0 0 14 14" aria-hidden="true">${shape(group, 7, 7)}</svg>`;
   }
-  // --- Graphique -------------------------------------------------------------------------------
-  _renderPlot(p2) {
-    const picked = p2.points.find((q) => q.head.head_id === this._shown);
-    const order = [...p2.points].sort(
-      (a2, b2) => HEAD_GROUPS.indexOf(groupOf(b2.head)) - HEAD_GROUPS.indexOf(groupOf(a2.head))
-    );
-    return b`<svg
-      class="plot"
-      height=${p2.height}
-      viewBox="0 0 ${p2.width} ${p2.height}"
-      role="img"
-      tabindex="0"
-      aria-label=${t$1(this.hass, "heat_chart_aria")}
-      @pointermove=${(ev) => this._onMove(ev, p2)}
-      @click=${(ev) => this._onClick(ev, p2)}
-      @keydown=${(ev) => this._onKey(ev, p2)}
-    >
-      ${p2.rows.map(
-      ({ value, y: y3 }) => w`<line class=${value === 0 ? "zero" : "grid"} x1=${p2.left} x2=${p2.right}
-            y1=${y3} y2=${y3}></line>
-          <text x=${p2.left - 6} y=${y3 + 4} text-anchor="end">${value > 0 ? `+${value}` : value}</text>
-          ${value === 0 ? w`<text x=${p2.right} y=${y3 - 5} text-anchor="end">${t$1(this.hass, "heat_at_setpoint")}</text>` : A}`
+  // --- Comparaisons ----------------------------------------------------------------------------
+  _renderComparisons(all) {
+    const choice = currentChoice(all, this._picked);
+    return b`
+      ${this._renderCases(all, choice)} ${this._renderChoice(choice)}
+      ${choice ? this._renderCase(all, readCase(this.analysis, choice, this._names)) : A}
+    `;
+  }
+  get _names() {
+    return roomNames(this.analysis, (id) => findRoom(this.overview, id)?.home.name);
+  }
+  _caseName(choice) {
+    const all = this._names;
+    const names = choice.map((i3) => all[i3] ?? "?");
+    return names.length === 1 ? t$1(this.hass, "heat_cmp_inside", { room: names[0] }) : names.join(" ↔ ");
+  }
+  _renderCases(all, choice) {
+    const cases = all.to_look_at;
+    const shown = this._allCases ? cases : cases.slice(0, FIRST_CASES);
+    const names = this._names;
+    const alone = all.short_alone.map((i3) => names[i3] ?? "?").join(", ");
+    return b`
+      <h3>${t$1(this.hass, "heat_cmp_title")}</h3>
+      ${cases.length > 0 ? b`<div class="cases" role="group" aria-label=${t$1(this.hass, "heat_cmp_title")}>
+            ${shown.map(
+      (c2) => b`<button
+                aria-pressed=${isPicked(c2, choice) ? "true" : "false"}
+                @click=${() => this._picked = c2}
+              >
+                ${this._caseName(c2)}
+              </button>`
     )}
-      ${p2.columns.map(
-      ({ value, x: x2 }) => w`<line class="grid" x1=${x2} x2=${x2} y1="12" y2=${p2.bottom}></line>
-          <text x=${x2} y=${p2.bottom + 15} text-anchor="middle">${value}</text>`
-    )}
-      <text x=${(p2.left + p2.right) / 2} y=${p2.height - 4} text-anchor="middle">
-        ${t$1(this.hass, "heat_axis_valve")}
-      </text>
-      ${order.map(({ head, x: x2, y: y3 }) => {
-      const group = groupOf(head);
-      return w`<g>${shape(group, x2, y3, "ring")}${shape(group, x2, y3)}</g>`;
-    })}
-      ${picked ? w`<circle class="picked" cx=${picked.x} cy=${picked.y} r="11"></circle>` : A}
-    </svg>`;
+            ${shown.length < cases.length ? b`<button class="more-cases" @click=${() => this._allCases = true}>
+                  ${t$1(this.hass, "heat_cmp_more", { n: cases.length - shown.length })}
+                </button>` : A}
+          </div>` : alone ? A : this._renderNoCase()}
+      ${alone ? b`<p class="note">${t$1(this.hass, "heat_cmp_alone", { names: alone })}</p>` : A}
+    `;
   }
-  _at(ev, p2) {
-    const box = ev.currentTarget.getBoundingClientRect();
-    return nearest(p2.points, ev.clientX - box.left, ev.clientY - box.top);
-  }
-  _onMove(ev, p2) {
-    if (this._pinned || ev.pointerType === "touch") {
-      return;
+  /** Rien à regarder : ne dire « rien à régler » que de ce qui a été comparé, sans démentir le tableau. */
+  _renderNoCase() {
+    const { judged, missing } = compared(this.analysis);
+    if (judged === 0) {
+      return b`<div class="reading">${t$1(this.hass, "heat_cmp_unknown")}</div>`;
     }
-    const point = this._at(ev, p2);
-    if (point) {
-      this._shown = point.head.head_id;
-    }
-  }
-  _onClick(ev, p2) {
-    const point = this._at(ev, p2);
-    this._pinned = point !== null;
-    this._shown = point?.head.head_id ?? null;
-  }
-  _onKey(ev, p2) {
-    const dir = ev.key === "ArrowLeft" ? -1 : ev.key === "ArrowRight" ? 1 : 0;
-    if (dir === 0) {
-      return;
-    }
-    ev.preventDefault();
-    const at = p2.points.findIndex((q) => q.head.head_id === this._shown);
-    const next = at < 0 ? dir > 0 ? 0 : p2.points.length - 1 : at + dir;
-    this._pinned = true;
-    this._shown = p2.points[Math.min(Math.max(next, 0), p2.points.length - 1)].head.head_id;
-  }
-  /** Le radiateur montré, sous le graphique : rien ne couvre les points, même sur téléphone. */
-  _renderDetail(heads) {
-    const head = heads.find((h2) => h2.head_id === this._shown);
-    return b`<div class="detail" role="status">
-      ${head ? b`<p><b>${this._renderName(head)}</b></p>
-            <p class="tag">${this._renderShape(groupOf(head))}${t$1(this.hass, headText(head))}</p>
-            <p>
-              ${t$1(this.hass, "heat_detail", {
-      temperature: degreesText(this.hass, head.temperature),
-      setpoint: degreesText(this.hass, head.setpoint),
-      gap: gapText(this.hass, head.gap),
-      valve: openingText(head.valve_mean)
-    })}
-            </p>` : b`<p class="note">${t$1(this.hass, "heat_detail_none")}</p>`}
+    const sometimes = this.analysis.heads.some(isShort);
+    return b`<div class="reading ${sometimes || missing > 0 ? "" : "fine"}">
+      ${t$1(this.hass, sometimes ? "heat_cmp_none_sometimes" : "heat_cmp_none")}
+      ${missing > 0 ? t$1(this.hass, "heat_cmp_missing", { n: missing }) : A}
     </div>`;
+  }
+  /** Comparer ce que l'on veut : une pièce, puis ses radiateurs entre eux ou une autre pièce. */
+  _renderChoice(choice) {
+    const rooms = this._names.map((name, i3) => ({ i: i3, name }));
+    rooms.sort((a2, b2) => a2.name.localeCompare(b2.name, void 0, { numeric: true }));
+    const first = choice?.[0];
+    const second = choice?.[1];
+    const pick2 = (a2, b2) => {
+      if (b2 !== null && b2 !== a2) {
+        this._picked = [a2, b2];
+      } else if (hasSeveral(this.analysis, a2)) {
+        this._picked = [a2];
+      } else {
+        const other = rooms.find((r2) => r2.i !== a2);
+        this._picked = other ? [a2, other.i] : [a2];
+      }
+    };
+    return b`<div class="filters compare">
+      <label
+        >${t$1(this.hass, "heat_cmp_pick")}
+        <select
+          @change=${(ev) => pick2(Number(ev.target.value), second ?? null)}
+        >
+          ${first === void 0 ? b`<option value="" selected disabled>${t$1(this.hass, "heat_cmp_pick_room")}</option>` : A}
+          ${rooms.map(
+      (r2) => b`<option value=${r2.i} .selected=${r2.i === first}>${r2.name}</option>`
+    )}
+        </select>
+      </label>
+      ${first === void 0 ? A : b`<label
+            >${t$1(this.hass, "heat_cmp_with")}
+            <select
+              @change=${(ev) => {
+      const { value } = ev.target;
+      pick2(first, value === "" ? null : Number(value));
+    }}
+            >
+              ${hasSeveral(this.analysis, first) ? b`<option value="" .selected=${second === void 0}>
+                    ${t$1(this.hass, "heat_cmp_own")}
+                  </option>` : A}
+              ${rooms.filter((r2) => r2.i !== first).map(
+      (r2) => b`<option value=${r2.i} .selected=${r2.i === second}>${r2.name}</option>`
+    )}
+            </select>
+          </label>`}
+    </div>`;
+  }
+  _renderCase(all, c2) {
+    const todo = steps(c2);
+    const names = { a: c2.favoured ?? "?", b: c2.short ?? "?" };
+    const { noteHead } = c2;
+    const period = (days) => days.length === 0 ? "–" : t$1(this.hass, "heat_cmp_period", {
+      from: dayText(this.hass, days[0]),
+      to: dayText(this.hass, days[days.length - 1])
+    });
+    return b`<div class="case">
+      <h3>${this._caseName(c2.choice)}</h3>
+      <div class="reading ${verdictTone(c2.result)}" role="status">
+        ${t$1(this.hass, verdictText(c2), names)}
+      </div>
+      <p class="note">
+        ${t$1(this.hass, c2.byHeadTemperature ? "heat_cmp_metric_head" : "heat_cmp_metric_valve")}
+      </p>
+      <div class="legend">
+        <span><i class="key b1"></i>${period(all.periods[0])}</span>
+        <span><i class="key b2"></i>${period(all.periods[1])}</span>
+      </div>
+      <ul class="rows">
+        ${c2.rows.map((row) => this._renderRow(row, c2.byHeadTemperature))}
+      </ul>
+      ${todo.length > 0 ? b`<b>${t$1(this.hass, "heat_cmp_todo")}</b>
+            <ol>
+              ${todo.map((key) => b`<li>${t$1(this.hass, key, names)}</li>`)}
+            </ol>` : A}
+      ${this.canNote && noteHead ? b`<div class="actions">
+            <button @click=${() => noteChange(this, "radiator", noteHead)}>
+              ${t$1(this.hass, "heat_cmp_note", names)}
+            </button>
+          </div>` : A}
+      ${c2.choice.length === 1 ? b`<p class="note">${t$1(this.hass, "heat_cmp_one_volume")}</p>` : A}
+    </div>`;
+  }
+  /** Une ligne : la barre des deux périodes, et les mêmes chiffres écrits. */
+  _renderRow(row, byHead) {
+    const recent = row.parts[1] ?? null;
+    const value = (i3) => (byHead ? row.parts[i3]?.head_temperature : row.parts[i3]?.valve_mean) ?? null;
+    const text = (v2) => byHead ? degreesText(this.hass, v2) : openingText(v2);
+    const width = (v2) => `width:${Math.min(100, (v2 ?? 0) / (byHead ? FULL_TEMPERATURE : FULL_VALVE) * 100)}%`;
+    return b`<li>
+      <span class="who">${row.name}</span>
+      <span class="bars" aria-hidden="true">
+        <i class="b1" style=${width(value(0))}></i><i class="b2" style=${width(value(1))}></i>
+      </span>
+      <span class="what">
+        ${value(0) === null && value(1) === null ? t$1(this.hass, "heat_cmp_not_read") : `${text(value(0))} → ${text(value(1))}`}
+        ${recent ? b`<span class="sub"
+              >${byHead ? `${t$1(this.hass, "heat_col_valve")} ${openingText(recent.valve_mean)}, ` : A}${t$1(
+      this.hass,
+      "heat_cmp_gap",
+      {
+        gap: gapText(this.hass, recent.gap),
+        setpoint: degreesText(this.hass, row.setpoint)
+      }
+    )}</span
+            >` : A}
+      </span>
+    </li>`;
   }
   // --- Tableau ---------------------------------------------------------------------------------
   /** Nom du radiateur, lien vers sa pièce dans l'onglet « Pièce » quand elle est connue. */
@@ -8015,7 +8149,6 @@ let DanfossAllyBalancing = class extends i$1 {
     const label = (c2) => t$1(this.hass, `heat_col_${c2}`);
     const median = medianRise(heads);
     return b`
-      <h3>${t$1(this.hass, "heat_table_title")}</h3>
       <p class="note">${t$1(this.hass, "heat_table_order")}</p>
       ${median === null ? A : b`<p class="note">
             ${t$1(this.hass, "heat_rise_median", { value: `${numberText(this.hass, median)} °C/h` })}
@@ -8110,10 +8243,10 @@ __decorateClass$4([
 ], DanfossAllyBalancing.prototype, "canNote", 2);
 __decorateClass$4([
   r$1()
-], DanfossAllyBalancing.prototype, "_width", 2);
+], DanfossAllyBalancing.prototype, "_picked", 2);
 __decorateClass$4([
   r$1()
-], DanfossAllyBalancing.prototype, "_shown", 2);
+], DanfossAllyBalancing.prototype, "_allCases", 2);
 DanfossAllyBalancing = __decorateClass$4([
   customElement("danfoss-ally-balancing")
 ], DanfossAllyBalancing);
@@ -8682,7 +8815,7 @@ class i2 {
  * Copyright 2020 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const r = (o2) => void 0 === o2.strings, m = {}, p = (o2, t2 = m) => o2._$AH = t2;
+const r = (o2) => void 0 === o2.strings, m = {}, p$1 = (o2, t2 = m) => o2._$AH = t2;
 /**
  * @license
  * Copyright 2020 Google LLC
@@ -8704,7 +8837,7 @@ const l = e(class extends i2 {
     } else if (i3.type === t.BOOLEAN_ATTRIBUTE) {
       if (!!t$12 === o2.hasAttribute(l2)) return E;
     } else if (i3.type === t.ATTRIBUTE && o2.getAttribute(l2) === t$12 + "") return E;
-    return p(i3), t$12;
+    return p$1(i3), t$12;
   }
 });
 const NB = " ";
@@ -9735,6 +9868,79 @@ function sensorPendingConfirmed(overview, pending) {
   }
   return pending.room_id === null ? room === null : room?.room_id === pending.room_id;
 }
+function linear(d0, d1, r0, r1) {
+  return (v2) => r0 + (v2 - d0) * (r1 - r0) / (d1 - d0 || 1);
+}
+function niceAxis(lo, hi) {
+  const pad = Math.max(0, (4 - (hi - lo)) / 2);
+  const [a2, b2] = [lo - pad, hi + pad];
+  const step = [1, 2, 5, 10, 20, 50].find((s2) => (b2 - a2) / s2 <= 5) ?? 100;
+  return { lo: Math.floor(a2 / step) * step, hi: Math.ceil(b2 / step) * step, step };
+}
+const LABEL_PX = 52;
+function timeTicks(win, width) {
+  const room = Math.max(1, Math.floor(width / LABEL_PX));
+  const hours = (win.end - win.start) / 36e5;
+  const step = [3, 6, 12, 24, 48, 120, 168].find((h2) => hours / h2 <= room) ?? 240;
+  const out = [];
+  const d2 = new Date(win.start);
+  while (d2.getTime() <= win.end) {
+    out.push({ t: d2.getTime(), midnight: d2.getHours() === 0 });
+    if (step >= 24) {
+      d2.setDate(d2.getDate() + step / 24);
+    } else {
+      d2.setHours(d2.getHours() + step);
+    }
+  }
+  return out;
+}
+const p = (n3) => String(Math.round(n3 * 10) / 10);
+function linePath(spans, x2, y3) {
+  let d2 = "";
+  let prev = null;
+  for (const s2 of spans) {
+    if (s2.value === null) {
+      if (prev?.avg) {
+        d2 += `H${p(x2(prev.end))}`;
+      }
+      prev = null;
+      continue;
+    }
+    const joined = prev !== null && prev.end === s2.start;
+    if (prev?.avg && (!joined || !s2.avg)) {
+      d2 += `H${p(x2(prev.end))}`;
+    }
+    d2 += joined && s2.avg && prev?.avg ? "" : `${joined ? "L" : "M"}${p(x2(s2.start))} ${p(y3(s2.value))}`;
+    d2 += s2.avg ? `L${p(x2((s2.start + s2.end) / 2))} ${p(y3(s2.value))}` : `H${p(x2(s2.end))}`;
+    prev = s2;
+  }
+  return prev?.avg ? `${d2}H${p(x2(prev.end))}` : d2;
+}
+function bandState(value) {
+  return value === null ? "unknown" : value === EXERCISE ? "exercise" : value > 0 ? "on" : "off";
+}
+function bandBlocks(spans, win) {
+  const out = [];
+  const push = (start, end, state) => {
+    const prev = out[out.length - 1];
+    if (end <= start) {
+      return;
+    }
+    if (prev && prev.state === state) {
+      prev.end = end;
+    } else {
+      out.push({ start, end, state });
+    }
+  };
+  let at = win.start;
+  for (const s2 of spans) {
+    push(at, s2.start, "unknown");
+    push(s2.start, s2.end, bandState(s2.value));
+    at = s2.end;
+  }
+  push(at, win.until, "unknown");
+  return out;
+}
 async function readBatch(ids, call) {
   const unique = [...new Set(ids)];
   if (unique.length === 0) {
@@ -10246,7 +10452,7 @@ let DanfossAllyRoomHistory = class extends i$1 {
       if (r2.valve.full !== null) {
         facts.push(
           t$1(this.hass, "hist_read_full", {
-            full: `${FULL_VALVE} %`,
+            full: `${FULL_VALVE$1} %`,
             share: this._share(r2.valve.full)
           })
         );
@@ -10633,8 +10839,8 @@ let DanfossAllyPanel = class extends i$1 {
    * de suite sans toucher la page) : l'adresse a changé, elle est remise.
    */
   _followRoute(path) {
-    const same = path === this._path || path === "/" && this._path === FLEET_PATH;
-    if (!same && !confirmLeave()) {
+    const same2 = path === this._path || path === "/" && this._path === FLEET_PATH;
+    if (!same2 && !confirmLeave()) {
       this._restorePath = this._path;
       return;
     }

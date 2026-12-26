@@ -101,13 +101,17 @@ _LOWERING = frozenset(
 
 @dataclass(frozen=True, slots=True)
 class HeadSeries:
-    """One radiator. ``setpoint`` is its room's; ``room_sensor``: a room sensor is linked to it."""
+    """One radiator. ``setpoint`` is its room's; ``room_sensor``: a room sensor is linked to it.
+
+    ``own`` is what the head itself reads when ``temperature`` comes from the room sensor.
+    """
 
     head_id: str
     valve: Series = field(default_factory=dict)
     temperature: Series = field(default_factory=dict)
     setpoint: Series = field(default_factory=dict)
     room_sensor: bool = False
+    own: Series = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -266,7 +270,7 @@ def _round(value: float | None, digits: int = 2) -> float | None:
 
 
 @dataclass(slots=True)
-class _HeadSamples:
+class HeadSamples:
     """Readings of one radiator over the occupied hours."""
 
     valve: list[float] = field(default_factory=list)
@@ -274,14 +278,15 @@ class _HeadSamples:
     full: list[tuple[date, float, float, float]] = field(default_factory=list)
     valve_days: set[date] = field(default_factory=set)
     temperature: list[float] = field(default_factory=list)
+    own: list[tuple[date, float]] = field(default_factory=list)  # read by the head itself
     off_comfort: int = 0
     setpoints: int = 0
 
 
 def _collect(
     head: HeadSeries, occupancy: Occupancy, clock: _Clock, comfort: float | None
-) -> _HeadSamples:
-    out = _HeadSamples()
+) -> HeadSamples:
+    out = HeadSamples()
     if not occupancy.known:
         return out
     assert occupancy.start_hour is not None and occupancy.end_hour is not None
@@ -300,6 +305,9 @@ def _collect(
                 continue
         out.valve.append(valve)
         out.valve_days.add(day)
+        own = (head.own if head.room_sensor else head.temperature).get(ts)
+        if own is not None:
+            out.own.append((day, own))
         temperature = head.temperature.get(ts)
         if temperature is None:
             continue
@@ -378,7 +386,7 @@ def _head_result(
     tz: tzinfo,
     step_s: float,
     relay_on: Series | None,
-) -> tuple[dict[str, Any], _HeadSamples]:
+) -> tuple[dict[str, Any], HeadSamples]:
     comfort = comfort_setpoint(head.setpoint, step_s) if head.setpoint else None
     samples = _collect(head, occupancy, _Clock(tz), comfort)
     full = samples.full
@@ -391,6 +399,7 @@ def _head_result(
         "setpoint": _round(fmean(s[3] for s in full) if judged else None, 1),
         "temperature": _round(fmean(samples.temperature) if samples.temperature else None, 1),
         "gap": _round(fmean(s[2] - s[3] for s in full) if judged else None),
+        "head_temperature": _round(fmean(t for _, t in samples.own) if samples.own else None, 1),
         "valve_mean": _round(fmean(samples.valve) if samples.valve else None, 1),
         "full_open_share": _share(v >= FULL_OPEN_PCT for v in samples.valve),
         "nearly_closed_share": _share(v <= NEARLY_CLOSED_PCT for v in samples.valve),
@@ -565,10 +574,12 @@ def _analyse(
     excluded: list[dict[str, str]] = []
     with_sensor = 0
     head_days: dict[str, set[date]] = {}
+    head_samples: dict[str, HeadSamples] = {}
     for head in heads:
         result, samples = _head_result(head, occupancy, tz, step_s, relay_on)
         results[head.head_id] = result
         head_days[head.head_id] = samples.valve_days
+        head_samples[head.head_id] = samples
         if (reason := _exclusion(result)) is not None:
             excluded.append({"head_id": head.head_id, "reason": reason})
             continue
@@ -611,13 +622,13 @@ def _analyse(
     }
     if not occupancy.known:
         circuit["confidence"] = _no_confidence(["occupancy_unknown"])
-        return {"heads": results, "circuit": circuit}
+        return {"heads": results, "circuit": circuit, "samples": head_samples}
     if judged < MIN_JUDGED_HEADS or len(by_day) < MIN_DAYS:
         # With too few days no head can be judged either: the days are then what is missing.
         enough_days = len(occupancy.days) >= MIN_DAYS
         reason = "too_few_heads" if judged < MIN_JUDGED_HEADS and enough_days else "not_enough_data"
         circuit["confidence"] = _no_confidence([reason])
-        return {"heads": results, "circuit": circuit}
+        return {"heads": results, "circuit": circuit, "samples": head_samples}
 
     reasons = ["outdoor_and_water_temperature_unknown"]
     if step_s >= HOUR_S:
@@ -658,4 +669,4 @@ def _analyse(
     else:
         circuit["reading"] = CIRCUIT_NO_SIGN
     circuit["confidence"] = _confidence(reasons)
-    return {"heads": results, "circuit": circuit}
+    return {"heads": results, "circuit": circuit, "samples": head_samples}

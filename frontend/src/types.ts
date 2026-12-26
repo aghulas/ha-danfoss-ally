@@ -457,6 +457,52 @@ export interface HeatingHead {
   short_share: number | null;
   rise: { c_per_h: number | null; mornings: number; relay_checked: boolean };
   throttle_candidate: boolean;
+  /** Ce que lit la tête elle-même, même quand une sonde de pièce la remplace (2.12.0). */
+  head_temperature?: number | null;
+  /** Période ancienne, puis récente (2.12.0). */
+  parts?: (ComparePart | null)[];
+}
+
+/** Chiffres d'un radiateur, ou d'une pièce, sur une des deux périodes (contrat §3.9). */
+export interface ComparePart {
+  valve_mean: number;
+  gap: number;
+  head_temperature: number | null;
+}
+
+export type ComparisonReading =
+  | "uneven"
+  | "no_spare"
+  | "short_alike"
+  | "harmless"
+  | "even"
+  | "all_open"
+  | "not_confirmed"
+  | "setpoints_differ"
+  | "unknown";
+
+/** `favoured` : le mieux servi ; `short` : l'autre. Une tête, ou la place d'une pièce. */
+export interface Comparison<Id = string | number> {
+  reading: ComparisonReading;
+  favoured: Id | null;
+  short: Id | null;
+  doubts: string[];
+}
+
+export interface HeatingComparisons {
+  periods: [string[], string[]];
+  rooms: (Comparison<string> & {
+    target: Target;
+    judged_heads: string[];
+    setpoint: number | null;
+    parts: (ComparePart | null)[];
+  })[];
+  /** Les paires sans assez de mesures n'y sont pas. */
+  pairs: (Comparison<number> & { rooms: [number, number] })[];
+  /** Une pièce, ou celle qui peut céder puis celle qui manque ; le plus grand manque d'abord. */
+  to_look_at: ([number] | [number, number])[];
+  /** Pièces qui manquent de chaleur, sans lieu à leur comparer. */
+  short_alone: number[];
 }
 
 /** Réponse de `heating/analysis`. Jours au format `AAAA-MM-JJ`, températures en °C. */
@@ -488,6 +534,8 @@ export interface HeatingAnalysis {
     left_out_days: (ValveFigures & { day: string })[];
   };
   heads: HeatingHead[];
+  /** Absent d'une intégration plus ancienne que cet écran. */
+  comparisons?: HeatingComparisons;
 }
 
 /** Demande de `heating/analysis` : un circuit OU des pièces. */

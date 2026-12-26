@@ -107,15 +107,6 @@ export const heatingStyles = css`
     margin: 4px 0 0;
     padding-left: 20px;
   }
-  .counts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 16px;
-    margin: 14px 0 0;
-    padding: 0;
-    font-size: max(12px, 0.85rem);
-    list-style: none;
-  }
   .tag {
     display: inline-flex;
     align-items: center;
@@ -145,34 +136,73 @@ export const heatingStyles = css`
     stroke: var(--neutral);
     stroke-width: 2;
   }
-  .ring {
-    fill: var(--surface);
-    stroke: var(--surface);
-    stroke-width: 4;
+  .reading.fine {
+    border-left-color: var(--ample);
   }
-  .picked {
-    fill: none;
-    stroke: var(--ink);
-    stroke-width: 2;
+  .cases {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
   }
-  .zero {
-    stroke: var(--axis);
-    stroke-width: 1.5;
+  .cases button {
+    text-align: left;
   }
-  .plot {
-    cursor: pointer;
+  .cases button[aria-pressed="true"] {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--surface);
   }
-  .detail {
-    box-sizing: border-box;
-    min-height: 5.6em;
-    padding: 8px 12px;
+  .cases .more-cases {
+    border-style: dashed;
+  }
+  .compare {
+    margin-top: 12px;
+  }
+  .compare label {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    max-width: 100%;
+  }
+  .case {
+    margin-top: 14px;
+    padding: 0 12px 12px;
     border: 1px solid var(--grid);
     border-radius: 8px;
-    font-size: max(12px, 0.85rem);
+    font-size: 0.92rem;
     line-height: 1.45;
   }
-  .detail p {
-    margin: 0;
+  .case h3 {
+    margin-top: 12px;
+    font-size: 1rem;
+    color: var(--ink);
+  }
+  .case ol {
+    margin: 4px 0 0;
+    padding-left: 20px;
+  }
+  .case .actions {
+    margin-top: 10px;
+  }
+  .rows {
+    margin: 4px 0 12px;
+    padding: 0;
+    list-style: none;
+  }
+  .rows li {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 4fr) minmax(0, 4fr);
+    gap: 4px 12px;
+    align-items: center;
+    padding: 8px 0;
+    border-top: 1px solid var(--grid);
+  }
+  .bars i {
+    display: block;
+    height: 8px;
+    margin: 2px 0;
+    border-radius: 0 3px 3px 0;
   }
   .heads td:first-child,
   .days td:first-child {
@@ -254,6 +284,9 @@ export const heatingStyles = css`
     font-size: max(12px, 0.85rem);
   }
   @media (max-width: 640px) {
+    .rows li {
+      grid-template-columns: minmax(0, 1fr);
+    }
     .heads thead,
     .days thead {
       position: absolute;
@@ -328,7 +361,6 @@ export const heatingStyles = css`
       padding: 14px 0;
     }
     .reading a,
-    .detail a,
     .heads a {
       display: inline-flex;
       align-items: center;

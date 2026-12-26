@@ -471,10 +471,16 @@ can raise it.
     "setpoint": 21.0, "temperature": 19.6, "gap": -1.4, "valve_mean": 93.0,
     "full_open_share": 0.8, "nearly_closed_share": 0.0, "short_share": 0.65,
     "rise": {"c_per_h": 1.1, "mornings": 8, "relay_checked": true},
-    "throttle_candidate": false
-  }]
+    "throttle_candidate": false,
+    "head_temperature": 19.6,
+    "parts": [{"valve_mean": 94.0, "gap": -1.5, "head_temperature": 19.5}, {"valve_mean": 92.0, "gap": -1.3, "head_temperature": 19.7}]
+  }],
+  "comparisons": {"…": "§3.9"}
 }
 ```
+
+`head_temperature` (2.12.0) is what the head itself reads, even when a room sensor replaces it in
+`temperature`. `parts` and `comparisons` (2.12.0): §3.9.
 
 Shares are 0–1, temperatures °C, speeds °C/h; a figure that cannot be computed is null.
 
@@ -626,6 +632,84 @@ to `low`: `setpoint_changed` (≥ 0.5 °C), `sensor_changed` (head on one side, 
 other), `heads_changed` (curve: more than 10 % of the radiators counted differ), `days_left_out` (more days left out after than before: boiler off, or an
 adjustment that leaves every room cold, the figures being the same), and those of §3.7. The
 14, 5 and 7 days, 0.5 °C and 10 % are choices of this integration, not proven on site.
+
+### 3.9 Radiators compared (`comparisons` of `HeatingAnalysis`, read only, 2.12.0)
+
+A lockshield valve is set relatively: this radiator gives off more than that one. `comparisons` puts
+two radiators of a room, or two rooms of the circuit, side by side; it ranks nothing over the whole
+circuit. Computation: `heating_pairs.py` (pure).
+
+```json
+{
+  "periods": [["2026-01-05", "2026-01-06"], ["2026-01-12", "2026-01-13"]],
+  "rooms": [{
+    "target": {"type": "room", "id": "…"}, "judged_heads": ["…", "…"], "setpoint": 21.0,
+    "parts": [{"valve_mean": 62.0, "gap": -0.4, "head_temperature": null}, null],
+    "reading": "uneven", "favoured": "<head id>", "short": "<head id>", "doubts": []
+  }],
+  "pairs": [{"rooms": [0, 3], "reading": "uneven", "favoured": 0, "short": 3, "doubts": ["very_cold"]}],
+  "to_look_at": [[0, 3], [2]],
+  "short_alone": [5]
+}
+```
+
+- `rooms` has the order of `circuit.rooms`, and a room is designated everywhere by its position there.
+  The reading of a room compares its radiators with one another; `pairs` compares two rooms, each as
+  the mean of its radiators. A pair that cannot be judged (`unknown`) is left out of `pairs`.
+- **Two periods**: the occupied days used are cut in two, the older ones and the newer ones. A
+  difference, a lack of heat or a margin counts only when it shows **in both**. A radiator needs, in
+  each, 2 occupied days and 6 hours of readings with the setpoint, or its part is null and it is not
+  compared; nor is a radiator whose §3.7 reading is `unknown` or `not_heated`.
+- **Better served**: not more open than the other (within 5 points), and either 0.5 °C or more
+  closer to its setpoint, or 15 points or more less open and as warm (within 0.3 °C).
+- **Heads that follow a room sensor**: gap and opening do not tell them apart. As soon as one radiator
+  of a room follows a sensor, those of this room are compared by what their own head reads: the better
+  served is 2 °C or more above the other, without being more open (within 5 points). A head whose own
+  temperature is missing in a period makes the comparison `unknown`.
+- **Lacks heat**: mean opening ≥ 70 % and at least 0.3 °C under the setpoint, or fully open and below
+  the setpoint for half of the time (the clear lack of §3.7). Cold with a valve half
+  open is a matter for the head, not for the flow.
+- **Has some to give**: at the setpoint (within 0.3 °C), with a mean opening above 10 % (below, it
+  takes next to nothing already) and up to 60 %, and not fully open and cold for half of a period. For radiators
+  compared by their own head, only the opening counts: above 10 % and under 70 %. A room with a radiator
+  that lacks heat has nothing to give.
+
+| `reading` | Rule |
+|---|---|
+| `uneven` | `short` lacks heat, `favoured` is better served and has some to give |
+| `no_spare` | the same, but `favoured` has nothing to give |
+| `short_alike` | heat is lacking in both periods, and no confirmed difference explains it |
+| `harmless` | `favoured` is better served; `short` never lacks heat |
+| `not_confirmed` | a difference, or its lack of heat, in one period only |
+| `all_open` | no clear difference, all at 80 % or more |
+| `even` | no clear difference |
+| `setpoints_differ` | two rooms, setpoints more than 0.5 °C apart (the radiators of a room share one) |
+| `unknown` | fewer than two radiators, or rooms, can be compared |
+
+A room takes the reading of its most telling pair, `uneven` first, then `no_spare`: the radiator that
+lacks the most heat, against the least open one; by their own head, the coldest against the hottest.
+Then come `unknown`, when a head's own temperature is missing, and `short_alike`, as soon as one
+radiator lacks heat. `favoured` and `short` are null for the other
+readings, except `harmless`.
+
+`doubts`, on `uneven`, `no_spare` and `harmless`: `very_cold` (2 °C or more under the setpoint in a
+period: rather a window, an air extraction or a dead radiator), `suspect_temperature` (30 °C or more
+on either side; read by the head itself when that is what is compared), `mixed_sources` (two rooms:
+`favoured` is measured next to a radiator and `short` by a room sensor, so `favoured` may be cooler than
+it looks).
+
+`to_look_at`: for each room with a radiator that lacks heat, most missing degrees first, the one
+comparison to open: `[room]` when it is `uneven` inside; else `[room that can give, room]`, with the
+least open of those that can; else `[room]` if its radiators could be compared. When the first word
+of the room's name ("E-0" in "E-0 Hall") is shared with another room, only rooms with that same word
+are proposed. `short_alone`: the rooms left, which lack heat with nothing to be compared with.
+
+**Not known**: which radiators share a riser, and whether the radiators of a Danfoss room share the
+same air (toilets, floors of a staircase). On an Ally gateway, load balancing may also bring the
+openings of a room's heads closer to one another. The thresholds are choices of this integration, made
+on one install: over two weeks of December there, the clear differences between rooms were found again
+the second week 273 times out of 300, those between radiators of a room, by the opening alone, 9 times
+out of 16. Hence the two periods.
 
 ## 4. Cloud calls (`api/` layer)
 
@@ -1530,7 +1614,9 @@ The past of one room, **read only**: it shows and states facts, it advises and s
 
 ### 8.5 Balancing (panel tab "Balancing", 2.8.0)
 
-Which radiators of a circuit are short of heat, and what to check on site. **Read only**: it shows and
+Which radiator of a room gives off more than another, which place has heat to spare for another, and
+what to check on site before touching a lockshield valve. Since 2.12.0 the tab compares, instead of
+ranking a whole circuit. **Read only**: it shows and
 explains, the user decides, nothing is set. Address `/balancing`. Reads `heating/circuits` and
 `heating/analysis` (§3.7) only; open to every user, like those commands.
 
@@ -1552,11 +1638,24 @@ explains, the user decides, nothing is set. Address `/balancing`. Reads `heating
 - **Days the boiler was probably off** are named at the top: left out (`left_out_days`), with a button
   that counts them (all the days are then sent, `days`), or counted (`suspect_days`), with a button
   that leaves them out.
-- **Chart**: one point per radiator, mean valve opening against the gap to the setpoint; shape and
-  colour give the group. A radiator without a gap or an opening, or in a room that is not heated, is
-  not drawn, and the number of these is stated. Selecting a point (mouse, touch, arrow keys) shows
-  its figures under the chart.
-- **Groups**, from the `reading` of §3.7 and never judged again by the frontend:
+- **Worth a look** (2.12.0): the comparisons of `to_look_at` (§3.9), five at first and the others behind
+  a button; the first one is open. When there is none, the tab says so of the radiators
+  compared only, and how many could not be; it points to the table when a radiator is short of heat there.
+  The rooms of `short_alone` are named.
+- **Own choice** (2.12.0): any room, with its own radiators side by side or with any other room. The
+  choice stays through a new analysis of the same rooms.
+- **A comparison** (2.12.0): the verdict in one sentence; a line per radiator, or per room, from the
+  better served to the other, with the figures of both periods as bars and in writing (mean opening,
+  or the head's own temperature when the heads follow a room sensor); then what to do, in order. The
+  verdict is the `reading` of §3.9, never judged again by the frontend; an unknown one is shown as "nothing to
+  compare". Two rooms with the same name carry the name of their home.
+- **What to do** (2.12.0) is given for `uneven`, `no_spare` and `short_alike`; `harmless` shows its doubts
+  only. The doubts and the checks on site
+  come first; closing a lockshield valve a little comes last, for `uneven` only, on one radiator.
+  An administrator can then note the change in the journal, when a single radiator is concerned.
+- **Older integration**: without `comparisons` in the answer, the tab says to restart Home Assistant,
+  and still shows the table.
+- **Groups** of the table, from the `reading` of §3.7 and never judged again by the frontend:
 
 | Group | `reading` |
 |---|---|
@@ -1568,8 +1667,6 @@ explains, the user decides, nothing is set. Address `/balancing`. Reads `heating
 | Not heated | `not_heated` |
 | Not known | `unknown`, and any code this frontend does not know |
 
-- **Summary** (2.11.0): the rooms and the radiators short of heat (`short_net`,
-  `short_sometimes`) are both counted; the groups above are counted in radiators.
 - **Order of the table** (2.11.0): radiators grouped by room (`target`; name from
   `circuit.rooms`), each room under its own heading.
   - Rooms with a radiator short of heat come first, by **missing degrees** (−`gap`), whether the lack
@@ -1582,10 +1679,10 @@ explains, the user decides, nothing is set. Address `/balancing`. Reads `heating
     after those whose missing degrees are known, and its room heading says they are not reliable; any
     other comes at the very end. A `low` confidence for another reason keeps its place.
   - Inside a room, the same order. Ties: the group, then the name (#2 before #10), then the id.
-- **Table**: every radiator, with its setpoint, temperature, opening, time
+- **Table**, folded: every radiator, with its setpoint, temperature, opening, time
   fully open and warm-up speed (with the median of the circuit from 3 radiators up, for comparison
-  only), what to check on site, and its confidence with every reason in a plain sentence. Closing a
-  lockshield valve a little is suggested only on a `throttle_candidate`. A radiator links to its room
+  only), what to check on site, and its confidence with every reason in a plain sentence. A
+  `throttle_candidate` is sent back to the comparisons. A radiator links to its room
   in the "Room" tab when the room is in `overview`.
 - **Errors**: each code of §5.4 this command can return has its sentence, as do a refusal of rights
   and an older integration that does not know the command.

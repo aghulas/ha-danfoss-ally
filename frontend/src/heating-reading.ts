@@ -135,24 +135,6 @@ export function groupRooms(analysis: Pick<HeatingAnalysis, "circuit" | "heads">)
     .map(({ room }) => room);
 }
 
-export function countGroups(heads: readonly HeatingHead[]): Record<HeadGroup, number> {
-  const out = { net: 0, sometimes: 0, check: 0, ample: 0, normal: 0, off: 0, unknown: 0 };
-  for (const head of heads) {
-    out[groupOf(head)] += 1;
-  }
-  return out;
-}
-
-/** Phrase de tête de l'onglet « Équilibrage ». */
-export function balanceHeadline(
-  counts: Record<HeadGroup, number>,
-): "heat_bal_short" | "heat_bal_none_short" | "heat_bal_nothing" {
-  if (counts.net + counts.sometimes > 0) {
-    return "heat_bal_short";
-  }
-  return counts.ample + counts.normal > 0 ? "heat_bal_none_short" : "heat_bal_nothing";
-}
-
 const HEAD_TEXT: Record<HeadReading, StringKey> = {
   short_net: "heat_read_short_net",
   short_sometimes: "heat_read_short_sometimes",

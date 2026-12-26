@@ -299,6 +299,13 @@ async def test_analysis_of_a_relay_circuit(hass: HomeAssistant) -> None:
     assert result["window"]["step"] == "15min"
     assert result["window"]["last_day"] == _midnight(1).date().isoformat()
     assert result["window"]["recorder_keep_days"] == get_instance(hass).keep_days
+    # room_1 holds one radiator short of heat and one almost closed, which has nothing to give.
+    compared = result["comparisons"]
+    assert [r["target"]["id"] for r in compared["rooms"]] == ["room_1", "room_2"]
+    assert compared["rooms"][0]["reading"] == "no_spare"
+    assert compared["rooms"][0]["short"] == "0xA1"
+    assert sum(len(p) for p in compared["periods"]) == DAYS - 1
+    assert heads["0xA1"]["parts"][1] == {"valve_mean": 100.0, "gap": -2.0, "head_temperature": 18.0}
     json.dumps(result)  # plain data only
 
 
@@ -399,6 +406,9 @@ async def test_room_sensor_and_boiler_relay_are_used(hass: HomeAssistant) -> Non
     head = next(h for h in result["heads"] if h["head_id"] == "0xA3")
     assert head["temperature_source"] == "room_sensor" and head["temperature"] == 20.0
     assert head["rise"] == {"c_per_h": 1.0, "mornings": DAYS, "relay_checked": True}
+    # What the head reads itself is kept beside the sensor's.
+    assert head["head_temperature"] == 25.0
+    assert head["parts"][0]["head_temperature"] == 25.0
 
 
 # --- Refusals -------------------------------------------------------------------------------------
