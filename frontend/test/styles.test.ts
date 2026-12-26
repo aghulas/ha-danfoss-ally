@@ -132,7 +132,7 @@ describe("cibles tactiles des onglets Pièce, Équilibrage, Loi d'eau et Journal
   }
   it.each([
     [roomHistoryStyles.cssText, ["select", "button", "summary"]],
-    [heatingStyles.cssText, [".choices label", ".reading a", ".detail a", ".heads a"]],
+    [heatingStyles.cssText, [".choices label", ".reading a", ".heads a"]],
     [journal, [".kinds label", ".fields input", ".fields select", "textarea"]],
   ])("%#. 44 px au moins, après les règles de base", (css, selectors) => {
     const { before, block } = touch(css);

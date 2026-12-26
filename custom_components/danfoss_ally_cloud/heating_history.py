@@ -27,6 +27,7 @@ from homeassistant.util.unit_conversion import TemperatureConverter
 from . import heating_indicators as hi
 from .companion_relays import relay_slug
 from .const import DATA_COORDINATOR, DOMAIN
+from .heating_pairs import compare_heads
 from .ops_common import OperationError
 from .ops_views import _sensor_rooms
 from .sensor import ACTIVE_SETPOINT
@@ -423,6 +424,7 @@ def _head_series(head: _Head, history: _History) -> hi.HeadSeries:
         temperature=sensor if use_sensor else own,
         setpoint=_setpoint(head, history),
         room_sensor=use_sensor,
+        own=own,
     )
 
 
@@ -504,6 +506,15 @@ async def analysis(
         )
         series = [_head_series(head, history) for head in heads]
         result = hi.analyse_circuit(series, occupancy, tz, step_s=step_s, relay_on=history.relay_on)
+        compared = compare_heads(
+            circuit.payload["rooms"],
+            result["heads"],
+            result["samples"],
+            {own.head_id: own.room_sensor for own in series},
+            result["occupancy"].days,
+            step_s=step_s,
+        )
+        head_parts = compared.pop("head_parts")
         return {
             "circuit": circuit.payload,
             "window": {
@@ -522,9 +533,11 @@ async def analysis(
                     "target": head.room["target"],
                     "temperature_source": "room_sensor" if own.room_sensor else "head",
                     **result["heads"][head.dev.id],
+                    "parts": head_parts[head.dev.id],
                 }
                 for head, own in zip(heads, series, strict=True)
             ],
+            "comparisons": compared,
         }
 
     return await hass.async_add_executor_job(compute)

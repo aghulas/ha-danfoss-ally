@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+**Changed**
+
+- Balancing: the tab now compares, instead of ranking a whole circuit. It puts side by side the radiators
+  of one room, or two rooms, over two periods: a difference counts only when both show it. "Worth a look"
+  lists the comparisons to start with, and any room can be chosen. Each comparison gives a verdict, its
+  figures and what to check on site, in order; it sets nothing.
+- Radiators that follow the same room sensor are compared by the temperature their own head reads, since
+  their room temperature is the same.
+- The chart of all the radiators and the summary by group are gone. The table stays, folded.
+
+**Added**
+
+- The heating analysis returns `comparisons`, and for each radiator `parts` and `head_temperature`
+  (`docs/interface-contract.md` §3.9).
+
 ## 2.11.0 — A panel that keeps itself up to date
 
 **Added**

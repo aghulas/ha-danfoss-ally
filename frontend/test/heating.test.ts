@@ -1,11 +1,9 @@
 /** Onglets « Équilibrage » et « Loi d'eau » (contrat §8.5, §8.6). Données synthétiques. */
 import { describe, expect, it, vi } from "vitest";
 
-import { nearest, plot } from "../src/heating-chart";
+import { compared as comparedHeads, currentChoice, hasSeveral, readCase, roomNames, steps, verdictText, verdictTone } from "../src/heating-pairs";
 import {
-  balanceHeadline,
   circuitText,
-  countGroups,
   curveDays,
   excludedHeads,
   groupOf,
@@ -29,12 +27,14 @@ import { dayText, gapText } from "../src/heating-text";
 import { shareText } from "../src/history-reading";
 import { t } from "../src/localize";
 import type {
+  ComparisonReading,
   FleetOverview,
   FleetRoom,
   HassLike,
   HeadReading,
   HeatingAnalysis,
   HeatingCircuit,
+  HeatingComparisons,
   HeatingHead,
 } from "../src/types";
 
@@ -209,25 +209,6 @@ describe("demande d'analyse", () => {
 });
 
 describe("classement des radiateurs", () => {
-  it("compte par classe ; « toujours à fond » n'est pas un manque", () => {
-    const heads = [
-      head("n", "normal"),
-      head("a", "always_open"),
-      head("s", "short_sometimes"),
-      head("x", "unknown"),
-      head("c1", "short_net", { valve_mean: 91 }),
-      head("c2", "short_net", { valve_mean: 98 }),
-    ];
-    expect(countGroups(heads)).toMatchObject({ net: 2, sometimes: 1, check: 1, normal: 1, unknown: 1 });
-  });
-
-  it("ne dit « aucun manque » que si des radiateurs ont été lus", () => {
-    const line = (...h: HeatingHead[]) => balanceHeadline(countGroups(h));
-    expect(line(head("a", "short_sometimes"))).toBe("heat_bal_short");
-    expect(line(head("a", "normal"))).toBe("heat_bal_none_short");
-    expect(line(head("a", "unknown"), head("b", "not_heated"))).toBe("heat_bal_nothing");
-  });
-
   it("ne propose de brider que les candidats désignés", () => {
     expect(headCheck(head("a", "well_served"))).toBeNull();
     expect(headCheck(head("a", "well_served", { throttle_candidate: true }))).toBe("heat_check_throttle");
@@ -355,22 +336,6 @@ describe("radiateurs par pièce", () => {
     expect(group(at("ailleurs", "a", "normal"))[0]!.name).toBe("Salle a");
     expect(group()).toEqual([]);
   });
-
-  it("dit le nombre de pièces et de radiateurs, au singulier et au pluriel", () => {
-    const line = (language: string, r: number, h: number) => {
-      const hass = { language } as HassLike;
-      return t(hass, "heat_bal_short", {
-        rooms: t(hass, "heat_n_rooms", { n: r }),
-        radiators: t(hass, "heat_n_radiators", { n: h }),
-      });
-    };
-    expect(line("en", 9, 17)).toBe("Short of heat: 9 rooms, 17 radiators");
-    expect(line("en", 1, 2)).toBe("Short of heat: 1 room, 2 radiators");
-    expect(line("en", 1, 1)).toBe("Short of heat: 1 room, 1 radiator");
-    expect(line("fr", 9, 17)).toBe("Manque de chaleur : 9 pièces, 17 radiateurs");
-    expect(line("fr", 1, 2)).toBe("Manque de chaleur : 1 pièce, 2 radiateurs");
-    expect(line("fr", 1, 1)).toBe("Manque de chaleur : 1 pièce, 1 radiateur");
-  });
 });
 
 describe("loi d'eau", () => {
@@ -410,31 +375,152 @@ describe("loi d'eau", () => {
   });
 });
 
-describe("graphique", () => {
-  it("ne place que les radiateurs mesurés, de gauche à droite", () => {
-    const p = plot(
-      [
-        head("b", "normal", { valve_mean: 80, gap: -1 }),
-        head("a", "normal", { valve_mean: 20, gap: 0.5 }),
-        head("x", "unknown", { gap: null }),
-        head("g", "not_heated", { gap: 7 }),
-      ],
-      400,
-      300,
-    )!;
-    expect(p.points.map((q) => q.head.head_id)).toEqual(["a", "b"]);
-    expect(p.points[0]!.y).toBeLessThan(p.points[1]!.y);
-    expect(p.rows.some((r) => r.value === 0)).toBe(true);
-    for (const q of p.points) {
-      expect(q.y).toBeGreaterThanOrEqual(0);
-      expect(q.y).toBeLessThanOrEqual(p.bottom);
-    }
-    const a = p.points[0]!;
-    expect(nearest(p.points, a.x + 5, a.y)).toBe(a);
-    expect(nearest(p.points, a.x + 60, a.y + 60)).toBeNull();
-    expect(plot([head("x", "unknown", { gap: null })], 400, 300)).toBeNull();
+describe("comparaisons", () => {
+  const part = (valve_mean: number, gap = 0, head_temperature: number | null = null) => ({
+    valve_mean,
+    gap,
+    head_temperature,
+  });
+  const none = { favoured: null, short: null, doubts: [] as string[] };
+  /** Pièce 0 : deux radiateurs ; pièces 1 et 2 : un seul. */
+  function compared(over: Partial<HeatingComparisons> = {}, source: HeatingHead["temperature_source"] = "head") {
+    const at = (r: string, id: string, a: number, b: number, own: number) =>
+      head(id, "normal", {
+        name: id,
+        target: { type: "room", id: r },
+        temperature_source: source,
+        parts: [part(a, 0, own), part(b, 0, own)],
+      });
+    const heads = [at("g0", "a", 90, 92, 22), at("g0", "b", 40, 30, 28), at("g1", "c", 95, 95, 19), at("g2", "d", 20, 20, 21)];
+    const c = circuit("c1", 3);
+    c.rooms.forEach((r) => {
+      r.head_ids = heads.filter((h) => h.target.id === r.target.id).map((h) => h.head_id);
+    });
+    const room = (i: number) => ({
+      ...none,
+      reading: "unknown" as const,
+      target: c.rooms[i]!.target,
+      judged_heads: c.rooms[i]!.head_ids,
+      setpoint: 21,
+      parts: [part([65, 95, 20][i]!), part([61, 95, 20][i]!)],
+    });
+    const comparisons: HeatingComparisons = {
+      periods: [["2026-01-05", "2026-01-06"], ["2026-01-07", "2026-01-08"]],
+      rooms: [{ ...room(0), reading: "uneven", favoured: "b", short: "a" }, room(1), room(2)],
+      pairs: [{ ...none, rooms: [1, 2], reading: "uneven", favoured: 2, short: 1 }],
+      to_look_at: [[2, 1], [0]],
+      short_alone: [],
+      ...over,
+    };
+    return { ...analysis(heads), circuit: c, comparisons };
+  }
+
+  it("ouvre le premier cas à regarder ; un choix disparu ne compte plus", () => {
+    const all = compared().comparisons;
+    expect(currentChoice(all, null)).toEqual([2, 1]);
+    expect(currentChoice(all, [0])).toEqual([0]);
+    expect(currentChoice(all, [0, 9])).toEqual([2, 1]);
+    expect(currentChoice({ ...all, to_look_at: [] }, null)).toBeNull();
+    expect([0, 1].map((i) => hasSeveral(compared(), i))).toEqual([true, false]);
   });
 
+  it("dans une pièce : du mieux servi à l'autre, par la vanne", () => {
+    const c = readCase(compared(), [0]);
+    expect(c.rows.map((r) => r.id)).toEqual(["b", "a"]);
+    expect([c.favoured, c.short, c.noteHead, c.byHeadTemperature]).toEqual(["b", "a", "b", false]);
+    expect(verdictText(c)).toBe("heat_cmp_uneven");
+  });
+
+  it("avec une sonde de pièce : par la température de chaque tête", () => {
+    const c = readCase(compared({}, "room_sensor"), [0]);
+    expect(c.byHeadTemperature).toBe(true);
+    expect(c.rows.map((r) => r.id)).toEqual(["b", "a"]);
+    expect(verdictText(c)).toBe("heat_cmp_uneven_sensor");
+  });
+
+  it("entre deux pièces : le même verdict dans les deux sens", () => {
+    for (const choice of [[1, 2], [2, 1]] as const) {
+      const c = readCase(compared(), choice);
+      expect([c.favoured, c.short, c.noteHead]).toEqual(["g2", "g1", "d"]);
+      expect(c.rows.map((r) => r.name)).toEqual(["g2", "g1"]);
+      expect(steps(c)).toContain("heat_cmp_step_pipes");
+    }
+  });
+
+  it("une paire absente, ou un verdict inconnu, n'affirme rien", () => {
+    const c = readCase(compared(), [0, 1]);
+    expect([c.result.reading, verdictText(c), steps(c), c.noteHead]).toEqual([
+      "unknown",
+      "heat_cmp_unknown",
+      [],
+      null,
+    ]);
+    const odd = { ...c, result: { ...c.result, reading: "futur" as "even" } };
+    expect([verdictText(odd), verdictTone({ ...odd.result, doubts: [] }), steps(odd)]).toEqual(["heat_cmp_unknown", "", []]);
+  });
+
+  it("ne fait freiner un radiateur qu'après les vérifications, et jamais sans manque", () => {
+    const c = readCase(compared(), [0]);
+    const as = (reading: ComparisonReading, doubts: string[] = []) =>
+      steps({ ...c, result: { ...c.result, reading, doubts } });
+    for (const reading of ["harmless", "even", "all_open", "not_confirmed", "setpoints_differ", "unknown"] as const) {
+      expect(as(reading)).toEqual([]);
+    }
+    expect(as("harmless", ["very_cold"])).toEqual(["heat_cmp_doubt_cold"]);
+    for (const reading of ["no_spare", "short_alike"] as const) {
+      expect(as(reading).length).toBeGreaterThan(0);
+      expect(as(reading).some((key) => key.startsWith("heat_cmp_step_throttle"))).toBe(false);
+    }
+    const all = as("uneven", ["very_cold", "futur"]);
+    expect(all[0]).toBe("heat_cmp_doubt_cold");
+    expect(all.indexOf("heat_cmp_step_throttle")).toBeGreaterThan(all.indexOf("heat_cmp_step_touch"));
+    expect(all).not.toContain("heat_cmp_step_pipes");
+  });
+
+  it("jamais de vert quand il manque de la chaleur ou qu'un doute demeure", () => {
+    const tone = (reading: ComparisonReading, doubts: string[] = []) => verdictTone({ ...none, reading, doubts });
+    expect(["uneven", "no_spare", "short_alike"].map((r) => tone(r as "even"))).toEqual(["alert", "alert", "alert"]);
+    expect([tone("even"), tone("harmless"), tone("harmless", ["very_cold"])]).toEqual(["fine", "fine", ""]);
+  });
+
+  it("met le mieux servi en tête même s'il est un peu plus ouvert", () => {
+    const base = compared();
+    base.comparisons.rooms[0] = { ...base.comparisons.rooms[0]!, reading: "no_spare", favoured: "a", short: "b" };
+    expect(readCase(base, [0]).rows.map((r) => r.id)).toEqual(["a", "b"]);
+  });
+
+  it("une pièce à plusieurs radiateurs : choisir lequel avant de freiner", () => {
+    const base = compared();
+    base.comparisons.pairs = [{ ...none, rooms: [0, 1], reading: "uneven", favoured: 0, short: 1 }];
+    const c = readCase(base, [0, 1]);
+    expect(steps(c)).toContain("heat_cmp_step_throttle_room");
+    expect(c.noteHead).toBeNull();
+  });
+
+  it("distingue par leur maison deux pièces du même nom", () => {
+    const base = compared();
+    base.circuit.rooms[1]!.name = base.circuit.rooms[2]!.name = "WC";
+    expect(roomNames(base, (id) => `maison ${id}`)).toEqual(["g0", "WC (maison g1)", "WC (maison g2)"]);
+    expect(roomNames(base)).toEqual(["g0", "WC", "WC"]);
+  });
+
+  it("compte les radiateurs chauffés qui n'ont pas pu être comparés", () => {
+    const base = compared();
+    base.heads.push(head("e", "unknown"), head("f", "not_heated"));
+    expect(comparedHeads(base)).toEqual({ judged: 4, missing: 1 });
+  });
+
+  it("nomme le bon radiateur dans les phrases", () => {
+    const c = readCase(compared(), [0]);
+    for (const language of ["fr", "en"]) {
+      const hass = { language } as HassLike;
+      const text = t(hass, "heat_cmp_step_throttle", { a: c.favoured!, b: c.short! });
+      expect(text).toMatch(/(té de|valve of) b /);
+    }
+  });
+});
+
+describe("mise en forme", () => {
   it("écrit les écarts avec leur signe, et les parts sans arrondi trompeur", () => {
     const en = { language: "en" } as HassLike;
     expect(gapText(en, -1.4)).toBe("−1.4\u00a0°C");

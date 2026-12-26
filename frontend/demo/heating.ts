@@ -4,13 +4,15 @@
  * occupé sans mesure. Les jours exclus et les heures données changent la réponse, comme en vrai.
  *
  * `&heat=` dans l'adresse : `none` (aucun relais), `unresolved`, `unknown` (occupation inconnue),
- * `few` (trop peu de données), `hot`, `cold`, `error`, `denied`, `old`, `slow`.
+ * `few` (trop peu de données), `previous` (intégration d'avant les comparaisons), `hot`, `cold`, `error`, `denied`, `old`, `slow`.
  */
 import type {
+  Comparison,
   FleetRoom,
   HeadReading,
   HeatingAnalysis,
   HeatingCircuit,
+  HeatingComparisons,
   HeatingHead,
   HeatingRequest,
   ValveFigures,
@@ -131,6 +133,79 @@ function figures(closed: number, full: number, median: number, cold: number): Va
   };
 }
 
+/** Température propre des têtes de la Salle 7, réglées sur une sonde de pièce. */
+const OWN: Record<string, number> = { h10: 22.4, h11: 27.9 };
+
+type Said = Partial<Comparison> & Pick<Comparison, "reading">;
+
+/** Verdicts écrits à la main, un par lecture possible ; les autres paires : rien de net. */
+function comparisons(heads: HeatingHead[], days: string[], mode: string | null): HeatingComparisons {
+  const place = (id: string): number => CIRCUIT.rooms.findIndex((r) => r.target.id === id);
+  const none = { favoured: null, short: null, doubts: [] };
+  const known = days.length >= 4;
+  const part = (hs: HeatingHead[], shift: number) =>
+    hs.length === 0
+      ? null
+      : {
+          valve_mean: Math.min(100, hs.reduce((n, h) => n + h.valve_mean!, 0) / hs.length + shift),
+          gap: hs.reduce((n, h) => n + h.gap!, 0) / hs.length,
+          head_temperature: null,
+        };
+  const inside: Record<string, Said> = {
+    "13000000": { reading: "even" },
+    "13000001": { reading: "harmless", favoured: "h3", short: "h4" },
+    demo_6: { reading: "short_alike" },
+    demo_7: { reading: "uneven", favoured: "h11", short: "h10", doubts: ["suspect_temperature"] },
+  };
+  const said: [string, string, Said][] = [
+    ["demo_7", "demo_6", { reading: "uneven" }],
+    ["demo_gone", "dev-single-1", { reading: "uneven", doubts: ["very_cold"] }],
+    ["13000000", "demo_6", { reading: "no_spare" }],
+    ["13000000", "demo_7", { reading: "not_confirmed" }],
+  ];
+  const rooms = CIRCUIT.rooms.map((r) => {
+    const judged = heads.filter(
+      (h) => known && r.head_ids.includes(h.head_id) && h.gap !== null && h.valve_mean !== null && h.reading !== "not_heated",
+    );
+    return {
+      target: r.target,
+      judged_heads: judged.map((h) => h.head_id),
+      setpoint: judged[0]?.setpoint ?? null,
+      parts: [part(judged, 3), part(judged, -2)],
+      ...none,
+      ...((judged.length > 1 ? inside[r.target.id] : undefined) ?? { reading: "unknown" }),
+    } as HeatingComparisons["rooms"][number];
+  });
+  const pairs: HeatingComparisons["pairs"] = [];
+  rooms.forEach((a, i) =>
+    rooms.slice(i + 1).forEach((b, k) => {
+      if (!a.judged_heads.length || !b.judged_heads.length) {
+        return;
+      }
+      const j = i + 1 + k;
+      const found = said.find(([x, y]) => [x, y].includes(a.target.id) && [x, y].includes(b.target.id));
+      const named = found && found[2].reading !== "not_confirmed";
+      pairs.push({
+        rooms: [i, j],
+        reading: found?.[2].reading ?? (a.setpoint !== b.setpoint ? "setpoints_differ" : "even"),
+        favoured: named ? place(found[0]) : null,
+        short: named ? place(found[1]) : null,
+        doubts: found?.[2].doubts ?? [],
+      });
+    }),
+  );
+  const look = known && mode !== "hot";
+  return {
+    periods: [days.slice(0, days.length >> 1), days.slice(days.length >> 1)],
+    rooms,
+    pairs,
+    to_look_at: look
+      ? [[place("demo_gone"), place("dev-single-1")], [place("demo_7"), place("demo_6")], [place("demo_7")]]
+      : [],
+    short_alone: look ? [place("demo_9")] : [],
+  };
+}
+
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 export async function demoCircuits(mode: string | null): Promise<{ circuits: HeatingCircuit[] }> {
@@ -152,7 +227,18 @@ export async function demoAnalysis(mode: string | null, req: HeatingRequest): Pr
     throw { code: "recorder_unavailable", message: "the recorder integration is not loaded" };
   }
   const targets = req.targets?.map((t) => t.id);
-  let heads = ROWS.filter((r) => !targets || targets.includes(r[2])).map(head);
+  let heads = ROWS.filter((r) => !targets || targets.includes(r[2])).map((r) => {
+    const h = head(r);
+    const part = (shift: number) =>
+      h.valve_mean === null || h.gap === null
+        ? null
+        : {
+            valve_mean: Math.min(100, Math.max(0, h.valve_mean + shift)),
+            gap: h.gap,
+            head_temperature: OWN[h.head_id] ?? h.temperature,
+          };
+    return { ...h, head_temperature: OWN[h.head_id] ?? h.temperature, parts: [part(3), part(-2)] };
+  });
   const window = Array.from({ length: req.period_days }, (_, i) => daysBefore(req.period_days - i));
   const weekday = (d: string): boolean => ![0, 6].includes(new Date(`${d}T12:00`).getDay());
   const known = mode !== "unknown" || (req.days !== undefined && req.start_hour !== undefined);
@@ -268,5 +354,6 @@ export async function demoAnalysis(mode: string | null, req: HeatingRequest): Pr
       left_out_days: leftOut,
     },
     heads,
+    ...(mode === "previous" ? {} : { comparisons: comparisons(heads, days, mode) }),
   };
 }

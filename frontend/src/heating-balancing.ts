@@ -1,27 +1,40 @@
 /**
- * Contenu de l'onglet « Équilibrage » (contrat §8.5) : un point par radiateur, le classement, et
- * ce qu'il faut vérifier sur place avant de toucher à un té de réglage. L'écran ne règle rien.
+ * Contenu de l'onglet « Équilibrage » (contrat §8.5) : des comparaisons courtes, entre les
+ * radiateurs d'une pièce ou entre deux pièces, avec un verdict et une marche à suivre. Les chiffres
+ * de tous les radiateurs restent plus bas, repliés. L'écran ne règle rien.
  */
 import { LitElement, type TemplateResult, html, nothing, svg } from "lit";
 import { property, state } from "lit/decorators.js";
 
 import { customElement } from "./define";
-import { type Plot, type PlotPoint, nearest, plot, plottable } from "./heating-chart";
 import {
-  HEAD_GROUPS,
+  type Choice,
+  type CompareCase,
+  type CompareRow,
+  FIRST_CASES,
+  compared,
+  currentChoice,
+  hasSeveral,
+  isPicked,
+  readCase,
+  roomNames,
+  steps,
+  verdictText,
+  verdictTone,
+} from "./heating-pairs";
+import {
   type HeadGroup,
   type HeatingRoom,
-  balanceHeadline,
-  countGroups,
   groupOf,
   groupRooms,
+  isShort,
   headCheck,
   headText,
-  isShort,
   medianRise,
 } from "./heating-reading";
 import { heatingStyles } from "./heating-styles";
 import {
+  dayText,
   degreesText,
   gapText,
   openingText,
@@ -32,9 +45,17 @@ import { noteChange } from "./journal";
 import { numberText, t } from "./localize";
 import { CURVE_PATH, type PanelNav, findRoom, historyPath } from "./nav";
 import { roomHistoryStyles } from "./room-history-styles";
-import type { FleetOverview, HassLike, HeatingAnalysis, HeatingHead } from "./types";
+import type {
+  FleetOverview,
+  HassLike,
+  HeatingAnalysis,
+  HeatingComparisons,
+  HeatingHead,
+} from "./types";
 
-const HEIGHT = 300;
+/** Pleine longueur d'une barre : vanne en %, température lue par une tête en °C. */
+const FULL_VALVE = 100;
+const FULL_TEMPERATURE = 35;
 
 /** Forme d'une classe, centrée sur `(x, y)` : jamais la couleur seule. */
 function shape(group: HeadGroup, x: number, y: number, cls = `mark-${group}`) {
@@ -61,91 +82,48 @@ export class DanfossAllyBalancing extends LitElement {
   /** L'utilisateur peut noter un réglage dans le journal. */
   @property({ attribute: false }) public canNote = false;
 
-  @state() private _width = 600;
-  /** Radiateur montré sous le graphique : survolé, ou choisi (il reste alors affiché). */
-  @state() private _shown: string | null = null;
-  private _pinned = false;
-  private _observer?: ResizeObserver;
-
-  public connectedCallback(): void {
-    super.connectedCallback();
-    if (this.hasUpdated) {
-      this._observe();
-    }
-  }
-
-  protected firstUpdated(): void {
-    this._observe();
-  }
-
-  public disconnectedCallback(): void {
-    super.disconnectedCallback();
-    this._observer?.disconnect();
-  }
-
-  private _observe(): void {
-    if (typeof ResizeObserver === "undefined") {
-      return;
-    }
-    this._observer = new ResizeObserver(([entry]) => {
-      const width = Math.round(entry?.contentRect.width ?? 0);
-      if (width > 0) {
-        this._width = width;
-      }
-    });
-    this._observer.observe(this.renderRoot.querySelector(".measure")!);
-  }
+  /** Comparaison choisie ; `null` : la première à regarder. */
+  @state() private _picked: Choice | null = null;
+  @state() private _allCases = false;
 
   protected willUpdate(changed: Map<string, unknown>): void {
-    if (changed.has("analysis")) {
-      this._shown = null;
-      this._pinned = false;
+    const old = changed.get("analysis") as HeatingAnalysis | undefined;
+    // Les pièces sont désignées par leur place : elle ne vaut que pour le même circuit.
+    const rooms = (a: HeatingAnalysis): string => a.circuit.rooms.map((r) => r.target.id).join();
+    if (old && rooms(old) !== rooms(this.analysis)) {
+      this._picked = null;
+      this._allCases = false;
     }
   }
 
   protected render(): TemplateResult {
     const rooms = groupRooms(this.analysis);
     const heads = rooms.flatMap((r) => r.heads);
-    const counts = countGroups(heads);
-    const headline = balanceHeadline(counts);
-    const drawn = plot(heads, this._width, HEIGHT);
-    const absent = heads.filter((h) => !plottable(h)).length;
-    const everywhere = this.analysis.indicators.reading === "water_too_cold";
+    const all = this.analysis.comparisons;
     return html`
-      <div class="reading ${counts.net > 0 ? "net" : counts.sometimes > 0 ? "alert" : ""}">
-        <b>${t(this.hass, headline, {
-          rooms: t(this.hass, "heat_n_rooms", { n: rooms.filter((r) => r.short).length }),
-          radiators: t(this.hass, "heat_n_radiators", { n: heads.filter(isShort).length }),
-        })}</b>
-        ${t(this.hass, `${headline}_text`)}
-        ${everywhere
-          ? html`<p>
-              ${t(this.hass, "heat_bal_everywhere")}
-              <a
-                href=${this.nav.href(CURVE_PATH)}
-                @click=${(ev: Event) => this.nav.navigate(CURVE_PATH, ev)}
-                >${t(this.hass, "tab_curve")}</a
-              >
-            </p>`
-          : nothing}
-      </div>
-      <ul class="counts" aria-label=${t(this.hass, "heat_groups")}>
-        ${HEAD_GROUPS.filter((g) => counts[g] > 0).map(
-          (g) => html`<li class="tag">
-            ${this._renderShape(g)}<span>${t(this.hass, `heat_group_${g}`)}</span><b>${counts[g]}</b>
-          </li>`,
-        )}
-      </ul>
-      <div class="measure"></div>
-      ${drawn
-        ? html`<h3>${t(this.hass, "heat_chart_title")}</h3>
-            ${this._renderPlot(drawn)} ${this._renderDetail(heads)}`
+      ${this.analysis.indicators.reading === "water_too_cold"
+        ? html`<div class="reading alert">
+            ${t(this.hass, "heat_bal_everywhere")}
+            <a
+              href=${this.nav.href(CURVE_PATH)}
+              @click=${(ev: Event) => this.nav.navigate(CURVE_PATH, ev)}
+              >${t(this.hass, "tab_curve")}</a
+            >
+          </div>`
         : nothing}
-      ${absent > 0
-        ? html`<p class="note">${t(this.hass, "heat_not_drawn", { n: absent })}</p>`
+      ${all
+        ? this._renderComparisons(all)
+        : html`<div class="reading alert">${t(this.hass, "heat_err_old")}</div>`}
+      <details class="settings">
+        <summary>${t(this.hass, "heat_help_title")}</summary>
+        ${this._renderCauses()} ${this._renderMethod()}
+      </details>
+      ${heads.length > 0
+        ? html`<details class="settings">
+            <summary>${t(this.hass, "heat_table_title")}</summary>
+            ${this._renderTable(rooms, heads)}
+          </details>`
         : nothing}
-      ${heads.length > 0 ? this._renderTable(rooms, heads) : nothing}
-      ${counts.net + counts.sometimes > 0 ? this._renderCauses() : nothing} ${this._renderMethod()}
     `;
   }
 
@@ -153,100 +131,203 @@ export class DanfossAllyBalancing extends LitElement {
     return html`<svg class="shape" viewBox="0 0 14 14" aria-hidden="true">${shape(group, 7, 7)}</svg>`;
   }
 
-  // --- Graphique -------------------------------------------------------------------------------
+  // --- Comparaisons ----------------------------------------------------------------------------
 
-  private _renderPlot(p: Plot): TemplateResult {
-    const picked = p.points.find((q) => q.head.head_id === this._shown);
-    // Les classes les plus pressantes sont dessinées en dernier, donc au-dessus.
-    const order = [...p.points].sort(
-      (a, b) => HEAD_GROUPS.indexOf(groupOf(b.head)) - HEAD_GROUPS.indexOf(groupOf(a.head)),
-    );
-    return html`<svg
-      class="plot"
-      height=${p.height}
-      viewBox="0 0 ${p.width} ${p.height}"
-      role="img"
-      tabindex="0"
-      aria-label=${t(this.hass, "heat_chart_aria")}
-      @pointermove=${(ev: PointerEvent) => this._onMove(ev, p)}
-      @click=${(ev: MouseEvent) => this._onClick(ev, p)}
-      @keydown=${(ev: KeyboardEvent) => this._onKey(ev, p)}
-    >
-      ${p.rows.map(
-        ({ value, y }) => svg`<line class=${value === 0 ? "zero" : "grid"} x1=${p.left} x2=${p.right}
-            y1=${y} y2=${y}></line>
-          <text x=${p.left - 6} y=${y + 4} text-anchor="end">${value > 0 ? `+${value}` : value}</text>
-          ${
-            value === 0
-              ? svg`<text x=${p.right} y=${y - 5} text-anchor="end">${t(this.hass, "heat_at_setpoint")}</text>`
-              : nothing
-          }`,
-      )}
-      ${p.columns.map(
-        ({ value, x }) => svg`<line class="grid" x1=${x} x2=${x} y1="12" y2=${p.bottom}></line>
-          <text x=${x} y=${p.bottom + 15} text-anchor="middle">${value}</text>`,
-      )}
-      <text x=${(p.left + p.right) / 2} y=${p.height - 4} text-anchor="middle">
-        ${t(this.hass, "heat_axis_valve")}
-      </text>
-      ${order.map(({ head, x, y }) => {
-        const group = groupOf(head);
-        return svg`<g>${shape(group, x, y, "ring")}${shape(group, x, y)}</g>`;
-      })}
-      ${picked ? svg`<circle class="picked" cx=${picked.x} cy=${picked.y} r="11"></circle>` : nothing}
-    </svg>`;
+  private _renderComparisons(all: HeatingComparisons): TemplateResult {
+    const choice = currentChoice(all, this._picked);
+    return html`
+      ${this._renderCases(all, choice)} ${this._renderChoice(choice)}
+      ${choice ? this._renderCase(all, readCase(this.analysis, choice, this._names)) : nothing}
+    `;
   }
 
-  private _at(ev: MouseEvent, p: Plot): PlotPoint | null {
-    const box = (ev.currentTarget as SVGElement).getBoundingClientRect();
-    return nearest(p.points, ev.clientX - box.left, ev.clientY - box.top);
+  private get _names(): string[] {
+    return roomNames(this.analysis, (id) => findRoom(this.overview, id)?.home.name);
   }
 
-  private _onMove(ev: PointerEvent, p: Plot): void {
-    if (this._pinned || ev.pointerType === "touch") {
-      return;
+  private _caseName(choice: Choice): string {
+    const all = this._names;
+    const names = choice.map((i) => all[i] ?? "?");
+    return names.length === 1
+      ? t(this.hass, "heat_cmp_inside", { room: names[0]! })
+      : names.join(" ↔ ");
+  }
+
+  private _renderCases(all: HeatingComparisons, choice: Choice | null): TemplateResult {
+    const cases = all.to_look_at;
+    const shown = this._allCases ? cases : cases.slice(0, FIRST_CASES);
+    const names = this._names;
+    const alone = all.short_alone.map((i) => names[i] ?? "?").join(", ");
+    return html`
+      <h3>${t(this.hass, "heat_cmp_title")}</h3>
+      ${cases.length > 0
+        ? html`<div class="cases" role="group" aria-label=${t(this.hass, "heat_cmp_title")}>
+            ${shown.map(
+              (c) => html`<button
+                aria-pressed=${isPicked(c, choice) ? "true" : "false"}
+                @click=${() => (this._picked = c)}
+              >
+                ${this._caseName(c)}
+              </button>`,
+            )}
+            ${shown.length < cases.length
+              ? html`<button class="more-cases" @click=${() => (this._allCases = true)}>
+                  ${t(this.hass, "heat_cmp_more", { n: cases.length - shown.length })}
+                </button>`
+              : nothing}
+          </div>`
+        : alone
+          ? nothing
+          : this._renderNoCase()}
+      ${alone ? html`<p class="note">${t(this.hass, "heat_cmp_alone", { names: alone })}</p>` : nothing}
+    `;
+  }
+
+  /** Rien à regarder : ne dire « rien à régler » que de ce qui a été comparé, sans démentir le tableau. */
+  private _renderNoCase(): TemplateResult {
+    const { judged, missing } = compared(this.analysis);
+    if (judged === 0) {
+      return html`<div class="reading">${t(this.hass, "heat_cmp_unknown")}</div>`;
     }
-    const point = this._at(ev, p);
-    if (point) {
-      this._shown = point.head.head_id;
-    }
-  }
-
-  private _onClick(ev: MouseEvent, p: Plot): void {
-    const point = this._at(ev, p);
-    this._pinned = point !== null;
-    this._shown = point?.head.head_id ?? null;
-  }
-
-  private _onKey(ev: KeyboardEvent, p: Plot): void {
-    const dir = ev.key === "ArrowLeft" ? -1 : ev.key === "ArrowRight" ? 1 : 0;
-    if (dir === 0) {
-      return;
-    }
-    ev.preventDefault();
-    const at = p.points.findIndex((q) => q.head.head_id === this._shown);
-    const next = at < 0 ? (dir > 0 ? 0 : p.points.length - 1) : at + dir;
-    this._pinned = true;
-    this._shown = p.points[Math.min(Math.max(next, 0), p.points.length - 1)]!.head.head_id;
-  }
-
-  /** Le radiateur montré, sous le graphique : rien ne couvre les points, même sur téléphone. */
-  private _renderDetail(heads: HeatingHead[]): TemplateResult {
-    const head = heads.find((h) => h.head_id === this._shown);
-    return html`<div class="detail" role="status">
-      ${head
-        ? html`<p><b>${this._renderName(head)}</b></p>
-            <p class="tag">${this._renderShape(groupOf(head))}${t(this.hass, headText(head))}</p>
-            <p>
-              ${t(this.hass, "heat_detail", {
-                temperature: degreesText(this.hass, head.temperature),
-                setpoint: degreesText(this.hass, head.setpoint),
-                gap: gapText(this.hass, head.gap),
-                valve: openingText(head.valve_mean),
-              })}
-            </p>`
-        : html`<p class="note">${t(this.hass, "heat_detail_none")}</p>`}
+    const sometimes = this.analysis.heads.some(isShort);
+    return html`<div class="reading ${sometimes || missing > 0 ? "" : "fine"}">
+      ${t(this.hass, sometimes ? "heat_cmp_none_sometimes" : "heat_cmp_none")}
+      ${missing > 0 ? t(this.hass, "heat_cmp_missing", { n: missing }) : nothing}
     </div>`;
+  }
+
+  /** Comparer ce que l'on veut : une pièce, puis ses radiateurs entre eux ou une autre pièce. */
+  private _renderChoice(choice: Choice | null): TemplateResult {
+    const rooms = this._names.map((name, i) => ({ i, name }));
+    rooms.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    const first = choice?.[0];
+    const second = choice?.[1];
+    const pick = (a: number, b: number | null): void => {
+      if (b !== null && b !== a) {
+        this._picked = [a, b];
+      } else if (hasSeveral(this.analysis, a)) {
+        this._picked = [a];
+      } else {
+        const other = rooms.find((r) => r.i !== a);
+        this._picked = other ? [a, other.i] : [a];
+      }
+    };
+    return html`<div class="filters compare">
+      <label
+        >${t(this.hass, "heat_cmp_pick")}
+        <select
+          @change=${(ev: Event) =>
+            pick(Number((ev.target as HTMLSelectElement).value), second ?? null)}
+        >
+          ${first === undefined
+            ? html`<option value="" selected disabled>${t(this.hass, "heat_cmp_pick_room")}</option>`
+            : nothing}
+          ${rooms.map(
+            (r) => html`<option value=${r.i} .selected=${r.i === first}>${r.name}</option>`,
+          )}
+        </select>
+      </label>
+      ${first === undefined
+        ? nothing
+        : html`<label
+            >${t(this.hass, "heat_cmp_with")}
+            <select
+              @change=${(ev: Event) => {
+                const { value } = ev.target as HTMLSelectElement;
+                pick(first, value === "" ? null : Number(value));
+              }}
+            >
+              ${hasSeveral(this.analysis, first)
+                ? html`<option value="" .selected=${second === undefined}>
+                    ${t(this.hass, "heat_cmp_own")}
+                  </option>`
+                : nothing}
+              ${rooms
+                .filter((r) => r.i !== first)
+                .map(
+                  (r) => html`<option value=${r.i} .selected=${r.i === second}>${r.name}</option>`,
+                )}
+            </select>
+          </label>`}
+    </div>`;
+  }
+
+  private _renderCase(all: HeatingComparisons, c: CompareCase): TemplateResult {
+    const todo = steps(c);
+    const names = { a: c.favoured ?? "?", b: c.short ?? "?" };
+    const { noteHead } = c;
+    const period = (days: string[]): string =>
+      days.length === 0
+        ? "–"
+        : t(this.hass, "heat_cmp_period", {
+            from: dayText(this.hass, days[0]!),
+            to: dayText(this.hass, days[days.length - 1]!),
+          });
+    return html`<div class="case">
+      <h3>${this._caseName(c.choice)}</h3>
+      <div class="reading ${verdictTone(c.result)}" role="status">
+        ${t(this.hass, verdictText(c), names)}
+      </div>
+      <p class="note">
+        ${t(this.hass, c.byHeadTemperature ? "heat_cmp_metric_head" : "heat_cmp_metric_valve")}
+      </p>
+      <div class="legend">
+        <span><i class="key b1"></i>${period(all.periods[0])}</span>
+        <span><i class="key b2"></i>${period(all.periods[1])}</span>
+      </div>
+      <ul class="rows">
+        ${c.rows.map((row) => this._renderRow(row, c.byHeadTemperature))}
+      </ul>
+      ${todo.length > 0
+        ? html`<b>${t(this.hass, "heat_cmp_todo")}</b>
+            <ol>
+              ${todo.map((key) => html`<li>${t(this.hass, key, names)}</li>`)}
+            </ol>`
+        : nothing}
+      ${this.canNote && noteHead
+        ? html`<div class="actions">
+            <button @click=${() => noteChange(this, "radiator", noteHead)}>
+              ${t(this.hass, "heat_cmp_note", names)}
+            </button>
+          </div>`
+        : nothing}
+      ${c.choice.length === 1
+        ? html`<p class="note">${t(this.hass, "heat_cmp_one_volume")}</p>`
+        : nothing}
+    </div>`;
+  }
+
+  /** Une ligne : la barre des deux périodes, et les mêmes chiffres écrits. */
+  private _renderRow(row: CompareRow, byHead: boolean): TemplateResult {
+    const recent = row.parts[1] ?? null;
+    const value = (i: 0 | 1): number | null =>
+      (byHead ? row.parts[i]?.head_temperature : row.parts[i]?.valve_mean) ?? null;
+    const text = (v: number | null): string => (byHead ? degreesText(this.hass, v) : openingText(v));
+    const width = (v: number | null): string =>
+      `width:${Math.min(100, ((v ?? 0) / (byHead ? FULL_TEMPERATURE : FULL_VALVE)) * 100)}%`;
+    return html`<li>
+      <span class="who">${row.name}</span>
+      <span class="bars" aria-hidden="true">
+        <i class="b1" style=${width(value(0))}></i><i class="b2" style=${width(value(1))}></i>
+      </span>
+      <span class="what">
+        ${value(0) === null && value(1) === null
+          ? t(this.hass, "heat_cmp_not_read")
+          : `${text(value(0))} → ${text(value(1))}`}
+        ${recent
+          ? html`<span class="sub"
+              >${byHead ? `${t(this.hass, "heat_col_valve")} ${openingText(recent.valve_mean)}, ` : nothing}${t(
+                this.hass,
+                "heat_cmp_gap",
+                {
+                  gap: gapText(this.hass, recent.gap),
+                  setpoint: degreesText(this.hass, row.setpoint),
+                },
+              )}</span
+            >`
+          : nothing}
+      </span>
+    </li>`;
   }
 
   // --- Tableau ---------------------------------------------------------------------------------
@@ -305,7 +386,6 @@ export class DanfossAllyBalancing extends LitElement {
     const label = (c: (typeof cols)[number]): string => t(this.hass, `heat_col_${c}`);
     const median = medianRise(heads);
     return html`
-      <h3>${t(this.hass, "heat_table_title")}</h3>
       <p class="note">${t(this.hass, "heat_table_order")}</p>
       ${median === null
         ? nothing
