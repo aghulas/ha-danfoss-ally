@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.13.0 — Places you define, and the same comparison before and after
 
 **Added**
 
@@ -10,8 +10,8 @@
   Zigbee2MQTT room, no schedule, nothing sent to a device. Without it, nothing changes, and one button
   goes back to the Danfoss rooms for the circuit shown.
 - Journal: an adjustment noted from a comparison keeps it, and the before / after shows that same
-  comparison on both sides, with the difference between the two radiators or places. The radiators are those of the day it was noted, even
-  if they are grouped otherwise since.
+  comparison on both sides, with the difference between the two radiators or places. The radiators are
+  those of the day it was noted, even if they are grouped otherwise since.
 - WebSocket commands `heating/volumes`, `heating/volumes/save` and `heating/volumes/delete`, and
   `volumes` in the request of `heating/analysis` (`docs/interface-contract.md` §3.10).
 
@@ -19,12 +19,16 @@
 
 - The journal file goes from version 1.1 to 1.2. The adjustments already noted are kept as they are, and
   2.12.0 can still read the file.
-- Balancing: "Note an adjustment" is offered as soon as heat is lacking, not only when a single radiator could be throttled.
+- Balancing: "Note an adjustment" is offered as soon as heat is lacking, not only when a single radiator
+  could be throttled.
 
 **Fixed**
 
 - Balancing: "Worth a look" no longer proposes a room of another building because a name is written
   without its hyphen ("E0 Hall" next to "E-0 Desk").
+
+Covered by the test suite and the demo, with synthetic data only; neither part has yet run on a live
+install.
 
 ## 2.12.0 — Balancing by comparison
 
