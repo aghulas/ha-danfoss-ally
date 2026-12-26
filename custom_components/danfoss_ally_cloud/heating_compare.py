@@ -15,6 +15,9 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any
 
+from .heating_indicators import HEAD_NOT_HEATED
+from .heating_pairs import compare_places, is_read
+
 KIND_RADIATOR = "radiator"  # lockshield valve of one radiator
 KIND_CURVE = "curve"  # heating curve of the circuit
 
@@ -125,6 +128,12 @@ def summary(analysis: dict[str, Any], head_id: str | None) -> dict[str, Any]:
         if head is None
         else {**{key: head[key] for key in _HEAD_KEYS}, "rise": head["rise"]["c_per_h"]},
         "judged": sorted(h["head_id"] for h in judged),
+        # Only for an adjustment that a comparison of §3.9 led to: both of its sides.
+        **(
+            {"periods": analysis["comparisons"]["periods"], "compared": analysis["compared"]}
+            if "compared" in analysis
+            else {}
+        ),
     }
 
 
@@ -187,6 +196,148 @@ def compare(
     # radiator, the rest of the circuit over the same days shows what the weather did.
     low = kind == KIND_CURVE or changed or any(s["confidence"]["level"] == "low" for s in own if s)
     return {
+        "status": COMPARABLE,
+        "confidence": {"level": "low" if low else "medium", "reasons": reasons},
+    }
+
+
+# --- The comparison that led to the adjustment ----------------------------------------------------
+
+
+def _pair_of(comparison: dict[str, Any]) -> list[str | int] | None:
+    """The two put side by side, the same before and after; None: more than two, none designated."""
+    places = comparison["places"]
+    if len(places) == 2:
+        return [0, 1]
+    if comparison["pair"]:
+        return list(comparison["pair"])
+    ids = [h["head_id"] for h in places[0]["heads"]]
+    return [*ids] if len(ids) == 2 else None
+
+
+def _complete(comparison: dict[str, Any], heads: set[str]) -> bool:
+    """These radiators are enough to make the comparison."""
+    places = [heads.intersection(h["head_id"] for h in p["heads"]) for p in comparison["places"]]
+    if len(places) == 2:
+        return all(places)
+    return len(places[0]) >= 2 and heads.issuperset(comparison["pair"] or ())
+
+
+def _side(comparison: dict[str, Any], summary: dict[str, Any], heads: set[str]) -> dict[str, Any]:
+    """The verdict and the figures of the days of ``summary``, over exactly these radiators."""
+    told = compare_places(
+        [
+            [h["head_id"] for h in place["heads"] if h["head_id"] in heads]
+            for place in comparison["places"]
+        ],
+        summary["compared"],
+    )
+    pair, by_key = _pair_of(comparison), {item["key"]: item for item in told["items"]}
+    return {
+        **told,
+        "periods": summary["periods"],
+        "difference": None
+        if pair is None
+        else {
+            key: _minus(by_key[pair[0]][key], by_key[pair[1]][key])
+            for key in ("valve_mean", "gap", "head_temperature")
+        },
+    }
+
+
+def _minus(one: float | None, two: float | None) -> float | None:
+    return None if one is None or two is None else round(one - two, 2)
+
+
+def same_comparison(
+    comparison: dict[str, Any],
+    before: dict[str, Any],
+    after: dict[str, Any] | None,
+    *,
+    others: bool,
+    more_to_come: bool,
+    division: str | None,
+) -> dict[str, Any]:
+    """The comparison that led to an adjustment, made again before and after it (contract §3.8).
+
+    The radiators are those it had when the adjustment was noted, whatever became of the volumes
+    since, and on both sides only those read on both: two different sets are never put side by side.
+    ``division``: ``volumes_changed`` when these radiators are no longer divided that way.
+    """
+    ids = {h["head_id"] for place in comparison["places"] for h in place["heads"]}
+    facts = [side.get("compared", {}) if side else {} for side in (before, after)]
+    read = [{h for h in ids if is_read(own.get(h))} for own in facts]
+    enough = [_complete(comparison, own) for own in read]
+    both = read[0] & read[1]
+    sides: list[dict[str, Any] | None] = [None, None]
+    used = [both, both] if all(enough) else read
+    for i, summary in enumerate((before, after)):
+        if summary is not None and enough[i] and _complete(comparison, used[i]):
+            sides[i] = _side(comparison, summary, used[i])
+    result = {
+        "places": comparison["places"],
+        "pair": _pair_of(comparison),
+        "before": sides[0],
+        "after": sides[1],
+        "left_out": sorted(ids - both) if all(enough) else [],
+    }
+
+    def unknown(reasons: list[str]) -> dict[str, Any]:
+        told = [*reasons, *([division] if division else [])]
+        return {
+            **result,
+            "status": UNKNOWN,
+            "confidence": {"level": "none", "reasons": told},
+        }
+
+    unread = [side is None or side["reading"] == UNKNOWN for side in sides]
+    if any(unread):
+        if all(enough) and not _complete(comparison, both):
+            return unknown(["heads_left_out"])
+        if any(
+            unread[i] and any((own.get(h) or {}).get("reading") == HEAD_NOT_HEATED for h in ids)
+            for i, own in enumerate(facts)
+        ):
+            return unknown([NOT_HEATED])
+        reasons = ["before_unknown"] if unread[0] else []
+        if unread[1]:
+            reasons.append("too_early" if more_to_come else "after_unknown")
+        return unknown(reasons)
+
+    one, two = sides
+    assert one is not None and two is not None and after is not None
+    if one["by_head"] != two["by_head"]:
+        # Told apart by their openings on one side, by what the heads read on the other.
+        one["difference"] = two["difference"] = None
+        return unknown(["sensor_changed"])
+    changed = []
+    if any(
+        (a["setpoint"] is None) != (b["setpoint"] is None)
+        or (a["setpoint"] is not None and abs(a["setpoint"] - b["setpoint"]) >= SETPOINT_CHANGED_C)
+        for a, b in zip(one["items"], two["items"], strict=True)
+    ):
+        changed.append("setpoint_changed")
+    if any(facts[0][h]["by_sensor"] != facts[1][h]["by_sensor"] for h in both):
+        changed.append("sensor_changed")
+    if read[0] != read[1]:
+        changed.append("heads_left_out")
+    if division:
+        changed.append(division)
+    if len(after["left_out_days"]) > len(before["left_out_days"]):
+        changed.append("days_left_out")
+    own = [side[h]["confidence"] for side in facts for h in sorted(both)]
+    reasons = ["weather_not_corrected", *changed]
+    reasons += dict.fromkeys(reason for c in own for reason in c["reasons"])
+    if others:
+        reasons = ["other_change", *reasons]
+        return {
+            **result,
+            "status": NOT_ATTRIBUTABLE,
+            "confidence": {"level": "none", "reasons": reasons},
+        }
+    low = bool(changed) or any(c["level"] == "low" for c in own)
+    return {
+        **result,
         "status": COMPARABLE,
         "confidence": {"level": "low" if low else "medium", "reasons": reasons},
     }

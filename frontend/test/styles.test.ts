@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { cardSharedStyles } from "../src/card-shared";
 import { heatingStyles } from "../src/heating-styles";
+import { DanfossAllyVolumes } from "../src/heating-volumes";
 import { DanfossAllyJournal } from "../src/heating-journal";
 import { panelStyles } from "../src/panel-styles";
 import { roomHistoryStyles } from "../src/room-history-styles";
@@ -134,6 +135,7 @@ describe("cibles tactiles des onglets Pièce, Équilibrage, Loi d'eau et Journal
     [roomHistoryStyles.cssText, ["select", "button", "summary"]],
     [heatingStyles.cssText, [".choices label", ".reading a", ".heads a"]],
     [journal, [".kinds label", ".fields input", ".fields select", "textarea"]],
+    [DanfossAllyVolumes.styles[2]!.cssText, [".name input"]],
   ])("%#. 44 px au moins, après les règles de base", (css, selectors) => {
     const { before, block } = touch(css);
     for (const selector of selectors) {

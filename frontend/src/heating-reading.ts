@@ -197,6 +197,9 @@ const REASON_TEXT: Record<string, StringKey> = {
   not_enough_data: "heat_why_not_enough",
   too_few_heads: "heat_why_too_few_heads",
   not_heated: "heat_read_not_heated",
+  heads_left_out: "jrn_why_heads_left_out",
+  volumes_changed: "jrn_why_volumes",
+  volumes_unavailable: "jrn_why_volumes_file",
   weather_not_corrected: "jrn_why_weather",
   setpoint_changed: "jrn_why_setpoint",
   sensor_changed: "jrn_why_sensor",
@@ -214,6 +217,8 @@ export function reasonText(reason: string): StringKey {
 
 const ERROR_TEXT: Record<string, StringKey> = {
   unknown_command: "heat_err_old",
+  // Un champ que l'intégration ne connaît pas encore.
+  invalid_format: "heat_err_old",
   unauthorized: "heat_err_rights",
   not_admin: "heat_err_rights",
   recorder_unavailable: "heat_err_recorder",
@@ -225,6 +230,12 @@ const ERROR_TEXT: Record<string, StringKey> = {
   unknown_change: "jrn_err_gone",
   invalid_date: "jrn_problem_date",
   missing_value: "jrn_problem_value",
+  invalid_comparison: "jrn_err_comparison",
+  volumes_unavailable: "heat_vol_err_file",
+  volumes_not_saved: "jrn_err_disk",
+  unknown_volume: "heat_vol_err_gone",
+  missing_name: "heat_vol_err_name",
+  name_taken: "heat_vol_err_taken",
 };
 
 /** Phrase d'un code d'erreur (§5.4) des commandes `heating/*`. */

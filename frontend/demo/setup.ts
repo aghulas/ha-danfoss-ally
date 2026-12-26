@@ -6,7 +6,7 @@
  * développer la carte sans instance HA. Démarrage : `npm run demo`.
  */
 import "../src/main";
-import { HEATING_ROOMS, demoAnalysis, demoCircuits } from "./heating";
+import { HEATING_ROOMS, demoAnalysis, demoCircuits, demoVolumes } from "./heating";
 import { demoJournal } from "./journal";
 import { demoHistory, demoStatistics } from "./history";
 import type { DanfossAllyPanel } from "../src/panel";
@@ -677,6 +677,9 @@ const fakeHass: HassLike = {
     }
     if (msg.type === "danfoss_ally_cloud/heating/analysis") {
       return (await demoAnalysis(params.get("heat"), msg as unknown as HeatingRequest)) as unknown as T;
+    }
+    if (String(msg.type).startsWith("danfoss_ally_cloud/heating/volumes")) {
+      return (await demoVolumes(params.get("heat"), msg)) as unknown as T;
     }
     if (String(msg.type).startsWith("danfoss_ally_cloud/heating/journal")) {
       return (await demoJournal(params.get("heat"), msg)) as unknown as T;

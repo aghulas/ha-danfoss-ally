@@ -1,6 +1,7 @@
 /** Comparaison avant / après d'un réglage (contrat §8.7) : des faits, jamais « c'est mieux ». */
 import { type TemplateResult, html, nothing } from "lit";
 
+import { comparisonTitle, renderSame } from "./journal-same";
 import { type Row, comparisonRows } from "./journal";
 import { circuitText, headText, reasonText } from "./heating-reading";
 import {
@@ -198,6 +199,10 @@ export function renderComparison(
       ${c.more_until && waitingHelps(c) ? oneStop(t(hass, "jrn_more", { day: dayText(hass, c.more_until) })) : nothing}
       ${c.step === "hour" ? t(hass, "jrn_hourly", { n: c.recorder_keep_days }) : nothing}
     </p>
+    ${c.comparison
+      ? html`<h3>${t(hass, "jrn_cmp_title", { what: comparisonTitle(hass, c.comparison) })}</h3>
+          ${renderSame(hass, c.comparison)}`
+      : nothing}
     ${head.length > 0 ? renderRows(hass, "jrn_table_head", head) : nothing}
     ${circuit.length > 0
       ? renderRows(hass, kind === "radiator" ? "jrn_table_witness" : "jrn_table_circuit", circuit)

@@ -41,7 +41,7 @@ def _head(valve, temperature, setpoint=20.0, *, own=None, days=DAYS):
     }
 
 
-def _compare(occupancy=OCCUPANCY, **rooms):
+def _compare(occupancy=OCCUPANCY, volumes=None, **rooms):
     """``rooms``: heads by room name, "_" standing for a space."""
     heads, circuit = [], []
     for room, specs in rooms.items():
@@ -57,8 +57,10 @@ def _compare(occupancy=OCCUPANCY, **rooms):
         {h.head_id: h.room_sensor for h in heads},
         result["occupancy"].days,
         step_s=STEP,
+        volumes=None if volumes is None else hp.divide(circuit, volumes),
     )
     json.dumps(out)
+    del out["facts"]
     return out
 
 
@@ -273,3 +275,138 @@ def test_doubts():
     out = _compare(One=[_head(30, 31.0), _head(*SHORT)])
     assert out["rooms"][0]["doubts"] == ["suspect_temperature"]
     assert _compare(One=[_head(*AMPLE), _head(*SHORT)])["rooms"][0]["doubts"] == []
+
+
+# --- Volumes defined by the user (contract §3.10) ------------------------------------------------
+
+
+def _volume(name, *heads, room="?"):
+    return {
+        "id": f"id-{name}",
+        "name": name,
+        "heads": [{"head_id": h, "name": h, "room": room} for h in heads],
+    }
+
+
+def _divided(volumes, **rooms):
+    return _compare(volumes=volumes, **rooms)
+
+
+def test_without_any_volume_nothing_changes_but_the_names_of_the_places():
+    rooms = {
+        "E-0_Hall": [_head(*AMPLE), _head(*SHORT)],
+        "E-0_Desk": [_head(*SHORT)],
+        "F-1_Desk": [_head(30, 20.0, own=26), _head(90, 19.0, own=22)],
+    }
+    plain, asked = _compare(**rooms), _divided([], **rooms)
+    for place, room in zip(asked["rooms"], rooms, strict=True):
+        assert place.pop("name") == room.replace("_", " ")
+        assert place.pop("head_ids") == [f"{room}#{i}" for i in range(len(rooms[room]))]
+        assert (place.pop("volume"), place.pop("absent"), place.pop("moved")) == (None, [], [])
+        for part in place["parts"]:
+            part["head_temperature"] = None
+    for pair in asked["pairs"]:
+        assert pair.pop("by_head") is False
+    assert asked == plain
+
+
+def test_a_room_split_in_two_compares_like_two_rooms():
+    rooms = {"E-0_WC": [_head(*AMPLE), _head(*SHORT)], "E-0_Hall": [_head(50, 20.0)]}
+    out = _divided([_volume("Boys", "E-0_WC#1")], **rooms)
+    # What is left keeps the name of the room; the volumes come after.
+    assert [(p["name"], p["head_ids"]) for p in out["rooms"]] == [
+        ("E-0 WC", ["E-0_WC#0"]),
+        ("E-0 Hall", ["E-0_Hall#0"]),
+        ("Boys", ["E-0_WC#1"]),
+    ]
+    assert out["rooms"][2]["target"] is None and out["rooms"][2]["volume"] == "id-Boys"
+    # "Boys" says no place, but its radiator is in "E-0".
+    assert out["to_look_at"] == [[0, 2]]
+    pair = next(p for p in out["pairs"] if p["rooms"] == [0, 2])
+    assert (pair["reading"], pair["favoured"], pair["short"]) == (hp.UNEVEN, 0, 2)
+
+
+def test_a_volume_never_borrows_a_place_from_its_own_name():
+    rooms = {
+        "E-0_WC": [_head(*SHORT)],
+        "E-0_Hall": [_head(50, 20.0)],
+        "F-1_Desk": [_head(20, 20.0)],
+    }
+    out = _divided([_volume("F-1 look-alike", "E-0_WC#0")], **rooms)
+    assert out["rooms"][2]["name"] == "F-1 look-alike"
+    assert out["to_look_at"] == [[0, 2]]  # "E-0 Hall", not "F-1 Desk"
+
+
+def test_rooms_put_together_compare_their_radiators():
+    rooms = {"A": [_head(*AMPLE)], "B": [_head(*SHORT)]}
+    (place,) = _divided([_volume("Stairs", "A#0", "B#0")], **rooms)["rooms"]
+    assert (place["reading"], place["favoured"], place["short"]) == (hp.UNEVEN, "A#0", "B#0")
+    assert place["setpoint"] == 20.0
+
+
+def test_other_setpoints_in_a_volume_are_said_and_never_averaged():
+    rooms = {
+        "A": [_head(40, 19.0, 19.0)],
+        "B": [_head(40, 21.0, 21.0)],
+        "C": [_head(40, 20.0)],
+        "D": [_head(95, 18.0)],
+    }
+    out = _divided([_volume("V", "A#0", "B#0")], **rooms)
+    place = out["rooms"][2]
+    assert place["reading"] == hp.SETPOINTS_DIFFER and place["setpoint"] is None
+    # Their mean, 20 °C, would have passed for the setpoint of C and D.
+    assert {tuple(p["rooms"]): p["reading"] for p in out["pairs"]} == {
+        (0, 1): hp.UNEVEN,
+        (0, 2): hp.SETPOINTS_DIFFER,
+        (1, 2): hp.SETPOINTS_DIFFER,
+    }
+    # Short of heat, with radiators that do not compare: named, not proposed.
+    rooms["B"] = [_head(95, 19.0, 21.0)]
+    out = _divided([_volume("V", "A#0", "B#0")], **rooms)
+    assert out["short_alone"] == [2]
+
+
+def test_a_confirmed_difference_is_not_hidden_by_a_third_setpoint():
+    rooms = {"A": [_head(*AMPLE), _head(*SHORT)], "B": [_head(40, 23.0, 23.0)]}
+    (place,) = _divided([_volume("V", "A#0", "A#1", "B#0")], **rooms)["rooms"]
+    assert (place["reading"], place["favoured"]) == (hp.UNEVEN, "A#0")
+
+
+def test_a_split_room_with_a_sensor_is_still_told_apart_by_the_heads():
+    """Both volumes carry the temperature of the one sensor: their gap says nothing."""
+    rooms = {"A": [_head(60, 19.5, own=28), _head(95, 19.5, own=22)], "B": [_head(50, 20.0)]}
+    out = _divided([_volume("Far", "A#1")], **rooms)
+    pairs = {tuple(p["rooms"]): p for p in out["pairs"]}
+    assert pairs[0, 2]["by_head"] and pairs[0, 2]["reading"] == hp.UNEVEN
+    assert not pairs[0, 1]["by_head"]
+    assert [p["head_temperature"] for p in out["rooms"][2]["parts"]] == [22.0, 22.0]
+    rooms["A"] = [_head(60, 19.5, own=23), _head(95, 19.5, own=22)]
+    out = _divided([_volume("Far", "A#1")], **rooms)
+    pairs = {tuple(p["rooms"]): p for p in out["pairs"]}
+    assert pairs[0, 2]["reading"] == hp.SHORT_ALIKE
+
+
+def test_absent_and_moved_radiators_are_told_and_the_others_still_compared():
+    rooms = [{"target": {"type": "room", "id": "r1"}, "name": "One", "head_ids": ["a", "b"]}]
+    volume = {
+        "id": "v",
+        "name": "V",
+        "heads": [
+            {"head_id": "a", "name": "A", "room": "r1"},
+            {"head_id": "b", "name": "B", "room": "r0"},
+            {"head_id": "c", "name": "C", "room": "r1"},
+            {"head_id": "d", "name": "D", "room": "r1"},
+        ],
+    }
+    (place,) = hp.divide(rooms, [volume], known={"a", "b", "c"})
+    assert place["head_ids"] == ["a", "b"] and place["moved"] == ["B"]
+    assert [(h["name"], h["known"]) for h in place["absent"]] == [("C", True), ("D", False)]
+    # None of its radiators here: the rooms are whole again.
+    lost = {**volume, "heads": volume["heads"][2:]}
+    (place,) = hp.divide(rooms, [lost])
+    assert (place["name"], place["volume"]) == ("One", None)
+
+
+def test_a_room_without_any_radiator_stays_a_place():
+    rooms = [{"target": {"type": "room", "id": "r1"}, "name": "One", "head_ids": []}]
+    assert len(hp.divide(rooms, [])) == 1

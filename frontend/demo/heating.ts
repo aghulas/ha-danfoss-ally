@@ -4,9 +4,11 @@
  * occupé sans mesure. Les jours exclus et les heures données changent la réponse, comme en vrai.
  *
  * `&heat=` dans l'adresse : `none` (aucun relais), `unresolved`, `unknown` (occupation inconnue),
- * `few` (trop peu de données), `previous` (intégration d'avant les comparaisons), `hot`, `cold`, `error`, `denied`, `old`, `slow`.
+ * `few` (trop peu de données), `previous` (intégration d'avant les comparaisons), `volumes` (volumes
+ * déjà définis, dont un perdu), `novolumes` (leur fichier est illisible), `hot`, `cold`, `error`, `denied`, `old`, `slow`.
  */
 import type {
+  ComparedPlace,
   Comparison,
   FleetRoom,
   HeadReading,
@@ -15,6 +17,7 @@ import type {
   HeatingComparisons,
   HeatingHead,
   HeatingRequest,
+  HeatingVolume,
   ValveFigures,
 } from "../src/types";
 
@@ -138,9 +141,133 @@ const OWN: Record<string, number> = { h10: 22.4, h11: 27.9 };
 
 type Said = Partial<Comparison> & Pick<Comparison, "reading">;
 
-/** Verdicts écrits à la main, un par lecture possible ; les autres paires : rien de net. */
-function comparisons(heads: HeatingHead[], days: string[], mode: string | null): HeatingComparisons {
-  const place = (id: string): number => CIRCUIT.rooms.findIndex((r) => r.target.id === id);
+// --- Volumes de l'utilisateur (§3.10), gardés en mémoire ------------------------------------------
+
+const headOf = (id: string) => {
+  const row = ROWS.find((r) => r[0] === id);
+  return row && { head_id: id, name: row[1], room: row[2] };
+};
+
+/** Nom d'une tête de la démo. */
+export const demoName = (id: string): string => headOf(id)?.name ?? id;
+
+let volumes: HeatingVolume[] | null = null;
+
+/** Volumes au départ, selon le mode ; ensuite ceux que l'on a enregistrés. */
+function defined(mode: string | null): HeatingVolume[] {
+  volumes ??=
+    mode === "volumes"
+      ? [
+          {
+            id: "v1",
+            name: "Palier du haut",
+            heads: [{ ...headOf("h2")!, room: "13000001" }, headOf("h8")!, { head_id: "gone-1", name: "Palier #3", room: "demo_6" }],
+          },
+          { id: "v2", name: "Ancien préau", heads: [{ head_id: "gone-2", name: "Préau", room: "demo_x" }] },
+        ]
+      : [];
+  return volumes;
+}
+
+/** Les pièces, moins ce qui est dans un volume, puis les volumes : comme l'intégration. */
+function divide(mode: string | null, circuit: HeatingCircuit) {
+  const here = new Set(circuit.rooms.flatMap((r) => r.head_ids));
+  const made = defined(mode).flatMap((v) => {
+    const ids = v.heads.filter((h) => here.has(h.head_id)).map((h) => h.head_id);
+    return ids.length === 0
+      ? []
+      : [
+          {
+            target: null,
+            volume: v.id,
+            name: v.name,
+            head_ids: ids,
+            absent: v.heads.filter((h) => !here.has(h.head_id)).map((h) => ({ head_id: h.head_id, name: h.name, known: headOf(h.head_id) !== undefined })),
+            moved: v.heads.filter((h) => here.has(h.head_id) && headOf(h.head_id)!.room !== h.room).map((h) => h.name),
+          },
+        ];
+  });
+  const taken = new Set(made.flatMap((v) => v.head_ids));
+  const left = circuit.rooms
+    .map((r) => ({ target: r.target, volume: null, name: r.name, head_ids: r.head_ids.filter((h) => !taken.has(h)), absent: [], moved: [] }))
+    .filter((r) => r.head_ids.length > 0);
+  return [...left, ...made];
+}
+
+export async function demoVolumes(mode: string | null, msg: Record<string, unknown>): Promise<unknown> {
+  await demoCircuits(mode);
+  if (mode === "novolumes") {
+    throw { code: "volumes_unavailable", message: "" };
+  }
+  if (mode === "disk") {
+    throw { code: "volumes_not_saved", message: "" };
+  }
+  const all = defined(mode);
+  if (String(msg.type).endsWith("/delete")) {
+    volumes = all.filter((v) => !(msg.volumes as string[]).includes(v.id));
+    return { volumes: msg.volumes };
+  }
+  if (!String(msg.type).endsWith("/save")) {
+    return { volumes: all };
+  }
+  const ids = msg.heads as string[];
+  const old = all.find((v) => v.id === msg.volume);
+  const volume: HeatingVolume = {
+    id: old?.id ?? `v${Date.now()}`,
+    name: String(msg.name).trim(),
+    heads: ids.flatMap((id) => headOf(id) ?? old?.heads.find((h) => h.head_id === id) ?? []),
+  };
+  const next = all
+    .filter((v) => v.id !== volume.id)
+    .map((v) => ({ ...v, heads: v.heads.filter((h) => !ids.includes(h.head_id)) }))
+    .filter((v) => v.heads.length > 0);
+  const before = volumes;
+  volumes = [...next, volume];
+  if (divide(mode, CIRCUIT).some((p) => p.volume !== volume.id && p.name.toLowerCase() === volume.name.toLowerCase())) {
+    volumes = before;
+    throw { code: "name_taken", message: "" };
+  }
+  return { volume };
+}
+
+interface Meant {
+  key: string | number;
+  setpoint: number;
+  valve: number;
+  gap: number;
+}
+
+/** Verdict simplifié d'un découpage que personne n'a écrit d'avance ; le vrai est dans l'intégration. */
+function judge(a: Meant, b: Meant): Said {
+  if (Math.abs(a.setpoint - b.setpoint) > 0.5) {
+    return { reading: "setpoints_differ" };
+  }
+  const lacks = (m: Meant): boolean => m.valve >= 80 && m.gap <= -0.5;
+  const [best, other] = a.valve <= b.valve ? [a, b] : [b, a];
+  if (other.valve - best.valve < 20) {
+    return { reading: lacks(a) || lacks(b) ? "short_alike" : "even" };
+  }
+  const reading = !lacks(other) ? "harmless" : best.valve <= 60 ? "uneven" : "no_spare";
+  return { reading, favoured: best.key, short: other.key };
+}
+
+/**
+ * Verdicts écrits à la main pour les pièces entières, un par lecture possible ; calculés simplement
+ * pour les volumes de l'utilisateur.
+ */
+function comparisons(
+  heads: HeatingHead[],
+  days: string[],
+  mode: string | null,
+  circuit: HeatingCircuit,
+): HeatingComparisons {
+  const places = divide(mode === "novolumes" ? "none" : mode, circuit);
+  const whole = (i: number): string | null => {
+    const { target, head_ids } = places[i]!;
+    const room = circuit.rooms.find((r) => r.target.id === target?.id);
+    return room && room.head_ids.length === head_ids.length ? room.target.id : null;
+  };
+  const place = (id: string): number => places.findIndex((_, i) => whole(i) === id);
   const none = { favoured: null, short: null, doubts: [] };
   const known = days.length >= 4;
   const part = (hs: HeatingHead[], shift: number) =>
@@ -163,18 +290,32 @@ function comparisons(heads: HeatingHead[], days: string[], mode: string | null):
     ["13000000", "demo_6", { reading: "no_spare" }],
     ["13000000", "demo_7", { reading: "not_confirmed" }],
   ];
-  const rooms = CIRCUIT.rooms.map((r) => {
+  const meant = (key: string | number, hs: HeatingHead[]): Meant => {
+    const mean = (k: "setpoint" | "valve_mean" | "gap"): number => hs.reduce((n, h) => n + h[k]!, 0) / hs.length;
+    return { key, setpoint: mean("setpoint"), valve: mean("valve_mean"), gap: mean("gap") };
+  };
+  const judgedOf: HeatingHead[][] = [];
+  const rooms = places.map((r, i): ComparedPlace => {
     const judged = heads.filter(
       (h) => known && r.head_ids.includes(h.head_id) && h.gap !== null && h.valve_mean !== null && h.reading !== "not_heated",
     );
+    judgedOf.push(judged);
+    const id = whole(i);
+    const worst = [...judged].sort((a, b) => a.valve_mean! - b.valve_mean!);
+    const said: Said | undefined =
+      judged.length < 2
+        ? undefined
+        : id !== null
+          ? inside[id]
+          : judge(meant(worst[0]!.head_id, [worst[0]!]), meant(worst[worst.length - 1]!.head_id, [worst[worst.length - 1]!]));
     return {
-      target: r.target,
+      ...r,
       judged_heads: judged.map((h) => h.head_id),
       setpoint: judged[0]?.setpoint ?? null,
       parts: [part(judged, 3), part(judged, -2)],
       ...none,
-      ...((judged.length > 1 ? inside[r.target.id] : undefined) ?? { reading: "unknown" }),
-    } as HeatingComparisons["rooms"][number];
+      ...(said ?? { reading: "unknown" }),
+    } as ComparedPlace;
   });
   const pairs: HeatingComparisons["pairs"] = [];
   rooms.forEach((a, i) =>
@@ -183,7 +324,13 @@ function comparisons(heads: HeatingHead[], days: string[], mode: string | null):
         return;
       }
       const j = i + 1 + k;
-      const found = said.find(([x, y]) => [x, y].includes(a.target.id) && [x, y].includes(b.target.id));
+      const [one, two] = [whole(i), whole(j)];
+      if (one === null || two === null) {
+        const own = judge(meant(i, judgedOf[i]!), meant(j, judgedOf[j]!));
+        pairs.push({ ...none, ...own, rooms: [i, j], by_head: false } as HeatingComparisons["pairs"][number]);
+        return;
+      }
+      const found = said.find(([x, y]) => [x, y].includes(one) && [x, y].includes(two));
       const named = found && found[2].reading !== "not_confirmed";
       pairs.push({
         rooms: [i, j],
@@ -195,14 +342,26 @@ function comparisons(heads: HeatingHead[], days: string[], mode: string | null):
     }),
   );
   const look = known && mode !== "hot";
+  const has = (...ids: string[]): boolean => ids.every((id) => place(id) >= 0);
+  // Les volumes de l'utilisateur dont les radiateurs n'ont pas tous la même chaleur.
+  const own = rooms.flatMap((r, i): [number][] => (r.volume && r.reading === "uneven" ? [[i]] : []));
   return {
     periods: [days.slice(0, days.length >> 1), days.slice(days.length >> 1)],
     rooms,
     pairs,
     to_look_at: look
-      ? [[place("demo_gone"), place("dev-single-1")], [place("demo_7"), place("demo_6")], [place("demo_7")]]
+      ? [
+          ...(has("demo_gone", "dev-single-1") ? [[place("demo_gone"), place("dev-single-1")] as [number, number]] : []),
+          ...(has("demo_7", "demo_6") ? [[place("demo_7"), place("demo_6")] as [number, number]] : []),
+          ...own,
+          ...(has("demo_7") ? [[place("demo_7")] as [number]] : []),
+        ]
       : [],
-    short_alone: look ? [place("demo_9")] : [],
+    short_alone: look && has("demo_9") ? [place("demo_9")] : [],
+    lost_volumes: defined(mode)
+      .filter((v) => v.heads.every((h) => headOf(h.head_id) === undefined))
+      .map((v) => ({ volume: v.id, name: v.name, heads: v.heads.map((h) => h.name) })),
+    volumes_unavailable: mode === "novolumes",
   };
 }
 
@@ -298,10 +457,19 @@ export async function demoAnalysis(mode: string | null, req: HeatingRequest): Pr
   const unknown = few || judged < 3;
   const mean = (k: keyof ValveFigures): number | null =>
     daily.length ? daily.reduce((s, d) => s + (d[k] ?? 0), 0) / daily.length : null;
+  const circuit: HeatingCircuit = targets
+    ? {
+        ...CIRCUIT,
+        id: null,
+        kind: "rooms",
+        source: "request",
+        name: null,
+        rooms: CIRCUIT.rooms.filter((r) => targets.includes(r.target.id)),
+        unresolved_rooms: [],
+      }
+    : CIRCUIT;
   return {
-    circuit: targets
-      ? { ...CIRCUIT, id: null, kind: "rooms", source: "request", name: null, unresolved_rooms: [] }
-      : CIRCUIT,
+    circuit,
     window: {
       first_day: req.days?.[0] ?? window[0]!,
       last_day: req.days?.[req.days.length - 1] ?? window[window.length - 1]!,
@@ -354,6 +522,6 @@ export async function demoAnalysis(mode: string | null, req: HeatingRequest): Pr
       left_out_days: leftOut,
     },
     heads,
-    ...(mode === "previous" ? {} : { comparisons: comparisons(heads, days, mode) }),
+    ...(mode === "previous" ? {} : { comparisons: comparisons(heads, days, mode, circuit) }),
   };
 }

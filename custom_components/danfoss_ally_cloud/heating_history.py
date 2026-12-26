@@ -13,7 +13,7 @@ entities hold their history, and reading it from the recorder off the event loop
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
@@ -27,7 +27,7 @@ from homeassistant.util.unit_conversion import TemperatureConverter
 from . import heating_indicators as hi
 from .companion_relays import relay_slug
 from .const import DATA_COORDINATOR, DOMAIN
-from .heating_pairs import compare_heads
+from .heating_pairs import compare_heads, divide
 from .ops_common import OperationError
 from .ops_views import _sensor_rooms
 from .sensor import ACTIVE_SETPOINT
@@ -231,6 +231,20 @@ def _find_circuit(
     if not found:
         raise OperationError("unknown_target", f"circuit not found: {circuit_id}")
     return found[0]
+
+
+def circuit_rooms(
+    store: dict, circuit_id: str | None, targets: Iterable[dict[str, Any]] | None
+) -> list[dict[str, Any]]:
+    """Rooms of a circuit as they are now."""
+    rooms: list[dict[str, Any]] = _find_circuit(store, circuit_id, targets).payload["rooms"]
+    return rooms
+
+
+def head_names(store: dict, head_ids: Iterable[str]) -> dict[str, str]:
+    """Names of the heads that are still known."""
+    data = store[DATA_COORDINATOR].data
+    return {head_id: data[head_id].name for head_id in head_ids if head_id in data}
 
 
 def describe_scope(
@@ -454,11 +468,15 @@ async def analysis(
     start_hour: int | None = None,
     end_hour: int | None = None,
     window: tuple[date, date] | None = None,
+    volumes: Collection[dict[str, Any]] | None = None,
+    facts_of: Collection[str] = (),
 ) -> dict[str, Any]:
     """Indicators of a circuit and of its radiators over past days (contract §3.7).
 
     ``window`` (first day, day after the last one) replaces ``period_days`` for the journal of
-    §3.8, which reads days further back; the days are still found in the setpoints.
+    §3.8, which reads days further back; the days are still found in the setpoints. ``facts_of``:
+    heads whose ``head_facts`` are added under ``compared``, for the same journal. ``volumes``:
+    those the user defined (§3.10), for the comparisons to follow them; None: they follow the rooms.
     """
     if (start_hour is None) != (end_hour is None) or (
         start_hour is not None and end_hour is not None and start_hour >= end_hour
@@ -468,6 +486,9 @@ async def analysis(
     entry_id = next((k for k, v in hass.data.get(DOMAIN, {}).items() if v is store), None)
     circuit = _find_circuit(store, circuit_id, targets, entry_id)
     recorder = _recorder(hass)
+    known = set(store[DATA_COORDINATOR].data)
+    volumes = None if volumes is None else list(volumes)
+    divided = None if volumes is None else divide(circuit.payload["rooms"], volumes, known)
 
     registry = er.async_get(hass)
     heads = _resolve_heads(hass, store, circuit)
@@ -513,8 +534,15 @@ async def analysis(
             {own.head_id: own.room_sensor for own in series},
             result["occupancy"].days,
             step_s=step_s,
+            volumes=divided,
         )
-        head_parts = compared.pop("head_parts")
+        head_parts, facts = compared.pop("head_parts"), compared.pop("facts")
+        if volumes is not None:
+            compared["lost_volumes"] = [
+                {"volume": v["id"], "name": v["name"], "heads": [h["name"] for h in v["heads"]]}
+                for v in volumes
+                if known.isdisjoint(h["head_id"] for h in v["heads"])
+            ]
         return {
             "circuit": circuit.payload,
             "window": {
@@ -538,6 +566,7 @@ async def analysis(
                 for head, own in zip(heads, series, strict=True)
             ],
             "comparisons": compared,
+            **({"compared": {h: facts[h] for h in facts_of if h in facts}} if facts_of else {}),
         }
 
     return await hass.async_add_executor_job(compute)

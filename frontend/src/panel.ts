@@ -597,8 +597,10 @@ export class DanfossAllyPanel extends LitElement {
 
   /** Depuis un radiateur ou la loi d'eau : le journal s'ouvre sur une saisie déjà remplie. */
   private _noteChange(ev: CustomEvent<NoteDetail>): void {
-    const { kind, head } = ev.detail;
-    this._journal.edit(newDraft(this._journal.changes ?? [], this._heating, kind, head));
+    const { kind, head, comparison } = ev.detail;
+    this._journal.edit(
+      newDraft(this._journal.changes ?? [], this._heating, kind, head, undefined, comparison),
+    );
     this._navigate(JOURNAL_PATH);
   }
 

@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+**Added**
+
+- Balancing: you can now say which radiators share the same air, when the Danfoss room does not: split
+  the radiators of a room (toilets, floors of a staircase) or put together those of several rooms. The
+  comparisons, "Worth a look" and the verdicts follow. It only changes the analysis: no Danfoss or
+  Zigbee2MQTT room, no schedule, nothing sent to a device. Without it, nothing changes, and going back
+  takes one button.
+- Journal: an adjustment noted from a comparison keeps it, and the before / after shows that same
+  comparison on both sides, with the difference between the two radiators or places. The radiators are those of the day it was noted, even
+  if they are grouped otherwise since.
+- WebSocket commands `heating/volumes`, `heating/volumes/save` and `heating/volumes/delete`, and
+  `volumes` in the request of `heating/analysis` (`docs/interface-contract.md` §3.10).
+
+**Changed**
+
+- The journal file goes from version 1.1 to 1.2. The adjustments already noted are kept as they are, and
+  2.12.0 can still read the file.
+- Balancing: "Note an adjustment" is offered as soon as heat is lacking, not only when a single radiator could be throttled.
+
 **Fixed**
 
 - Balancing: "Worth a look" no longer proposes a room of another building because a name is written

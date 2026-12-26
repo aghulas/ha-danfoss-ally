@@ -489,20 +489,47 @@ export interface Comparison<Id = string | number> {
   doubts: string[];
 }
 
+/** Volume défini par l'utilisateur (contrat §3.10) : des radiateurs qui partagent le même air. */
+export interface HeatingVolume {
+  id: string;
+  name: string;
+  /** `room` : `id` de la pièce Danfoss du radiateur, le jour de l'enregistrement. */
+  heads: { head_id: string; name: string; room: string }[];
+}
+
+/**
+ * Un volume : une pièce Danfoss, ce qu'il en reste, ou un volume défini par l'utilisateur. Les
+ * champs facultatifs manquent dans la réponse d'une intégration 2.12.0 : une pièce est un volume.
+ */
+export interface ComparedPlace extends Comparison<string> {
+  /** `null` pour un volume défini par l'utilisateur. */
+  target: Target | null;
+  judged_heads: string[];
+  setpoint: number | null;
+  parts: (ComparePart | null)[];
+  /** `id` du volume défini par l'utilisateur, `null` pour une pièce. */
+  volume?: string | null;
+  name?: string;
+  head_ids?: string[];
+  /** Radiateurs du volume que ce circuit n'a pas ; `known` : la tête existe ailleurs. */
+  absent?: { head_id: string; name: string; known: boolean }[];
+  /** Radiateurs qui ont changé de pièce Danfoss depuis ; ils restent dans le volume. */
+  moved?: string[];
+}
+
 export interface HeatingComparisons {
   periods: [string[], string[]];
-  rooms: (Comparison<string> & {
-    target: Target;
-    judged_heads: string[];
-    setpoint: number | null;
-    parts: (ComparePart | null)[];
-  })[];
-  /** Les paires sans assez de mesures n'y sont pas. */
-  pairs: (Comparison<number> & { rooms: [number, number] })[];
+  rooms: ComparedPlace[];
+  /** Les paires sans assez de mesures n'y sont pas. `by_head` : têtes d'une même pièce à sonde. */
+  pairs: (Comparison<number> & { rooms: [number, number]; by_head?: boolean })[];
   /** Une pièce, ou celle qui peut céder puis celle qui manque ; le plus grand manque d'abord. */
   to_look_at: ([number] | [number, number])[];
   /** Pièces qui manquent de chaleur, sans lieu à leur comparer. */
   short_alone: number[];
+  /** Volumes dont plus aucun radiateur n'est connu. */
+  lost_volumes?: { volume: string; name: string; heads: string[] }[];
+  /** Le fichier des volumes est illisible : les pièces Danfoss ont servi. */
+  volumes_unavailable?: boolean;
 }
 
 /** Réponse de `heating/analysis`. Jours au format `AAAA-MM-JJ`, températures en °C. */
@@ -553,6 +580,19 @@ export interface HeatingRequest {
 /** Objet d'un réglage fait à la main (contrat §3.8) : un radiateur, ou la loi d'eau du circuit. */
 export type ChangeKind = "radiator" | "curve";
 
+/** Comparaison qui a motivé un réglage, à envoyer : un lieu (ses radiateurs) ou deux. */
+export interface ComparisonFields {
+  places: { name: string; heads: string[] }[];
+  /** Un seul lieu : le radiateur le mieux servi, puis l'autre. */
+  pair?: [string, string] | null;
+}
+
+/** La même, telle que le journal la garde. */
+export interface NotedComparison {
+  places: { name: string; heads: { head_id: string; name: string }[] }[];
+  pair: [string, string] | null;
+}
+
 /** Champs saisis d'un réglage. Le circuit est celui d'un relais, OU des pièces choisies. */
 export interface ChangeFields {
   kind: ChangeKind;
@@ -564,6 +604,7 @@ export interface ChangeFields {
   value_after: string;
   note: string;
   exclude_days: string[];
+  comparison?: ComparisonFields | null;
 }
 
 /** Un réglage du journal. Les noms sont ceux du jour de la saisie. */
@@ -580,6 +621,8 @@ export interface JournalChange {
   value_after: string;
   note: string;
   exclude_days: string[];
+  /** Absente d'une intégration plus ancienne que cet écran. */
+  comparison?: NotedComparison | null;
 }
 
 /** Les jours d'un côté du réglage, et leurs indicateurs (§3.7). */
@@ -616,6 +659,32 @@ export interface JournalSide {
     | null;
 }
 
+/** Un côté de la comparaison d'origine. `key` : une tête, ou la place (0 ou 1) d'un des deux lieux. */
+export interface SameSide extends Comparison {
+  by_head: boolean;
+  items: {
+    key: string | number;
+    setpoint: number | null;
+    valve_mean: number;
+    gap: number;
+    head_temperature: number | null;
+  }[];
+  periods: [string[], string[]];
+  /** Premier de `pair` moins second. */
+  difference: Record<"valve_mean" | "gap" | "head_temperature", number | null> | null;
+}
+
+/** La comparaison qui a motivé le réglage, refaite avant et après (contrat §3.8). */
+export interface SameComparison extends Pick<NotedComparison, "places"> {
+  pair: [string | number, string | number] | null;
+  before: SameSide | null;
+  after: SameSide | null;
+  /** Têtes laissées hors des deux côtés, faute d'être lues sur l'un des deux. */
+  left_out: string[];
+  status: "comparable" | "not_attributable" | "unknown";
+  confidence: HeatingConfidence;
+}
+
 /** Réponse de `heating/journal/compare`. */
 export interface JournalComparison {
   change_id: string;
@@ -632,4 +701,5 @@ export interface JournalComparison {
   /** Dernier jour qui peut encore s'ajouter au côté « après ». */
   more_until: string | null;
   recorder_keep_days: number;
+  comparison?: SameComparison | null;
 }

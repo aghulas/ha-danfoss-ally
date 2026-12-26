@@ -24,15 +24,22 @@ from homeassistant.util import dt as dt_util
 
 from . import heating_compare as hc
 from . import heating_history as heating
+from . import heating_volumes
 from .const import DATA_HEATING_JOURNAL, DOMAIN
+from .heating_pairs import divide, is_read
+from .heating_storage import async_save
 from .ops_common import OperationError
 
 _LOGGER = logging.getLogger(__name__)
 
 STORAGE_VERSION = 1
+# 1.2 adds ``comparison`` to an adjustment, and to its summary what that comparison needs. A minor
+# version: 2.12.0 still reads the file.
+STORAGE_MINOR_VERSION = 2
 KINDS = (hc.KIND_RADIATOR, hc.KIND_CURVE)
 MAX_VALUE_LENGTH = 60
 MAX_NOTE_LENGTH = 2000
+MAX_PLACE_LENGTH = 200
 _CLOCK_SKEW = timedelta(minutes=5)
 _OLDEST_YEAR = 2000  # an older date is a typing mistake
 # After a start or a reload, the time for the recorder and the bridges' devices to be there.
@@ -40,12 +47,32 @@ CATCH_UP_DELAY_S = 60
 # What an adjustment was made on.
 _SCOPE = ("kind", "circuit", "targets", "head_id")
 _INTERNAL = ("scope_heads", "before")
+# Kept in a summary for the computation only.
+_UNTOLD = ("judged", "periods", "compared")
 
 Change = dict[str, Any]
 
 
-def _storage(hass: HomeAssistant, entry_id: str) -> Store[dict[str, list[Change]]]:
-    return Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}.heating_journal", atomic_writes=True)
+class _JournalStore(Store[dict[str, Any]]):
+    async def _async_migrate_func(
+        self, old_major_version: int, old_minor_version: int, old_data: dict[str, Any]
+    ) -> dict[str, Any]:
+        if old_major_version != STORAGE_VERSION:
+            raise NotImplementedError
+        return {
+            **old_data,
+            "changes": [{"comparison": None, **change} for change in old_data["changes"]],
+        }
+
+
+def _storage(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
+    return _JournalStore(
+        hass,
+        STORAGE_VERSION,
+        f"{DOMAIN}.{entry_id}.heating_journal",
+        atomic_writes=True,
+        minor_version=STORAGE_MINOR_VERSION,
+    )
 
 
 async def async_remove(hass: HomeAssistant, entry_id: str) -> None:
@@ -102,6 +129,12 @@ def _related(one: Change, two: Change) -> bool:
     return not set(one["scope_heads"]).isdisjoint(two["scope_heads"])
 
 
+def _compared_heads(comparison: dict[str, Any] | None) -> list[str]:
+    return [
+        h["head_id"] for place in (comparison or {"places": []})["places"] for h in place["heads"]
+    ]
+
+
 def _public(change: Change) -> Change:
     return {key: value for key, value in change.items() if key not in _INTERNAL}
 
@@ -112,7 +145,6 @@ class HeatingJournal:
     def __init__(self, hass: HomeAssistant, store: dict, entry_id: str) -> None:
         self._hass = hass
         self._store = store
-        self._storage = _storage(hass, entry_id)
         self._entry_id = entry_id
         self._lock = asyncio.Lock()
         self._task: asyncio.Task[None] | None = None
@@ -121,22 +153,13 @@ class HeatingJournal:
         self.changes: dict[str, Change] = {}
 
     async def async_load(self) -> None:
-        data = await self._storage.async_load()
+        data = await _storage(self._hass, self._entry_id).async_load()
         self.changes = {change["id"]: change for change in (data or {}).get("changes", [])}
 
     async def _save(self, changes: dict[str, Change]) -> None:
         data = {"changes": list(changes.values())}
-        await self._storage.async_save(data)
-        # A write that fails (disk full or read-only) is only logged by ``Store``: read it back.
-        # While Home Assistant stops, the write is put off to its very end and cannot be checked.
-        if not self._hass.is_stopping:
-            try:
-                written = await _storage(self._hass, self._entry_id).async_load() == data
-            except Exception:
-                _LOGGER.exception("The heating journal could not be read back")
-                written = False
-            if not written:
-                raise OperationError("journal_not_saved", "the heating journal was not written")
+        if not await async_save(self._hass, lambda: _storage(self._hass, self._entry_id), data):
+            raise OperationError("journal_not_saved", "the heating journal was not written")
         self.changes = changes
 
     def _get(self, change_id: str) -> Change:
@@ -152,6 +175,60 @@ class HeatingJournal:
         return {"changes": [_public(change) for change in newest]}
 
     # --- Writes to the journal, and to nothing else ----------------------------------------------
+
+    def _comparison(
+        self,
+        fields: dict[str, Any],
+        scope: dict[str, Any],
+        scope_heads: list[str],
+        old: Change | None,
+    ) -> dict[str, Any] | None:
+        """The comparison that led to the adjustment: its radiators as they were divided that day.
+
+        Left out of an update, the one noted stays, as long as the adjustment is still about one of
+        its radiators in the same circuit.
+        """
+        head = scope["head_id"]
+        given = fields.get("comparison")
+        if given is None:
+            if old is None or "comparison" in fields:
+                return None
+            kept: dict[str, Any] | None = old["comparison"]
+            same = all(old[key] == scope[key] for key in ("kind", "circuit", "targets"))
+            return kept if same and head in _compared_heads(kept) else None
+        places = [
+            {"name": str(place["name"]).strip(), "heads": list(dict.fromkeys(place["heads"]))}
+            for place in given["places"]
+        ]
+        heads = [h for place in places for h in place["heads"]]
+        pair = given.get("pair")
+        if (
+            head not in heads
+            or len(heads) != len(set(heads))
+            or len(heads) < 2
+            or not all(place["name"] for place in places)
+            or (pair and (len(places) == 2 or pair[0] == pair[1] or not set(pair) <= set(heads)))
+        ):
+            raise OperationError("invalid_comparison", "two radiators or places, and the one set")
+        if not set(heads) <= set(scope_heads):
+            raise OperationError("unknown_target", "radiators compared not found in this circuit")
+        names = {h["head_id"]: h["name"] for p in self._places(old) for h in p["heads"]}
+        names |= heating.head_names(self._store, heads)
+        return {
+            "places": [
+                {
+                    "name": place["name"],
+                    "heads": [{"head_id": h, "name": names.get(h, h)} for h in place["heads"]],
+                }
+                for place in places
+            ],
+            "pair": pair or None,
+        }
+
+    @staticmethod
+    def _places(change: Change | None) -> list[dict[str, Any]]:
+        comparison = change["comparison"] if change else None
+        return comparison["places"] if comparison else []
 
     def _build(self, fields: dict[str, Any], old: Change | None) -> Change:
         value = str(fields["value_after"]).strip()
@@ -181,6 +258,7 @@ class HeatingJournal:
             "value_after": value,
             "note": str(fields.get("note") or "").strip(),
             "exclude_days": sorted({d.isoformat() for d in fields.get("exclude_days") or ()}),
+            "comparison": self._comparison(fields, scope, about["scope_heads"], old),
             "before": old["before"] if old else None,
         }
 
@@ -224,6 +302,11 @@ class HeatingJournal:
         kept = change["before"]
         if kept is None or kept["scope"] != [change[key] for key in _SCOPE]:
             return None
+        return HeatingJournal._answering(kept, change, days)
+
+    @staticmethod
+    def _answering(kept: dict[str, Any], change: Change, days: hc.Days) -> dict[str, Any] | None:
+        """This record's summary, if it is of these days with these exclusions."""
         summary: dict[str, Any] = kept["summary"]
         first, last = summary["first_day"], summary["last_day"]
         excluded = [d for d in change["exclude_days"] if first <= d <= last]
@@ -234,6 +317,39 @@ class HeatingJournal:
         ):
             return None
         return summary
+
+    @staticmethod
+    def _readable(change: Change, summary: dict[str, Any] | None) -> set[str]:
+        """The radiators compared whose figures are really in this summary."""
+        facts = (summary or {}).get("compared", {})
+        return {h for h in _compared_heads(change["comparison"]) if is_read(facts.get(h))}
+
+    def _earlier(self, change: Change, summary: dict[str, Any]) -> dict[str, Any] | None:
+        """The record to keep beside a new summary that has lost a radiator compared.
+
+        Facts of different days are never merged: the whole earlier record stays, and serves again
+        when it answers.
+        """
+        last = change["before"]
+        records = [r for r in (last, (last or {}).get("earlier")) if r is not None]
+        new = self._readable(change, summary)
+        lost = [r for r in records if self._readable(change, r["summary"]) - new]
+        best = max(lost, key=lambda r: len(self._readable(change, r["summary"])), default=None)
+        return best and {k: best[k] for k in ("scope", "exclude_days", "summary")}
+
+    def _comparison_before(
+        self, change: Change, days: hc.Days, before: dict[str, Any]
+    ) -> dict[str, Any]:
+        """The days before for the comparison: the earlier record if it knows more radiators."""
+        earlier = (change["before"] or {}).get("earlier")
+        kept = earlier and self._answering(earlier, change, days)
+        if (
+            kept
+            and (kept["start_hour"], kept["end_hour"]) == (before["start_hour"], before["end_hour"])
+            and self._readable(change, kept) > self._readable(change, before)
+        ):
+            return dict(kept)
+        return before
 
     async def _read(
         self,
@@ -252,6 +368,7 @@ class HeatingJournal:
             exclude_days=[date.fromisoformat(d) for d in change["exclude_days"]],
             start_hour=hours[0],
             end_hour=hours[1],
+            facts_of=_compared_heads(change["comparison"]),
         )
         return hc.summary(analysis, change["head_id"])
 
@@ -306,11 +423,16 @@ class HeatingJournal:
             stored = self._kept_before(change, days)
             # A shorter one still answers, but is taken again while more days can be read: the
             # adjustment that had cut it may have been deleted or moved.
-            if stored is not None and stored["first_day"] <= near[0].isoformat():
+            whole = stored is not None and stored["first_day"] <= near[0].isoformat()
+            held = self._readable(change, stored)
+            missing = set(_compared_heads(change["comparison"])) - held
+            if whole and (not missing or missing.isdisjoint(self._circuit_heads(change))):
                 return
             summary = await self._read(change, near, "15min")
             if change["head_id"] is not None and summary["head"] is None:
                 return  # radiator not known yet, just after a start: left for another pass
+            if whole and not self._readable(change, summary) - held:
+                return  # fewer days, for no radiator more
         except OperationError as err:
             _LOGGER.debug("No summary of the days before an adjustment: %s", err.code)
             return
@@ -322,6 +444,7 @@ class HeatingJournal:
             "scope": [change[key] for key in _SCOPE],
             "exclude_days": [d for d in change["exclude_days"] if first <= d <= last],
             "summary": summary,
+            "earlier": self._earlier(change, summary),
         }
         async with self._lock:
             # Corrected or deleted meanwhile, or the entry was unloaded: not ours to write any more.
@@ -335,6 +458,25 @@ class HeatingJournal:
                 _LOGGER.warning("Summary of the days before not kept: %s", err.code)
 
     # --- Comparison ------------------------------------------------------------------------------
+
+    def _circuit_heads(self, change: Change) -> set[str]:
+        rooms = heating.circuit_rooms(self._store, change["circuit"], change["targets"])
+        return {h for room in rooms for h in room["head_ids"]}
+
+    def _division(self, change: Change) -> str | None:
+        """Whether the radiators compared are still divided as they were (§3.10)."""
+        book = heating_volumes.find(self._store)
+        if book is None:
+            return "volumes_unavailable"
+        try:
+            rooms = heating.circuit_rooms(self._store, change["circuit"], change["targets"])
+        except OperationError:  # circuit gone: nothing to say of its division
+            return None
+        now = [set(place["head_ids"]) for place in divide(rooms, book.volumes.values())]
+        # A radiator gone, or not back yet after a start, is not a division that changed.
+        places = [[h["head_id"] for h in place["heads"]] for place in self._places(change)]
+        then = [known for ids in places if (known := set(heating.head_names(self._store, ids)))]
+        return None if all(place in now for place in then) else "volumes_changed"
 
     async def compare(self, change_id: str) -> dict[str, Any]:
         """Days before against days after, same hours and same step. Writes nothing."""
@@ -354,6 +496,7 @@ class HeatingJournal:
             first = date.fromisoformat(before["first_day"])
             end = after_days[1] if after_days else _day(change) + timedelta(days=1)
             others = [c["id"] for c in self._others(change) if first <= _day(c) < end]
+            comparison = change["comparison"]
             told = hc.compare(
                 change["kind"],
                 before,
@@ -362,7 +505,7 @@ class HeatingJournal:
                 more_to_come=windows.more_until is not None,
             )
             public = [
-                side and {k: v for k, v in side.items() if k != "judged"}
+                side and {k: v for k, v in side.items() if k not in _UNTOLD}
                 for side in (before, after)
             ]
             return {
@@ -371,6 +514,18 @@ class HeatingJournal:
                 **told,
                 "before": public[0],
                 "after": public[1],
+                "comparison": None
+                if comparison is None
+                else hc.same_comparison(
+                    comparison,
+                    self._comparison_before(change, windows.before, before)
+                    if step == "15min"
+                    else before,
+                    after,
+                    others=bool(others),
+                    more_to_come=windows.more_until is not None,
+                    division=self._division(change),
+                ),
                 "other_changes": others,
                 "cut": windows.cut,
                 "more_until": windows.more_until.isoformat() if windows.more_until else None,

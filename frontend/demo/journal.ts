@@ -1,7 +1,7 @@
 /**
  * Journal des réglages SYNTHÉTIQUE de la démo (contrat §3.8) : réglages et chiffres inventés, gardés
  * en mémoire. Un cas de chaque : comparable, deux réglages mêlés, trop tôt, relu en moyennes par
- * heure. `&heat=none`, `denied`, `old`, `slow` valent aussi ici ; `disk` : écriture refusée ; `&user=1` : pas administrateur.
+ * heure. Un réglage lié à une comparaison la montre avant et après. `&heat=none`, `denied`, `old`, `slow` valent aussi ici ; `disk` : écriture refusée ; `&user=1` : pas administrateur.
  */
 import type {
   ChangeFields,
@@ -10,8 +10,11 @@ import type {
   JournalChange,
   JournalComparison,
   JournalSide,
+  NotedComparison,
+  SameComparison,
+  SameSide,
 } from "../src/types";
-import { demoCircuits } from "./heating";
+import { demoCircuits, demoName } from "./heating";
 
 const RELAY = "relay:relay-synth";
 
@@ -28,7 +31,7 @@ const base = { circuit: RELAY, targets: null, circuit_name: "Relais chaudière",
 
 let changes: JournalChange[] = [
   { ...base, id: "c4", at: at(1, "14:20"), kind: "radiator", head_id: "h3", head_name: "Salle 2 #1", value_before: "3 tours", value_after: "2 tours et demi", note: "" },
-  { ...base, id: "c3", at: at(9, "10:05"), kind: "radiator", head_id: "h8", head_name: "Salle 6 #1", value_before: "1 tour", value_after: "3 tours", note: "Té presque fermé.\nEntrée du radiateur tiède avant, chaude après." },
+  { ...base, id: "c3", at: at(9, "10:05"), kind: "radiator", head_id: "h8", head_name: "Salle 6 #1", value_before: "1 tour", value_after: "3 tours", note: "Té presque fermé.\nEntrée du radiateur tiède avant, chaude après.", comparison: { places: [{ name: "Salle 6", heads: [{ head_id: "h9", name: "Salle 6 #2" }, { head_id: "h8", name: "Salle 6 #1" }] }], pair: ["h9", "h8"] } },
   { ...base, id: "c2", at: at(30, "09:00"), kind: "radiator", head_id: "h5", head_name: "Salle 3", value_before: "", value_after: "ouvert à fond", note: "" },
   { ...base, id: "c1", at: at(33, "16:45"), kind: "curve", head_id: null, head_name: null, value_before: "20", value_after: "19", note: "Un cran, après l'équilibrage." },
 ];
@@ -82,7 +85,58 @@ const head = (
   rise,
 });
 
+/** La comparaison d'origine, avant et après : l'écart se réduit de moitié, chiffres inventés. */
+function same({ places, pair }: NotedComparison, before: string[], after: string[] | null): SameComparison {
+  const keys: (string | number)[] = places.length === 2 ? [0, 1] : places[0]!.heads.map((h) => h.head_id);
+  const two = pair ?? (keys.length === 2 ? ([keys[0]!, keys[1]!] as [string | number, string | number]) : null);
+  const [best, other] = two ?? [keys[0]!, keys[keys.length - 1]!];
+  const side = (days: string[], late: boolean): SameSide => {
+    const items = keys.map((key) => ({
+      key,
+      setpoint: 21,
+      valve_mean: key === other ? (late ? 71 : 94) : key === best ? (late ? 49 : 38) : 60,
+      gap: key === other ? (late ? -0.3 : -1.7) : 0.1,
+      head_temperature: key === other ? 21.4 : 25.8,
+    }));
+    const of = (key: string | number) => items.find((i) => i.key === key)!;
+    const minus = (k: "valve_mean" | "gap" | "head_temperature"): number => of(best)[k] - of(other)[k];
+    return {
+      reading: late ? "harmless" : "uneven", favoured: best, short: other, doubts: [],
+      by_head: places.every((p) => p.heads.every((h) => ["h10", "h11"].includes(h.head_id))),
+      items,
+      periods: [days.slice(0, days.length >> 1), days.slice(days.length >> 1)],
+      difference: two && { valve_mean: minus("valve_mean"), gap: minus("gap"), head_temperature: minus("head_temperature") },
+    };
+  };
+  const enough = after !== null && after.length >= 4;
+  return {
+    places, pair: two, left_out: [],
+    before: side(before, false),
+    after: enough ? side(after, true) : null,
+    status: enough ? "comparable" : "unknown",
+    confidence: enough
+      ? { level: "medium", reasons: ["weather_not_corrected", "no_room_sensor", "not_verified_on_site"] }
+      : { level: "none", reasons: ["too_early"] },
+  };
+}
+
 function compare(change: JournalChange): JournalComparison {
+  const out = figures(change);
+  const noted = change.comparison;
+  if (!noted) {
+    return { ...out, comparison: null };
+  }
+  const comparison = same(noted, out.before.days, out.after?.days ?? null);
+  return {
+    ...out,
+    comparison:
+      out.status === "not_attributable" && comparison.status === "comparable"
+        ? { ...comparison, status: out.status, confidence: out.confidence }
+        : comparison,
+  };
+}
+
+function figures(change: JournalChange): JournalComparison {
   const site = ["no_room_sensor", "not_verified_on_site"];
   const water = ["outdoor_and_water_temperature_unknown", "not_verified_on_site"];
   const ago = Math.round((Date.now() - new Date(change.at).getTime()) / 86_400_000);
@@ -157,6 +211,15 @@ export async function demoJournal(mode: string | null, msg: Record<string, unkno
         value_after: f.value_after,
         note: f.note,
         exclude_days: f.exclude_days,
+        // Comme l'intégration : corrigé sans la redire, un réglage garde sa comparaison.
+        comparison: f.comparison
+          ? {
+              places: f.comparison.places.map((p) => ({ name: p.name, heads: p.heads.map((h) => ({ head_id: h, name: demoName(h) })) })),
+              pair: f.comparison.pair ?? null,
+            }
+          : found?.comparison?.places.some((p) => p.heads.some((h) => h.head_id === f.head))
+            ? found.comparison
+            : null,
       };
       changes = [...changes.filter((c) => c.id !== change.id), change].sort((a, b) => b.at.localeCompare(a.at));
       return { change };

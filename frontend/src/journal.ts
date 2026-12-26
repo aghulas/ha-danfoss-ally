@@ -8,11 +8,13 @@ import type { StringKey } from "./localize";
 import type {
   ChangeFields,
   ChangeKind,
+  ComparisonFields,
   FleetOverview,
   HeatingCircuit,
   HeatingRequest,
   JournalChange,
   JournalSide,
+  NotedComparison,
   Room,
   Target,
 } from "./types";
@@ -21,13 +23,20 @@ import type {
 export interface NoteDetail {
   kind: ChangeKind;
   head?: string;
+  /** Comparaison qui a motivé le réglage. */
+  comparison?: ComparisonFields;
 }
 
 /** Demande au panneau d'ouvrir le journal sur ce radiateur, ou sur cette loi d'eau. */
-export function noteChange(from: EventTarget, kind: ChangeKind, head?: string): void {
+export function noteChange(
+  from: EventTarget,
+  kind: ChangeKind,
+  head?: string,
+  comparison?: ComparisonFields,
+): void {
   from.dispatchEvent(
     new CustomEvent<NoteDetail>("note-change", {
-      detail: { kind, head },
+      detail: { kind, head, comparison },
       bubbles: true,
       composed: true,
     }),
@@ -48,6 +57,27 @@ export interface Draft {
   after: string;
   note: string;
   exclude: string[];
+  /** Comparaison qui a motivé le réglage. */
+  comparison: ComparisonFields | null;
+}
+
+/** Radiateurs d'une comparaison, tous lieux confondus. */
+const headsOf = (comparison: ComparisonFields): string[] =>
+  comparison.places.flatMap((p) => p.heads);
+
+const asFields = (noted: NotedComparison | null | undefined): ComparisonFields | null =>
+  noted
+    ? {
+        places: noted.places.map((p) => ({ name: p.name, heads: p.heads.map((h) => h.head_id) })),
+        pair: noted.pair,
+      }
+    : null;
+
+/** Le réglage saisi porte sur un radiateur de la comparaison : ils peuvent être liés. */
+export function linked({ kind, head, comparison }: Draft): boolean {
+  return (
+    kind === "radiator" && comparison !== null && head !== null && headsOf(comparison).includes(head)
+  );
 }
 
 /** Le circuit choisi dans les deux autres onglets. */
@@ -84,6 +114,7 @@ export function newDraft(
   kind: ChangeKind = "radiator",
   head: string | null = null,
   now = new Date(),
+  comparison: ComparisonFields | null = null,
 ): Draft {
   const { circuit, exclude } = heating.choice;
   return {
@@ -97,6 +128,7 @@ export function newDraft(
     after: "",
     note: "",
     exclude: [...exclude],
+    comparison,
   };
 }
 
@@ -125,6 +157,7 @@ export function editDraft(change: JournalChange): Draft {
     after: change.value_after,
     note: change.note,
     exclude: change.exclude_days,
+    comparison: asFields(change.comparison),
   };
 }
 
@@ -160,6 +193,10 @@ export function draftFields(draft: Draft): ChangeFields {
     value_after: draft.after.trim(),
     note: draft.note.trim(),
     exclude_days: draft.exclude,
+    // Corrigé, un réglage garde sa comparaison sans la renvoyer : les noms restent ceux du jour.
+    ...(draft.id === null && draft.comparison && linked(draft)
+      ? { comparison: draft.comparison }
+      : {}),
   };
 }
 

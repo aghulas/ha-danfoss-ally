@@ -14,8 +14,9 @@ import { errorKey } from "./heating-reading";
 import type { HeatingSession } from "./heating-session";
 import { heatingStyles } from "./heating-styles";
 import { dayText } from "./heating-text";
-import { type Draft, changeDraft, editDraft, newDraft, radiators, usableCircuits, withTargets } from "./journal";
+import { type Draft, changeDraft, editDraft, linked, newDraft, radiators, usableCircuits, withTargets } from "./journal";
 import { renderComparison } from "./journal-comparison";
+import { comparisonTitle } from "./journal-same";
 import type { JournalSession, WritePlace } from "./journal-session";
 import { language, t } from "./localize";
 import { roomHistoryStyles } from "./room-history-styles";
@@ -185,6 +186,11 @@ export class DanfossAllyJournal extends LitElement {
       <p class="values">${this._values(change)}</p>
       ${change.kind === "radiator" && change.circuit_name
         ? html`<p class="note">${t(this.hass, "jrn_circuit_of", { circuit: change.circuit_name })}</p>`
+        : nothing}
+      ${change.comparison
+        ? html`<p class="note">
+            ${t(this.hass, "jrn_cmp_from", { what: comparisonTitle(this.hass, change.comparison) })}
+          </p>`
         : nothing}
       ${change.note ? html`<p class="text">${change.note}</p>` : nothing}
       <div class="actions">
@@ -414,6 +420,13 @@ export class DanfossAllyJournal extends LitElement {
           ></textarea>
         </label>
       </div>
+      ${draft.comparison && draft.kind === "radiator" && draft.head
+        ? html`<p class="note" role="status">
+            ${t(this.hass, linked(draft) ? "jrn_cmp_linked" : "jrn_cmp_not_linked", {
+              what: comparisonTitle(this.hass, draft.comparison),
+            })}
+          </p>`
+        : nothing}
       ${s.problem ? html`<p class="problem" role="alert">${t(this.hass, s.problem)}</p>` : nothing}
       <div class="actions">
         <button class="primary" type="submit" ?disabled=${s.saving}>
@@ -580,6 +593,14 @@ export class DanfossAllyJournal extends LitElement {
       }
       .compare thead td {
         width: 43%;
+      }
+      .compare .metric {
+        padding-top: 12px;
+        font-weight: 600;
+        text-align: left;
+      }
+      .compare .between > * {
+        font-weight: 600;
       }
       /* Doigt : 44 px au moins, comme sur les autres pages. */
       @media (max-width: 600px), (pointer: coarse) {

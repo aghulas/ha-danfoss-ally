@@ -1,7 +1,7 @@
 /** Onglets « Équilibrage » et « Loi d'eau » (contrat §8.5, §8.6). Données synthétiques. */
 import { describe, expect, it, vi } from "vitest";
 
-import { compared as comparedHeads, currentChoice, hasSeveral, readCase, roomNames, steps, verdictText, verdictTone } from "../src/heating-pairs";
+import { choiceOf, compared as comparedHeads, comparisonFields, currentChoice, divisionKey, mayAdjust, hasSeveral, readCase, roomNames, steps, verdictText, verdictTone } from "../src/heating-pairs";
 import {
   circuitText,
   curveDays,
@@ -23,10 +23,12 @@ import {
   windowDays,
 } from "../src/heating-request";
 import { HeatingSession } from "../src/heating-session";
+import { roomChoices, scopeOf, volumeDraft } from "../src/heating-volumes";
 import { dayText, gapText } from "../src/heating-text";
 import { shareText } from "../src/history-reading";
 import { t } from "../src/localize";
 import type {
+  ComparedPlace,
   ComparisonReading,
   FleetOverview,
   FleetRoom,
@@ -510,6 +512,107 @@ describe("comparaisons", () => {
     expect(comparedHeads(base)).toEqual({ judged: 4, missing: 1 });
   });
 
+  describe("volumes de l'utilisateur", () => {
+    /** La pièce 0 est séparée : « a » dans le volume V, avec « d » si demandé. */
+    function divided(...also: string[]) {
+      const base = compared();
+      const place = (i: number, head_ids: string[], more: Partial<ComparedPlace> = {}): ComparedPlace => ({
+        ...base.comparisons.rooms[i]!,
+        ...none,
+        reading: "unknown",
+        volume: null,
+        name: `g${i}`,
+        head_ids,
+        absent: [],
+        moved: [],
+        ...more,
+      });
+      const ids = ["a", ...also];
+      base.comparisons.rooms = [
+        place(0, ["b"]),
+        place(1, ["c"]),
+        ...(also.includes("d") ? [] : [place(2, ["d"])]),
+        place(0, ids, { target: null, volume: "v", name: "V", absent: [{ head_id: "z", name: "Z", known: false }] }),
+      ];
+      return base;
+    }
+
+    it("les places et les noms sont ceux des volumes, pas ceux des pièces", () => {
+      const a = divided();
+      const names = roomNames(a, undefined, (name) => `${name} (le reste)`);
+      expect(names).toEqual(["g0 (le reste)", "g1", "g2", "V"]);
+      expect([0, 3].map((i) => hasSeveral(a, i))).toEqual([false, false]);
+      expect(hasSeveral(divided("d"), 2)).toBe(true);
+      a.comparisons.pairs = [{ ...none, rooms: [0, 3], reading: "uneven", favoured: 0, short: 3, by_head: true }];
+      const c = readCase(a, [0, 3], names);
+      expect([c.favoured, c.short, c.noteHead, c.byHeadTemperature]).toEqual(["g0 (le reste)", "V", "b", true]);
+      expect(verdictText(c)).toBe("heat_cmp_uneven_sensor");
+    });
+
+    it("ouvre le volume enregistré, ou le compare au reste de sa pièce s'il est seul", () => {
+      expect(choiceOf(divided("d"), "v")).toEqual([2]);
+      expect(choiceOf(divided(), "v")).toEqual([0, 3]);
+      expect(choiceOf(divided(), "parti")).toBeNull();
+      const whole = divided();
+      whole.comparisons.rooms.shift();
+      expect(choiceOf(whole, "v")).toBeNull();
+    });
+
+    it("un autre découpage n'a pas les mêmes places, même pour les mêmes pièces", () => {
+      expect(divisionKey(divided())).not.toBe(divisionKey(divided("d")));
+      expect(divisionKey(divided())).toBe(divisionKey(divided()));
+    });
+
+    it("des radiateurs de plusieurs pièces : vérifier la tuyauterie", () => {
+      const a = divided("d");
+      a.comparisons.rooms[2] = { ...a.comparisons.rooms[2]!, reading: "uneven", favoured: "d", short: "a", judged_heads: ["a", "d"] };
+      const c = readCase(a, [2]);
+      expect(c.rows.map((r) => r.id)).toEqual(["d", "a"]);
+      expect(steps(c)).toContain("heat_cmp_step_pipes");
+    });
+
+    it("la saisie part du volume, ou des deux lieux à réunir ; rien n'est coché pour séparer", () => {
+      const a = divided();
+      expect(volumeDraft(a, [3], "v")).toEqual({ volume: "v", name: "V", heads: new Set(["a", "z"]) });
+      expect(volumeDraft(a, [1, 2], null).heads).toEqual(new Set(["c", "d"]));
+      expect(volumeDraft(a, [0], null)).toEqual({ volume: null, name: "", heads: new Set() });
+    });
+
+    it("propose les radiateurs par pièce Danfoss, ceux de la comparaison d'abord", () => {
+      const rooms = roomChoices(divided(), [2], null);
+      expect(rooms.map((r) => [r.name, r.near])).toEqual([["g2", true], ["g0", false], ["g1", false]]);
+      expect(rooms[1]!.heads.map((h) => [h.id, h.elsewhere])).toEqual([["a", "V"], ["b", null]]);
+      // En modifiant V, son propre radiateur n'est pas « ailleurs ».
+      expect(roomChoices(divided(), [3], "v")[0]!.heads[0]).toMatchObject({ id: "a", elsewhere: null });
+    });
+
+    it("vise le relais, ou les pièces choisies à la main", () => {
+      expect(scopeOf(divided())).toEqual({ circuit: "c1" });
+      const byHand = divided();
+      byHand.circuit.id = null;
+      expect(scopeOf(byHand).targets).toHaveLength(3);
+    });
+  });
+
+  it("donne au journal les radiateurs et les deux que le verdict désigne", () => {
+    const a = compared();
+    const inside = readCase(a, [0]);
+    expect(comparisonFields(a, inside, roomNames(a))).toEqual({
+      places: [{ name: "g0", heads: ["a", "b"] }],
+      pair: ["b", "a"],
+    });
+    // Deux lieux : le mieux servi d'abord, quel que soit l'ordre du choix.
+    for (const choice of [[1, 2], [2, 1]] as const) {
+      expect(comparisonFields(a, readCase(a, choice), roomNames(a))).toEqual({
+        places: [{ name: "g2", heads: ["d"] }, { name: "g1", heads: ["c"] }],
+      });
+    }
+    const as = (reading: ComparisonReading) => mayAdjust({ ...inside, result: { ...inside.result, reading } });
+    expect(["uneven", "no_spare", "short_alike", "harmless", "even", "unknown"].map((r) => as(r as "even"))).toEqual([
+      true, true, true, false, false, false,
+    ]);
+  });
+
   it("nomme le bon radiateur dans les phrases", () => {
     const c = readCase(compared(), [0]);
     for (const language of ["fr", "en"]) {
@@ -572,6 +675,24 @@ describe("session", () => {
     session.update(hass, overview, 1);
     await settle();
     expect(calls).toHaveLength(2);
+  });
+
+  it("suit les volumes, et relit quand ils changent, même pendant une lecture", async () => {
+    let release: (() => void)[] = [];
+    const { hass, calls, session } = setup(() => new Promise((r) => release.push(() => r(analysis()))));
+    session.update(hass, overview, 0);
+    await settle();
+    expect(calls[0]).toMatchObject({ volumes: true });
+    session.volumesChanged();
+    release.shift()!();
+    await settle();
+    expect(calls).toHaveLength(2);
+    // Les chiffres d'avant restent affichés pendant la relecture.
+    expect([session.busy, session.analysis === null]).toEqual([true, false]);
+    release.shift()!();
+    await settle();
+    expect([calls.length, session.busy]).toEqual([2, false]);
+    release = [];
   });
 
   it("un échec n'est pas répété seul ; « Réessayer » relance", async () => {
