@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+**Fixed**
+
+- Balancing: "Worth a look" no longer proposes a room of another building because a name is written
+  without its hyphen ("E0 Hall" next to "E-0 Desk").
+
 ## 2.12.0 — Balancing by comparison
 
 **Changed**

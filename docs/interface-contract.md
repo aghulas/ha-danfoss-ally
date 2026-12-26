@@ -702,7 +702,8 @@ it looks).
 comparison to open: `[room]` when it is `uneven` inside; else `[room that can give, room]`, with the
 least open of those that can; else `[room]` if its radiators could be compared. When the first word
 of the room's name ("E-0" in "E-0 Hall") is shared with another room, only rooms with that same word
-are proposed. `short_alone`: the rooms left, which lack heat with nothing to be compared with.
+are proposed; its letters and digits alone count, so "E0" is "E-0". `short_alone`: the rooms left,
+which lack heat with nothing to be compared with.
 
 **Not known**: which radiators share a riser, and whether the radiators of a Danfoss room share the
 same air (toilets, floors of a staircase). On an Ally gateway, load balancing may also bring the

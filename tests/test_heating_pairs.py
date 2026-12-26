@@ -248,6 +248,23 @@ def test_names_that_say_no_place_leave_every_room_a_candidate():
     assert out["to_look_at"] == [[2, 0]]
 
 
+@pytest.mark.parametrize("first_word", ["X0", "X-0", "x-0", "X.0"])
+def test_a_place_is_the_same_however_its_name_is_punctuated(first_word):
+    # The least open room is elsewhere: only the one of the same place is proposed.
+    rooms = {
+        f"{first_word} Hall": [_head(*SHORT)],
+        "X-0 Desk": [_head(*AMPLE)],
+        "Y-2 Shop": [_head(20, 20.0)],
+    }
+    assert _compare(**rooms)["to_look_at"] == [[1, 0]]
+
+
+def test_a_first_word_of_signs_only_is_kept_as_written():
+    # "-" and "*" are two places.
+    rooms = {"- Hall": [_head(*SHORT)], "- Desk": [_head(*AMPLE)], "* Shop": [_head(20, 20.0)]}
+    assert _compare(**rooms)["to_look_at"] == [[1, 0]]
+
+
 def test_doubts():
     for valve, reading in ((95, hp.UNEVEN), (60, hp.HARMLESS)):
         out = _compare(One=[_head(*AMPLE), _head(valve, (19.0, 17.5))])
