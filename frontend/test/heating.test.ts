@@ -1,7 +1,7 @@
 /** Onglets « Équilibrage » et « Loi d'eau » (contrat §8.5, §8.6). Données synthétiques. */
 import { describe, expect, it, vi } from "vitest";
 
-import { choiceOf, compared as comparedHeads, comparisonFields, currentChoice, divisionKey, mayAdjust, hasSeveral, readCase, roomNames, steps, verdictText, verdictTone } from "../src/heating-pairs";
+import { choiceOf, compared as comparedHeads, comparisonFields, currentChoice, divisionKey, knowsVolumes, mayAdjust, hasSeveral, readCase, roomNames, steps, verdictText, verdictTone } from "../src/heating-pairs";
 import {
   circuitText,
   curveDays,
@@ -597,6 +597,11 @@ describe("comparaisons", () => {
   it("donne au journal les radiateurs et les deux que le verdict désigne", () => {
     const a = compared();
     const inside = readCase(a, [0]);
+    // Une 2.12.0 encore en marche refuserait les deux.
+    expect(knowsVolumes(a.comparisons)).toBe(false);
+    expect(comparisonFields(a, inside, roomNames(a))).toBeUndefined();
+    a.comparisons.rooms = a.comparisons.rooms.map((room) => ({ ...room, volume: null }));
+    expect(knowsVolumes(a.comparisons)).toBe(true);
     expect(comparisonFields(a, inside, roomNames(a))).toEqual({
       places: [{ name: "g0", heads: ["a", "b"] }],
       pair: ["b", "a"],

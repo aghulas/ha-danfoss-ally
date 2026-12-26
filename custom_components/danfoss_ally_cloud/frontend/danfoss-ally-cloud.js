@@ -6710,7 +6710,13 @@ function readCase(analysis, choice, names = roomNames(analysis)) {
 function mayAdjust({ result }) {
   return verdictTone(result) === "alert";
 }
+function knowsVolumes(all) {
+  return all.rooms.some((room) => room.volume !== void 0);
+}
 function comparisonFields(analysis, { choice, result }, names) {
+  if (!analysis.comparisons || !knowsVolumes(analysis.comparisons)) {
+    return void 0;
+  }
   const all = placesOf(analysis);
   const { favoured, short } = result;
   const named = favoured !== null && short !== null;
@@ -8479,7 +8485,7 @@ let DanfossAllyBalancing = class extends i$1 {
     return b`
       ${this._renderCases(all, choice)} ${this._renderChoice(choice)}
       ${choice ? this._renderCase(all, readCase(this.analysis, choice, this._names)) : A}
-      ${all.rooms.some((room) => room.volume !== void 0) ? b`<danfoss-ally-volumes
+      ${knowsVolumes(all) ? b`<danfoss-ally-volumes
         .hass=${this.hass}
         .analysis=${this.analysis}
         .names=${this._names}

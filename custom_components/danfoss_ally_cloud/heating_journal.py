@@ -299,10 +299,13 @@ class HeatingJournal:
     @staticmethod
     def _kept_before(change: Change, days: hc.Days) -> dict[str, Any] | None:
         """The stored summary, if it still answers: same object, days and exclusions."""
-        kept = change["before"]
-        if kept is None or kept["scope"] != [change[key] for key in _SCOPE]:
-            return None
-        return HeatingJournal._answering(kept, change, days)
+        last = change["before"]
+        for kept in (last, (last or {}).get("earlier")):
+            if kept and kept["scope"] == [change[key] for key in _SCOPE]:
+                summary = HeatingJournal._answering(kept, change, days)
+                if summary is not None:
+                    return summary
+        return None
 
     @staticmethod
     def _answering(kept: dict[str, Any], change: Change, days: hc.Days) -> dict[str, Any] | None:

@@ -234,15 +234,24 @@ export function mayAdjust({ result }: CompareCase): boolean {
   return verdictTone(result) === "alert";
 }
 
+/** L'intégration connaît les volumes ; une plus ancienne les refuse, comme la comparaison d'un réglage. */
+export function knowsVolumes(all: HeatingComparisons): boolean {
+  return all.rooms.some((room) => room.volume !== undefined);
+}
+
 /**
  * La comparaison telle que le journal la garde : ses radiateurs, un par un, et les deux que le
- * verdict désigne. Un volume redécoupé ensuite ne la change pas.
+ * verdict désigne. Un volume redécoupé ensuite ne la change pas. Rien pour une intégration plus
+ * ancienne, qui refuserait le réglage entier.
  */
 export function comparisonFields(
   analysis: HeatingAnalysis,
   { choice, result }: CompareCase,
   names: string[],
-): ComparisonFields {
+): ComparisonFields | undefined {
+  if (!analysis.comparisons || !knowsVolumes(analysis.comparisons)) {
+    return undefined;
+  }
   const all = placesOf(analysis);
   const { favoured, short } = result;
   const named = favoured !== null && short !== null;

@@ -21,6 +21,7 @@ import {
   isPicked,
   mayAdjust,
   placesOf,
+  knowsVolumes,
   readCase,
   roomNames,
   steps,
@@ -152,7 +153,7 @@ export class DanfossAllyBalancing extends LitElement {
     return html`
       ${this._renderCases(all, choice)} ${this._renderChoice(choice)}
       ${choice ? this._renderCase(all, readCase(this.analysis, choice, this._names)) : nothing}
-      ${all.rooms.some((room) => room.volume !== undefined)
+      ${knowsVolumes(all)
         ? html`<danfoss-ally-volumes
         .hass=${this.hass}
         .analysis=${this.analysis}

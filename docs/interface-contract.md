@@ -1790,7 +1790,7 @@ explains, the user decides, nothing is set. Address `/balancing`. Reads `heating
   - Absent and moved radiators, groups with no known radiator, and an unreadable file are told.
   - The table stays by Danfoss room.
 - **Older integration**: when it refuses `volumes`, the analysis is asked again without it, and the
-  volumes are not offered. Without `comparisons` in the answer, the tab says to restart Home Assistant,
+  volumes are not offered, nor a comparison sent with an adjustment. Without `comparisons` in the answer, the tab says to restart Home Assistant,
   and still shows the table.
 - **Groups** of the table, from the `reading` of §3.7 and never judged again by the frontend:
 

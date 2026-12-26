@@ -845,6 +845,13 @@ async def test_a_radiator_gone_leaves_what_was_kept_of_it(
         await _call(hass, ws.ws_heating_journal_delete, change=other)
         assert book.changes[change]["before"]["earlier"]["summary"] == before["summary"]
         same = (await _compare(hass, change))["comparison"]
+        await exclude(left_out)
+    # Its days asked for again once the detail is purged: the earlier summary answers alone.
+    await exclude()
+    assert set(book.changes[change]["before"]["summary"]["compared"]) == {"0xA2"}
+    purged = await _compare(hass, change)
+    assert purged["step"] == "15min" and purged["before"]["days"] == before["summary"]["days"]
+    assert purged["comparison"]["before"]["reading"] == "uneven"
     assert same["status"] == "unknown" and same["before"]["reading"] == "uneven"
     assert "too_early" in same["confidence"]["reasons"] and same["after"] is None
     # Gone is not divided otherwise.
