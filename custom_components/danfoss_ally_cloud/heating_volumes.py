@@ -133,12 +133,14 @@ class HeatingVolumes:
                 if own["id"] != volume["id"] and rest:
                     volumes[own["id"]] = {**own, "heads": rest}
             volumes[volume["id"]] = volume
-            for other in divide(rooms, volumes.values()):
-                if (
-                    other["volume"] != volume["id"]
-                    and str(other["name"]).casefold() == name.casefold()
-                ):
-                    raise OperationError("name_taken", "another place of the circuit has this name")
+            # The rooms' names too, even of a room wholly taken by volumes: its own place is back as
+            # soon as one of them is undone.
+            others = [
+                p["name"] for p in divide(rooms, volumes.values()) if p["volume"] != volume["id"]
+            ]
+            others += [room["name"] for room in rooms]
+            if name.casefold() in {str(other).casefold() for other in others}:
+                raise OperationError("name_taken", "a room or place of the circuit has this name")
             await self._save(volumes)
         return {"volume": volume}
 

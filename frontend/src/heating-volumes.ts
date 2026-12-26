@@ -20,19 +20,22 @@ export interface VolumeDraft {
   volume: string | null;
   name: string;
   heads: ReadonlySet<string>;
+  /** Radiateurs montrés d'abord : ceux de la comparaison d'où l'on vient, même si elle change. */
+  near: ReadonlySet<string>;
 }
 
 /** Saisie de départ : le volume donné, ou un nouveau avec les radiateurs des lieux à réunir. */
 export function volumeDraft(analysis: HeatingAnalysis, choice: Choice, volume: string | null): VolumeDraft {
   const all = placesOf(analysis);
   const own = all.find((p) => volume !== null && p.volume === volume);
+  const near = new Set([...choice.flatMap((i) => all[i]!.head_ids), ...(own?.head_ids ?? [])]);
   if (own) {
     const absent = (own.absent ?? []).map((h) => h.head_id);
-    return { volume, name: own.name, heads: new Set([...own.head_ids, ...absent]) };
+    return { volume, name: own.name, heads: new Set([...own.head_ids, ...absent]), near };
   }
   // Un seul lieu : on vient le séparer, à l'utilisateur de dire lesquels.
   const joined = choice.length === 2 ? choice.flatMap((i) => all[i]!.head_ids) : [];
-  return { volume: null, name: "", heads: new Set(joined) };
+  return { volume: null, name: "", heads: new Set(joined), near };
 }
 
 export interface HeadChoice {
@@ -50,16 +53,13 @@ export interface RoomChoice {
   heads: HeadChoice[];
 }
 
-/** Radiateurs du circuit par pièce Danfoss, celles de la comparaison d'abord. */
+/** Radiateurs du circuit par pièce Danfoss, celles des radiateurs `shown` d'abord. */
 export function roomChoices(
   analysis: HeatingAnalysis,
-  choice: Choice,
+  shown: ReadonlySet<string>,
   volume: string | null,
 ): RoomChoice[] {
   const all = placesOf(analysis);
-  const shown = new Set(
-    all.filter((p, i) => choice.includes(i) || (volume !== null && p.volume === volume)).flatMap((p) => p.head_ids),
-  );
   const names = new Map(analysis.heads.map((h) => [h.head_id, h.name]));
   return analysis.circuit.rooms
     .filter((r) => r.head_ids.length > 0)
@@ -103,13 +103,17 @@ export class DanfossAllyVolumes extends LitElement {
   @state() private _draft: VolumeDraft | null = null;
   @state() private _saving = false;
   @state() private _problem: StringKey | null = null;
+  /** Lieu perdu dont le bouton a échoué ; `null` : la saisie, ou les boutons du panneau replié. */
+  private _problemAt: string | null = null;
 
   protected willUpdate(changed: Map<string, unknown>): void {
-    // Une autre comparaison ou un autre circuit : la saisie ne porte plus sur ce qui est montré.
+    // L'utilisateur montre une autre comparaison, ou un autre circuit : la saisie ne porte plus
+    // dessus. Une relecture qui change la première à regarder, elle, n'efface rien.
     const { analysis, choice } = this;
     const oldChoice = changed.has("choice") ? (changed.get("choice") as Choice | null) : choice;
     const old = (changed.get("analysis") as HeatingAnalysis | undefined) ?? analysis;
-    if (String(oldChoice) !== String(choice) || JSON.stringify(scopeOf(old)) !== JSON.stringify(scopeOf(analysis))) {
+    const chosen = !changed.has("analysis") && String(oldChoice) !== String(choice);
+    if (chosen || JSON.stringify(scopeOf(old)) !== JSON.stringify(scopeOf(analysis))) {
       this._draft = null;
       this._problem = null;
     }
@@ -126,9 +130,13 @@ export class DanfossAllyVolumes extends LitElement {
         (v) => html`<div class="note">
           ${t(this.hass, "heat_vol_lost", { name: v.name, names: v.heads.join(", ") })}
           ${this.canEdit
-            ? html`<button ?disabled=${this._saving || this.busy} @click=${() => this._delete(v.volume, v.name)}>
-                ${t(this.hass, "heat_vol_delete", { name: v.name })}
-              </button>`
+            ? html`<button
+                  ?disabled=${this._saving || this.busy}
+                  @click=${() => this._delete(v.volume, v.name, v.volume)}
+                >
+                  ${t(this.hass, "heat_vol_delete", { name: v.name })}
+                </button>
+                ${this._renderProblem(v.volume)}`
             : nothing}
         </div>`,
       )}
@@ -136,8 +144,9 @@ export class DanfossAllyVolumes extends LitElement {
     `;
   }
 
-  private _renderProblem(): TemplateResult | typeof nothing {
-    return this._problem
+  /** Le refus se dit à côté du bouton utilisé. */
+  private _renderProblem(at: string | null = null): TemplateResult | typeof nothing {
+    return this._problem && this._problemAt === at
       ? html`<p class="problem" role="alert">${t(this.hass, this._problem)}</p>`
       : nothing;
   }
@@ -149,7 +158,7 @@ export class DanfossAllyVolumes extends LitElement {
       ${!this.canEdit
         ? html`<p class="note">${t(this.hass, "heat_vol_admin")}</p>`
         : this._draft
-          ? this._renderForm(choice, this._draft)
+          ? this._renderForm(this._draft)
           : this._renderButtons(choice)}
     </details>`;
   }
@@ -185,8 +194,8 @@ export class DanfossAllyVolumes extends LitElement {
     this._draft = volumeDraft(this.analysis, choice, volume);
   }
 
-  private _renderForm(choice: Choice, draft: VolumeDraft): TemplateResult {
-    const rooms = roomChoices(this.analysis, choice, draft.volume);
+  private _renderForm(draft: VolumeDraft): TemplateResult {
+    const rooms = roomChoices(this.analysis, draft.near, draft.volume);
     const near = rooms.filter((r) => r.near);
     const others = rooms.filter((r) => !r.near);
     const own = placesOf(this.analysis).find((p) => draft.volume !== null && p.volume === draft.volume);
@@ -265,6 +274,7 @@ export class DanfossAllyVolumes extends LitElement {
     if (!hass || !draft || this._saving || this.busy) {
       return;
     }
+    this._problemAt = null;
     const here = new Set(this.analysis.circuit.rooms.flatMap((r) => r.head_ids));
     this._problem =
       draft.name.trim() === ""
@@ -288,8 +298,8 @@ export class DanfossAllyVolumes extends LitElement {
     );
   }
 
-  private _delete(volume: string, name: string): void {
-    this._remove([volume], t(this.hass, "heat_vol_confirm_delete", { name }));
+  private _delete(volume: string, name: string, at: string | null = null): void {
+    this._remove([volume], t(this.hass, "heat_vol_confirm_delete", { name }), at);
   }
 
   private _reset(): void {
@@ -298,23 +308,24 @@ export class DanfossAllyVolumes extends LitElement {
     this._remove(all.map((p) => p.volume!), t(this.hass, "heat_vol_confirm_reset", { names }));
   }
 
-  private _remove(volumes: string[], question: string): void {
+  private _remove(volumes: string[], question: string, at: string | null = null): void {
     const { hass } = this;
     if (hass && typeof globalThis.confirm === "function" && globalThis.confirm(question)) {
       void this._write(async () => {
         await deleteVolumes(hass, volumes);
         return null;
-      });
+      }, at);
     }
   }
 
   /** Une écriture à la fois. Faite, l'analyse est à refaire : elle ne suit plus le découpage. */
-  private async _write(send: () => Promise<string | null>): Promise<void> {
+  private async _write(send: () => Promise<string | null>, at: string | null = null): Promise<void> {
     if (this._saving) {
       return;
     }
     this._saving = true;
     this._problem = null;
+    this._problemAt = at;
     try {
       const volume = await send();
       this._draft = null;

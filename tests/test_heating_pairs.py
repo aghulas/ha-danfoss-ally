@@ -337,6 +337,15 @@ def test_a_volume_never_borrows_a_place_from_its_own_name():
     assert out["to_look_at"] == [[0, 2]]  # "E-0 Hall", not "F-1 Desk"
 
 
+def test_the_two_halves_of_a_split_room_are_near_each_other():
+    """Even when no other room of the circuit starts with the same word."""
+    rooms = {"G_nave": [_head(40, 20.0), _head(*SHORT)], "H_far": [_head(20, 20.0)]}
+    assert _divided([_volume("choir", "G_nave#1")], **rooms)["to_look_at"] == [[0, 2]]
+    # Rooms of one building put together: nothing else is there, so any place may give.
+    rooms = {"G_a": [_head(*SHORT)], "G_b": [_head(*SHORT)], "H_far": [_head(20, 20.0)]}
+    assert _divided([_volume("G", "G_a#0", "G_b#0")], **rooms)["to_look_at"] == [[0, 1]]
+
+
 def test_rooms_put_together_compare_their_radiators():
     rooms = {"A": [_head(*AMPLE)], "B": [_head(*SHORT)]}
     (place,) = _divided([_volume("Stairs", "A#0", "B#0")], **rooms)["rooms"]
@@ -370,6 +379,13 @@ def test_a_confirmed_difference_is_not_hidden_by_a_third_setpoint():
     rooms = {"A": [_head(*AMPLE), _head(*SHORT)], "B": [_head(40, 23.0, 23.0)]}
     (place,) = _divided([_volume("V", "A#0", "A#1", "B#0")], **rooms)["rooms"]
     assert (place["reading"], place["favoured"]) == (hp.UNEVEN, "A#0")
+
+
+def test_harmless_never_speaks_for_a_radiator_that_was_not_compared():
+    rooms = {"A": [_head(20, 20.0), _head(45, 20.0)], "B": [_head(40, 23.0, 23.0)]}
+    (place,) = _divided([_volume("V", "A#0", "A#1", "B#0")], **rooms)["rooms"]
+    assert (place["reading"], place["favoured"]) == (hp.SETPOINTS_DIFFER, None)
+    assert _compare(**rooms)["rooms"][0]["reading"] == hp.HARMLESS
 
 
 def test_a_split_room_with_a_sensor_is_still_told_apart_by_the_heads():
@@ -410,3 +426,11 @@ def test_absent_and_moved_radiators_are_told_and_the_others_still_compared():
 def test_a_room_without_any_radiator_stays_a_place():
     rooms = [{"target": {"type": "room", "id": "r1"}, "name": "One", "head_ids": []}]
     assert len(hp.divide(rooms, [])) == 1
+
+
+def test_a_room_without_any_radiator_still_says_its_building_has_another_one():
+    """As in 2.12.0: "E-0 Hall" looks for heat in "E-0" only, though nobody can give there."""
+    rooms = {"E-0_Hall": [_head(*SHORT)], "E-0_Attic": [], "F-1_Desk": [_head(20, 20.0)]}
+    for volumes in (None, []):
+        out = _compare(volumes=volumes, **rooms)
+        assert (out["to_look_at"], out["short_alone"]) == ([], [0])

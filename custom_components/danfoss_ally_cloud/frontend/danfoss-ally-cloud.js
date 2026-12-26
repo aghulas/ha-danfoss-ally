@@ -794,7 +794,7 @@ const STRINGS = {
     heat_vol_new: "Group radiators",
     heat_vol_change: "Change “{name}”",
     heat_vol_delete: "Undo “{name}”",
-    heat_vol_reset: "Back to the Danfoss rooms everywhere",
+    heat_vol_reset: "Back to the Danfoss rooms for this circuit",
     heat_vol_confirm_delete: "Undo “{name}”? Its radiators go back to their Danfoss room in the comparisons.",
     heat_vol_confirm_reset: "Undo all the groups of this circuit ({names})? The comparisons follow the Danfoss rooms again.",
     heat_vol_name: "Name of the place",
@@ -811,7 +811,7 @@ const STRINGS = {
     heat_vol_err_file: "The file of the places you defined cannot be read, or comes from a newer version of the integration. It is left as it is; the Home Assistant log says why.",
     heat_vol_err_gone: "This group does not exist any more. Refresh the page.",
     heat_vol_err_name: "Give it a name.",
-    heat_vol_err_taken: "Another place of this circuit already has this name.",
+    heat_vol_err_taken: "A room or another place of this circuit already has this name.",
     heat_help_title: "Finding the cause, and what to do before turning a lockshield valve",
     heat_curve_title: "Heating curve of a circuit",
     heat_curve_lead: "Is the water too hot, or not hot enough? The answer comes from what the valves do. This page gives a direction, never a value for the slope.",
@@ -1050,7 +1050,7 @@ const STRINGS = {
     jrn_err_comparison: "The comparison and the adjustment do not go together. Go back to the comparison and start again.",
     jrn_cmp_from: "From the comparison: {what}",
     jrn_cmp_linked: "Linked to the comparison “{what}”: it will be made again before and after.",
-    jrn_cmp_not_linked: "This radiator is not in the comparison “{what}”: they will not be linked.",
+    jrn_cmp_not_linked: "This radiator, or this circuit, is not that of the comparison “{what}”: they will not be linked.",
     jrn_cmp_title: "The comparison that led to it: {what}",
     jrn_cmp_same: "Same finding before and after: {reading}.",
     jrn_cmp_changed: "The finding has changed. Before: {before}. After: {after}.",
@@ -1441,7 +1441,7 @@ const STRINGS = {
     heat_vol_new: "Regrouper des radiateurs",
     heat_vol_change: "Modifier « {name} »",
     heat_vol_delete: "Défaire « {name} »",
-    heat_vol_reset: "Revenir partout aux pièces Danfoss",
+    heat_vol_reset: "Revenir aux pièces Danfoss pour ce circuit",
     heat_vol_confirm_delete: "Défaire « {name} » ? Dans les comparaisons, ses radiateurs reviennent dans leur pièce Danfoss.",
     heat_vol_confirm_reset: "Défaire tous les regroupements de ce circuit ({names}) ? Les comparaisons suivront de nouveau les pièces Danfoss.",
     heat_vol_name: "Nom du lieu",
@@ -1458,7 +1458,7 @@ const STRINGS = {
     heat_vol_err_file: "Le fichier des lieux que vous avez définis est illisible, ou vient d'une version plus récente de l'intégration. Il est laissé tel quel ; le journal de Home Assistant dit pourquoi.",
     heat_vol_err_gone: "Ce regroupement n'existe plus. Actualisez la page.",
     heat_vol_err_name: "Donnez-lui un nom.",
-    heat_vol_err_taken: "Un autre lieu de ce circuit porte déjà ce nom.",
+    heat_vol_err_taken: "Une pièce ou un autre lieu de ce circuit porte déjà ce nom.",
     heat_help_title: "Reconnaître la cause, et quoi faire avant de tourner un té",
     heat_curve_title: "Loi d'eau d'un circuit",
     heat_curve_lead: "L'eau est-elle trop chaude, ou pas assez ? La réponse vient de ce que font les vannes. Cet écran donne un sens de réglage, jamais une valeur de pente.",
@@ -1697,7 +1697,7 @@ const STRINGS = {
     jrn_err_comparison: "La comparaison et le réglage ne vont pas ensemble. Revenez à la comparaison et recommencez.",
     jrn_cmp_from: "D'après la comparaison : {what}",
     jrn_cmp_linked: "Lié à la comparaison « {what} » : elle sera refaite avant et après.",
-    jrn_cmp_not_linked: "Ce radiateur n'est pas dans la comparaison « {what} » : ils ne seront pas liés.",
+    jrn_cmp_not_linked: "Ce radiateur, ou ce circuit, n'est pas celui de la comparaison « {what} » : ils ne seront pas liés.",
     jrn_cmp_title: "La comparaison d'origine : {what}",
     jrn_cmp_same: "Même constat avant et après : {reading}.",
     jrn_cmp_changed: "Le constat a changé. Avant : {before}. Après : {after}.",
@@ -7655,18 +7655,16 @@ var __decorateClass$5 = (decorators, target, key, kind) => {
 function volumeDraft(analysis, choice, volume) {
   const all = placesOf(analysis);
   const own = all.find((p2) => volume !== null && p2.volume === volume);
+  const near = /* @__PURE__ */ new Set([...choice.flatMap((i3) => all[i3].head_ids), ...own?.head_ids ?? []]);
   if (own) {
     const absent = (own.absent ?? []).map((h2) => h2.head_id);
-    return { volume, name: own.name, heads: /* @__PURE__ */ new Set([...own.head_ids, ...absent]) };
+    return { volume, name: own.name, heads: /* @__PURE__ */ new Set([...own.head_ids, ...absent]), near };
   }
   const joined = choice.length === 2 ? choice.flatMap((i3) => all[i3].head_ids) : [];
-  return { volume: null, name: "", heads: new Set(joined) };
+  return { volume: null, name: "", heads: new Set(joined), near };
 }
-function roomChoices(analysis, choice, volume) {
+function roomChoices(analysis, shown, volume) {
   const all = placesOf(analysis);
-  const shown = new Set(
-    all.filter((p2, i3) => choice.includes(i3) || volume !== null && p2.volume === volume).flatMap((p2) => p2.head_ids)
-  );
   const names = new Map(analysis.heads.map((h2) => [h2.head_id, h2.name]));
   return analysis.circuit.rooms.filter((r2) => r2.head_ids.length > 0).map((room) => ({
     id: room.target.id,
@@ -7694,12 +7692,14 @@ let DanfossAllyVolumes = class extends i$1 {
     this._draft = null;
     this._saving = false;
     this._problem = null;
+    this._problemAt = null;
   }
   willUpdate(changed) {
     const { analysis, choice } = this;
     const oldChoice = changed.has("choice") ? changed.get("choice") : choice;
     const old = changed.get("analysis") ?? analysis;
-    if (String(oldChoice) !== String(choice) || JSON.stringify(scopeOf(old)) !== JSON.stringify(scopeOf(analysis))) {
+    const chosen = !changed.has("analysis") && String(oldChoice) !== String(choice);
+    if (chosen || JSON.stringify(scopeOf(old)) !== JSON.stringify(scopeOf(analysis))) {
       this._draft = null;
       this._problem = null;
     }
@@ -7712,22 +7712,27 @@ let DanfossAllyVolumes = class extends i$1 {
       ${lost.map(
       (v2) => b`<div class="note">
           ${t$1(this.hass, "heat_vol_lost", { name: v2.name, names: v2.heads.join(", ") })}
-          ${this.canEdit ? b`<button ?disabled=${this._saving || this.busy} @click=${() => this._delete(v2.volume, v2.name)}>
-                ${t$1(this.hass, "heat_vol_delete", { name: v2.name })}
-              </button>` : A}
+          ${this.canEdit ? b`<button
+                  ?disabled=${this._saving || this.busy}
+                  @click=${() => this._delete(v2.volume, v2.name, v2.volume)}
+                >
+                  ${t$1(this.hass, "heat_vol_delete", { name: v2.name })}
+                </button>
+                ${this._renderProblem(v2.volume)}` : A}
         </div>`
     )}
       ${this.choice && all && !all.volumes_unavailable ? this._renderPanel(this.choice) : this._renderProblem()}
     `;
   }
-  _renderProblem() {
-    return this._problem ? b`<p class="problem" role="alert">${t$1(this.hass, this._problem)}</p>` : A;
+  /** Le refus se dit à côté du bouton utilisé. */
+  _renderProblem(at = null) {
+    return this._problem && this._problemAt === at ? b`<p class="problem" role="alert">${t$1(this.hass, this._problem)}</p>` : A;
   }
   _renderPanel(choice) {
     return b`<details class="settings">
       <summary>${t$1(this.hass, "heat_vol_title")}</summary>
       <p class="note">${t$1(this.hass, "heat_vol_help")}</p>
-      ${!this.canEdit ? b`<p class="note">${t$1(this.hass, "heat_vol_admin")}</p>` : this._draft ? this._renderForm(choice, this._draft) : this._renderButtons(choice)}
+      ${!this.canEdit ? b`<p class="note">${t$1(this.hass, "heat_vol_admin")}</p>` : this._draft ? this._renderForm(this._draft) : this._renderButtons(choice)}
     </details>`;
   }
   _renderButtons(choice) {
@@ -7757,8 +7762,8 @@ let DanfossAllyVolumes = class extends i$1 {
     this._problem = null;
     this._draft = volumeDraft(this.analysis, choice, volume);
   }
-  _renderForm(choice, draft) {
-    const rooms = roomChoices(this.analysis, choice, draft.volume);
+  _renderForm(draft) {
+    const rooms = roomChoices(this.analysis, draft.near, draft.volume);
     const near = rooms.filter((r2) => r2.near);
     const others = rooms.filter((r2) => !r2.near);
     const own = placesOf(this.analysis).find((p2) => draft.volume !== null && p2.volume === draft.volume);
@@ -7830,6 +7835,7 @@ let DanfossAllyVolumes = class extends i$1 {
     if (!hass || !draft || this._saving || this.busy) {
       return;
     }
+    this._problemAt = null;
     const here = new Set(this.analysis.circuit.rooms.flatMap((r2) => r2.head_ids));
     this._problem = draft.name.trim() === "" ? "heat_vol_err_name" : [...draft.heads].some((h2) => here.has(h2)) ? null : "heat_vol_none";
     if (this._problem) {
@@ -7844,30 +7850,31 @@ let DanfossAllyVolumes = class extends i$1 {
       })).id
     );
   }
-  _delete(volume, name) {
-    this._remove([volume], t$1(this.hass, "heat_vol_confirm_delete", { name }));
+  _delete(volume, name, at = null) {
+    this._remove([volume], t$1(this.hass, "heat_vol_confirm_delete", { name }), at);
   }
   _reset() {
     const all = placesOf(this.analysis).filter((p2) => p2.volume);
     const names = all.map((p2) => p2.name).join(", ");
     this._remove(all.map((p2) => p2.volume), t$1(this.hass, "heat_vol_confirm_reset", { names }));
   }
-  _remove(volumes, question) {
+  _remove(volumes, question, at = null) {
     const { hass } = this;
     if (hass && typeof globalThis.confirm === "function" && globalThis.confirm(question)) {
       void this._write(async () => {
         await deleteVolumes(hass, volumes);
         return null;
-      });
+      }, at);
     }
   }
   /** Une écriture à la fois. Faite, l'analyse est à refaire : elle ne suit plus le découpage. */
-  async _write(send) {
+  async _write(send, at = null) {
     if (this._saving) {
       return;
     }
     this._saving = true;
     this._problem = null;
+    this._problemAt = at;
     try {
       const volume = await send();
       this._draft = null;
@@ -8275,8 +8282,9 @@ const asFields = (noted) => noted ? {
   places: noted.places.map((p2) => ({ name: p2.name, heads: p2.heads.map((h2) => h2.head_id) })),
   pair: noted.pair
 } : null;
-function linked({ kind, head, comparison }) {
-  return kind === "radiator" && comparison !== null && head !== null && headsOf(comparison).includes(head);
+const scopeKey = ({ circuit, targets }) => JSON.stringify([circuit, targets?.map((t2) => [t2.type, t2.id]) ?? null]);
+function linked({ kind, circuit, targets, head, comparison, origin }) {
+  return kind === "radiator" && comparison !== null && head !== null && headsOf(comparison).includes(head) && scopeKey({ circuit, targets }) === scopeKey(origin);
 }
 function localTime(date) {
   const two = (n3) => String(n3).padStart(2, "0");
@@ -8290,18 +8298,20 @@ function lastValue(changes, { kind, head, circuit }) {
 }
 function newDraft(changes, heating, kind = "radiator", head = null, now = /* @__PURE__ */ new Date(), comparison = null) {
   const { circuit, exclude } = heating.choice;
+  const targets = circuit === null ? heating.request()?.targets ?? null : null;
   return {
     id: null,
     kind,
     circuit,
-    targets: circuit === null ? heating.request()?.targets ?? null : null,
+    targets,
     head,
     when: localTime(now),
     before: lastValue(changes, { kind, head, circuit }),
     after: "",
     note: "",
     exclude: [...exclude],
-    comparison
+    comparison,
+    origin: { circuit, targets }
   };
 }
 function changeDraft(changes, draft, change) {
@@ -8321,7 +8331,8 @@ function editDraft(change) {
     after: change.value_after,
     note: change.note,
     exclude: change.exclude_days,
-    comparison: asFields(change.comparison)
+    comparison: asFields(change.comparison),
+    origin: { circuit: change.circuit, targets: change.targets }
   };
 }
 function withTargets(draft, heating) {
@@ -9688,6 +9699,7 @@ function renderComparison(hass, { kind, exclude_days: exclude }, c2, others) {
       ${c2.step === "hour" ? t$1(hass, "jrn_hourly", { n: c2.recorder_keep_days }) : A}
     </p>
     ${c2.comparison ? b`<h3>${t$1(hass, "jrn_cmp_title", { what: comparisonTitle(hass, c2.comparison) })}</h3>
+          ${c2.comparison.step === "hour" && c2.step !== "hour" ? b`<p class="note">${t$1(hass, "jrn_hourly", { n: c2.recorder_keep_days })}</p>` : A}
           ${renderSame(hass, c2.comparison)}` : A}
     ${head.length > 0 ? renderRows(hass, "jrn_table_head", head) : A}
     ${circuit.length > 0 ? renderRows(hass, kind === "radiator" ? "jrn_table_witness" : "jrn_table_circuit", circuit) : A}
@@ -10413,6 +10425,7 @@ class JournalSession {
     this._key = null;
     this._reads = 0;
     this._comparisons = 0;
+    this._stale = false;
   }
   /** L'onglet donne ce qu'il a reçu du panneau ; ne relit que sur « Actualiser ». */
   update(hass, refreshKey) {
@@ -10420,7 +10433,16 @@ class JournalSession {
     if (this._key !== refreshKey) {
       this._key = refreshKey;
       void this.load();
+    } else if (this._stale) {
+      void this._compare();
     }
+  }
+  /** Les volumes ont changé (§3.10) : la comparaison ouverte dit s'ils sont encore les mêmes. */
+  volumesChanged() {
+    this._comparisons += 1;
+    this.comparison = null;
+    this.comparisonError = null;
+    this._stale = true;
   }
   async load() {
     const hass = this._hass;
@@ -10527,6 +10549,7 @@ class JournalSession {
   async _compare() {
     const { open, _hass: hass } = this;
     const asked = ++this._comparisons;
+    this._stale = false;
     this.comparison = null;
     this.comparisonError = null;
     this.onChange?.();
@@ -11840,6 +11863,7 @@ let DanfossAllyPanel = class extends i$1 {
       .tab=${tab}
       .refreshKey=${this._refreshes}
       @note-change=${this._noteChange}
+      @volumes-changed=${() => this._journal.volumesChanged()}
     ></danfoss-ally-heating>`;
   }
   /** Depuis un radiateur ou la loi d'eau : le journal s'ouvre sur une saisie déjà remplie. */

@@ -205,8 +205,9 @@ def _compare_inside(items: Sequence[_Item]) -> dict[str, Any]:
     if any(r["reading"] == UNKNOWN for r in results):
         return _result(UNKNOWN)
     if _several_rooms(items) and any(r["reading"] == SETPOINTS_DIFFER for r in results):
-        # The radiators of one room share its setpoint; those of a volume made by hand may not, and
-        # what was not compared must not pass for "no difference".
+        # The radiators of one room share its setpoint; those of a volume made by hand may not. A
+        # radiator that lacks heat beside a better served one is worth telling anyway (above), but
+        # any other reading speaks for the whole volume: "harmless" would say nobody lacks heat.
         return _result(SETPOINTS_DIFFER)
     if any(item.always_lacks for item in items):
         return _result(SHORT_ALIKE)
@@ -414,7 +415,14 @@ def compare_heads(
 
     names = {str(room["target"]["id"]): _place(room["name"]) for room in rooms}
     near = [frozenset(names[room_of[h]] for h in place["head_ids"]) for place in places]
-    shared = {name for name, count in Counter(names.values()).items() if count > 1}
+    # Counted over the places compared, so the two halves of a split room are near each other. A
+    # room without any radiator still says that its building has another one.
+    counted = Counter(
+        name
+        for place, own in zip(places, near, strict=True)
+        for name in (own or {names[str(place["target"]["id"])]})
+    )
+    shared = {name for name, count in counted.items() if count > 1}
     to_look_at, alone = _worth_a_look(near, shared, members, means, inside, pairs)
     return {
         "periods": [[day.isoformat() for day in period] for period in periods],
@@ -572,7 +580,7 @@ def _worth_a_look(
 
     Then the volumes that lack heat and have nobody to be compared with. ``near``: the places of
     each volume, read in the names of its Danfoss rooms, never in the name the user gave it;
-    ``shared``: the places that several rooms of the circuit have in common.
+    ``shared``: the places that several of them have in common.
     """
     lacking = {
         i: min(item.gap for item in own if item.always_lacks)

@@ -23,7 +23,7 @@ import {
   windowDays,
 } from "../src/heating-request";
 import { HeatingSession } from "../src/heating-session";
-import { roomChoices, scopeOf, volumeDraft } from "../src/heating-volumes";
+import { DanfossAllyVolumes, type VolumeDraft, roomChoices, scopeOf, volumeDraft } from "../src/heating-volumes";
 import { dayText, gapText } from "../src/heating-text";
 import { shareText } from "../src/history-reading";
 import { t } from "../src/localize";
@@ -573,17 +573,69 @@ describe("comparaisons", () => {
 
     it("la saisie part du volume, ou des deux lieux à réunir ; rien n'est coché pour séparer", () => {
       const a = divided();
-      expect(volumeDraft(a, [3], "v")).toEqual({ volume: "v", name: "V", heads: new Set(["a", "z"]) });
+      expect(volumeDraft(a, [3], "v")).toEqual({ volume: "v", name: "V", heads: new Set(["a", "z"]), near: new Set(["a"]) });
       expect(volumeDraft(a, [1, 2], null).heads).toEqual(new Set(["c", "d"]));
-      expect(volumeDraft(a, [0], null)).toEqual({ volume: null, name: "", heads: new Set() });
+      expect(volumeDraft(a, [0], null)).toEqual({ volume: null, name: "", heads: new Set(), near: new Set(["b"]) });
     });
 
     it("propose les radiateurs par pièce Danfoss, ceux de la comparaison d'abord", () => {
-      const rooms = roomChoices(divided(), [2], null);
+      const rooms = roomChoices(divided(), new Set(["d"]), null);
       expect(rooms.map((r) => [r.name, r.near])).toEqual([["g2", true], ["g0", false], ["g1", false]]);
       expect(rooms[1]!.heads.map((h) => [h.id, h.elsewhere])).toEqual([["a", "V"], ["b", null]]);
       // En modifiant V, son propre radiateur n'est pas « ailleurs ».
-      expect(roomChoices(divided(), [3], "v")[0]!.heads[0]).toMatchObject({ id: "a", elsewhere: null });
+      expect(roomChoices(divided(), new Set(["a"]), "v")[0]!.heads[0]).toMatchObject({ id: "a", elsewhere: null });
+    });
+
+    interface Inside {
+      _draft: VolumeDraft | null;
+      _edit(choice: readonly number[], volume: string | null): void;
+      _remove(volumes: string[], question: string, at?: string | null): void;
+      willUpdate(changed: Map<string, unknown>): void;
+      render(): unknown;
+    }
+    const component = (props: Record<string, unknown>) =>
+      Object.assign(new DanfossAllyVolumes(), { canEdit: true, ...props }) as unknown as Inside;
+
+    it("la saisie survit à une relecture, pas à une autre comparaison ni à un autre circuit", () => {
+      const before = divided("d");
+      const page = component({ analysis: before, choice: [2] });
+      const open = () => page._edit([2], null);
+      // Relu, « À regarder » commence par une autre comparaison.
+      open();
+      Object.assign(page, { analysis: divided("d"), choice: [0] });
+      page.willUpdate(new Map<string, unknown>([["analysis", before], ["choice", [2]]]));
+      expect([...page._draft!.near]).toEqual(["a", "d"]);
+      // L'utilisateur en ouvre une autre.
+      page.willUpdate(new Map([["choice", [2]]]));
+      expect(page._draft).toBeNull();
+      open();
+      const other = divided("d");
+      other.circuit = { ...other.circuit, id: "c2" };
+      Object.assign(page, { analysis: other });
+      page.willUpdate(new Map([["analysis", before]]));
+      expect(page._draft).toBeNull();
+    });
+
+    it("un lieu perdu qu'on ne peut pas défaire le dit à côté de son bouton", async () => {
+      const analysis = divided();
+      analysis.comparisons.lost_volumes = [{ volume: "w", name: "Perdu", heads: ["Z"] }];
+      const hass = {
+        callWS: async () => {
+          throw { code: "volumes_not_saved", message: "" };
+        },
+      };
+      const page = component({ analysis, choice: [0], names: ["", "", "", ""], hass });
+      vi.stubGlobal("confirm", () => true);
+      const refusal = async (at: string | null) => {
+        page._remove(["w"], "?", at);
+        await new Promise((r) => setTimeout(r, 5));
+        const text = JSON.stringify(page.render());
+        const error = t(undefined, "jrn_err_disk");
+        return [text.split(error).length - 1, text.indexOf(error) < text.indexOf(t(undefined, "heat_vol_title"))];
+      };
+      expect(await refusal("w")).toEqual([1, true]);
+      expect(await refusal(null)).toEqual([1, false]);
+      vi.unstubAllGlobals();
     });
 
     it("vise le relais, ou les pièces choisies à la main", () => {

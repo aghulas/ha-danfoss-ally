@@ -664,6 +664,7 @@ none): that of §3.9 made again on the days of each side, themselves cut in two 
 {
   "places": [{"name": "Room 1", "heads": [{"head_id": "a", "name": "Room 1 #1"}, {"head_id": "b", "name": "Room 1 #2"}]}],
   "pair": ["a", "b"],
+  "step": "15min",
   "before": {
     "reading": "uneven", "favoured": "a", "short": "b", "doubts": [], "by_head": false,
     "items": [{"key": "a", "setpoint": 21.0, "valve_mean": 35.0, "gap": 0.1, "head_temperature": 24.0}, {"key": "b", "…": "…"}],
@@ -684,7 +685,8 @@ none): that of §3.9 made again on the days of each side, themselves cut in two 
   (reason `heads_left_out` when they were read on one side only). When what is left no longer makes the
   comparison, neither side is given.
 - It needs 4 occupied days on each side, 2 per period: it can be `too_early` when the change itself is
-  already `comparable`. A side alone is still given.
+  already `comparable`. A side alone is still given. `step` is its own: when only the hourly means go far
+  back enough for it, it is read on them, on both sides, and the radiator's figures keep the detail.
 - `status`, `not_attributable` and the absence of "better" or "worse" are those above, and so is the confidence
   (`medium` at most). `low` with `setpoint_changed`, `sensor_changed`, `heads_left_out`,
   `days_left_out`, or a radiator whose own confidence is low.
@@ -764,7 +766,7 @@ it looks).
 `to_look_at`: for each room with a radiator that lacks heat, most missing degrees first, the one
 comparison to open: `[room]` when it is `uneven` inside; else `[room that can give, room]`, with the
 least open of those that can; else `[room]` if its radiators could be compared. When the first word
-of the room's name ("E-0" in "E-0 Hall") is shared with another room, only rooms with that same word
+of the room's name ("E-0" in "E-0 Hall") is shared with another room (or the other half of a split room), only rooms with that same word
 are proposed; its letters and digits alone count, so "E0" is "E-0". `short_alone`: the rooms left,
 which lack heat with nothing to be compared with.
 
@@ -792,7 +794,8 @@ division: `heating_pairs.divide` (pure).
   write, and a volume left empty is dropped.
 - `heating/volumes/save` replaces the name and all the radiators. They belong to the circuit given;
   one that has left it may only stay in a volume it was already in. A name is used once among the
-  volumes and rooms of the circuit (`name_taken`).
+  volumes and rooms of the circuit (`name_taken`), a room wholly taken by volumes included: it is back as soon as one
+  of them is undone.
 
 **Storage.** As for the journal (§3.8): a versioned `Store` per config entry
 (`danfoss_ally_cloud.<entry_id>.heating_volumes`), every write read back (`volumes_not_saved`), a file that
@@ -817,8 +820,9 @@ answer is that of 2.12.0, so an older page still open is not misled by positions
 **What a volume made by hand changes in §3.9**
 
 - A head **replaced** is a new head: it falls in the rest of its room, and the old one is `absent`.
-- Radiators of several rooms may have **different setpoints**. Two more than 0.5 °C apart are not compared; a
-  confirmed difference between others is still given, otherwise the volume is `setpoints_differ`. Such a volume
+- Radiators of several rooms may have **different setpoints**. Two more than 0.5 °C apart are not compared; `uneven` or `no_spare` between two others is
+  still given. Otherwise the volume is `setpoints_differ`, even when two others are `harmless`: that would say that nobody
+  lacks heat, of radiators that were not all compared. Such a volume
   has no mean (`setpoint` `null`) and does not compare with another.
 - **A room sensor** serves a room, not a volume. As soon as one radiator of a volume follows one, all are
   compared by their own head. Two volumes that share a room served by a sensor would carry the same
@@ -1781,13 +1785,15 @@ explains, the user decides, nothing is set. Address `/balancing`. Reads `heating
 - **Volumes**: the tab always asks for `volumes: true`, and its list, choices and names follow them; what is left of a split
   room is shown as "(the rest)". A folded line under the comparison, "Radiators that do not share the
   same air?", explains them; there an administrator can group radiators, change or undo a group, or
-  go back to the Danfoss rooms everywhere (both ask for confirmation).
+  go back to the Danfoss rooms for the circuit shown, the groups of the other circuits staying (both ask for confirmation).
   - One form splits and joins: a name, and radiators to tick, by Danfoss room, those of the comparison
     first and the rest of the circuit folded. From a comparison of two places both are ticked already.
-    A radiator already in another group says which.
+    A radiator already in another group says which. What is typed is dropped when the user opens another
+    comparison or circuit, not when a new analysis changes the first one shown.
   - After saving, the analysis runs again and opens on the new group, or on that group and the rest of its room when it
     has a single radiator.
-  - Absent and moved radiators, groups with no known radiator, and an unreadable file are told.
+  - Absent and moved radiators, groups with no known radiator, and an unreadable file are told. A refusal is
+    told next to the button used.
   - The table stays by Danfoss room.
 - **Older integration**: when it refuses `volumes`, the analysis is asked again without it, and the
   volumes are not offered, nor a comparison sent with an adjustment. Without `comparisons` in the answer, the tab says to restart Home Assistant,
@@ -1862,7 +1868,7 @@ journal** (§3.8): nothing is sent to a device.
   whole circuit over the same days. The other adjustments that fall in the days compared are named, and
   the heading then says that no effect can be attributed. Shares differ in points.
 - **The comparison that led to it** (§3.8): noted from a comparison of "Balancing", an adjustment keeps
-  it. The form says which, or that the radiator chosen is not in it and that they will not be
+  it. The form says which, or that the radiator or the circuit chosen is not its own and that they will not be
   linked; the list names it. The comparison before / after then shows it too: the verdict of each side in neutral words,
   each of the two with its opening and gap to the setpoint (and its head's temperature when
   `by_head`), the difference between them, and the change. Its reasons and confidence are its own.

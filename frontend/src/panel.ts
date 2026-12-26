@@ -592,6 +592,7 @@ export class DanfossAllyPanel extends LitElement {
       .tab=${tab}
       .refreshKey=${this._refreshes}
       @note-change=${this._noteChange}
+      @volumes-changed=${() => this._journal.volumesChanged()}
     ></danfoss-ally-heating>`;
   }
 

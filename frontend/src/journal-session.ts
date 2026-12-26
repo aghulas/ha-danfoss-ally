@@ -43,6 +43,8 @@ export class JournalSession {
   private _key: number | null = null;
   private _reads = 0;
   private _comparisons = 0;
+  /** La comparaison ouverte est à relire quand l'onglet se montre. */
+  private _stale = false;
 
   /** L'onglet donne ce qu'il a reçu du panneau ; ne relit que sur « Actualiser ». */
   public update(hass: HassLike, refreshKey: number): void {
@@ -50,7 +52,18 @@ export class JournalSession {
     if (this._key !== refreshKey) {
       this._key = refreshKey;
       void this.load();
+    } else if (this._stale) {
+      void this._compare();
     }
+  }
+
+  /** Les volumes ont changé (§3.10) : la comparaison ouverte dit s'ils sont encore les mêmes. */
+  public volumesChanged(): void {
+    // Lente, elle attend que l'onglet se montre ; une lecture en cours ne compte plus.
+    this._comparisons += 1;
+    this.comparison = null;
+    this.comparisonError = null;
+    this._stale = true;
   }
 
   public async load(): Promise<void> {
@@ -174,6 +187,7 @@ export class JournalSession {
   private async _compare(): Promise<void> {
     const { open, _hass: hass } = this;
     const asked = ++this._comparisons;
+    this._stale = false;
     this.comparison = null;
     this.comparisonError = null;
     this.onChange?.();

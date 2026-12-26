@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
+import pycares
 import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import Unauthorized
@@ -17,12 +18,15 @@ from custom_components.danfoss_ally_cloud import async_remove_entry
 from custom_components.danfoss_ally_cloud import heating_volumes as hv
 from custom_components.danfoss_ally_cloud import websocket_api as ws
 from custom_components.danfoss_ally_cloud.const import (
+    CONF_CONNECTION_MODE,
+    CONNECTION_MODE_MQTT_COMPANION,
     DATA_COORDINATOR,
     DATA_HEATING_VOLUMES,
     DOMAIN,
 )
 from custom_components.danfoss_ally_cloud.ops_common import OperationError
 
+from .common import ENTRY_DATA, FakeCloudClient, head
 from .test_heating_history import (
     ENTRY,
     ZIGBEE_CIRCUIT,
@@ -156,9 +160,56 @@ async def test_refused_volumes(hass: HomeAssistant, fields: dict[str, Any], code
     assert connection.errors[1][0] == code and hv.of(store).volumes == {}
 
 
-async def test_the_name_of_a_room_taken_whole_is_free(hass: HomeAssistant) -> None:
+async def test_the_name_of_a_room_taken_whole_stays_taken(hass: HomeAssistant) -> None:
+    """Its place comes back as soon as the volume that took it is undone."""
     await _setup(hass)
-    await _saved(hass, "Salle 1", "0xA1", "0xA2", "0xA3")
+    await _saved(hass, "Both", "0xA1", "0xA2")
+    assert (await _save(hass, "Salle 1", "0xA3")).errors[1][0] == "name_taken"
+
+
+@pytest.fixture(scope="module")
+def dns_thread() -> None:
+    """The DNS library keeps one thread for good: started before the check of leaked threads."""
+    pycares.Channel().close()
+
+
+@pytest.mark.usefixtures("dns_thread")
+@pytest.mark.parametrize("companion", [False, True])
+async def test_a_real_entry_answers_the_websocket_client(
+    hass: HomeAssistant, hass_storage: dict[str, Any], hass_ws_client: Any, companion: bool
+) -> None:
+    """Through the set-up of the entry and the registered commands, in both modes."""
+    data = {CONF_CONNECTION_MODE: CONNECTION_MODE_MQTT_COMPANION} if companion else ENTRY_DATA
+    entry = MockConfigEntry(domain=DOMAIN, data=data, unique_id="test", entry_id=ENTRY)
+    entry.add_to_hass(hass)
+    old = {"id": "v1", "name": "Old", "heads": [{"head_id": "gone", "name": "G", "room": "r"}]}
+    hass_storage[KEY] = {"version": 1, "minor_version": 1, "key": KEY, "data": {"volumes": [old]}}
+    cloud = FakeCloudClient(devices=[head("dev-1", "Head 1")])
+    start = "custom_components.danfoss_ally_cloud.mqtt_companion.MqttCompanionCoordinator"
+    with (
+        patch("custom_components.danfoss_ally_cloud.CloudClient", return_value=cloud),
+        patch(f"{start}.async_start"),
+    ):
+        assert await hass.config_entries.async_setup(ENTRY)
+        await hass.async_block_till_done()
+    client = await hass_ws_client(hass)
+
+    async def ask(command: str, **fields: Any) -> dict[str, Any]:
+        await client.send_json_auto_id({"type": f"{DOMAIN}/heating/{command}", **fields})
+        reply: dict[str, Any] = await client.receive_json()
+        return reply
+
+    assert (await ask("volumes"))["result"] == {"volumes": [old]}
+    targets = [{"type": "device", "id": "dev-1"}]
+    saved = await ask("volumes/save", name="New", heads=["dev-1"], targets=targets)
+    if companion:  # no head there: refused by the command itself
+        assert saved["error"]["code"] == "unknown_target"
+    else:
+        assert [h["name"] for h in saved["result"]["volume"]["heads"]] == ["Head 1"]
+        assert len((await ask("volumes"))["result"]["volumes"]) == 2
+    assert (await ask("volumes/delete", volumes=["v1"]))["result"] == {"volumes": ["v1"]}
+    assert await hass.config_entries.async_unload(ENTRY)
+    await hass.async_block_till_done()
 
 
 async def test_a_write_the_disk_refuses_changes_nothing(hass: HomeAssistant) -> None:

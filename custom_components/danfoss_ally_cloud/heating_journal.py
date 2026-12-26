@@ -122,6 +122,18 @@ def _instant(value: str) -> str:
     return at.isoformat()
 
 
+def _tells_more(one: dict[str, Any], two: dict[str, Any]) -> bool:
+    """The comparison that led to the adjustment is read further in ``one`` than in ``two``."""
+
+    def read(answer: dict[str, Any]) -> tuple[bool, int]:
+        same = answer["comparison"]
+        if same is None:
+            return False, 0
+        return same["status"] != hc.UNKNOWN, sum(same[k] is not None for k in ("before", "after"))
+
+    return read(one) > read(two)
+
+
 def _related(one: Change, two: Change) -> bool:
     """Same circuit: an adjustment of one can show on the other."""
     if one["circuit"] is not None and one["circuit"] == two["circuit"]:
@@ -511,15 +523,9 @@ class HeatingJournal:
                 side and {k: v for k, v in side.items() if k not in _UNTOLD}
                 for side in (before, after)
             ]
-            return {
-                "change_id": change["id"],
-                "step": step,
-                **told,
-                "before": public[0],
-                "after": public[1],
-                "comparison": None
-                if comparison is None
-                else hc.same_comparison(
+            same = None
+            if comparison is not None:
+                same = hc.same_comparison(
                     comparison,
                     self._comparison_before(change, windows.before, before)
                     if step == "15min"
@@ -528,7 +534,14 @@ class HeatingJournal:
                     others=bool(others),
                     more_to_come=windows.more_until is not None,
                     division=self._division(change),
-                ),
+                )
+            return {
+                "change_id": change["id"],
+                "step": step,
+                **told,
+                "before": public[0],
+                "after": public[1],
+                "comparison": same and {"step": step, **same},
                 "other_changes": others,
                 "cut": windows.cut,
                 "more_until": windows.more_until.isoformat() if windows.more_until else None,
@@ -542,9 +555,24 @@ class HeatingJournal:
             fine = await attempt("15min", detail, near_after, kept)
             # Hourly means go further back: of use only if days are missing in detail.
             all_after = near_after == windows.after
-            if fine["status"] != hc.UNKNOWN or (
-                all_after and "before_unknown" not in fine["confidence"]["reasons"]
-            ):
+
+            def settled(told: dict[str, Any] | None) -> bool:
+                return (
+                    told is None
+                    or told["status"] != hc.UNKNOWN
+                    or (all_after and "before_unknown" not in told["confidence"]["reasons"])
+                )
+
+            if settled(fine) and settled(fine["comparison"]):
                 return fine
         hourly = await attempt("hour", windows.before, windows.after, None)
-        return fine if fine is not None and hourly["status"] == hc.UNKNOWN else hourly
+        if fine is None:
+            return hourly
+        told, other = fine, hourly
+        if not settled(fine) and hourly["status"] != hc.UNKNOWN:
+            told, other = hourly, fine
+        # The comparison needs a day more than the radiator: it may be readable at the other step
+        # only, which it then says. Not with other adjustments than those told.
+        if told["other_changes"] == other["other_changes"] and _tells_more(other, told):
+            return {**told, "comparison": other["comparison"]}
+        return told

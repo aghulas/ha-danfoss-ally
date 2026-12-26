@@ -110,7 +110,7 @@ function same({ places, pair }: NotedComparison, before: string[], after: string
   };
   const enough = after !== null && after.length >= 4;
   return {
-    places, pair: two, left_out: [],
+    step: "15min", places, pair: two, left_out: [],
     before: side(before, false),
     after: enough ? side(after, true) : null,
     status: enough ? "comparable" : "unknown",
@@ -131,8 +131,8 @@ function compare(change: JournalChange): JournalComparison {
     ...out,
     comparison:
       out.status === "not_attributable" && comparison.status === "comparable"
-        ? { ...comparison, status: out.status, confidence: out.confidence }
-        : comparison,
+        ? { ...comparison, step: out.step, status: out.status, confidence: out.confidence }
+        : { ...comparison, step: out.step },
   };
 }
 

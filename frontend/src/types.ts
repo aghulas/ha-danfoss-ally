@@ -676,6 +676,8 @@ export interface SameSide extends Comparison {
 
 /** La comparaison qui a motivé le réglage, refaite avant et après (contrat §3.8). */
 export interface SameComparison extends Pick<NotedComparison, "places"> {
+  /** Peut n'être pas celui du réglage : il lui faut un jour de plus par côté. */
+  step: "15min" | "hour";
   pair: [string | number, string | number] | null;
   before: SameSide | null;
   after: SameSide | null;

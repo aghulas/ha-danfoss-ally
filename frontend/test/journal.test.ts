@@ -258,6 +258,20 @@ describe("comparaison d'origine d'un réglage", () => {
     }
   });
 
+  it("dans un autre circuit que celui de la comparaison, rien n'est lié, comme pour l'intégration", () => {
+    const other = { ...start("radiator", "h2"), circuit: "c2" };
+    expect(linked(other)).toBe(false);
+    expect(draftFields(other)).not.toHaveProperty("comparison");
+    const edited = editDraft(change("a", { comparison: noted }));
+    expect(linked({ ...edited, circuit: null, targets: [{ type: "room", id: "g1" }] })).toBe(false);
+    expect(linked({ ...edited, targets: null })).toBe(true);
+    // Sans relais : les mêmes pièces, ou d'autres.
+    const targets = [{ type: "room", id: "g1" }] as const;
+    const byHand = editDraft(change("a", { comparison: noted, circuit: null, targets: [...targets] }));
+    expect(linked({ ...byHand, targets: [{ ...targets[0] }] })).toBe(true);
+    expect(linked({ ...byHand, targets: [{ type: "room", id: "g2" }] })).toBe(false);
+  });
+
   it("un réglage corrigé, ou dont on écarte des jours, ne la renvoie pas : elle est gardée telle quelle", () => {
     const draft = editDraft(change("a", { comparison: noted }));
     expect(linked(draft)).toBe(true);
@@ -279,6 +293,7 @@ describe("comparaison d'origine d'un réglage", () => {
   });
   const same = (extra: Partial<SameComparison> = {}): SameComparison => ({
     ...noted,
+    step: "15min",
     before: side([95, 30]),
     after: side([70, 52], { reading: "harmless" }),
     left_out: [],
@@ -485,6 +500,23 @@ describe("session du journal", () => {
     }
     return typeof part === "string" ? part : "";
   }
+
+  it("après un changement des volumes, relit la comparaison ouverte quand l'onglet se montre", async () => {
+    const { hass, calls, session } = setup((type) =>
+      type === "journal" ? { changes: [change("a")] } : ({ change_id: "a" } as JournalComparison),
+    );
+    session.update(hass, 0);
+    await settle();
+    session.toggle("a");
+    await settle();
+    const read = () => calls.filter((c) => c === "journal/compare").length;
+    session.volumesChanged();
+    expect([session.comparison, read()]).toEqual([null, 1]);
+    session.update(hass, 0);
+    session.update(hass, 0);
+    await settle();
+    expect([session.comparison?.change_id, read()]).toEqual(["a", 2]);
+  });
 
   it("un refus se dit dans le réglage concerné, pas en haut de la page", async () => {
     const { hass, session } = setup((type) => {

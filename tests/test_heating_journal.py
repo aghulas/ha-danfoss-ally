@@ -764,6 +764,31 @@ async def test_the_same_comparison_before_and_after(hass: HomeAssistant, recorde
     assert not {"compared", "periods", "judged"} & set(out["before"])
 
 
+async def test_the_comparison_alone_is_read_on_hourly_means_when_the_detail_is_too_short(
+    hass: HomeAssistant, recorded: Any
+) -> None:
+    """Three days in detail are enough for the radiator, not for the comparison (two periods)."""
+    await _setup_both(hass)
+    recorded(_throttled(7))
+    # Nine days in detail, six of them left out by the user.
+    left_out = [_midnight(ago).date().isoformat() for ago in range(12, 18)]
+    fields = _radiator(8, head="0xA2", exclude_days=left_out)
+    change = await _add_then(hass, {**fields, "comparison": PAIR}, 8)
+    out = await _compare(hass, change)
+    # The same without a comparison.
+    assert (await _call(hass, ws.ws_heating_journal_delete, change=change)).errors == {}
+    alone = await _add_then(hass, fields, 8)
+    with patch.object(heating, "analysis", wraps=heating.analysis) as read:
+        plain = await _compare(hass, alone)
+    assert len(out["before"]["days"]) == 3 and out["step"] == "15min"
+    # The radiator keeps its reading in detail.
+    assert (out["before"], out["after"]) == (plain["before"], plain["after"])
+    assert all(call.kwargs["step"] == "15min" for call in read.call_args_list)
+    same = out["comparison"]
+    assert same["step"] == "hour" and same["before"]["reading"] == "uneven"
+    assert same["after"] is not None and "hourly_means" in same["confidence"]["reasons"]
+
+
 async def test_two_places_before_and_after(hass: HomeAssistant, recorded: Any) -> None:
     await _setup_both(hass)
     recorded(_throttled(7))

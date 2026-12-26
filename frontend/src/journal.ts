@@ -59,6 +59,8 @@ export interface Draft {
   exclude: string[];
   /** Comparaison qui a motivé le réglage. */
   comparison: ComparisonFields | null;
+  /** Circuit de cette comparaison, ou ses pièces : ailleurs, l'intégration ne les lie pas. */
+  origin: Pick<Draft, "circuit" | "targets">;
 }
 
 /** Radiateurs d'une comparaison, tous lieux confondus. */
@@ -73,10 +75,17 @@ const asFields = (noted: NotedComparison | null | undefined): ComparisonFields |
       }
     : null;
 
-/** Le réglage saisi porte sur un radiateur de la comparaison : ils peuvent être liés. */
-export function linked({ kind, head, comparison }: Draft): boolean {
+const scopeKey = ({ circuit, targets }: Draft["origin"]): string =>
+  JSON.stringify([circuit, targets?.map((t) => [t.type, t.id]) ?? null]);
+
+/** Le réglage saisi porte sur un radiateur de la comparaison, dans son circuit : ils sont liés. */
+export function linked({ kind, circuit, targets, head, comparison, origin }: Draft): boolean {
   return (
-    kind === "radiator" && comparison !== null && head !== null && headsOf(comparison).includes(head)
+    kind === "radiator" &&
+    comparison !== null &&
+    head !== null &&
+    headsOf(comparison).includes(head) &&
+    scopeKey({ circuit, targets }) === scopeKey(origin)
   );
 }
 
@@ -117,11 +126,12 @@ export function newDraft(
   comparison: ComparisonFields | null = null,
 ): Draft {
   const { circuit, exclude } = heating.choice;
+  const targets = circuit === null ? (heating.request()?.targets ?? null) : null;
   return {
     id: null,
     kind,
     circuit,
-    targets: circuit === null ? (heating.request()?.targets ?? null) : null,
+    targets,
     head,
     when: localTime(now),
     before: lastValue(changes, { kind, head, circuit }),
@@ -129,6 +139,7 @@ export function newDraft(
     note: "",
     exclude: [...exclude],
     comparison,
+    origin: { circuit, targets },
   };
 }
 
@@ -158,6 +169,7 @@ export function editDraft(change: JournalChange): Draft {
     note: change.note,
     exclude: change.exclude_days,
     comparison: asFields(change.comparison),
+    origin: { circuit: change.circuit, targets: change.targets },
   };
 }
 

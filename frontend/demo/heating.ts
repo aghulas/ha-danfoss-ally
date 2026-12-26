@@ -223,7 +223,8 @@ export async function demoVolumes(mode: string | null, msg: Record<string, unkno
     .filter((v) => v.heads.length > 0);
   const before = volumes;
   volumes = [...next, volume];
-  if (divide(mode, CIRCUIT).some((p) => p.volume !== volume.id && p.name.toLowerCase() === volume.name.toLowerCase())) {
+  const others = [...divide(mode, CIRCUIT).filter((p) => p.volume !== volume.id), ...CIRCUIT.rooms];
+  if (others.some((p) => p.name.toLowerCase() === volume.name.toLowerCase())) {
     volumes = before;
     throw { code: "name_taken", message: "" };
   }

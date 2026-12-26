@@ -201,6 +201,9 @@ export function renderComparison(
     </p>
     ${c.comparison
       ? html`<h3>${t(hass, "jrn_cmp_title", { what: comparisonTitle(hass, c.comparison) })}</h3>
+          ${c.comparison.step === "hour" && c.step !== "hour"
+            ? html`<p class="note">${t(hass, "jrn_hourly", { n: c.recorder_keep_days })}</p>`
+            : nothing}
           ${renderSame(hass, c.comparison)}`
       : nothing}
     ${head.length > 0 ? renderRows(hass, "jrn_table_head", head) : nothing}

@@ -7,8 +7,8 @@
 - Balancing: you can now say which radiators share the same air, when the Danfoss room does not: split
   the radiators of a room (toilets, floors of a staircase) or put together those of several rooms. The
   comparisons, "Worth a look" and the verdicts follow. It only changes the analysis: no Danfoss or
-  Zigbee2MQTT room, no schedule, nothing sent to a device. Without it, nothing changes, and going back
-  takes one button.
+  Zigbee2MQTT room, no schedule, nothing sent to a device. Without it, nothing changes, and one button
+  goes back to the Danfoss rooms for the circuit shown.
 - Journal: an adjustment noted from a comparison keeps it, and the before / after shows that same
   comparison on both sides, with the difference between the two radiators or places. The radiators are those of the day it was noted, even
   if they are grouped otherwise since.
