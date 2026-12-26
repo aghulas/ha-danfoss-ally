@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.12.0 — Balancing by comparison
 
 **Changed**
 
@@ -16,6 +16,9 @@
 
 - The heating analysis returns `comparisons`, and for each radiator `parts` and `head_temperature`
   (`docs/interface-contract.md` §3.9).
+
+Covered by the test suite and the demo, with synthetic data only. The comparisons were also computed
+off-line on two weeks of hourly history from a real install; they have not yet run on a live one.
 
 ## 2.11.0 — A panel that keeps itself up to date
 
