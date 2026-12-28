@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.15.0 — Water and outdoor temperature beside the valves
+
+**Added**
+
+- Heating curve: an administrator can choose, among the temperature sensors of Home Assistant, one for the
+  outdoor air and one for the water of each boiler relay's circuit ("Water and outdoor sensors", at the bottom
+  of the tab). They are only read; nothing is sent to the heating.
+- With them, the day-by-day table gets two columns, "Outdoors" and "Water": means over the occupied hours, the
+  water only while the boiler relay is on, when its history is known.
+- With the outdoor sensor, the tab compares the colder and the milder days: do the valves work alike, open more,
+  or open less when it is cold? It gives a direction for the slope, never a value. It says nothing when the days
+  are too much alike, when the valves have no travel left, or when it would contradict the reading of the circuit.
+
+Without a sensor, the figures and the advice do not change; two sentences about the weather were reworded.
+
+The computation was replayed on recorded December data from two circuits of a live site: the water and outdoor
+means match an independent study within 0.5 °C. This version has not yet run on a live Home Assistant.
+
 ## 2.14.0 — The mornings checked before a lower heating curve
 
 **Added**

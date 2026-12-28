@@ -2104,7 +2104,7 @@ function formatDayTime(iso, lang2) {
     minute: "2-digit"
   }).format(date);
 }
-const CARD_VERSION = "2.14.0";
+const CARD_VERSION = "2.15.0";
 function needsReload(cardVersion, serverVersion) {
   if (!serverVersion) {
     return false;
