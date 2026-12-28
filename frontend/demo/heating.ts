@@ -430,6 +430,13 @@ function comparisons(
         ]
       : [],
     short_alone: look && has("demo_9") ? [place("demo_9")] : [],
+    bottlenecks: {
+      compared: rooms.length,
+      places:
+        look && has("demo_9")
+          ? [{ place: place("demo_9"), reading: "sometimes", share: 0.35, hours: 54.5, days: 8, held_days: 8 }]
+          : [],
+    },
     lost_volumes: defined(mode)
       .filter((v) => v.heads.every((h) => headOf(h.head_id) === undefined))
       .map((v) => ({ volume: v.id, name: v.name, heads: v.heads.map((h) => h.name) })),

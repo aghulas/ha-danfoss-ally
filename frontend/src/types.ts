@@ -556,6 +556,16 @@ export interface ComparedPlace extends Comparison<string> {
   moved?: string[];
 }
 
+export interface Bottleneck {
+  place: number;
+  reading: "clear" | "sometimes";
+  /** Part du temps comparé où ce lieu manquait de chaleur. */
+  share: number;
+  hours: number;
+  days: number;
+  held_days: number;
+}
+
 export interface HeatingComparisons {
   periods: [string[], string[]];
   rooms: ComparedPlace[];
@@ -565,6 +575,11 @@ export interface HeatingComparisons {
   to_look_at: ([number] | [number, number])[];
   /** Pièces qui manquent de chaleur, sans lieu à leur comparer. */
   short_alone: number[];
+  /**
+   * Lieux qui manquent de chaleur pendant que la plupart des autres ont de la marge, le plus
+   * souvent d'abord. Absent : intégration plus ancienne.
+   */
+  bottlenecks?: { compared: number; places: Bottleneck[] };
   /** Volumes dont plus aucun radiateur n'est connu. */
   lost_volumes?: { volume: string; name: string; heads: string[] }[];
   /** Le fichier des volumes est illisible : les pièces Danfoss ont servi. */

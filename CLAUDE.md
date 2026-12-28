@@ -56,7 +56,8 @@ fetched by the integration itself and serve both the local tunnel and the cloud-
   - v2 Companion: `mqtt_companion.py`, `companion_rooms.py`, `companion_adapter.py`.
   - heating indicators (read only): `heating_indicators.py` (pure computation), `heating_history.py`
     (circuits, recorder), contract §3.7; journal of manual adjustments: `heating_journal.py`,
-    `heating_compare.py`, contract §3.8; radiators and rooms compared: `heating_pairs.py` (pure),
+    `heating_compare.py`, contract §3.8; radiators and rooms compared: `heating_pairs.py` and
+    `heating_bottleneck.py` (pure),
     contract §3.9; volumes defined by the user: `heating_volumes.py`, contract §3.10; water and outdoor
     sensors chosen by the user: `heating_probes.py`, their figures: `heating_weather.py` (pure),
     contract §3.11; checked writes
