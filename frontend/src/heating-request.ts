@@ -27,8 +27,11 @@ export interface HeatingChoice {
   days: readonly string[] | null;
   exclude: readonly string[];
   hours: { start: number; end: number } | null;
-  /** Heure (`HH:MM`) où les pièces doivent être prêtes ; `null` : le matin n'est pas contrôlé. */
-  ready: string | null;
+  /**
+   * Heure (`HH:MM`) où les pièces doivent être prêtes, pour cette visite ; `null` : le matin n'est
+   * pas contrôlé ; absente : celle que garde Home Assistant.
+   */
+  ready?: string | null;
 }
 
 export const DEFAULT_CHOICE: HeatingChoice = {
@@ -39,7 +42,6 @@ export const DEFAULT_CHOICE: HeatingChoice = {
   days: null,
   exclude: [],
   hours: null,
-  ready: null,
 };
 
 /** Cible d'une pièce : son groupe, ou sa seule tête quand elle n'a pas de groupe. */
@@ -82,7 +84,7 @@ export function buildRequest(
     ...(choice.days ? { days: [...choice.days] } : {}),
     ...(choice.exclude.length > 0 ? { exclude_days: [...choice.exclude] } : {}),
     ...(choice.hours ? { start_hour: choice.hours.start, end_hour: choice.hours.end } : {}),
-    ...(choice.ready ? { ready_at: choice.ready } : {}),
+    ...(choice.ready !== undefined ? { ready_at: choice.ready } : {}),
   };
 }
 
@@ -93,25 +95,29 @@ export function readyTime(value: string | null | undefined): string | null {
 
 const READY_KEY = "danfoss-ally-heating-ready";
 
-/** Heure « prêt à » gardée par ce navigateur : elle ne change pas d'une visite à l'autre. */
-export function savedReady(): string | null {
+/**
+ * Heure « prêt à » qu'un navigateur gardait lui-même avant la 2.17.0. Elle sert tant que Home
+ * Assistant n'en garde pas ; plus rien n'y est écrit.
+ */
+export function browserReady(): string | undefined {
   try {
-    return readyTime(globalThis.localStorage?.getItem(READY_KEY));
+    return readyTime(globalThis.localStorage?.getItem(READY_KEY)) ?? undefined;
   } catch {
-    return null;
+    return undefined;
   }
 }
 
-export function saveReady(ready: string | null): void {
+export function forgetBrowserReady(): void {
   try {
-    if (ready) {
-      globalThis.localStorage?.setItem(READY_KEY, ready);
-    } else {
-      globalThis.localStorage?.removeItem(READY_KEY);
-    }
+    globalThis.localStorage?.removeItem(READY_KEY);
   } catch {
-    // Stockage refusé par le navigateur : l'heure vaut pour cette visite.
+    // Stockage refusé par le navigateur : il n'y avait rien à oublier.
   }
+}
+
+/** Heure qui vaut pour l'analyse affichée : celle de la visite, sinon celle de Home Assistant. */
+export function readyOf(choice: HeatingChoice, analysis: HeatingAnalysis): string | null {
+  return choice.ready !== undefined ? choice.ready : (analysis.ready_at ?? null);
 }
 
 /** `AAAA-MM-JJ` à minuit, heure du navigateur (`new Date("…")` le lirait en temps universel). */

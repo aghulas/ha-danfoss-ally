@@ -616,6 +616,8 @@ export interface HeatingAnalysis {
   comparisons?: HeatingComparisons;
   /** Sondes choisies (2.15.0) ; `null` : leur fichier est illisible. */
   probes?: { outdoor: HeatingProbe | null; water: HeatingProbe | null } | null;
+  /** Heure « prêt à » gardée par Home Assistant (2.17.0) ; `null` : aucune. */
+  ready_at?: string | null;
 }
 
 /** Demande de `heating/analysis` : un circuit OU des pièces. */
@@ -628,8 +630,8 @@ export interface HeatingRequest {
   exclude_days?: string[];
   start_hour?: number;
   end_hour?: number;
-  /** `HH:MM`. */
-  ready_at?: string;
+  /** `HH:MM` ; `null` : ne pas contrôler le matin ; absent : l'heure gardée par Home Assistant. */
+  ready_at?: string | null;
 }
 
 /** Objet d'un réglage fait à la main (contrat §3.8) : un radiateur, ou la loi d'eau du circuit. */
