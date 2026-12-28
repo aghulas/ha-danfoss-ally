@@ -369,6 +369,11 @@ def async_register_services(hass: HomeAssistant) -> None:
         from .companion_rooms import CompanionRoomConfig
 
         mgr = store["room_manager"]
+        read_only = [h for h in call.data["head_ids"] if store["companion"].is_read_only(h)]
+        if read_only:
+            raise ServiceValidationError(
+                f"read-only head(s), a room writes to all its heads: {', '.join(read_only)}"
+            )
         cfg = CompanionRoomConfig(
             room_id=call.data["room_id"],
             name=call.data["name"],

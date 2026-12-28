@@ -76,8 +76,19 @@ known model table:
 | Category | Zigbee2MQTT `model` / `model_id` | Tuya `product_id` (`danfoss2mqtt`) | Normalized `category` |
 |---|---|---|---|
 | Radiator thermostat | `014G2461` | `03wvrwpv` | `"head"` |
+| Radiator thermostat sold by Popp or Hive (**read only**) | `701721` / `UK7004240` | none | `"head"` |
 | Room temperature & humidity sensor | `014G2480` | `mxzo5rhf` | `"sensor"` |
 | Boiler relay | `014G2479` / `014G2400` (alias) / `Ally Boiler Relay` | `ypieax1h` | `"relay"` |
+
+**White-label heads (Popp `701721`, Hive `UK7004240`).** Zigbee2MQTT drives them with the code of the
+Danfoss head, and other users report the same hardware; we own none, so no write is verified on them.
+They are shown with their brand and their readings, and nothing is ever sent to them: the head
+thermostat refuses a setpoint (`write_path: none`), no switch or bound is created, a Companion room
+cannot take them (`companion_set_room` refuses, and a room that already holds one refuses its setpoint
+and its schedule, and gets no load mean), and the room coordinator leaves them out. Set them in
+Zigbee2MQTT. A Hive head names Danfoss as its maker: while Zigbee2MQTT has no definition for it
+(unfinished interview), its Zigbee model (`TRV001`, `TRV003`) already makes it read only. Opening
+writes needs one supervised write read back by an owner.
 
 When `danfoss2mqtt` publishes `bridge/devices`, it includes a `"danfoss"` metadata block on each
 entry (`{"dev_id": dev.id, "product_id": dev.product_id, "mesh_id": dev.mesh_id, "category": dev.category}`)

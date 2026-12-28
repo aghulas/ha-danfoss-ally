@@ -32,7 +32,7 @@ from pydanfoss_cloud.rooms import Room, RoomState, aggregate_room
 from pydanfoss_cloud.schedule import MAX_TRANSITIONS_PER_DAY
 
 from .const import DOMAIN
-from .mqtt_companion import MqttCompanionCoordinator
+from .mqtt_companion import MqttCompanionCoordinator, ReadOnlyHeadError
 
 _ROOMS_STORE_VERSION = 1
 
@@ -304,6 +304,9 @@ class CompanionRoomManager:
                 {"room_id": room_id, "setpoint": float(temperature_c), "source": "user"},
             )
             return len(member_ids)
+        for head_id in member_ids:  # the whole room or nothing
+            if self._companion.is_read_only(head_id):
+                raise ReadOnlyHeadError(head_id, self._companion.data[head_id].vendor)
         sent = 0
         for head_id in member_ids:
             if head_id in self._companion.device_route:
@@ -397,10 +400,12 @@ class CompanionRoomManager:
 
         A member that is unknown, or has not reported the attribute, counts as off: a head with
         load balancing disabled has no use for a room mean, and one we know nothing about is not
-        written on a guess."""
+        written on a guess. A read-only member (white label) closes the feed too: it cannot take the
+        mean, and a mean without its load would mislead the others."""
         return len(cfg.head_ids) > 1 and all(
             (dev := self._companion.data.get(head_id)) is not None
             and dev.load_balancing_enable is True
+            and not dev.read_only
             for head_id in cfg.head_ids
         )
 
@@ -426,6 +431,7 @@ class CompanionRoomManager:
                 if m not in bridge_owned
                 and m in self._companion.data
                 and self._companion.data[m].online
+                and not self._companion.data[m].read_only
             ]
             if not members:
                 continue

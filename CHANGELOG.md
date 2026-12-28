@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+**Added**
+
+- Ally heads sold as Popp (`701721`) and Hive (`UK7004240`), paired to Zigbee2MQTT, are now recognized:
+  temperature, setpoint, valve and alerts, under their own brand. They are **read only**: we own none,
+  so nothing is sent to them until an owner confirms that writes work.
+
+**Changed**
+
+- A Companion room (`companion_set_room`) that already lists a Popp or Hive head now refuses its
+  setpoint, with a message. Until now that head was skipped silently and only the Danfoss heads
+  followed. Take it out of the room to set the others. Rooms of Danfoss heads do not change.
+- `pydanfoss-cloud` 0.18.0 is now required.
+
 ## 2.13.1 — No false holiday alerts in the last week
 
 **Fixed**

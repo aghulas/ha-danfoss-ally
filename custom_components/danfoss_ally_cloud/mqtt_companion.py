@@ -5,6 +5,8 @@ prefixes (default: ``("zigbee2mqtt", "danfoss2mqtt")``) and merges all discovere
 into a single fleet:
 
 - ``014G2461`` / ``03wvrwpv`` thermostats -> ``DanfossDevice(category="head")``
+- Ally heads sold by Popp (``701721``) and Hive (``UK7004240``) -> the same, but READ ONLY: no write
+  was verified on that hardware (``DanfossDevice.read_only``), so nothing is ever sent to them
 - ``014G2480`` / ``mxzo5rhf`` room sensors -> ``DanfossDevice(category="sensor")``
 - ``014G2479`` (alias ``014G2400``) / ``ypieax1h`` boiler relays
   -> ``DanfossDevice(category="relay")``
@@ -70,6 +72,16 @@ class CompanionBridgeError(RuntimeError):
         self.errors = errors
         self.day = day
         super().__init__(message)
+
+
+class ReadOnlyHeadError(CompanionBridgeError):
+    """A write was asked on a head sold under another brand, where none was ever verified."""
+
+    def __init__(self, dev_id: str, vendor: str) -> None:
+        super().__init__(
+            "head_read_only",
+            f"read-only: writes are not verified on {vendor} heads ({dev_id}); nothing was sent",
+        )
 
 
 def _parse_online_payload(raw: str | bytes) -> bool | None:
@@ -266,6 +278,16 @@ class MqttCompanionCoordinator:
         """Return True if ``dev_id`` is served by a cloud-only bridge (e.g. ``danfoss2mqtt``)."""
         return dev_id in self._cloud_bridge_devices
 
+    def is_read_only(self, dev_id: str) -> bool:
+        """True for a head no write was verified on (white-label Ally: Popp, Hive)."""
+        dev = self.data.get(dev_id)
+        return dev is not None and dev.read_only
+
+    def _check_writable(self, dev_id: str) -> None:
+        """Last guard of every ``/set``: refuse a read-only head, whatever the caller checked."""
+        if self.is_read_only(dev_id):
+            raise ReadOnlyHeadError(dev_id, self.data[dev_id].vendor)
+
     def supports_device_set(self, dev_id: str, z2m_key: str) -> bool:
         """Return True if publishing ``z2m_key`` to ``dev_id``'s ``/set`` topic is supported.
 
@@ -275,7 +297,7 @@ class MqttCompanionCoordinator:
         that supervised write is open); a bridge that advertises nothing only has the room
         setpoint (``occupied_heating_setpoint``).
         """
-        if dev_id not in self.device_route:
+        if dev_id not in self.device_route or self.is_read_only(dev_id):
             return False
         if dev_id in self._cloud_bridge_devices:
             advertised = self._advertised_set_keys.get(dev_id)
@@ -737,6 +759,7 @@ class MqttCompanionCoordinator:
         route = self.device_route.get(dev_id)
         if route is None:
             raise KeyError(f"Unknown device id: {dev_id}")
+        self._check_writable(dev_id)
         prefix, friendly = route
         cmd = encode_z2m_set_command(**kwargs)
         await mqtt.async_publish(
@@ -749,6 +772,7 @@ class MqttCompanionCoordinator:
         route = self.device_route.get(dev_id)
         if route is None:
             raise KeyError(f"Unknown device id: {dev_id}")
+        self._check_writable(dev_id)
         prefix, friendly = route
         await mqtt.async_publish(
             self.hass, f"{prefix}/{friendly}/set", json.dumps(payload), qos=0, retain=False

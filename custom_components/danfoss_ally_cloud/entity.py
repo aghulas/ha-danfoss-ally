@@ -112,7 +112,7 @@ class DanfossEntity(CoordinatorEntity[DanfossCoordinator]):
         info = DeviceInfo(
             identifiers={(DOMAIN, self._device_id)},
             name=(dev.name if dev and dev.name else self._device_id),
-            manufacturer="Danfoss",
+            manufacturer=(dev.vendor if dev else "Danfoss"),
             model=(dev.product_id if dev else None),
         )
         # The head -> room link (sub-device of the room thermostat) is set on the device
