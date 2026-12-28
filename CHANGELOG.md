@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.13.1 — No false holiday alerts in the last week
+
+**Fixed**
+
+- The repair "ignores the holiday" no longer appears in the last 7 days of a holiday for a head that
+  keeps it. The head's week is a rolling one: the days after the holiday's end already hold the normal
+  schedule. Only what falls between the head's read and the end of the holiday is judged now. A head
+  that heats before the end is still reported.
+
+**Changed**
+
+- `pydanfoss-cloud` 0.17.2 is now required (0.15.2 before). Its other changes serve the room
+  coordinator add-on. The downloaded diagnostics also show, for each device, its valve exercise day and
+  time and whether its heat demand comes only from an adaptation run.
+
+The new rule was replayed, read only, on the 80 stored head reads of a live site: 16 false alerts before,
+none after. This version has not yet run on a live Home Assistant.
+
 ## 2.13.0 — Places you define, and the same comparison before and after
 
 **Added**
