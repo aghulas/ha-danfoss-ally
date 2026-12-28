@@ -423,7 +423,8 @@ def no_rise(
         )
 
     def heats(head: HeadSeries, window: list[float]) -> bool:
-        if not all(head.valve.get(t, 0.0) >= FULL_OPEN_PCT and at_comfort(head, t) for t in window):
+        # Whatever the setpoint: a head that preheats opens before its setpoint is at comfort.
+        if not all(head.valve.get(t, 0.0) >= FULL_OPEN_PCT for t in window):
             return False
         gains = [_gain(head.temperature, window)]
         if head.room_sensor:
@@ -568,6 +569,10 @@ def _head_result(
     samples = _collect(head, occupancy, _Clock(tz), comfort)
     full = samples.full
     judged = bool(full)
+    stalled = [
+        _lacks(v, t, sp) and not rising
+        for (_, v, t, sp), rising in zip(full, samples.rising, strict=True)
+    ]
     result: dict[str, Any] = {
         "reading": UNKNOWN,
         "confidence": _no_confidence([]),
@@ -582,10 +587,7 @@ def _head_result(
         "nearly_closed_share": _share(v <= NEARLY_CLOSED_PCT for v in samples.valve),
         "short_share": _share(_lacks(v, t, sp) for _, v, t, sp in full),
         # The part of it where the room was not warming up either.
-        "stalled_share": _share(
-            _lacks(v, t, sp) and not rising
-            for (_, v, t, sp), rising in zip(full, samples.rising, strict=True)
-        ),
+        "stalled_share": _share(stalled),
         "rise": rise_speed(head, occupancy, tz, step_s=step_s, relay_on=relay_on),
         "no_rise": None,
         "throttle_candidate": False,
@@ -653,7 +655,7 @@ def _head_result(
     elif result["stalled_share"] >= SHORT_SOMETIMES_SHARE or (
         # Cold just often enough, and not warming up for half of that time.
         result["short_share"] >= SHORT_SOMETIMES_SHARE
-        and 2 * result["stalled_share"] >= result["short_share"]
+        and 2 * sum(stalled) >= sum(_lacks(v, t, sp) for _, v, t, sp in full)
     ):
         result["reading"] = HEAD_SHORT_SOMETIMES
     elif result["short_share"] >= SHORT_SOMETIMES_SHARE:

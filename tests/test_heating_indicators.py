@@ -607,6 +607,17 @@ def test_a_radiator_that_warms_its_room_at_another_time_heats(temperature):
     assert told == {"days": 5, "failed_days": [], "not_heating": False}
 
 
+def test_a_room_preheated_before_its_setpoint_rises_heats():
+    # Up from 16 to 19.3 °C before 8:00 with the setpoint still at setback, then level.
+    told = _told(
+        _dead(
+            temperature=lambda _d, h: min(19.3, 16.0 + max(0.0, 1.8 * (h - 6))),
+            setpoint=lambda _d, h: 20.0 if 8 <= h < 17 else 16.0,
+        )
+    )
+    assert told["failed_days"] == [] and told["not_heating"] is False
+
+
 def test_days_when_the_room_is_warm_enough_count_against_not_heating():
     # Three days of a door left open; the others, at the setpoint with a valve that regulates.
     bad = sorted(OCCUPANCY.days)[:3]

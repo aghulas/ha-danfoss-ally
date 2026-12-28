@@ -530,11 +530,12 @@ hours to their end, a radiator is tested over two hours when, all along, its set
 valve ≥ 90 %, its room more than 0.5 °C under the setpoint, and the boiler relay not known to be off. Heat was there if at least 3
 other radiators of the circuit open ≥ 50 %, and half of them, gained 0.3 °C over the same two hours: they
 replace the water temperature. Radiators that read the same room sensor count as one. The test fails when the room gained less than 0.3 °C, and the head too when
-a room sensor is linked (nothing is told when its own temperature is missing). `failed_days`: the days with a failure, except those when the radiator, fully open at
-comfort, gained 0.3 °C over one or two hours at another time: it heats, late or not enough. `days`: the days that tell something: tested, warmed up so, or room
+a room sensor is linked (nothing is told when its own temperature is missing). `failed_days`: the days with a failure, except those when the radiator, fully open,
+whatever its setpoint, gained 0.3 °C over one or two hours at another time of the same span: it heats, early, late or not enough. A warm-up finished more
+than 3 hours before the occupied hours is not seen. `days`: the days that tell something: tested, warmed up so, or room
 within 0.5 °C of the setpoint at some time. `not_heating`: at least 3 failed days, and 75 % of `days`. It points to air, a stuck valve or a
 closed lockshield valve, but a door often open or a radiator far too small look the same. It does not
-change `reading`. In a room with several radiators the others can hide it, and so can people or the sun when they warm the room. `null` when the radiator does not
+change `reading`. In a room with several radiators the others can hide it, and so can people, the sun, or the rebound after airing the room. `null` when the radiator does not
 count for the circuit.
 
 `throttle_candidate`: `well_served` in a circuit where another radiator is short of heat or late. `rise` is
@@ -1979,7 +1980,8 @@ heating**; an administrator can choose the two sensors and the time of the morni
   water seems too hot, the tab says that the morning is not checked and what to give.
 - **Balance first** is always stated; when radiators are short of heat (`short_heads`), whatever the
   reading, their number is given with a link to "Balancing". The number of late ones (`late_heads`) is told apart, and so is the
-  number of bottlenecks (§3.9), which "Balancing" names under the comparisons.
+  number of bottlenecks (§3.9), which "Balancing" names under the comparisons; that number is left out when the reading is
+  `water_too_cold`, where hotter water is the point.
 - **Day by day**: share of the readings nearly closed, regulating and fully open, median opening and
   share of cold readings. An occupied day without a measurement stays in the list and says so.
   When no radiator counts for the circuit there is no list: the reasons are given instead. The columns
