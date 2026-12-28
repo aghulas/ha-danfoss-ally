@@ -34,6 +34,7 @@ import {
   groupOf,
   groupRooms,
   isShort,
+  calibrationDoubt,
   headCheck,
   headText,
   medianRise,
@@ -487,6 +488,12 @@ export class DanfossAllyBalancing extends LitElement {
         <td colspan=${columns}>
           ${check
             ? html`<p><b>${t(this.hass, "heat_to_check")}</b> ${t(this.hass, check)}</p>`
+            : nothing}
+          ${calibrationDoubt(head)
+            ? html`<p>
+                <b>${t(this.hass, "heat_check_calibration_title")}</b>
+                ${t(this.hass, "heat_check_calibration")}
+              </p>`
             : nothing}
           ${renderConfidence(this.hass, head.confidence, head.reading === "unknown")}
           ${this.canNote

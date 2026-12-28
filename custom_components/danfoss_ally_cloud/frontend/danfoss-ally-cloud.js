@@ -848,6 +848,17 @@ const STRINGS = {
     heat_to: "to",
     heat_hour: "{h}:00",
     heat_hour_auto: "found automatically",
+    heat_ready: "Rooms ready at",
+    heat_ready_help: "Time the rooms must be warm in the morning. With it, the mornings are checked before a lower slope is suggested. This browser remembers it.",
+    heat_curve_hot_day: "The water has some margin by day, but not in the morning.",
+    heat_curve_hot_day_text: "By day, few valves are fully open. But when the rooms must be ready, too many valves are still fully open or too many rooms are cold. Do not lower the slope for now. Look first at when the warm-up starts, and at the water during the night.",
+    heat_morning: "In the morning, from {time}: {full} of the readings fully open, {cold} cold. Mornings without margin: {tight} out of {n}.",
+    heat_morning_none: "In the morning, from {time}: not enough radiators read at their comfort setpoint.",
+    heat_morning_unset: "The morning is not checked. Before lowering the slope, give the time the rooms must be ready, in the days and hours settings above.",
+    heat_check_calibration_title: "Valve calibration:",
+    heat_check_calibration: "the head says it does not know the travel of its valve, so its opening is not reliable. Check that the head is firmly fitted and let it finish its adaptation with the heating on, before touching the lockshield valve.",
+    heat_why_calibration: "The head says today that it does not know the travel of its valve: the opening read may be wrong.",
+    heat_why_morning: "The morning was not checked: time not given, or fewer than three mornings read.",
     heat_step: "Detail",
     heat_step_15min: "Every 15 minutes (recommended)",
     heat_step_hour: "Hourly averages: less precise",
@@ -1495,6 +1506,17 @@ const STRINGS = {
     heat_to: "à",
     heat_hour: "{h} h",
     heat_hour_auto: "trouvée seule",
+    heat_ready: "Pièces prêtes à",
+    heat_ready_help: "Heure où les pièces doivent être chaudes le matin. Avec elle, les matins sont contrôlés avant de conseiller une pente plus basse. Ce navigateur la retient.",
+    heat_curve_hot_day: "L'eau a de la marge en journée, mais pas le matin.",
+    heat_curve_hot_day_text: "En journée, peu de vannes sont à fond. Mais à l'heure où les pièces doivent être prêtes, trop de vannes sont encore à fond ou trop de pièces sont froides. Ne baissez pas la pente pour l'instant. Regardez d'abord l'heure de début de la relance, et l'eau pendant la nuit.",
+    heat_morning: "Le matin, à partir de {time} : {full} des relevés à fond, {cold} froids. Matins sans marge : {tight} sur {n}.",
+    heat_morning_none: "Le matin, à partir de {time} : pas assez de radiateurs lus à leur consigne de confort.",
+    heat_morning_unset: "Le matin n'est pas contrôlé. Avant de baisser la pente, donnez l'heure où les pièces doivent être prêtes, dans les réglages des jours et des heures ci-dessus.",
+    heat_check_calibration_title: "Calibration de la vanne :",
+    heat_check_calibration: "la tête dit ne pas connaître la course de sa vanne, son ouverture n'est donc pas fiable. Vérifiez que la tête est bien fixée et laissez-la finir son adaptation, chauffage en marche, avant de toucher au té.",
+    heat_why_calibration: "La tête dit aujourd'hui ne pas connaître la course de sa vanne : l'ouverture lue est peut-être fausse.",
+    heat_why_morning: "Le matin n'a pas été contrôlé : heure non donnée, ou moins de trois matins lus.",
     heat_step: "Détail",
     heat_step_15min: "Toutes les 15 minutes (conseillé)",
     heat_step_hour: "Moyennes par heure : moins précis",
@@ -6873,8 +6895,12 @@ function headCheck(head) {
       return null;
   }
 }
+function calibrationDoubt(head) {
+  return head.confidence.reasons.includes("valve_not_calibrated");
+}
 const CIRCUIT_TEXT = {
   water_too_hot: { title: "heat_curve_hot", text: "heat_curve_hot_text" },
+  water_too_hot_by_day: { title: "heat_curve_hot_day", text: "heat_curve_hot_day_text" },
   water_too_cold: { title: "heat_curve_cold", text: "heat_curve_cold_text" },
   imbalance: { title: "heat_curve_imbalance", text: "heat_curve_imbalance_text" },
   no_clear_sign: { title: "heat_curve_none", text: "heat_curve_none_text" },
@@ -6892,6 +6918,8 @@ const REASON_TEXT = {
   many_heads_excluded: "heat_why_many_excluded",
   hourly_means: "heat_why_hourly",
   suspect_days: "heat_why_suspect_days",
+  valve_not_calibrated: "heat_why_calibration",
+  morning_not_checked: "heat_why_morning",
   no_room_sensor: "heat_why_no_sensor",
   outdoor_and_water_temperature_unknown: "heat_why_no_water",
   not_verified_on_site: "heat_why_not_verified",
@@ -7019,6 +7047,19 @@ const heatingStyles = i$4`
   .settings summary {
     padding: 10px 0;
     color: var(--ink);
+  }
+  .settings input[type="time"] {
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: 8px 12px;
+    border: 1px solid var(--axis);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+  }
+  :host([dark]) .settings input[type="time"] {
+    color-scheme: dark;
   }
   .settings[open] {
     padding-bottom: 12px;
@@ -7976,7 +8017,8 @@ const DEFAULT_CHOICE = {
   step: "15min",
   days: null,
   exclude: [],
-  hours: null
+  hours: null,
+  ready: null
 };
 function targetOf(room) {
   return isSingleHead(room) ? { type: "device", id: room.head_id ?? room.id } : { type: "room", id: room.id };
@@ -8006,8 +8048,30 @@ function buildRequest(choice, circuits, overview) {
     period_days: choice.period,
     ...choice.days ? { days: [...choice.days] } : {},
     ...choice.exclude.length > 0 ? { exclude_days: [...choice.exclude] } : {},
-    ...choice.hours ? { start_hour: choice.hours.start, end_hour: choice.hours.end } : {}
+    ...choice.hours ? { start_hour: choice.hours.start, end_hour: choice.hours.end } : {},
+    ...choice.ready ? { ready_at: choice.ready } : {}
   };
+}
+function readyTime(value) {
+  return value && /^([01]\d|2[0-3]):[0-5]\d$/.test(value) ? value : null;
+}
+const READY_KEY = "danfoss-ally-heating-ready";
+function savedReady() {
+  try {
+    return readyTime(globalThis.localStorage?.getItem(READY_KEY));
+  } catch {
+    return null;
+  }
+}
+function saveReady(ready) {
+  try {
+    if (ready) {
+      globalThis.localStorage?.setItem(READY_KEY, ready);
+    } else {
+      globalThis.localStorage?.removeItem(READY_KEY);
+    }
+  } catch {
+  }
 }
 function localDay(day) {
   const [y3, m2, d2] = day.split("-").map(Number);
@@ -8763,6 +8827,10 @@ let DanfossAllyBalancing = class extends i$1 {
       <tr class="more">
         <td colspan=${columns}>
           ${check ? b`<p><b>${t$1(this.hass, "heat_to_check")}</b> ${t$1(this.hass, check)}</p>` : A}
+          ${calibrationDoubt(head) ? b`<p>
+                <b>${t$1(this.hass, "heat_check_calibration_title")}</b>
+                ${t$1(this.hass, "heat_check_calibration")}
+              </p>` : A}
           ${renderConfidence(this.hass, head.confidence, head.reading === "unknown")}
           ${this.canNote ? b`<button
                 class="link"
@@ -8835,7 +8903,7 @@ function renderCurve(hass, nav, a2, note) {
   const text = circuitText(c2.reading);
   const short = c2.short_heads.length;
   const excluded = excludedHeads(a2);
-  const tone = { water_too_hot: "ample", water_too_cold: "net", imbalance: "alert" };
+  const tone = { water_too_hot: "ample", water_too_hot_by_day: "alert", water_too_cold: "net", imbalance: "alert" };
   return b`
     <div class="reading ${tone[c2.reading] ?? ""}">
       <b>${t$1(hass, text.title)}</b>
@@ -8849,6 +8917,7 @@ function renderCurve(hass, nav, a2, note) {
     cold: partText(c2.cold_share)
   })}
           </p>` : A}
+      ${renderMorning(hass, a2)}
       ${short > 0 ? b`<p>
             ${t$1(hass, "heat_curve_short", { n: short })}
             <a href=${nav.href(BALANCING_PATH)} @click=${(ev) => nav.navigate(BALANCING_PATH, ev)}
@@ -8882,6 +8951,24 @@ function renderCurve(hass, nav, a2, note) {
           </ul>
         </details>` : A}
   `;
+}
+function renderMorning(hass, a2) {
+  const { morning, reading } = a2.indicators;
+  if (!morning) {
+    return morning === null && reading === "water_too_hot" ? b`<p>${t$1(hass, "heat_morning_unset")}</p>` : A;
+  }
+  if (morning.mornings === 0) {
+    return b`<p>${t$1(hass, "heat_morning_none", { time: morning.ready_at })}</p>`;
+  }
+  return b`<p>
+    ${t$1(hass, "heat_morning", {
+    time: morning.ready_at,
+    full: partText(morning.full_open_share),
+    cold: partText(morning.cold_share),
+    tight: morning.tight_mornings,
+    n: morning.mornings
+  })}
+  </p>`;
 }
 function renderDays(hass, a2) {
   const days = curveDays(a2);
@@ -9152,12 +9239,13 @@ let DanfossAllyHeating = class extends i$1 {
   }
   // --- Jours et heures -------------------------------------------------------------------------
   _currentDraft(a2) {
-    const { hours, step } = this.session.choice;
+    const { hours, step, ready } = this.session.choice;
     return this._draft ?? {
       days: new Set(a2.occupancy.days),
       start: hours?.start ?? null,
       end: hours?.end ?? null,
-      step
+      step,
+      ready
     };
   }
   _renderSettings(a2) {
@@ -9222,6 +9310,16 @@ let DanfossAllyHeating = class extends i$1 {
           </span>
         </fieldset>
         <fieldset>
+          <legend>${t$1(this.hass, "heat_ready")}</legend>
+          <input
+            type="time"
+            aria-label=${t$1(this.hass, "heat_ready")}
+            .value=${draft.ready ?? ""}
+            @change=${(ev) => edit({ ready: readyTime(ev.target.value) })}
+          />
+          <p class="note">${t$1(this.hass, "heat_ready_help")}</p>
+        </fieldset>
+        <fieldset>
           <legend>${t$1(this.hass, "heat_step")}</legend>
           <select
             aria-label=${t$1(this.hass, "heat_step")}
@@ -9275,11 +9373,13 @@ let DanfossAllyHeating = class extends i$1 {
     if (problem) {
       return;
     }
-    const { start, end, step } = draft;
+    const { start, end, step, ready } = draft;
+    saveReady(ready);
     this.session.choose({
       ...chooseDays(this.session.choice, a2.occupancy, days),
       hours: start === null || end === null ? null : { start, end },
-      step
+      step,
+      ready
     });
   }
   _renderSuspects(a2) {
@@ -10272,7 +10372,7 @@ const codeOf$1 = (err) => err instanceof ScheduleCommandError ? err.code : "unkn
 const subject = (r2) => JSON.stringify([r2.circuit, r2.targets]);
 class HeatingSession {
   constructor() {
-    this.choice = DEFAULT_CHOICE;
+    this.choice = { ...DEFAULT_CHOICE, ready: savedReady() };
     this.circuits = null;
     this.analysis = null;
     this.error = null;

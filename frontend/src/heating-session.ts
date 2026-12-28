@@ -10,6 +10,7 @@ import {
   DEFAULT_CHOICE,
   type HeatingChoice,
   buildRequest,
+  savedReady,
   usable,
   windowDays,
 } from "./heating-request";
@@ -28,7 +29,7 @@ const codeOf = (err: unknown): string => (err instanceof ScheduleCommandError ? 
 const subject = (r: HeatingRequest): string => JSON.stringify([r.circuit, r.targets]);
 
 export class HeatingSession {
-  public choice: HeatingChoice = DEFAULT_CHOICE;
+  public choice: HeatingChoice = { ...DEFAULT_CHOICE, ready: savedReady() };
   /** `null` tant que les circuits ne sont pas lus. */
   public circuits: HeatingCircuit[] | null = null;
   public analysis: HeatingAnalysis | null = null;

@@ -26,7 +26,7 @@ export function renderCurve(
   const text = circuitText(c.reading);
   const short = c.short_heads.length;
   const excluded = excludedHeads(a);
-  const tone = { water_too_hot: "ample", water_too_cold: "net", imbalance: "alert" } as const;
+  const tone = { water_too_hot: "ample", water_too_hot_by_day: "alert", water_too_cold: "net", imbalance: "alert" } as const;
   return html`
     <div class="reading ${tone[c.reading as keyof typeof tone] ?? ""}">
       <b>${t(hass, text.title)}</b>
@@ -42,6 +42,7 @@ export function renderCurve(
             })}
           </p>`
         : nothing}
+      ${renderMorning(hass, a)}
       ${short > 0
         ? html`<p>
             ${t(hass, "heat_curve_short", { n: short })}
@@ -81,6 +82,28 @@ export function renderCurve(
         </details>`
       : nothing}
   `;
+}
+
+/** Le matin, à l'heure où les pièces doivent être prêtes ; sans cette heure, dire quoi donner. */
+function renderMorning(hass: HassLike | undefined, a: HeatingAnalysis): TemplateResult | typeof nothing {
+  const { morning, reading } = a.indicators;
+  if (!morning) {
+    return morning === null && reading === "water_too_hot"
+      ? html`<p>${t(hass, "heat_morning_unset")}</p>`
+      : nothing;
+  }
+  if (morning.mornings === 0) {
+    return html`<p>${t(hass, "heat_morning_none", { time: morning.ready_at })}</p>`;
+  }
+  return html`<p>
+    ${t(hass, "heat_morning", {
+      time: morning.ready_at,
+      full: partText(morning.full_open_share),
+      cold: partText(morning.cold_share),
+      tight: morning.tight_mornings,
+      n: morning.mornings,
+    })}
+  </p>`;
 }
 
 function renderDays(hass: HassLike | undefined, a: HeatingAnalysis): TemplateResult | typeof nothing {

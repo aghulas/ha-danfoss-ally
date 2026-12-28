@@ -7,6 +7,13 @@
 - Ally heads sold as Popp (`701721`) and Hive (`UK7004240`), paired to Zigbee2MQTT, are now recognized:
   temperature, setpoint, valve and alerts, under their own brand. They are **read only**: we own none,
   so nothing is sent to them until an owner confirms that writes work.
+- Heating curve: give the time the rooms must be ready ("Rooms ready at", in the days and hours
+  settings) and the mornings are checked too. Water that is too hot by day can be just enough for the
+  warm-up: the tab then says so and advises not to lower the slope yet. Without that time, it says that
+  the morning is not checked.
+- Balancing and heating curve: a head that says it does not know the travel of its valve
+  (`adaptation_run_status` `none` or `lost`, published by Zigbee2MQTT) lowers the confidence, and is
+  told in the table with what to check.
 
 **Changed**
 

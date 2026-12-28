@@ -27,6 +27,8 @@ export interface HeatingChoice {
   days: readonly string[] | null;
   exclude: readonly string[];
   hours: { start: number; end: number } | null;
+  /** Heure (`HH:MM`) où les pièces doivent être prêtes ; `null` : le matin n'est pas contrôlé. */
+  ready: string | null;
 }
 
 export const DEFAULT_CHOICE: HeatingChoice = {
@@ -37,6 +39,7 @@ export const DEFAULT_CHOICE: HeatingChoice = {
   days: null,
   exclude: [],
   hours: null,
+  ready: null,
 };
 
 /** Cible d'une pièce : son groupe, ou sa seule tête quand elle n'a pas de groupe. */
@@ -79,7 +82,36 @@ export function buildRequest(
     ...(choice.days ? { days: [...choice.days] } : {}),
     ...(choice.exclude.length > 0 ? { exclude_days: [...choice.exclude] } : {}),
     ...(choice.hours ? { start_hour: choice.hours.start, end_hour: choice.hours.end } : {}),
+    ...(choice.ready ? { ready_at: choice.ready } : {}),
   };
+}
+
+/** `HH:MM` valide, ou `null`. */
+export function readyTime(value: string | null | undefined): string | null {
+  return value && /^([01]\d|2[0-3]):[0-5]\d$/.test(value) ? value : null;
+}
+
+const READY_KEY = "danfoss-ally-heating-ready";
+
+/** Heure « prêt à » gardée par ce navigateur : elle ne change pas d'une visite à l'autre. */
+export function savedReady(): string | null {
+  try {
+    return readyTime(globalThis.localStorage?.getItem(READY_KEY));
+  } catch {
+    return null;
+  }
+}
+
+export function saveReady(ready: string | null): void {
+  try {
+    if (ready) {
+      globalThis.localStorage?.setItem(READY_KEY, ready);
+    } else {
+      globalThis.localStorage?.removeItem(READY_KEY);
+    }
+  } catch {
+    // Stockage refusé par le navigateur : l'heure vaut pour cette visite.
+  }
 }
 
 /** `AAAA-MM-JJ` à minuit, heure du navigateur (`new Date("…")` le lirait en temps universel). */

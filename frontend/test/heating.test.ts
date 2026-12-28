@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { choiceOf, compared as comparedHeads, comparisonFields, currentChoice, divisionKey, knowsVolumes, mayAdjust, hasSeveral, readCase, roomNames, steps, verdictText, verdictTone } from "../src/heating-pairs";
 import {
+  calibrationDoubt,
   circuitText,
   curveDays,
   excludedHeads,
@@ -18,6 +19,7 @@ import {
   buildRequest,
   chooseDays,
   isWeekday,
+  readyTime,
   localDay,
   settingsProblem,
   windowDays,
@@ -368,12 +370,41 @@ describe("loi d'eau", () => {
 
   it("aucun texte ne chiffre un changement de pente", () => {
     for (const language of ["fr", "en"]) {
-      for (const reading of ["water_too_hot", "water_too_cold", "imbalance", "no_clear_sign"] as const) {
+      for (const reading of ["water_too_hot", "water_too_hot_by_day", "water_too_cold", "imbalance", "no_clear_sign"] as const) {
         const { title, text } = circuitText(reading);
         const hass = { language } as HassLike;
         expect(t(hass, title) + t(hass, text)).not.toMatch(/\d/);
       }
     }
+  });
+});
+
+describe("matin et calibration", () => {
+  it("n'envoie l'heure que si elle est donnée", () => {
+    const choice = { ...DEFAULT_CHOICE, circuit: "c1" };
+    expect(buildRequest(choice, [circuit("c1")], null)).not.toHaveProperty("ready_at");
+    expect(buildRequest({ ...choice, ready: "08:30" }, [circuit("c1")], null)).toMatchObject({
+      ready_at: "08:30",
+    });
+  });
+
+  it("refuse une heure mal écrite", () => {
+    expect(["08:30", "23:59", "24:00", "8:30", "", null].map(readyTime)).toEqual([
+      "08:30",
+      "23:59",
+      null,
+      null,
+      null,
+      null,
+    ]);
+  });
+
+  it("signale une vanne non calibrée, et elle seule", () => {
+    const confidence = { level: "low" as const, reasons: ["valve_not_calibrated"] };
+    expect(calibrationDoubt(head("a", "normal", { confidence }))).toBe(true);
+    expect(calibrationDoubt(head("a", "normal"))).toBe(false);
+    expect(reasonText("valve_not_calibrated")).toBe("heat_why_calibration");
+    expect(reasonText("morning_not_checked")).toBe("heat_why_morning");
   });
 });
 

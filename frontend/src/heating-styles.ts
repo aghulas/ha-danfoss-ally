@@ -41,6 +41,19 @@ export const heatingStyles = css`
     padding: 10px 0;
     color: var(--ink);
   }
+  .settings input[type="time"] {
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: 8px 12px;
+    border: 1px solid var(--axis);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+  }
+  :host([dark]) .settings input[type="time"] {
+    color-scheme: dark;
+  }
   .settings[open] {
     padding-bottom: 12px;
   }

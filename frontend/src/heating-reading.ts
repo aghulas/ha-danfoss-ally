@@ -167,8 +167,14 @@ export function headCheck(head: Pick<HeatingHead, "reading" | "throttle_candidat
   }
 }
 
+/** La tête dit ne pas connaître la course de sa vanne : à vérifier avant de croire son ouverture. */
+export function calibrationDoubt(head: Pick<HeatingHead, "confidence">): boolean {
+  return head.confidence.reasons.includes("valve_not_calibrated");
+}
+
 const CIRCUIT_TEXT: Record<CircuitReading, { title: StringKey; text: StringKey }> = {
   water_too_hot: { title: "heat_curve_hot", text: "heat_curve_hot_text" },
+  water_too_hot_by_day: { title: "heat_curve_hot_day", text: "heat_curve_hot_day_text" },
   water_too_cold: { title: "heat_curve_cold", text: "heat_curve_cold_text" },
   imbalance: { title: "heat_curve_imbalance", text: "heat_curve_imbalance_text" },
   no_clear_sign: { title: "heat_curve_none", text: "heat_curve_none_text" },
@@ -188,6 +194,8 @@ const REASON_TEXT: Record<string, StringKey> = {
   many_heads_excluded: "heat_why_many_excluded",
   hourly_means: "heat_why_hourly",
   suspect_days: "heat_why_suspect_days",
+  valve_not_calibrated: "heat_why_calibration",
+  morning_not_checked: "heat_why_morning",
   no_room_sensor: "heat_why_no_sensor",
   outdoor_and_water_temperature_unknown: "heat_why_no_water",
   not_verified_on_site: "heat_why_not_verified",

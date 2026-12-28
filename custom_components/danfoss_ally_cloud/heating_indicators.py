@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
-from datetime import date, datetime, tzinfo
+from datetime import date, datetime, time, tzinfo
 from statistics import fmean, median
 from typing import Any
 
@@ -67,6 +67,15 @@ RISE_WINDOW_HOURS = 3  # before the first occupied hour
 RISE_MIN_SPAN_S = HOUR_S
 RISE_MIN_MORNINGS = 3
 
+# --- The morning ----------------------------------------------------------------------------------
+READY_WINDOW_MIN = 30  # minutes read from the time the rooms must be ready
+MORNING_MIN_DAYS = 3
+# "Tight": the valves are not back to what "water too hot" asks of them during the day.
+TIGHT_MORNINGS_SHARE = 0.50  # this share of the mornings: the circuit has no margin then
+
+# Valve travel, as the head reports it (Zigbee2MQTT's ``adaptation_run_status``)
+NOT_CALIBRATED = frozenset({"none", "lost"})
+
 # Readings of a radiator
 HEAD_SHORT_NET = "short_net"
 HEAD_SHORT_SOMETIMES = "short_sometimes"
@@ -77,6 +86,7 @@ HEAD_CLOSED = "closed_setpoint_unknown"
 HEAD_NOT_HEATED = "not_heated"
 # Readings of a circuit
 CIRCUIT_TOO_HOT = "water_too_hot"
+CIRCUIT_TOO_HOT_BY_DAY = "water_too_hot_by_day"
 CIRCUIT_TOO_COLD = "water_too_cold"
 CIRCUIT_IMBALANCE = "imbalance"
 CIRCUIT_NO_SIGN = "no_clear_sign"
@@ -95,6 +105,7 @@ _LOWERING = frozenset(
         "many_heads_excluded",
         "hourly_means",
         "suspect_days",
+        "valve_not_calibrated",
     }
 )
 
@@ -104,6 +115,8 @@ class HeadSeries:
     """One radiator. ``setpoint`` is its room's; ``room_sensor``: a room sensor is linked to it.
 
     ``own`` is what the head itself reads when ``temperature`` comes from the room sensor.
+    ``calibration``: whether the head knows its valve's travel, as it reports it **now**; None when
+    it does not tell.
     """
 
     head_id: str
@@ -112,6 +125,7 @@ class HeadSeries:
     setpoint: Series = field(default_factory=dict)
     room_sensor: bool = False
     own: Series = field(default_factory=dict)
+    calibration: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -408,6 +422,7 @@ def _head_result(
         ),
         "rise": rise_speed(head, occupancy, tz, step_s=step_s, relay_on=relay_on),
         "throttle_candidate": False,
+        "calibration": head.calibration,
     }
 
     missing = []
@@ -446,6 +461,9 @@ def _head_result(
         reasons.append("gaps")
     if max(samples.temperature, default=0.0) >= SUSPECT_TEMPERATURE_C:
         reasons.append("suspect_temperature")
+    if head.calibration in NOT_CALIBRATED:
+        # The opening it reports is then not surely the real one.
+        reasons.append("valve_not_calibrated")
 
     if not judged:
         # Without a setpoint nothing says whether the room is warm enough: only the two extremes of
@@ -506,6 +524,62 @@ def _circuit_figures(readings: list[_Reading]) -> dict[str, Any]:
     }
 
 
+def _mornings(
+    heads: list[HeadSeries], occupancy: Occupancy, ready_at: time, tz: tzinfo, step_s: float
+) -> dict[str, Any]:
+    """What the valves do from the time the rooms must be ready, for ``READY_WINDOW_MIN`` minutes.
+
+    Rooms not asked to be at comfort at that time are left out. A morning is tight when too many
+    valves are still fully open, or too many rooms still cold, for the water to be "too hot".
+    """
+    ready = ready_at.hour * 60 + ready_at.minute
+    days = set(occupancy.days)
+    readings: dict[date, list[_Reading]] = {}
+    read: dict[date, set[str]] = {}
+    for head in heads:
+        comfort = comfort_setpoint(head.setpoint, step_s)
+        if comfort is None:
+            continue
+        for ts, valve in head.valve.items():
+            local = datetime.fromtimestamp(ts, tz)
+            start = local.hour * 60 + local.minute
+            if not (ready - step_s / 60 < start < ready + READY_WINDOW_MIN):
+                continue
+            day, temperature, setpoint = (
+                local.date(),
+                head.temperature.get(ts),
+                head.setpoint.get(ts),
+            )
+            if day not in days or temperature is None or setpoint is None:
+                continue
+            if setpoint < comfort - AT_COMFORT_TOLERANCE_C:
+                continue
+            readings.setdefault(day, []).append((day, valve, temperature, setpoint))
+            read.setdefault(day, set()).add(head.head_id)
+    kept = [day for day in sorted(readings) if len(read[day]) >= MIN_JUDGED_HEADS]
+    out = []
+    for day in kept:
+        full = _share(r[1] >= FULL_OPEN_PCT for r in readings[day]) or 0.0
+        cold = _share(_is_cold(r) for r in readings[day]) or 0.0
+        tight = full >= TOO_HOT_MAX_FULL_SHARE or cold > TOO_HOT_MAX_COLD_SHARE
+        out.append(
+            {"day": day.isoformat(), "full_open_share": full, "cold_share": cold, "tight": tight}
+        )
+    every = [r for day in kept for r in readings[day]]
+    tight_mornings = sum(bool(own["tight"]) for own in out)
+    return {
+        "ready_at": ready_at.strftime("%H:%M"),
+        "mornings": len(out),
+        "tight_mornings": tight_mornings,
+        "tight": tight_mornings >= TIGHT_MORNINGS_SHARE * len(out)
+        if len(out) >= MORNING_MIN_DAYS
+        else None,
+        "full_open_share": _share(r[1] >= FULL_OPEN_PCT for r in every),
+        "cold_share": _share(_is_cold(r) for r in every),
+        "days": out,
+    }
+
+
 def _exclusion(result: dict[str, Any]) -> str | None:
     """Why a radiator does not count for its circuit, or None."""
     if result["reading"] == HEAD_NOT_HEATED:
@@ -527,6 +601,7 @@ def analyse_circuit(
     *,
     step_s: float = HOUR_S,
     relay_on: Series | None = None,
+    ready_at: time | None = None,
 ) -> dict[str, Any]:
     """Every radiator's indicators, then the circuit's valves day by day and its reading.
 
@@ -534,13 +609,18 @@ def analyse_circuit(
     others are listed in ``excluded``. Order of the readings: cold everywhere, then imbalance (to be
     corrected before the heating curve), then too hot.
 
+    ``ready_at``: local time the rooms must be warm. Water that is too hot by day can still be just
+    enough for the warm-up, so with it the mornings are read too, and "too hot" is only told when
+    they have some margin. Without it nothing is assumed: ``morning`` is None, and the reasons say
+    that the morning was not checked.
+
     A day the boiler was probably off is left out and listed in ``left_out_days`` with its figures;
     ``occupancy`` is the one really used. It is kept, and reported in ``suspect_days``, when the
     caller asked for that very day, or when such days are not a minority: a circuit that never heats
     enough looks the same, and that must not be hidden.
     """
     heads = list(heads)
-    result = _analyse(heads, occupancy, tz, step_s, relay_on)
+    result = _analyse(heads, occupancy, tz, step_s, relay_on, ready_at)
     result["circuit"]["left_out_days"] = []
     result["occupancy"] = occupancy
     suspect = set(result["circuit"]["suspect_days"])
@@ -554,7 +634,7 @@ def analyse_circuit(
     occupancy = replace(
         occupancy, days=tuple(d for d in occupancy.days if d.isoformat() not in suspect)
     )
-    result = _analyse(heads, occupancy, tz, step_s, relay_on)
+    result = _analyse(heads, occupancy, tz, step_s, relay_on, ready_at)
     result["circuit"]["left_out_days"] = left_out
     result["occupancy"] = occupancy
     return result
@@ -566,6 +646,7 @@ def _analyse(
     tz: tzinfo,
     step_s: float,
     relay_on: Series | None,
+    ready_at: time | None,
 ) -> dict[str, Any]:
     """``analyse_circuit`` over exactly the days of ``occupancy``."""
     results: dict[str, dict[str, Any]] = {}
@@ -619,6 +700,11 @@ def _analyse(
         **figures,
         "days": [{"day": day.isoformat(), **own} for day, own in daily.items()],
         "suspect_days": [day.isoformat() for day in suspect_days],
+        "morning": None
+        if ready_at is None or not occupancy.known
+        else _mornings(
+            [h for h in heads if h.head_id in head_readings], occupancy, ready_at, tz, step_s
+        ),
     }
     if not occupancy.known:
         circuit["confidence"] = _no_confidence(["occupancy_unknown"])
@@ -641,6 +727,11 @@ def _analyse(
         reasons.append("gaps")
     if 2 * sum(e["reason"] != "not_heated" for e in excluded) > judged:
         reasons.append("many_heads_excluded")
+    if (
+        2 * sum(h.calibration in NOT_CALIBRATED for h in heads if h.head_id in head_readings)
+        > judged
+    ):
+        reasons.append("valve_not_calibrated")
 
     cold_heads = sum(
         (_share(_is_cold(r) for r in own) or 0.0) > TOO_COLD_MIN_COLD_SHARE
@@ -663,7 +754,10 @@ def _analyse(
         and figures["valve_median"] < TOO_HOT_MAX_MEDIAN_PCT
         and figures["cold_share"] <= TOO_HOT_MAX_COLD_SHARE
     ):
-        circuit["reading"] = CIRCUIT_TOO_HOT
+        tight = circuit["morning"]["tight"] if circuit["morning"] else None
+        circuit["reading"] = CIRCUIT_TOO_HOT_BY_DAY if tight else CIRCUIT_TOO_HOT
+        if tight is None:
+            reasons.append("morning_not_checked")
         if 2 * with_sensor < judged:
             reasons.append("temperature_near_radiator")
     else:

@@ -68,7 +68,7 @@ const ROWS: Row[] = [
   ["h2", "Salle 1 #2", "13000000", "normal", 21, -0.3, 58, 0.11, 0.05, 1.2, ["no_room_sensor", SITE], "medium"],
   ["h3", "Salle 2 #1", "13000001", "well_served", 20.5, 0.4, 14, 0, 0, 1.9, ["no_room_sensor", "temperature_near_radiator", SITE], "low"],
   ["h4", "Salle 2 #2", "13000001", "well_served", 20.5, 0.2, 21, 0, 0, 1.7, ["no_room_sensor", "temperature_near_radiator", SITE], "low"],
-  ["h5", "Salle 3", "dev-single-1", "short_sometimes", 19, -2.3, 78, 0.44, 0.31, 0.8, ["no_room_sensor", SITE], "medium"],
+  ["h5", "Salle 3", "dev-single-1", "short_sometimes", 19, -2.3, 78, 0.44, 0.31, 0.8, ["valve_not_calibrated", "no_room_sensor", SITE], "low"],
   ["h6", "Local 4", "dev-single-2", "unknown", null, null, null, 0, null, null, ["no_valve_history"], "none"],
   ["h7", "Salle 5 #1", "salle_5", "not_heated", 5, 6.2, 2, 0, 0, null, [SITE], "medium"],
   ["h8", "Salle 6 #1", "demo_6", "short_net", 21, -1.9, 96, 0.88, 0.81, 0.4, ["no_room_sensor", SITE], "medium"],
@@ -488,7 +488,9 @@ export async function demoAnalysis(mode: string | null, req: HeatingRequest): Pr
       reading: unknown
         ? "unknown"
         : mode === "hot"
-          ? "water_too_hot"
+          ? req.ready_at
+            ? "water_too_hot_by_day"
+            : "water_too_hot"
           : mode === "cold"
             ? "water_too_cold"
             : "imbalance",
@@ -496,7 +498,7 @@ export async function demoAnalysis(mode: string | null, req: HeatingRequest): Pr
         ? { level: "none", reasons: [!known ? "occupancy_unknown" : judged < 3 ? "too_few_heads" : "not_enough_data"] }
         : {
             level: suspects.length ? "low" : "medium",
-            reasons: ["outdoor_and_water_temperature_unknown", ...(suspects.length ? ["suspect_days"] : []), SITE],
+            reasons: ["outdoor_and_water_temperature_unknown", ...(suspects.length ? ["suspect_days"] : []), ...(mode === "hot" && !req.ready_at ? ["morning_not_checked"] : []), SITE],
           },
       judged_heads: judged,
       excluded,
@@ -521,6 +523,17 @@ export async function demoAnalysis(mode: string | null, req: HeatingRequest): Pr
       days: daily,
       suspect_days: suspects,
       left_out_days: leftOut,
+      morning: req.ready_at
+        ? {
+            ready_at: req.ready_at,
+            mornings: daily.length,
+            tight_mornings: Math.max(0, daily.length - 1),
+            tight: daily.length >= 3 ? true : null,
+            full_open_share: 0.31,
+            cold_share: 0.12,
+            days: [],
+          }
+        : null,
     },
     heads,
     ...(mode === "previous" ? {} : { comparisons: comparisons(heads, days, mode, circuit) }),

@@ -317,6 +317,7 @@ def ws_heating_circuits(hass: HomeAssistant, connection, msg: dict) -> None:
         vol.Optional("exclude_days", default=list): [cv.date],
         vol.Optional("start_hour"): vol.All(int, vol.Range(min=0, max=23)),
         vol.Optional("end_hour"): vol.All(int, vol.Range(min=1, max=24)),
+        vol.Optional("ready_at"): cv.time,
         vol.Optional("volumes", default=False): bool,
         vol.Optional("entry_id"): str,
     }
@@ -337,6 +338,7 @@ async def ws_heating_analysis(hass: HomeAssistant, connection, msg: dict) -> Non
             exclude_days=msg["exclude_days"],
             start_hour=msg.get("start_hour"),
             end_hour=msg.get("end_hour"),
+            ready_at=msg.get("ready_at"),
             volumes=(book.volumes.values() if book else ()) if msg["volumes"] else None,
         )
         if msg["volumes"]:
