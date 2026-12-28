@@ -35,6 +35,7 @@ import {
   groupRooms,
   isShort,
   calibrationDoubt,
+  notHeating,
   headCheck,
   headText,
   medianRise,
@@ -71,6 +72,7 @@ function shape(group: HeadGroup, x: number, y: number, cls = `mark-${group}`) {
     case "net":
       return svg`<path class=${cls} d="M${x} ${y - 6}L${x + 6.5} ${y + 5}H${x - 6.5}Z"></path>`;
     case "sometimes":
+    case "late":
       return svg`<path class=${cls} d="M${x} ${y - 6.5}L${x + 6.5} ${y}L${x} ${y + 6.5}L${x - 6.5} ${y}Z"></path>`;
     case "check":
       return svg`<rect class=${cls} x=${x - 4.5} y=${y - 4.5} width="9" height="9"></rect>`;
@@ -213,7 +215,36 @@ export class DanfossAllyBalancing extends LitElement {
           ? nothing
           : this._renderNoCase()}
       ${alone ? html`<p class="note">${t(this.hass, "heat_cmp_alone", { names: alone })}</p>` : nothing}
+      ${this._renderBottlenecks(all, names)}
     `;
+  }
+
+  /** Les lieux qui manquent de chaleur pendant que les autres ont de la marge. */
+  private _renderBottlenecks(all: HeatingComparisons, names: string[]): TemplateResult | typeof nothing {
+    const places = all.bottlenecks?.places ?? [];
+    if (places.length === 0) {
+      return nothing;
+    }
+    return html`<div class="reading alert">
+      <b>${t(this.hass, "heat_neck_title")}</b>
+      <ul>
+        ${places.map(
+          (p) => html`<li>
+            ${t(this.hass, p.reading === "clear" ? "heat_neck_clear" : "heat_neck_sometimes", {
+              name: names[p.place] ?? "?",
+              share: partText(p.share),
+              n: p.held_days,
+              days: p.days,
+            })}
+          </li>`,
+        )}
+      </ul>
+      ${t(
+        this.hass,
+        // Tout le circuit manque de chaleur : ne pas dire qu'une eau plus chaude ne servirait qu'à eux.
+        this.analysis.indicators.reading === "water_too_cold" ? "heat_neck_text_cold" : "heat_neck_text",
+      )}
+    </div>`;
   }
 
   /** Rien à regarder : ne dire « rien à régler » que de ce qui a été comparé, sans démentir le tableau. */
@@ -222,7 +253,9 @@ export class DanfossAllyBalancing extends LitElement {
     if (judged === 0) {
       return html`<div class="reading">${t(this.hass, "heat_cmp_unknown")}</div>`;
     }
-    const sometimes = this.analysis.heads.some(isShort);
+    const sometimes =
+      this.analysis.heads.some((h) => isShort(h) || groupOf(h) === "late" || notHeating(h) !== null) ||
+      (this.analysis.comparisons?.bottlenecks?.places.length ?? 0) > 0;
     return html`<div class="reading ${sometimes || missing > 0 ? "" : "fine"}">
       ${t(this.hass, sometimes ? "heat_cmp_none_sometimes" : "heat_cmp_none")}
       ${missing > 0 ? t(this.hass, "heat_cmp_missing", { n: missing }) : nothing}
@@ -471,6 +504,7 @@ export class DanfossAllyBalancing extends LitElement {
     label: (column: "setpoint" | "measured" | "valve" | "full" | "rise") => string,
   ): TemplateResult {
     const check = headCheck(head);
+    const dead = notHeating(head);
     return html`<tr class="head">
         <th scope="row">${this._renderName(head)}</th>
         <td class="what">
@@ -486,6 +520,12 @@ export class DanfossAllyBalancing extends LitElement {
       </tr>
       <tr class="more">
         <td colspan=${columns}>
+          ${dead
+            ? html`<p>
+                <b>${t(this.hass, "heat_check_dead_title")}</b>
+                ${t(this.hass, "heat_check_dead", { n: dead.failed, days: dead.days })}
+              </p>`
+            : nothing}
           ${check
             ? html`<p><b>${t(this.hass, "heat_to_check")}</b> ${t(this.hass, check)}</p>`
             : nothing}

@@ -409,6 +409,7 @@ export interface HeatingCircuit {
 export type HeadReading =
   | "short_net"
   | "short_sometimes"
+  | "catching_up"
   | "always_open"
   | "well_served"
   | "normal"
@@ -487,6 +488,10 @@ export interface HeatingHead {
   full_open_share: number | null;
   nearly_closed_share: number | null;
   short_share: number | null;
+  /** La part de `short_share` où la pièce ne montait pas non plus ; absent d'une intégration plus ancienne. */
+  stalled_share?: number | null;
+  /** La pièce monte-t-elle quand les autres montent (contrat §3.7) ; `null` : non jugé. */
+  no_rise?: { days: number; failed_days: string[]; not_heating: boolean } | null;
   rise: { c_per_h: number | null; mornings: number; relay_checked: boolean };
   throttle_candidate: boolean;
   /** La tête connaît-elle la course de sa vanne, aujourd'hui ; `null` : elle ne le dit pas. */
@@ -551,6 +556,16 @@ export interface ComparedPlace extends Comparison<string> {
   moved?: string[];
 }
 
+export interface Bottleneck {
+  place: number;
+  reading: "clear" | "sometimes";
+  /** Part du temps comparé où ce lieu manquait de chaleur. */
+  share: number;
+  hours: number;
+  days: number;
+  held_days: number;
+}
+
 export interface HeatingComparisons {
   periods: [string[], string[]];
   rooms: ComparedPlace[];
@@ -560,6 +575,11 @@ export interface HeatingComparisons {
   to_look_at: ([number] | [number, number])[];
   /** Pièces qui manquent de chaleur, sans lieu à leur comparer. */
   short_alone: number[];
+  /**
+   * Lieux qui manquent de chaleur pendant que la plupart des autres ont de la marge, le plus
+   * souvent d'abord. Absent : intégration plus ancienne.
+   */
+  bottlenecks?: { compared: number; places: Bottleneck[] };
   /** Volumes dont plus aucun radiateur n'est connu. */
   lost_volumes?: { volume: string; name: string; heads: string[] }[];
   /** Le fichier des volumes est illisible : les pièces Danfoss ont servi. */
@@ -601,6 +621,8 @@ export interface HeatingAnalysis {
     judged_heads: number;
     excluded: { head_id: string; reason: string }[];
     short_heads: string[];
+    /** Froids, vanne à fond, mais qui montent ; absent d'une intégration plus ancienne. */
+    late_heads?: string[];
     days: HeatingDay[];
     /** Jours où la chaudière était sans doute arrêtée, mais comptés. */
     suspect_days: string[];

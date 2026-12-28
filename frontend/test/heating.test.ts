@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 import { choiceOf, compared as comparedHeads, comparisonFields, currentChoice, divisionKey, knowsVolumes, mayAdjust, hasSeveral, readCase, roomNames, steps, verdictText, verdictTone } from "../src/heating-pairs";
 import {
   calibrationDoubt,
+  isShort,
+  notHeating,
   circuitText,
   curveDays,
   excludedHeads,
@@ -28,6 +30,7 @@ import { HeatingSession } from "../src/heating-session";
 import { DanfossAllyHeating } from "../src/heating";
 import { DanfossAllyVolumes, type VolumeDraft, roomChoices, scopeOf, volumeDraft } from "../src/heating-volumes";
 import { DanfossAllyProbes, probeOptions, renderSlope, slopeText } from "../src/heating-weather";
+import { DanfossAllyBalancing } from "../src/heating-balancing";
 import { renderCurve } from "../src/heating-curve";
 import { dayText, gapText } from "../src/heating-text";
 import { shareText } from "../src/history-reading";
@@ -525,6 +528,27 @@ describe("matin et calibration", () => {
     ]);
   });
 
+  it("met à part un radiateur en retard, après ceux en manque", () => {
+    const late = head("a", "catching_up", { gap: -3 });
+    expect(groupOf(late)).toBe("late");
+    expect(isShort(late)).toBe(false);
+    expect(headText(late)).toBe("heat_read_catching_up");
+    expect(headCheck(late)).toBe("heat_check_late");
+    const rooms = groupRooms(analysis([late, head("b", "short_sometimes", { gap: -0.6 }), head("c", "always_open")]));
+    expect(rooms[0]!.heads.map((h) => h.head_id)).toEqual(["b", "a", "c"]);
+  });
+
+  it("ne dit « ne chauffe pas » que si l'intégration le dit", () => {
+    const failed_days = ["2026-01-05", "2026-01-06", "2026-01-07"];
+    expect(notHeating(head("a", "short_net", { no_rise: { days: 4, failed_days, not_heating: true } }))).toEqual({
+      failed: 3,
+      days: 4,
+    });
+    expect(notHeating(head("a", "short_net", { no_rise: { days: 9, failed_days, not_heating: false } }))).toBeNull();
+    expect(notHeating(head("a", "short_net", { no_rise: null }))).toBeNull();
+    expect(notHeating(head("a", "short_net"))).toBeNull();
+  });
+
   it("signale une vanne non calibrée, et elle seule", () => {
     const confidence = { level: "low" as const, reasons: ["valve_not_calibrated"] };
     expect(calibrationDoubt(head("a", "normal", { confidence }))).toBe(true);
@@ -573,6 +597,50 @@ describe("comparaisons", () => {
     };
     return { ...analysis(heads), circuit: c, comparisons };
   }
+
+  describe("sans contradiction entre les onglets", () => {
+    const none1 = { periods: [["2026-01-05"], ["2026-01-06"]] as [string[], string[]], pairs: [], to_look_at: [], short_alone: [] };
+    const nav = { href: (p: string) => p, navigate: () => {} } as unknown as Parameters<typeof renderCurve>[1];
+    const necks = { compared: 5, places: [{ place: 0, reading: "clear" as const, share: 0.7, hours: 30, days: 5, held_days: 5 }] };
+    const neck = (reading: string) => {
+      const a = compared({ bottlenecks: necks });
+      a.indicators = { ...a.indicators, reading: reading as "imbalance" };
+      return a;
+    };
+    const balancing = (a: HeatingAnalysis) =>
+      Object.assign(new DanfossAllyBalancing(), { hass: { language: "en" }, analysis: a }) as unknown as {
+        _renderNoCase(): unknown;
+        _renderBottlenecks(all: HeatingComparisons, names: string[]): unknown;
+      };
+
+    it("jamais « rien à régler » avec un radiateur en retard ou qui ne semble pas chauffer", () => {
+      const dead = { days: 5, failed_days: ["a", "b", "c", "d"], not_heating: true };
+      const cases: [Partial<HeatingHead>, string][] = [
+        [{ reading: "normal" }, "nothing to adjust"],
+        [{ reading: "catching_up" }, "or do not seem to heat"],
+        [{ reading: "normal", no_rise: dead }, "or do not seem to heat"],
+      ];
+      for (const [over, text] of cases) {
+        const base = compared(none1);
+        const a = { ...base, heads: base.heads.map((h): HeatingHead => ({ ...h, reading: "normal" })) };
+        a.heads[0] = { ...a.heads[0]!, ...over };
+        // Tous comparés : la phrase ne dépend plus que des lectures.
+        a.comparisons = { ...none1, rooms: base.comparisons.rooms.map((r) => ({ ...r, reading: "even" as const })) };
+        expect(JSON.stringify(balancing(a)._renderNoCase())).toContain(text);
+      }
+    });
+
+    it("tout le circuit manque de chaleur : les lieux sont nommés, sans démentir la loi d'eau", () => {
+      const text = (reading: string) =>
+        JSON.stringify(balancing(neck(reading))._renderBottlenecks(neck(reading).comparisons, ["Salle 1"]));
+      expect(text("imbalance")).toContain("only make up for these places");
+      expect(text("water_too_cold")).toContain("Salle 1");
+      expect(text("water_too_cold")).not.toContain("only make up for these places");
+      const curve = (reading: string) => JSON.stringify(renderCurve(undefined, nav, neck(reading), null));
+      expect(curve("imbalance")).toContain("Look at them before changing the curve");
+      expect(curve("water_too_cold")).not.toContain("Look at them before changing the curve");
+    });
+  });
 
   it("ouvre le premier cas à regarder ; un choix disparu ne compte plus", () => {
     const all = compared().comparisons;

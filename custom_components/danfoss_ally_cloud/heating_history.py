@@ -27,6 +27,7 @@ from homeassistant.util.unit_conversion import TemperatureConverter
 from . import heating_indicators as hi
 from .companion_relays import relay_slug
 from .const import DATA_COORDINATOR, DOMAIN
+from .heating_bottleneck import bottlenecks
 from .heating_pairs import compare_heads, divide
 from .heating_weather import add_weather
 from .ops_common import OperationError
@@ -443,6 +444,7 @@ def _head_series(head: _Head, history: _History) -> hi.HeadSeries:
         temperature=sensor if use_sensor else own,
         setpoint=_setpoint(head, history),
         room_sensor=use_sensor,
+        sensor=head.sensor_temperature if use_sensor else None,
         own=own,
         calibration=head.calibration,
     )
@@ -570,6 +572,14 @@ async def analysis(
             volumes=divided,
         )
         head_parts, facts = compared.pop("head_parts"), compared.pop("facts")
+        compared["bottlenecks"] = bottlenecks(
+            series,
+            [p["head_ids"] for p in (circuit.payload["rooms"] if divided is None else divided)],
+            result["occupancy"],
+            tz,
+            step_s=step_s,
+            relay_on=history.relay_on,
+        )
         if volumes is not None:
             compared["lost_volumes"] = [
                 {"volume": v["id"], "name": v["name"], "heads": [h["name"] for h in v["heads"]]}

@@ -457,7 +457,7 @@ can raise it.
     "confidence": {"level": "medium", "reasons": ["outdoor_and_water_temperature_unknown", "not_verified_on_site"]},
     "judged_heads": 12,
     "excluded": [{"head_id": "…", "reason": "setpoint_not_read"}],
-    "short_heads": ["…"],
+    "short_heads": ["…"], "late_heads": [],
     "readings": 3360,
     "nearly_closed_share": 0.14, "regulating_share": 0.55, "full_open_share": 0.31,
     "valve_median": 52.0, "cold_share": 0.09,
@@ -475,7 +475,8 @@ can raise it.
     "reading": "short_net", "confidence": {"level": "medium", "reasons": ["no_room_sensor", "not_verified_on_site"]},
     "days": 9, "coverage": 0.98,
     "setpoint": 21.0, "temperature": 19.6, "gap": -1.4, "valve_mean": 93.0,
-    "full_open_share": 0.8, "nearly_closed_share": 0.0, "short_share": 0.65,
+    "full_open_share": 0.8, "nearly_closed_share": 0.0, "short_share": 0.65, "stalled_share": 0.58,
+    "no_rise": {"days": 6, "failed_days": ["2026-01-06"], "not_heating": false},
     "rise": {"c_per_h": 1.1, "mornings": 8, "relay_checked": true},
     "throttle_candidate": false, "calibration": "found",
     "head_temperature": 19.6,
@@ -509,8 +510,9 @@ read. A circuit that never heats enough looks the same, and must not be hidden.
 
 | `reading` | Rule |
 |---|---|
-| `short_net` | valve ≥ 90 % and more than 0.5 °C under the setpoint for ≥ 50 % of the time |
-| `short_sometimes` | the same for ≥ 20 % of the time |
+| `short_net` | valve ≥ 90 %, more than 0.5 °C under the setpoint and **not warming up**, for ≥ 50 % of the time (`stalled_share`) |
+| `short_sometimes` | the same for ≥ 20 % of the time; or cold with the valve ≥ 90 % for ≥ 20 % of the time (`short_share`), at least half of it without warming up |
+| `catching_up` | valve ≥ 90 % and more than 0.5 °C under the setpoint for ≥ 20 % of the time (`short_share`), but the room was warming up for more than half of it: late rather than short of heat |
 | `always_open` | valve ≥ 90 % for ≥ 75 % of the time without lacking heat, or with the setpoint not read (see `setpoint_not_read`) |
 | `well_served` | mean opening < 25 %, at the setpoint (within 0.5 °C) |
 | `normal` | none of these |
@@ -518,7 +520,25 @@ read. A circuit that never heats enough looks the same, and must not be hidden.
 | `not_heated` | comfort setpoint under 15 °C |
 | `unknown` | not enough data: the reasons say what is missing |
 
-`throttle_candidate`: `well_served` in a circuit where another radiator is short of heat. `rise` is
+**Warming up**: the room gained 0.2 °C or more over the last hour. When the temperature of an hour before is
+not known, the room is not called warming up, so that a gap in the history never hides a lack of heat.
+`short_share` does not look at it, and keeps its meaning; nor do the comparisons (§3.9), where a late
+radiator still counts as lacking heat beside a better served one.
+
+**Not heating** (`no_rise`): does the room warm up when the others do? From 3 hours before the occupied
+hours to their end, a radiator is tested over two hours when, all along, its setpoint is at comfort, its
+valve ≥ 90 %, its room more than 0.5 °C under the setpoint, and the boiler relay not known to be off. Heat was there if at least 3
+other radiators of the circuit open ≥ 50 %, and half of them, gained 0.3 °C over the same two hours: they
+replace the water temperature. Radiators that read the same room sensor count as one. The test fails when the room gained less than 0.3 °C, and the head too when
+a room sensor is linked (nothing is told when its own temperature is missing). `failed_days`: the days with a failure, except those when the radiator, fully open,
+whatever its setpoint, gained 0.3 °C over one or two hours at another time of the same span: it heats, early, late or not enough. A warm-up finished more
+than 3 hours before the occupied hours is not seen. `days`: the days that tell something: tested, warmed up so, or room
+within 0.5 °C of the setpoint at some time. `not_heating`: at least 3 failed days, and 75 % of `days`. It points to air, a stuck valve or a
+closed lockshield valve, but a door often open or a radiator far too small look the same. It does not
+change `reading`. In a room with several radiators the others can hide it, and so can people, the sun, or the rebound after airing the room. `null` when the radiator does not
+count for the circuit.
+
+`throttle_candidate`: `well_served` in a circuit where another radiator is short of heat or late. `rise` is
 the median over the mornings (3 at least) of the warm-up speed in the 3 hours before occupancy, valve
 above 70 %, steps with the boiler relay off left out; `relay_checked` says whether the relay's
 history was available.
@@ -528,7 +548,7 @@ history was available.
 | `reading` | Rule |
 |---|---|
 | `water_too_cold` | > 30 % of the readings fully open and > 15 % cold (more than 1 °C under the setpoint), on at least half of the radiators |
-| `imbalance` | ≥ 10 % of the radiators short of heat while ≥ 10 % of the readings are nearly closed (≤ 10 %); to be corrected before the heating curve |
+| `imbalance` | ≥ 10 % of the radiators short of heat or late (`short_heads`, `late_heads`) while ≥ 10 % of the readings are nearly closed (≤ 10 %); to be corrected before the heating curve |
 | `water_too_hot_by_day` | the rule of `water_too_hot`, but the mornings are tight (below): do not lower the slope yet |
 | `water_too_hot` | < 15 % fully open, median opening < 45 %, ≤ 15 % cold |
 | `no_clear_sign` | none of these |
@@ -551,7 +571,7 @@ radiators judged are so.
 
 The 90 / 0.5 / 50 / 20 / 25 / 70 % and 15 / 45 / 30 / 15 % thresholds come from the heating study of
 the reference install. The others (half of the radiators, 10 % and 10 % for the imbalance, 75 %, 95 %,
-15 °C, the 30 minutes and the half of the mornings, and the minimum data) are choices of this integration, made with that single install's
+15 °C, the rise of 0.2 °C in an hour, the whole of `no_rise`, the 30 minutes and the half of the mornings, and the minimum data) are choices of this integration, made with that single install's
 figures in view: they are not proven elsewhere.
 
 **Confidence.** `level` is `none` (reading `unknown`), `low` or `medium`. Reasons that lower it to
@@ -662,7 +682,7 @@ detailed comparison therefore works until the 17th day; later both sides are rea
 **Response**: `change_id`, `step`, `status`, `confidence` (`level`, `reasons`), `before`, `after`
 (`null` when no whole day has passed), `other_changes` (ids), `cut`, `more_until`,
 `recorder_keep_days`. A side: `first_day`, `last_day`, `days`, `start_hour`, `end_hour`,
-`left_out_days` (dates), `circuit` (figures of §3.7; `short_heads` is a number, `setpoint` a mean)
+`left_out_days` (dates), `circuit` (figures of §3.7; `short_heads` is a number that counts `late_heads` too, `setpoint` a mean)
 and `head` (the radiator's figures, `rise` in °C/h; `null` for a `curve`). And `comparison`, below.
 
 | `status` | Case |
@@ -735,7 +755,8 @@ circuit. Computation: `heating_pairs.py` (pure).
   }],
   "pairs": [{"rooms": [0, 3], "reading": "uneven", "favoured": 0, "short": 3, "doubts": ["very_cold"]}],
   "to_look_at": [[0, 3], [2]],
-  "short_alone": [5]
+  "short_alone": [5],
+  "bottlenecks": {"compared": 12, "places": [{"place": 5, "reading": "sometimes", "share": 0.35, "hours": 54.5, "days": 8, "held_days": 8}]}
 }
 ```
 
@@ -792,6 +813,24 @@ least open of those that can; else `[room]` if its radiators could be compared. 
 of the room's name ("E-0" in "E-0 Hall") is shared with another room (or the other half of a split room), only rooms with that same word
 are proposed; its letters and digits alone count, so "E0" is "E-0". `short_alone`: the rooms left,
 which lack heat with nothing to be compared with.
+
+**Bottlenecks** (`bottlenecks`, 2.18.0): rooms (or volumes) that lack heat **at the very time** most of the
+others have margin, so that hotter water for all would only make up for them. Where a pair compares means over
+a period, this is told step by step over the occupied hours, and against the whole circuit. Computation:
+`heating_bottleneck.py` (pure).
+
+- **A step says nothing of a room**, and is left out, when a value of one of its radiators is missing or at 30 °C or
+  more, the room is not heated or not at its comfort setpoint, the setpoint moved or was not known in the last
+  90 minutes, or the boiler relay was off. These exclusions are only made here: the figures of §3.7 do not change.
+- **Lacks heat**: every radiator ≥ 90 % open, more than 0.5 °C under the setpoint, and not up by 0.2 °C or more
+  over the last hour (a late room is not a bottleneck as long as it warms up). **Has margin**: every radiator under 60 % and
+  within 0.5 °C of the setpoint, or above.
+- A step counts for a room when at least 2 others say something at that time; it counts as held when the room lacks
+  heat and at least half of these others have margin. `compared`: the rooms with 3 days and 12 hours that count.
+- `reading`: `clear` from 50 % of the time (`share`), `sometimes` from 20 %, on at least 3 days (`held_days`); below, the
+  room is not listed. The most often first; `place` is its position in `rooms`.
+- **Not known**: an open window or door, and a silent sensor, whose last value is recorded as if it were read. The
+  thresholds were tried on 8 mild days of December on one install only.
 
 **Not known**: which radiators share a riser, and whether the radiators of a Danfoss room share the
 same air (toilets, floors of a staircase): the user can say it, §3.10. On an Ally gateway, load balancing may also bring the
@@ -1897,6 +1936,7 @@ explains, the user decides, nothing is set. Address `/balancing`. Reads `heating
 |---|---|
 | Clearly short of heat | `short_net` |
 | Short at times | `short_sometimes` |
+| Late | `catching_up` |
 | To check | `always_open`, `closed_setpoint_unknown` |
 | Amply served | `well_served` |
 | Normal | `normal` |
@@ -1908,7 +1948,7 @@ explains, the user decides, nothing is set. Address `/balancing`. Reads `heating
   - Rooms with a radiator short of heat come first, by **missing degrees** (−`gap`), whether the lack
     is clear or at times. A room counts the largest lack among its radiators short of heat; its other
     radiators do not change it. The heading gives that figure.
-  - Then the rooms to check, amply served, normal and not heated: a room takes the place of its most
+  - Then the late rooms, those to check, amply served, normal and not heated: a room takes the place of its most
     pressing radiator.
   - **Without a reliable measurement**, nothing is ranked as if it were known: no `gap`, confidence
     `none` (`gap` may still be filled) or `suspect_temperature`. A radiator short of heat then comes
@@ -1917,7 +1957,7 @@ explains, the user decides, nothing is set. Address `/balancing`. Reads `heating
   - Inside a room, the same order. Ties: the group, then the name (#2 before #10), then the id.
 - **Table**, folded: every radiator, with its setpoint, temperature, opening, time
   fully open and warm-up speed (with the median of the circuit from 3 radiators up, for comparison
-  only), what to check on site, a valve the head says it has not calibrated, and its confidence with every reason in a plain sentence. A
+  only), what to check on site, a radiator that does not seem to heat (`no_rise.not_heating`, with its days), a valve the head says it has not calibrated, and its confidence with every reason in a plain sentence. A
   `throttle_candidate` is sent back to the comparisons. A radiator links to its room
   page when the room is in `overview`.
 - **Errors**: each code of §5.4 this command can return has its sentence, as do a refusal of rights
@@ -1939,7 +1979,9 @@ heating**; an administrator can choose the two sensors and the time of the morni
   and cold at that time and the number of mornings without margin are given. Without it, when the
   water seems too hot, the tab says that the morning is not checked and what to give.
 - **Balance first** is always stated; when radiators are short of heat (`short_heads`), whatever the
-  reading, their number is given with a link to "Balancing".
+  reading, their number is given with a link to "Balancing". The number of late ones (`late_heads`) is told apart, and so is the
+  number of bottlenecks (§3.9), which "Balancing" names under the comparisons; that number is left out when the reading is
+  `water_too_cold`, where hotter water is the point.
 - **Day by day**: share of the readings nearly closed, regulating and fully open, median opening and
   share of cold readings. An occupied day without a measurement stays in the list and says so.
   When no radiator counts for the circuit there is no list: the reasons are given instead. The columns

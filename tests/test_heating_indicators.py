@@ -498,3 +498,171 @@ def test_one_valve_not_calibrated_does_not_weigh_on_the_circuit():
     heads = [_head(f"h{i}") for i in range(3)]
     heads[0] = replace(heads[0], calibration="none")
     assert "valve_not_calibrated" not in _circuit(heads)["circuit"]["confidence"]["reasons"]
+
+
+# --- Catching up, not heating ---------------------------------------------------------------------
+
+
+def _warming_all_day(_day, hour):
+    """Cold at 6:00, 0.5 °C more every hour, up to 19.4 °C."""
+    return min(19.4, 15.0 + 0.5 * (hour - 6))
+
+
+def test_a_cold_room_that_warms_up_is_late_not_short():
+    result = _read(_head(valve=100, temperature=_warming_all_day))
+    assert result["short_share"] == 1.0 and result["stalled_share"] < 0.2
+    assert result["reading"] == hi.HEAD_CATCHING_UP
+
+
+def test_a_slow_drift_is_still_a_lack_of_heat():
+    result = _read(_head(valve=100, temperature=lambda _d, h: 17.0 + 0.1 * (h - 6)))
+    assert result["reading"] == hi.HEAD_SHORT_NET
+
+
+def test_a_gap_in_the_history_never_hides_a_lack_of_heat():
+    # One reading every two hours: an hour before is never known.
+    head = _head(valve=100, temperature=lambda d, h: _warming_all_day(d, h) if int(h) % 2 else None)
+    result = _read(head)
+    assert result["stalled_share"] == result["short_share"] == 1.0
+
+
+def test_late_radiators_count_for_the_balance_and_are_told_apart():
+    heads = [_head("late", valve=100, temperature=_warming_all_day)]
+    heads += [_head(f"h{i}", valve=5) for i in range(3)]
+    result = _circuit(heads)
+    circuit = result["circuit"]
+    assert circuit["short_heads"] == [] and circuit["late_heads"] == ["late"]
+    assert circuit["reading"] == hi.CIRCUIT_IMBALANCE
+    assert result["heads"]["h0"]["throttle_candidate"] is True
+
+
+def _dead(**kwargs):
+    return _head("dead", **{"valve": 100, "temperature": 17.0, "setpoint": 20.0, **kwargs})
+
+
+def _others(n=3, **kwargs):
+    given = {"valve": 100, "temperature": _warming_all_day, "setpoint": 20.0, **kwargs}
+    return [_head(f"h{i}", **given) for i in range(n)]
+
+
+def test_a_radiator_that_never_warms_its_room_is_told():
+    result = _circuit([_dead(), *_others()])["heads"]
+    told = result["dead"]["no_rise"]
+    assert told["not_heating"] is True and told["days"] == len(told["failed_days"]) == 5
+    assert result["h0"]["no_rise"]["not_heating"] is False
+
+
+@pytest.mark.parametrize(
+    ("dead", "others"),
+    [
+        ({}, {"temperature": 17.0}),  # nobody warms up: no heat in the circuit
+        ({}, {"n": 2}),  # too few witnesses
+        ({}, {"valve": 40}),  # witnesses not open enough to tell
+        ({"valve": 60}, {}),  # it does not ask for all the heat
+        ({"temperature": 19.8}, {}),  # warm enough
+        ({"setpoint": 10.0, "temperature": 8.0}, {}),  # kept from freezing
+    ],
+)
+def test_not_heating_is_not_told_when_nothing_proves_it(dead, others):
+    result = _circuit([_dead(**dead), *_others(**others)])["heads"]
+    assert not (result["dead"]["no_rise"] or {}).get("not_heating")
+
+
+def test_not_heating_needs_most_of_the_days():
+    # Two days without a rise out of five: a door left open looks the same.
+    first = sorted(OCCUPANCY.days)[:2]
+    dead = _dead(temperature=lambda d, h: 17.0 if d in first else _warming_all_day(d, h))
+    told = _circuit([dead, *_others()])["heads"]["dead"]["no_rise"]
+    assert told["not_heating"] is False and len(told["failed_days"]) == 2
+
+
+def test_not_heating_is_not_read_while_the_boiler_relay_is_off():
+    heads = [_dead(), *_others()]
+    off = _circuit(heads, relay_on=_series(0.0))["heads"]["dead"]["no_rise"]
+    assert off == {"days": 0, "failed_days": [], "not_heating": False}
+    on = _circuit(heads, relay_on=_series(1.0))["heads"]["dead"]["no_rise"]
+    assert on["not_heating"] is True
+
+
+def test_a_head_that_warms_up_heats_even_if_the_room_sensor_does_not():
+    dead = replace(_dead(room_sensor=True), own=_series(_warming_all_day))
+    assert _circuit([dead, *_others()])["heads"]["dead"]["no_rise"]["failed_days"] == []
+
+
+def _told(dead, *others):
+    return _circuit([dead, *(others or _others())])["heads"]["dead"]["no_rise"]
+
+
+@pytest.mark.parametrize(
+    "temperature",
+    [
+        # Warm late: nothing until 8:15, then 1.2 °C an hour.
+        lambda _d, h: min(20.0, 16.0 + max(0.0, 1.2 * (h - 8.25))),
+        # Warm early, then level a little under the setpoint while slower rooms still climb.
+        lambda _d, h: min(19.4, 15.0 + max(0.0, h - 6)),
+    ],
+)
+def test_a_radiator_that_warms_its_room_at_another_time_heats(temperature):
+    told = _told(_dead(temperature=temperature))
+    assert told == {"days": 5, "failed_days": [], "not_heating": False}
+
+
+def test_a_room_preheated_before_its_setpoint_rises_heats():
+    # Up from 16 to 19.3 °C before 8:00 with the setpoint still at setback, then level.
+    told = _told(
+        _dead(
+            temperature=lambda _d, h: min(19.3, 16.0 + max(0.0, 1.8 * (h - 6))),
+            setpoint=lambda _d, h: 20.0 if 8 <= h < 17 else 16.0,
+        )
+    )
+    assert told["failed_days"] == [] and told["not_heating"] is False
+
+
+def test_days_when_the_room_is_warm_enough_count_against_not_heating():
+    # Three days of a door left open; the others, at the setpoint with a valve that regulates.
+    bad = sorted(OCCUPANCY.days)[:3]
+    told = _told(
+        _dead(
+            valve=lambda d, _h: 100 if d in bad else 40,
+            temperature=lambda d, _h: 17.0 if d in bad else 20.0,
+        )
+    )
+    assert told["days"] == 5 and len(told["failed_days"]) == 3 and told["not_heating"] is False
+
+
+def test_radiators_on_one_room_sensor_are_one_witness():
+    hall = [replace(h, room_sensor=True, sensor="hall") for h in _others()]
+    assert _told(_dead(), *hall)["not_heating"] is False
+    apart = [replace(h, sensor=f"s{i}") for i, h in enumerate(hall)]
+    assert _told(_dead(), *apart)["not_heating"] is True
+    # The other way round: a flat hall with many radiators does not hide a dead one.
+    flat = [
+        replace(_head(f"f{i}", valve=100, temperature=17.0), room_sensor=True, sensor="hall")
+        for i in range(8)
+    ]
+    assert _told(_dead(), *_others(), *flat)["not_heating"] is True
+
+
+def test_a_gap_at_the_head_does_not_prove_that_it_does_not_heat():
+    own = _series(lambda d, h: None if h == 10 else 19.0)
+    told = _told(replace(_dead(room_sensor=True), own={}))
+    assert told["days"] == 0 and told["not_heating"] is False
+    # The windows without the gap still tell.
+    assert _told(replace(_dead(room_sensor=True), own=own))["not_heating"] is True
+
+
+def test_a_room_mostly_level_while_cold_is_short_not_late():
+    # Up to 8:15 it warms, then stays 1 °C under the setpoint until 10:30.
+    head = _head(
+        valve=lambda _d, h: 100 if h < 10.5 else 50,
+        temperature=lambda _d, h: 18.7 if h < 8.25 else 19.0 if h < 10.5 else 20.0,
+        setpoint=20.0,
+    )
+    result = _read(head)
+    assert result["stalled_share"] < 0.2 <= result["short_share"]
+    assert result["reading"] == hi.HEAD_SHORT_SOMETIMES
+
+
+def test_no_rise_says_nothing_without_the_occupied_hours():
+    out = hi.no_rise([_dead()], replace(OCCUPANCY, start_hour=None, end_hour=None), UTC)
+    assert out["dead"]["not_heating"] is False
