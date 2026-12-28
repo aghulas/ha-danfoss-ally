@@ -54,7 +54,7 @@ export function renderCurve(
             >
           </p>`
         : nothing}
-      ${necks > 0
+      ${necks > 0 && c.reading !== "water_too_cold"
         ? html`<p>
             ${t(hass, "heat_curve_necks", { n: necks })}
             <a href=${nav.href(BALANCING_PATH)} @click=${(ev: Event) => nav.navigate(BALANCING_PATH, ev)}

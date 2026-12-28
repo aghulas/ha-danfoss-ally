@@ -239,7 +239,11 @@ export class DanfossAllyBalancing extends LitElement {
           </li>`,
         )}
       </ul>
-      ${t(this.hass, "heat_neck_text")}
+      ${t(
+        this.hass,
+        // Tout le circuit manque de chaleur : ne pas dire qu'une eau plus chaude ne servirait qu'à eux.
+        this.analysis.indicators.reading === "water_too_cold" ? "heat_neck_text_cold" : "heat_neck_text",
+      )}
     </div>`;
   }
 
@@ -250,7 +254,7 @@ export class DanfossAllyBalancing extends LitElement {
       return html`<div class="reading">${t(this.hass, "heat_cmp_unknown")}</div>`;
     }
     const sometimes =
-      this.analysis.heads.some(isShort) ||
+      this.analysis.heads.some((h) => isShort(h) || groupOf(h) === "late" || notHeating(h) !== null) ||
       (this.analysis.comparisons?.bottlenecks?.places.length ?? 0) > 0;
     return html`<div class="reading ${sometimes || missing > 0 ? "" : "fine"}">
       ${t(this.hass, sometimes ? "heat_cmp_none_sometimes" : "heat_cmp_none")}
