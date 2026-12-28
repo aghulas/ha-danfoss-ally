@@ -65,6 +65,8 @@ Arm **only one test room** (`--armed-room <room_id>`) and enable **one stage fla
 - **Open window**: open one window in a multi-head room, confirm the other heads receive
   `window_open_external: true` with no feedback loop, then close and check `window_open_external:
   false` (and max-duration expiry).
+  Run it once with `radiator_covered: false` and once with `true` on the receiving heads: the
+  second case is reported elsewhere to have no effect (`../z2m-cloud-parity.md` §5.7).
 
 ## Remaining / Next steps (as of 2026-11-27)
 
