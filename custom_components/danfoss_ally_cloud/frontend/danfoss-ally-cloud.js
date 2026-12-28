@@ -851,7 +851,10 @@ const STRINGS = {
     heat_hour: "{h}:00",
     heat_hour_auto: "found automatically",
     heat_ready: "Rooms ready at",
-    heat_ready_help: "Time the rooms must be warm in the morning. With it, the mornings are checked before a lower slope is suggested. This browser remembers it.",
+    heat_ready_help: "Time the rooms must be warm in the morning. With it, the mornings are checked before a lower slope is suggested.",
+    heat_ready_kept: "Home Assistant keeps it, for every circuit and every device.",
+    heat_ready_apply: "Press Apply to have Home Assistant keep this choice, for every circuit and every device.",
+    heat_ready_visit: "A change here counts for this visit only.",
     heat_curve_hot_day: "The water has some margin by day, but not in the morning.",
     heat_curve_hot_day_text: "By day, few valves are fully open. But when the rooms must be ready, too many valves are still fully open or too many rooms are cold. Do not lower the slope for now. Look first at when the warm-up starts, and at the water during the night.",
     heat_morning: "In the morning, from {time}: {full} of the readings fully open, {cold} cold. Mornings without margin: {tight} out of {n}.",
@@ -1547,7 +1550,10 @@ const STRINGS = {
     heat_hour: "{h} h",
     heat_hour_auto: "trouvée seule",
     heat_ready: "Pièces prêtes à",
-    heat_ready_help: "Heure où les pièces doivent être chaudes le matin. Avec elle, les matins sont contrôlés avant de conseiller une pente plus basse. Ce navigateur la retient.",
+    heat_ready_help: "Heure où les pièces doivent être chaudes le matin. Avec elle, les matins sont contrôlés avant de conseiller une pente plus basse.",
+    heat_ready_kept: "Home Assistant la garde, pour tous les circuits et tous les appareils.",
+    heat_ready_apply: "Appuyez sur « Appliquer » pour que Home Assistant garde ce choix, pour tous les circuits et tous les appareils.",
+    heat_ready_visit: "Un changement fait ici vaut pour cette visite seulement.",
     heat_curve_hot_day: "L'eau a de la marge en journée, mais pas le matin.",
     heat_curve_hot_day_text: "En journée, peu de vannes sont à fond. Mais à l'heure où les pièces doivent être prêtes, trop de vannes sont encore à fond ou trop de pièces sont froides. Ne baissez pas la pente pour l'instant. Regardez d'abord l'heure de début de la relance, et l'eau pendant la nuit.",
     heat_morning: "Le matin, à partir de {time} : {full} des relevés à fond, {cold} froids. Matins sans marge : {tight} sur {n}.",
@@ -8215,8 +8221,7 @@ const DEFAULT_CHOICE = {
   step: "15min",
   days: null,
   exclude: [],
-  hours: null,
-  ready: null
+  hours: null
 };
 function targetOf(room) {
   return isSingleHead(room) ? { type: "device", id: room.head_id ?? room.id } : { type: "room", id: room.id };
@@ -8247,29 +8252,28 @@ function buildRequest(choice, circuits, overview) {
     ...choice.days ? { days: [...choice.days] } : {},
     ...choice.exclude.length > 0 ? { exclude_days: [...choice.exclude] } : {},
     ...choice.hours ? { start_hour: choice.hours.start, end_hour: choice.hours.end } : {},
-    ...choice.ready ? { ready_at: choice.ready } : {}
+    ...choice.ready !== void 0 ? { ready_at: choice.ready } : {}
   };
 }
 function readyTime(value) {
   return value && /^([01]\d|2[0-3]):[0-5]\d$/.test(value) ? value : null;
 }
 const READY_KEY = "danfoss-ally-heating-ready";
-function savedReady() {
+function browserReady() {
   try {
-    return readyTime(globalThis.localStorage?.getItem(READY_KEY));
+    return readyTime(globalThis.localStorage?.getItem(READY_KEY)) ?? void 0;
   } catch {
-    return null;
+    return void 0;
   }
 }
-function saveReady(ready) {
+function forgetBrowserReady() {
   try {
-    if (ready) {
-      globalThis.localStorage?.setItem(READY_KEY, ready);
-    } else {
-      globalThis.localStorage?.removeItem(READY_KEY);
-    }
+    globalThis.localStorage?.removeItem(READY_KEY);
   } catch {
   }
+}
+function readyOf(choice, analysis) {
+  return choice.ready !== void 0 ? choice.ready : analysis.ready_at ?? null;
 }
 function localDay(day) {
   const [y3, m2, d2] = day.split("-").map(Number);
@@ -9454,6 +9458,7 @@ let DanfossAllyHeating = class extends i$1 {
     this.dark = false;
     this._draft = null;
     this._problem = null;
+    this._saving = false;
     this._rooms = null;
     this._draftOf = null;
     this._dirty = false;
@@ -9657,13 +9662,13 @@ let DanfossAllyHeating = class extends i$1 {
   }
   // --- Jours et heures -------------------------------------------------------------------------
   _currentDraft(a2) {
-    const { hours, step, ready } = this.session.choice;
+    const { hours, step } = this.session.choice;
     return this._draft ?? {
       days: new Set(a2.occupancy.days),
       start: hours?.start ?? null,
       end: hours?.end ?? null,
       step,
-      ready
+      ready: readyOf(this.session.choice, a2)
     };
   }
   _renderSettings(a2) {
@@ -9735,7 +9740,8 @@ let DanfossAllyHeating = class extends i$1 {
             .value=${draft.ready ?? ""}
             @change=${(ev) => edit({ ready: readyTime(ev.target.value) })}
           />
-          <p class="note">${t$1(this.hass, "heat_ready_help")}</p>
+          <p class="note">${t$1(this.hass, "heat_ready_help")}
+            ${t$1(this.hass, this._readyNote(a2, draft.ready))}</p>
         </fieldset>
         <fieldset>
           <legend>${t$1(this.hass, "heat_step")}</legend>
@@ -9753,7 +9759,7 @@ let DanfossAllyHeating = class extends i$1 {
         </fieldset>
         ${this._problem ? b`<p class="problem" role="alert">${t$1(this.hass, this._problem)}</p>` : A}
         <div class="actions">
-          <button class="primary" @click=${() => this._applySettings(a2, draft)}>
+          <button class="primary" ?disabled=${this._saving || this.session.busy} @click=${() => this._applySettings(a2, draft)}>
             ${t$1(this.hass, "heat_apply")}
           </button>
           ${given ? b`<button
@@ -9783,22 +9789,59 @@ let DanfossAllyHeating = class extends i$1 {
       </select>
     </label>`;
   }
-  _applySettings(a2, draft) {
+  /** L'heure « prêt à » peut être gardée : par un administrateur, si le fichier est lisible. */
+  _keepsReady(a2) {
+    return this._canNote() && a2.ready_at !== void 0 && a2.probes !== null;
+  }
+  /** Ce que devient l'heure affichée : déjà gardée, à garder par « Appliquer », ou pour la visite. */
+  _readyNote(a2, ready) {
+    if (ready !== null && ready === a2.ready_at) {
+      return "heat_ready_kept";
+    }
+    return this._keepsReady(a2) ? "heat_ready_apply" : "heat_ready_visit";
+  }
+  async _applySettings(a2, draft) {
     const days = [...draft.days].sort();
     const found = a2.occupancy.hours_source === "setpoints" || this.session.choice.hours !== null;
     const problem = settingsProblem(days, draft.start, draft.end, found);
     this._problem = problem ? `heat_problem_${problem}` : null;
-    if (problem) {
+    if (problem || !this.hass || this._saving) {
       return;
     }
     const { start, end, step, ready } = draft;
-    saveReady(ready);
-    this.session.choose({
-      ...chooseDays(this.session.choice, a2.occupancy, days),
-      hours: start === null || end === null ? null : { start, end },
-      step,
-      ready
-    });
+    const { session } = this;
+    if (session.busy) {
+      return;
+    }
+    const asked = () => JSON.stringify({ ...session.choice, ready: void 0 });
+    const before = asked();
+    const change = ready !== (a2.ready_at ?? null);
+    const save = change && this._keepsReady(a2);
+    if (save) {
+      this._saving = true;
+      try {
+        await saveProbes(this.hass, { ...scopeOf(a2), ready_at: ready });
+      } catch (err) {
+        this._problem = errorKey(err instanceof ScheduleCommandError ? err.code : "unknown");
+        return;
+      } finally {
+        this._saving = false;
+      }
+    }
+    const kept = { ready: change && !save ? ready : void 0 };
+    if (asked() !== before) {
+      session.choose({ ...session.choice, ...kept }, save);
+      return;
+    }
+    session.choose(
+      {
+        ...chooseDays(session.choice, a2.occupancy, days),
+        hours: start === null || end === null ? null : { start, end },
+        step,
+        ...kept
+      },
+      save
+    );
   }
   _renderSuspects(a2) {
     const days = a2.indicators.suspect_days;
@@ -9870,6 +9913,9 @@ __decorateClass$3([
 __decorateClass$3([
   r$1()
 ], DanfossAllyHeating.prototype, "_problem", 2);
+__decorateClass$3([
+  r$1()
+], DanfossAllyHeating.prototype, "_saving", 2);
 __decorateClass$3([
   r$1()
 ], DanfossAllyHeating.prototype, "_rooms", 2);
@@ -10790,7 +10836,7 @@ const codeOf$1 = (err) => err instanceof ScheduleCommandError ? err.code : "unkn
 const subject = (r2) => JSON.stringify([r2.circuit, r2.targets]);
 class HeatingSession {
   constructor() {
-    this.choice = { ...DEFAULT_CHOICE, ready: savedReady() };
+    this.choice = { ...DEFAULT_CHOICE, ready: browserReady() };
     this.circuits = null;
     this.analysis = null;
     this.error = null;
@@ -10811,7 +10857,12 @@ class HeatingSession {
     this._refreshKey = refreshKey;
     void this._pump();
   }
-  choose(choice) {
+  /** `saved` : Home Assistant garde autre chose qu'avant, la même demande n'a plus la même réponse. */
+  choose(choice, saved = false) {
+    if (saved || !choice.ready) {
+      forgetBrowserReady();
+    }
+    this._volumes += saved ? 1 : 0;
     this.choice = choice;
     this._dropOther();
     this.onChange?.();
@@ -10919,6 +10970,13 @@ class HeatingSession {
     try {
       const analysis = await fetchHeatingAnalysis(hass, request);
       this.analysis = analysis;
+      const own = browserReady();
+      if (analysis.ready_at && own) {
+        forgetBrowserReady();
+        if (this.choice.ready === own) {
+          this.choice = { ...this.choice, ready: void 0 };
+        }
+      }
       if (!request.days) {
         this.calendar = windowDays(analysis.window);
       }

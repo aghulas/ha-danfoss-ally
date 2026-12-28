@@ -20,19 +20,21 @@ import {
   type HeatingPeriod,
   chooseDays,
   isWeekday,
+  readyOf,
   readyTime,
-  saveReady,
   settingsProblem,
   usable,
 } from "./heating-request";
 import type { HeatingSession } from "./heating-session";
 import { heatingStyles } from "./heating-styles";
 import { dayText } from "./heating-text";
+import { scopeOf } from "./heating-volumes";
 import { type StringKey, t } from "./localize";
 import type { PanelNav } from "./nav";
 import { roomHistoryStyles } from "./room-history-styles";
 import { noteChange } from "./journal";
 import type { FleetOverview, HassLike, HeatingAnalysis } from "./types";
+import { ScheduleCommandError, saveProbes } from "./ws";
 
 /** Valeur de la liste des circuits qui veut dire « pièces choisies à la main ». */
 const BY_HAND = "";
@@ -59,6 +61,8 @@ export class DanfossAllyHeating extends LitElement {
 
   @state() private _draft: Draft | null = null;
   @state() private _problem: StringKey | null = null;
+  /** L'heure « prêt à » part vers Home Assistant. */
+  @state() private _saving = false;
   /** Pièces cochées, pas encore analysées. */
   @state() private _rooms: Set<string> | null = null;
   /** Analyse d'où vient la saisie : une autre analyse la remet à zéro. */
@@ -299,14 +303,14 @@ export class DanfossAllyHeating extends LitElement {
   // --- Jours et heures -------------------------------------------------------------------------
 
   private _currentDraft(a: HeatingAnalysis): Draft {
-    const { hours, step, ready } = this.session.choice;
+    const { hours, step } = this.session.choice;
     return (
       this._draft ?? {
         days: new Set(a.occupancy.days),
         start: hours?.start ?? null,
         end: hours?.end ?? null,
         step,
-        ready,
+        ready: readyOf(this.session.choice, a),
       }
     );
   }
@@ -392,7 +396,8 @@ export class DanfossAllyHeating extends LitElement {
             .value=${draft.ready ?? ""}
             @change=${(ev: Event) => edit({ ready: readyTime((ev.target as HTMLInputElement).value) })}
           />
-          <p class="note">${t(this.hass, "heat_ready_help")}</p>
+          <p class="note">${t(this.hass, "heat_ready_help")}
+            ${t(this.hass, this._readyNote(a, draft.ready))}</p>
         </fieldset>
         <fieldset>
           <legend>${t(this.hass, "heat_step")}</legend>
@@ -413,7 +418,7 @@ export class DanfossAllyHeating extends LitElement {
           ? html`<p class="problem" role="alert">${t(this.hass, this._problem)}</p>`
           : nothing}
         <div class="actions">
-          <button class="primary" @click=${() => this._applySettings(a, draft)}>
+          <button class="primary" ?disabled=${this._saving || this.session.busy} @click=${() => this._applySettings(a, draft)}>
             ${t(this.hass, "heat_apply")}
           </button>
           ${given
@@ -453,23 +458,63 @@ export class DanfossAllyHeating extends LitElement {
     </label>`;
   }
 
-  private _applySettings(a: HeatingAnalysis, draft: Draft): void {
+  /** L'heure « prêt à » peut être gardée : par un administrateur, si le fichier est lisible. */
+  private _keepsReady(a: HeatingAnalysis): boolean {
+    return this._canNote() && a.ready_at !== undefined && a.probes !== null;
+  }
+
+  /** Ce que devient l'heure affichée : déjà gardée, à garder par « Appliquer », ou pour la visite. */
+  private _readyNote(a: HeatingAnalysis, ready: string | null): StringKey {
+    if (ready !== null && ready === a.ready_at) {
+      return "heat_ready_kept";
+    }
+    return this._keepsReady(a) ? "heat_ready_apply" : "heat_ready_visit";
+  }
+
+  private async _applySettings(a: HeatingAnalysis, draft: Draft): Promise<void> {
     const days = [...draft.days].sort();
     // Des heures trouvées dans les consignes le seront encore ; données à la main, non.
     const found = a.occupancy.hours_source === "setpoints" || this.session.choice.hours !== null;
     const problem = settingsProblem(days, draft.start, draft.end, found);
     this._problem = problem ? (`heat_problem_${problem}` as const) : null;
-    if (problem) {
+    if (problem || !this.hass || this._saving) {
       return;
     }
     const { start, end, step, ready } = draft;
-    saveReady(ready);
-    this.session.choose({
-      ...chooseDays(this.session.choice, a.occupancy, days),
-      hours: start === null || end === null ? null : { start, end },
-      step,
-      ready,
-    });
+    const { session } = this;
+    if (session.busy) {
+      return; // L'analyse affichée va changer : son heure n'est peut-être plus celle qui est gardée.
+    }
+    const asked = (): string => JSON.stringify({ ...session.choice, ready: undefined });
+    const before = asked();
+    const change = ready !== (a.ready_at ?? null);
+    const save = change && this._keepsReady(a);
+    if (save) {
+      this._saving = true;
+      try {
+        await saveProbes(this.hass, { ...scopeOf(a), ready_at: ready });
+      } catch (err) {
+        this._problem = errorKey(err instanceof ScheduleCommandError ? err.code : "unknown");
+        return;
+      } finally {
+        this._saving = false;
+      }
+    }
+    const kept = { ready: change && !save ? ready : undefined };
+    if (asked() !== before) {
+      // Autre chose a été demandé pendant l'enregistrement : ces jours ne sont plus les siens.
+      session.choose({ ...session.choice, ...kept }, save);
+      return;
+    }
+    session.choose(
+      {
+        ...chooseDays(session.choice, a.occupancy, days),
+        hours: start === null || end === null ? null : { start, end },
+        step,
+        ...kept,
+      },
+      save,
+    );
   }
 
   private _renderSuspects(a: HeatingAnalysis): TemplateResult | typeof nothing {

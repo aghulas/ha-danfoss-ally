@@ -199,6 +199,8 @@ function divide(mode: string | null, circuit: HeatingCircuit) {
 
 /** Sondes de l'eau et du dehors choisies dans la démo. */
 let probes: { outdoor: HeatingProbe | null; water: HeatingProbe | null } = { outdoor: null, water: null };
+/** Heure « prêt à » gardée par Home Assistant dans la démo. */
+let keptReady: string | null = null;
 
 export function demoProbes(
   mode: string | null,
@@ -207,6 +209,9 @@ export function demoProbes(
 ): unknown {
   if (mode === "disk") {
     throw { code: "probes_not_saved", message: "" };
+  }
+  if (msg.ready_at !== undefined) {
+    keptReady = msg.ready_at as string | null;
   }
   for (const kind of ["outdoor", "water"] as const) {
     const id = msg[kind] as string | null | undefined;
@@ -445,6 +450,7 @@ export async function demoAnalysis(mode: string | null, req: HeatingRequest): Pr
   if (mode === "error") {
     throw { code: "recorder_unavailable", message: "the recorder integration is not loaded" };
   }
+  const readyAt = req.ready_at !== undefined ? req.ready_at : keptReady;
   const targets = req.targets?.map((t) => t.id);
   let heads = ROWS.filter((r) => !targets || targets.includes(r[2])).map((r) => {
     const h = head(r);
@@ -547,7 +553,7 @@ export async function demoAnalysis(mode: string | null, req: HeatingRequest): Pr
       reading: unknown
         ? "unknown"
         : mode === "hot"
-          ? req.ready_at
+          ? readyAt
             ? "water_too_hot_by_day"
             : "water_too_hot"
           : mode === "cold"
@@ -557,7 +563,7 @@ export async function demoAnalysis(mode: string | null, req: HeatingRequest): Pr
         ? { level: "none", reasons: [!known ? "occupancy_unknown" : judged < 3 ? "too_few_heads" : "not_enough_data"] }
         : {
             level: suspects.length ? "low" : "medium",
-            reasons: ["outdoor_and_water_temperature_unknown", ...(suspects.length ? ["suspect_days"] : []), ...(mode === "hot" && !req.ready_at ? ["morning_not_checked"] : []), SITE],
+            reasons: ["outdoor_and_water_temperature_unknown", ...(suspects.length ? ["suspect_days"] : []), ...(mode === "hot" && !readyAt ? ["morning_not_checked"] : []), SITE],
           },
       judged_heads: judged,
       excluded,
@@ -582,9 +588,9 @@ export async function demoAnalysis(mode: string | null, req: HeatingRequest): Pr
       days: daily,
       suspect_days: suspects,
       left_out_days: leftOut,
-      morning: req.ready_at
+      morning: readyAt
         ? {
-            ready_at: req.ready_at,
+            ready_at: readyAt,
             mornings: daily.length,
             tight_mornings: Math.max(0, daily.length - 1),
             tight: daily.length >= 3 ? true : null,
@@ -597,5 +603,9 @@ export async function demoAnalysis(mode: string | null, req: HeatingRequest): Pr
     heads,
     ...(mode === "previous" ? {} : { comparisons: comparisons(heads, days, mode, circuit) }),
   };
-  return mode === "previous" ? answer : mode === "noprobes" ? { ...answer, probes: null } : withWeather(answer);
+  return mode === "previous"
+    ? answer
+    : mode === "noprobes"
+      ? { ...answer, probes: null, ready_at: null }
+      : { ...withWeather(answer), ready_at: keptReady };
 }

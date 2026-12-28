@@ -330,7 +330,7 @@ export async function deleteVolumes(hass: HassLike, volumes: string[]): Promise<
 }
 
 /**
- * Choisit les sondes du dehors et de l'eau (administrateur) ; `null` n'en garde aucune, un champ
+ * Choisit les sondes du dehors et de l'eau, et l'heure « prêt à » (administrateur) ; `null` n'en garde aucune, un champ
  * absent ne change pas. Ne règle rien dans le chauffage.
  */
 export async function saveProbes(
@@ -338,6 +338,7 @@ export async function saveProbes(
   fields: Pick<HeatingRequest, "circuit" | "targets"> & {
     outdoor?: string | null;
     water?: string | null;
+    ready_at?: string | null;
   },
 ): Promise<void> {
   try {

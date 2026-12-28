@@ -67,7 +67,7 @@ async def test_choose_change_and_forget(hass: HomeAssistant, hass_storage: dict[
     outdoor = {"entity_id": OUTDOOR, "name": "Outdoor"}
     water = {"entity_id": WATER, "name": "Flow"}
     saved = await _save(hass, circuit=ZIGBEE_CIRCUIT, outdoor=OUTDOOR, water=WATER)
-    assert saved.results[1] == {"outdoor": outdoor, "water": water}
+    assert saved.results[1] == {"outdoor": outdoor, "water": water, "ready_at": None}
     # The outdoor sensor serves every circuit, the water sensor its own only.
     assert (await _analysis(hass, circuit="relay:devR"))["probes"] == {
         "outdoor": outdoor,
@@ -77,9 +77,59 @@ async def test_choose_change_and_forget(hass: HomeAssistant, hass_storage: dict[
     assert (await _analysis(hass, targets=rooms))["probes"]["water"] is None
     # A field that is not given stays.
     changed = await _save(hass, circuit=ZIGBEE_CIRCUIT, outdoor=None)
-    assert changed.results[1] == {"outdoor": None, "water": water}
+    assert changed.results[1] == {"outdoor": None, "water": water, "ready_at": None}
     await _save(hass, circuit=ZIGBEE_CIRCUIT, water=None)
-    assert hass_storage[KEY]["data"] == {"outdoor": None, "water": {}}
+    assert hass_storage[KEY]["data"] == {"outdoor": None, "water": {}, "ready_at": None}
+
+
+async def test_the_time_of_the_morning_is_kept(
+    hass: HomeAssistant, hass_storage: dict[str, Any]
+) -> None:
+    # A file written before 2.17.0 has no time.
+    old = {"outdoor": OUTDOOR, "water": {ZIGBEE_CIRCUIT: WATER}}
+    hass_storage[KEY] = {"version": 1, "minor_version": 1, "key": KEY, "data": old}
+    await _setup(hass)
+    await _history(hass, {"0xA1": 30.0, "0xA2": 30.0, "0xA3": 30.0})
+    await _setpoints(hass, "room_1", "room_2")
+    before = await _analysis(hass)
+    assert before["ready_at"] is None and before["indicators"]["morning"] is None
+    saved = await _save(hass, ready_at="08:30")
+    assert saved.results[1]["ready_at"] == "08:30"
+    assert hass_storage[KEY]["data"] == {**old, "ready_at": "08:30"}
+    await _setup(hass)  # as after a restart
+    # Used by every request that does not say otherwise.
+    result = await _analysis(hass)
+    assert (result["ready_at"], result["indicators"]["morning"]["ready_at"]) == ("08:30", "08:30")
+    other = await _analysis(hass, circuit=ZIGBEE_CIRCUIT, ready_at="07:15")
+    assert (other["ready_at"], other["indicators"]["morning"]["ready_at"]) == ("08:30", "07:15")
+    assert (await _analysis(hass, circuit=ZIGBEE_CIRCUIT, ready_at=None))["indicators"][
+        "morning"
+    ] is None
+    # Choosing a sensor leaves it; None forgets it.
+    assert (await _save(hass, outdoor=None)).results[1]["ready_at"] == "08:30"
+    assert (await _save(hass, ready_at=None)).results[1]["ready_at"] is None
+    assert (await _analysis(hass))["ready_at"] is None
+    json.dumps(result)
+
+
+async def test_a_time_saved_during_an_analysis_is_not_that_of_its_figures(
+    hass: HomeAssistant,
+) -> None:
+    store = await _setup(hass)
+    await _history(hass, {"0xA1": 30.0, "0xA2": 30.0, "0xA3": 30.0})
+    await _setpoints(hass, "room_1", "room_2")
+    await _save(hass, ready_at="07:00")
+    read = ws.heating.analysis
+
+    async def slow(*args: Any, **kwargs: Any) -> dict[str, Any]:
+        result: dict[str, Any] = await read(*args, **kwargs)
+        await _save(hass, ready_at="08:30")
+        return result
+
+    with patch.object(ws.heating, "analysis", slow):
+        result = await _analysis(hass)
+    assert (result["ready_at"], result["indicators"]["morning"]["ready_at"]) == ("07:00", "07:00")
+    assert hp.of(store).ready_text == "08:30"
 
 
 async def test_follows_a_renamed_sensor_and_tells_a_deleted_one(hass: HomeAssistant) -> None:
@@ -123,6 +173,8 @@ async def test_refused_sensors(hass: HomeAssistant, fields: dict[str, Any], code
         {"version": 99, "minor_version": 1, "data": {"outdoor": OUTDOOR, "water": {}}},
         {"version": 1, "minor_version": 1, "data": {"outdoor": 3, "water": {}}},
         {"version": 1, "minor_version": 1, "data": {"outdoor": None, "water": {"c": None}}},
+        {"version": 1, "minor_version": 1, "data": {"outdoor": None, "ready_at": "soon"}},
+        {"version": 1, "minor_version": 1, "data": {"outdoor": None, "ready_at": 830}},
     ],
 )
 async def test_an_unreadable_file_is_left_alone(
@@ -133,7 +185,8 @@ async def test_an_unreadable_file_is_left_alone(
     assert (await _save(hass, outdoor=OUTDOOR)).errors[1][0] == "probes_unavailable"
     assert hass_storage[KEY] == {**content, "key": KEY}
     result = await _analysis(hass)
-    assert result["probes"] is None and "slope" not in result["indicators"]
+    assert result["probes"] is None and result["ready_at"] is None
+    assert "slope" not in result["indicators"]
 
 
 async def test_removed_with_the_entry(hass: HomeAssistant, hass_storage: dict[str, Any]) -> None:
