@@ -68,7 +68,7 @@ type Row = [
 
 const ROWS: Row[] = [
   ["h1", "Salle 1 #1", "13000000", "normal", 21, -0.1, 47, 0.06, 0.02, 1.3, ["no_room_sensor", SITE], "medium"],
-  ["h2", "Salle 1 #2", "13000000", "normal", 21, -0.3, 58, 0.11, 0.05, 1.2, ["no_room_sensor", SITE], "medium"],
+  ["h2", "Salle 1 #2", "13000000", "catching_up", 21, -0.6, 74, 0.38, 0.29, 1.2, ["no_room_sensor", SITE], "medium"],
   ["h3", "Salle 2 #1", "13000001", "well_served", 20.5, 0.4, 14, 0, 0, 1.9, ["no_room_sensor", "temperature_near_radiator", SITE], "low"],
   ["h4", "Salle 2 #2", "13000001", "well_served", 20.5, 0.2, 21, 0, 0, 1.7, ["no_room_sensor", "temperature_near_radiator", SITE], "low"],
   ["h5", "Salle 3", "dev-single-1", "short_sometimes", 19, -2.3, 78, 0.44, 0.31, 0.8, ["valve_not_calibrated", "no_room_sensor", SITE], "low"],
@@ -102,6 +102,13 @@ const head = (r: Row): HeatingHead => ({
   full_open_share: r[6] === null ? null : r[7],
   nearly_closed_share: r[6] === null ? null : r[6] < 15 ? 0.6 : 0.02,
   short_share: r[8],
+  stalled_share: r[3] === "catching_up" ? 0.06 : r[8],
+  no_rise:
+    r[11] === "none"
+      ? null
+      : r[0] === "h8"
+        ? { days: 5, failed_days: ["2026-01-05", "2026-01-06", "2026-01-07", "2026-01-08"], not_heating: true }
+        : { days: 0, failed_days: [], not_heating: false },
   rise: { c_per_h: r[9], mornings: r[9] === null ? 1 : 6, relay_checked: r[0] !== "h14" },
   throttle_candidate: r[3] === "well_served",
 });
@@ -568,6 +575,7 @@ export async function demoAnalysis(mode: string | null, req: HeatingRequest): Pr
       judged_heads: judged,
       excluded,
       short_heads: short,
+      late_heads: heads.filter((h) => h.reading === "catching_up").map((h) => h.head_id),
       ...(daily.length
         ? {
             readings: 320 * daily.length,

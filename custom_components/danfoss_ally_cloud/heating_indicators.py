@@ -50,6 +50,17 @@ HEATED_MIN_SETPOINT_C = 15.0  # comfort setpoint under this: room kept from free
 SUSPECT_TEMPERATURE_C = 30.0  # head covered or badly placed
 SUSPECT_DAY_SHARE = 0.90  # all valves fully open and all rooms cold: boiler probably off that day
 
+# --- Catching up, or not heating ------------------------------------------------------------------
+RISING_LOOK_BACK_S = HOUR_S
+RISING_C = 0.2  # gained over that hour: the room is catching up. Less is a sensor step or two
+NO_RISE_WINDOW_S = 2 * HOUR_S
+NO_RISE_C = 0.3  # a room that gains less over the window did not warm up
+NO_RISE_PEER_VALVE_PCT = 50.0  # radiators open at least this much tell whether heat was there
+NO_RISE_MIN_PEERS = 3  # so many of them warmed up ...
+NO_RISE_PEERS_SHARE = 0.50  # ... and at least this share: the circuit was heating
+NO_RISE_MIN_DAYS = 3  # one day may be an open window or door
+NO_RISE_DAYS_SHARE = 0.75  # of the days it could be told: a radiator without heat fails nearly all
+
 # --- Occupancy, read from the setpoints -----------------------------------------------------------
 COMFORT_MIN_HOURS = 3.0  # a setpoint held for less is not a comfort setpoint
 SETBACK_MIN_SWING_C = 2.0  # comfort - lowest setpoint: under this, the room has no setback
@@ -79,6 +90,7 @@ NOT_CALIBRATED = frozenset({"none", "lost"})
 # Readings of a radiator
 HEAD_SHORT_NET = "short_net"
 HEAD_SHORT_SOMETIMES = "short_sometimes"
+HEAD_CATCHING_UP = "catching_up"
 HEAD_WELL_SERVED = "well_served"
 HEAD_NORMAL = "normal"
 HEAD_ALWAYS_OPEN = "always_open"
@@ -290,6 +302,7 @@ class HeadSamples:
     valve: list[float] = field(default_factory=list)
     # (day, valve, temperature, setpoint), where the three are known and the setpoint at comfort
     full: list[tuple[date, float, float, float]] = field(default_factory=list)
+    rising: list[bool] = field(default_factory=list)  # for each of ``full``
     valve_days: set[date] = field(default_factory=set)
     temperature: list[float] = field(default_factory=list)
     own: list[tuple[date, float]] = field(default_factory=list)  # read by the head itself
@@ -328,6 +341,105 @@ def _collect(
         out.temperature.append(temperature)
         if setpoint is not None:
             out.full.append((day, valve, temperature, setpoint))
+            before = head.temperature.get(ts - RISING_LOOK_BACK_S)
+            # Not known: not called rising, so that a lack of heat is never hidden by a gap.
+            out.rising.append(before is not None and round(temperature - before, 2) >= RISING_C)
+    return out
+
+
+def _lacks(valve: float, temperature: float, setpoint: float) -> bool:
+    return valve >= FULL_OPEN_PCT and temperature < setpoint - SHORT_BELOW_SETPOINT_C
+
+
+def _gain(series: Series, window: list[float]) -> float | None:
+    """Largest rise from any earlier step of the window; None when a step is missing."""
+    lowest = None
+    best = 0.0
+    for ts in window:
+        value = series.get(ts)
+        if value is None:
+            return None
+        lowest = value if lowest is None else min(lowest, value)
+        best = max(best, value - lowest)
+    return round(best, 2)
+
+
+def no_rise(
+    heads: Iterable[HeadSeries],
+    occupancy: Occupancy,
+    tz: tzinfo,
+    *,
+    step_s: float = HOUR_S,
+    relay_on: Series | None = None,
+) -> dict[str, dict[str, Any]]:
+    """Radiators whose room does not warm up while the circuit heats the others.
+
+    From ``RISE_WINDOW_HOURS`` before the occupied hours to their end, a window of two hours tests a
+    radiator when its valve is fully open and its room below the setpoint all along, while most of
+    the other widely open radiators warm up: without the water temperature, they are what tells that
+    heat was there. ``days``: the days it was tested; ``failed_days``: those with such a window and
+    no rise, neither in the room nor at the head.
+    """
+    heads = list(heads)
+    out: dict[str, dict[str, Any]] = {
+        head.head_id: {"days": 0, "failed_days": [], "not_heating": False} for head in heads
+    }
+    if not occupancy.known:
+        return out
+    assert occupancy.start_hour is not None and occupancy.end_hour is not None
+    clock = _Clock(tz)
+    days = set(occupancy.days)
+    first = max(0, occupancy.start_hour - RISE_WINDOW_HOURS)
+    comfort = {h.head_id: comfort_setpoint(h.setpoint, step_s) for h in heads}
+    places: dict[float, date] = {}
+    for ts in sorted({ts for head in heads for ts in head.valve}):
+        day, hour = clock(ts)
+        if day in days and first <= hour < occupancy.end_hour:
+            places[ts] = day
+
+    def asks(head: HeadSeries, ts: float) -> bool:
+        wanted = comfort[head.head_id]
+        setpoint, temperature = head.setpoint.get(ts), head.temperature.get(ts)
+        if wanted is None or wanted < HEATED_MIN_SETPOINT_C or None in (setpoint, temperature):
+            return False
+        assert setpoint is not None and temperature is not None
+        return setpoint >= wanted - AT_COMFORT_TOLERANCE_C and _lacks(
+            head.valve.get(ts, 0.0), temperature, setpoint
+        )
+
+    tested: dict[str, set[date]] = {}
+    failed: dict[str, set[date]] = {}
+    steps = round(NO_RISE_WINDOW_S / step_s)
+    for ts, day in places.items():
+        window = [ts + i * step_s for i in range(steps + 1)]
+        if any(places.get(t) != day for t in window):
+            continue
+        if relay_on is not None and any(relay_on.get(t, 1.0) < 0.5 for t in window):
+            continue
+        asking = [head for head in heads if all(asks(head, t) for t in window)]
+        if not asking:
+            continue
+        warmed = {
+            head.head_id: gain >= NO_RISE_C
+            for head in heads
+            if all(head.valve.get(t, 0.0) >= NO_RISE_PEER_VALVE_PCT for t in window)
+            and (gain := _gain(head.temperature, window)) is not None
+        }
+        for head in asking:
+            others = [up for head_id, up in warmed.items() if head_id != head.head_id]
+            if sum(others) < max(NO_RISE_MIN_PEERS, NO_RISE_PEERS_SHARE * len(others)):
+                continue
+            tested.setdefault(head.head_id, set()).add(day)
+            own = _gain(head.own, window) if head.room_sensor else None
+            if not warmed[head.head_id] and (own is None or own < NO_RISE_C):
+                failed.setdefault(head.head_id, set()).add(day)
+    for head_id, result in out.items():
+        bad = sorted(failed.get(head_id, ()))
+        result["days"] = len(tested.get(head_id, ()))
+        result["failed_days"] = [day.isoformat() for day in bad]
+        result["not_heating"] = (
+            len(bad) >= NO_RISE_MIN_DAYS and len(bad) >= NO_RISE_DAYS_SHARE * result["days"]
+        )
     return out
 
 
@@ -417,10 +529,14 @@ def _head_result(
         "valve_mean": _round(fmean(samples.valve) if samples.valve else None, 1),
         "full_open_share": _share(v >= FULL_OPEN_PCT for v in samples.valve),
         "nearly_closed_share": _share(v <= NEARLY_CLOSED_PCT for v in samples.valve),
-        "short_share": _share(
-            v >= FULL_OPEN_PCT and t < sp - SHORT_BELOW_SETPOINT_C for _, v, t, sp in full
+        "short_share": _share(_lacks(v, t, sp) for _, v, t, sp in full),
+        # The part of it where the room was not warming up either.
+        "stalled_share": _share(
+            _lacks(v, t, sp) and not rising
+            for (_, v, t, sp), rising in zip(full, samples.rising, strict=True)
         ),
         "rise": rise_speed(head, occupancy, tz, step_s=step_s, relay_on=relay_on),
+        "no_rise": None,
         "throttle_candidate": False,
         "calibration": head.calibration,
     }
@@ -481,10 +597,13 @@ def _head_result(
 
     if not head.room_sensor:
         reasons.append("no_room_sensor")
-    if result["short_share"] >= SHORT_NET_SHARE:
+    if result["stalled_share"] >= SHORT_NET_SHARE:
         result["reading"] = HEAD_SHORT_NET
-    elif result["short_share"] >= SHORT_SOMETIMES_SHARE:
+    elif result["stalled_share"] >= SHORT_SOMETIMES_SHARE:
         result["reading"] = HEAD_SHORT_SOMETIMES
+    elif result["short_share"] >= SHORT_SOMETIMES_SHARE:
+        # Cold with the valve fully open, but warming up: late rather than short of heat.
+        result["reading"] = HEAD_CATCHING_UP
     elif result["full_open_share"] >= ALWAYS_OPEN_SHARE:
         # Fully open and yet warm enough: head covered or wrongly set, wrong setpoint...
         result["reading"] = HEAD_ALWAYS_OPEN
@@ -668,9 +787,21 @@ def _analyse(
         readings.extend(samples.full)
         with_sensor += head.room_sensor
 
+    # Only between radiators that are read and heated: they are one another's witnesses.
+    for head_id, risen in no_rise(
+        [h for h in heads if h.head_id in head_readings],
+        occupancy,
+        tz,
+        step_s=step_s,
+        relay_on=relay_on,
+    ).items():
+        results[head_id]["no_rise"] = risen
+
     judged = len(head_readings)
     short = [h for h, r in results.items() if r["reading"] in SHORT_READINGS]
-    if short:
+    late = [h for h, r in results.items() if r["reading"] == HEAD_CATCHING_UP]
+    # More flow would also bring a late room to its setpoint sooner: it counts for the balance.
+    if short or late:
         for result in results.values():
             result["throttle_candidate"] = result["reading"] == HEAD_WELL_SERVED
     by_day: dict[date, list[_Reading]] = {}
@@ -697,6 +828,7 @@ def _analyse(
         "judged_heads": judged,
         "excluded": excluded,
         "short_heads": short,
+        "late_heads": late,
         **figures,
         "days": [{"day": day.isoformat(), **own} for day, own in daily.items()],
         "suspect_days": [day.isoformat() for day in suspect_days],
@@ -744,8 +876,8 @@ def _analyse(
     if lacks_heat and cold_heads >= EVERYWHERE_SHARE * judged:
         circuit["reading"] = CIRCUIT_TOO_COLD
     elif (
-        short
-        and len(short) >= IMBALANCE_MIN_SHORT_SHARE * judged
+        (short or late)
+        and len(short) + len(late) >= IMBALANCE_MIN_SHORT_SHARE * judged
         and figures["nearly_closed_share"] >= IMBALANCE_MIN_CLOSED_SHARE
     ):
         circuit["reading"] = CIRCUIT_IMBALANCE

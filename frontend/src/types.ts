@@ -409,6 +409,7 @@ export interface HeatingCircuit {
 export type HeadReading =
   | "short_net"
   | "short_sometimes"
+  | "catching_up"
   | "always_open"
   | "well_served"
   | "normal"
@@ -487,6 +488,10 @@ export interface HeatingHead {
   full_open_share: number | null;
   nearly_closed_share: number | null;
   short_share: number | null;
+  /** La part de `short_share` où la pièce ne montait pas non plus ; absent d'une intégration plus ancienne. */
+  stalled_share?: number | null;
+  /** La pièce monte-t-elle quand les autres montent (contrat §3.7) ; `null` : non jugé. */
+  no_rise?: { days: number; failed_days: string[]; not_heating: boolean } | null;
   rise: { c_per_h: number | null; mornings: number; relay_checked: boolean };
   throttle_candidate: boolean;
   /** La tête connaît-elle la course de sa vanne, aujourd'hui ; `null` : elle ne le dit pas. */
@@ -601,6 +606,8 @@ export interface HeatingAnalysis {
     judged_heads: number;
     excluded: { head_id: string; reason: string }[];
     short_heads: string[];
+    /** Froids, vanne à fond, mais qui montent ; absent d'une intégration plus ancienne. */
+    late_heads?: string[];
     days: HeatingDay[];
     /** Jours où la chaudière était sans doute arrêtée, mais comptés. */
     suspect_days: string[];

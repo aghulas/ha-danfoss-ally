@@ -121,7 +121,8 @@ def summary(analysis: dict[str, Any], head_id: str | None) -> dict[str, Any]:
         "left_out_days": [d["day"] for d in indicators["left_out_days"]],
         "circuit": {
             **{key: indicators[key] for key in _CIRCUIT_KEYS},
-            "short_heads": len(indicators["short_heads"]),
+            # The late ones too: they were counted so when the first adjustments were noted.
+            "short_heads": len(indicators["short_heads"]) + len(indicators["late_heads"]),
             "setpoint": round(sum(setpoints) / len(setpoints), 1) if setpoints else None,
         },
         "head": None
