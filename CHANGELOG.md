@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.16.0 — One page per room
 
 **Changed**
 
@@ -12,6 +12,9 @@
 - Rooms with a single thermostat show their history on their page too.
 - Nothing is shown twice any more: one state, one list of thermostats, one "Refresh" button, which also
   reads the schedule and the charts again. The room card on dashboards does not change.
+
+Nothing changes in what is sent to the thermostats. Checked with the test suite and in a demo with made-up data,
+on a wide screen and at phone width. This version has not yet run on a live Home Assistant.
 
 ## 2.15.0 — Water and outdoor temperature beside the valves
 
