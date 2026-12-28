@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.const import UnitOfTemperature
@@ -276,6 +276,7 @@ class _Head:
     sensor_temperature: str | None
     setpoint: str | None
     climate: str | None
+    calibration: str | None = None
 
 
 def _reading_id(
@@ -301,6 +302,8 @@ def _reading_id(
 def _resolve_heads(hass: HomeAssistant, store: dict, circuit: _Circuit) -> list[_Head]:
     coordinator: DanfossCoordinator = store[DATA_COORDINATOR]
     registry = er.async_get(hass)
+    companion = getattr(coordinator, "companion", None)
+    calibration = companion.valve_calibration if companion is not None else {}
     sensor_of = {room: sensor for sensor, room in _sensor_rooms(coordinator).items()}
     heads = []
     for room in circuit.payload["rooms"]:
@@ -322,6 +325,7 @@ def _resolve_heads(hass: HomeAssistant, store: dict, circuit: _Circuit) -> list[
                 sensor_temperature=sensor_temperature,
                 setpoint=setpoint,
                 climate=climate,
+                calibration=calibration.get(head_id),
             )
             for head_id in room["head_ids"]
         ]
@@ -439,6 +443,7 @@ def _head_series(head: _Head, history: _History) -> hi.HeadSeries:
         setpoint=_setpoint(head, history),
         room_sensor=use_sensor,
         own=own,
+        calibration=head.calibration,
     )
 
 
@@ -467,6 +472,7 @@ async def analysis(
     exclude_days: Iterable[date] = (),
     start_hour: int | None = None,
     end_hour: int | None = None,
+    ready_at: time | None = None,
     window: tuple[date, date] | None = None,
     volumes: Collection[dict[str, Any]] | None = None,
     facts_of: Collection[str] = (),
@@ -526,7 +532,14 @@ async def analysis(
             end_hour=end_hour,
         )
         series = [_head_series(head, history) for head in heads]
-        result = hi.analyse_circuit(series, occupancy, tz, step_s=step_s, relay_on=history.relay_on)
+        result = hi.analyse_circuit(
+            series,
+            occupancy,
+            tz,
+            step_s=step_s,
+            relay_on=history.relay_on,
+            ready_at=ready_at,
+        )
         compared = compare_heads(
             circuit.payload["rooms"],
             result["heads"],

@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime, timedelta
+from dataclasses import replace
+from datetime import UTC, date, datetime, time, timedelta
 
 import pytest
 
@@ -409,3 +410,91 @@ def test_step_means():
 def test_resample_needs_enough_values():
     samples = [(0.0, 10.0), (300.0, 20.0), (900.0, 5.0)]
     assert hi.resample(samples, 900.0, 2) == {0.0: 15.0}
+
+
+# --- The morning, and the valves' calibration -----------------------------------------------------
+
+READY = time(8, 30)
+
+
+def _slow(day, hour):
+    """Fully open until 09:00, little open by day."""
+    return 100 if hour < 9 else 30
+
+
+def _by_day(valve, **kwargs):
+    heads = [_head(f"h{i}", valve=valve) for i in range(4)]
+    return _circuit(heads, **kwargs)["circuit"]
+
+
+def test_too_hot_is_not_told_when_the_mornings_have_no_margin():
+    circuit = _by_day(_slow, ready_at=READY)
+    assert circuit["reading"] == hi.CIRCUIT_TOO_HOT_BY_DAY
+    morning = circuit["morning"]
+    assert (morning["ready_at"], morning["mornings"], morning["tight_mornings"]) == ("08:30", 5, 5)
+    assert morning["tight"] is True and morning["full_open_share"] == 1.0
+    assert "morning_not_checked" not in circuit["confidence"]["reasons"]
+
+    easy = _by_day(30, ready_at=READY)
+    assert easy["reading"] == hi.CIRCUIT_TOO_HOT and easy["morning"]["tight"] is False
+
+
+def test_morning_is_never_assumed():
+    circuit = _by_day(_slow)
+    assert circuit["morning"] is None and circuit["reading"] == hi.CIRCUIT_TOO_HOT
+    assert "morning_not_checked" in circuit["confidence"]["reasons"]
+    # The rooms are not at comfort yet at that time: nothing is read, so nothing is told.
+    early = _by_day(_slow, ready_at=time(6, 0))
+    assert early["morning"]["mornings"] == 0 and early["morning"]["tight"] is None
+    assert early["morning"]["full_open_share"] is None
+    assert "morning_not_checked" in early["confidence"]["reasons"]
+
+
+def test_morning_is_tight_from_half_of_the_mornings():
+    def on(days):
+        return _by_day(lambda d, h: 100 if h < 9 and d in WEEK[:days] else 30, ready_at=READY)
+
+    assert on(2)["morning"]["tight"] is False
+    three = on(3)["morning"]
+    assert (
+        three["tight"] is True and [d["tight"] for d in three["days"]] == [True] * 3 + [False] * 2
+    )
+
+
+def test_morning_reads_the_cold_rooms_and_only_the_half_hour():
+    def temperature(_day, hour):
+        return 18.0 if hour < 9 else 20.0
+
+    heads = [_head(f"h{i}", valve=30, temperature=temperature) for i in range(4)]
+    assert _circuit(heads, ready_at=READY)["circuit"]["morning"]["cold_share"] == 1.0
+    assert _circuit(heads, ready_at=time(9, 0))["circuit"]["morning"]["cold_share"] == 0.0
+
+
+def test_morning_with_hourly_means():
+    occupancy = hi.Occupancy(tuple(WEEK), 9, 16, "request", "request")
+    heads = [
+        hi.HeadSeries(f"h{i}", *(_series(v, step=3600.0) for v in (_slow, 20.0, 20.0)))
+        for i in range(3)
+    ]
+    circuit = hi.analyse_circuit(heads, occupancy, UTC, step_s=3600.0, ready_at=READY)["circuit"]
+    assert circuit["morning"]["mornings"] == 5 and circuit["morning"]["full_open_share"] == 1.0
+
+
+@pytest.mark.parametrize(
+    ("calibration", "doubt"),
+    [("none", True), ("lost", True), ("found", False), ("in_progress", False), (None, False)],
+)
+def test_valve_not_calibrated_lowers_the_confidence(calibration, doubt):
+    heads = [replace(_head(f"h{i}", room_sensor=True), calibration=calibration) for i in range(3)]
+    result = _circuit(heads)
+    head = result["heads"]["h0"]
+    assert head["calibration"] == calibration and head["reading"] == hi.HEAD_NORMAL
+    for confidence in (head["confidence"], result["circuit"]["confidence"]):
+        assert ("valve_not_calibrated" in confidence["reasons"]) is doubt
+        assert confidence["level"] == ("low" if doubt else "medium")
+
+
+def test_one_valve_not_calibrated_does_not_weigh_on_the_circuit():
+    heads = [_head(f"h{i}") for i in range(3)]
+    heads[0] = replace(heads[0], calibration="none")
+    assert "valve_not_calibrated" not in _circuit(heads)["circuit"]["confidence"]["reasons"]

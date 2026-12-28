@@ -471,3 +471,48 @@ async def test_the_account_is_the_one_that_owns_the_circuit(hass: HomeAssistant)
     assert ws._owners(entries, {"targets": [room]}) == [store]
     assert ws._owners(entries, {"targets": [room, unknown]}) == []
     assert ws._owners(entries, {"targets": []}) == []
+
+
+@pytest.mark.parametrize(
+    ("sent", "kept"),
+    [
+        ("none", "none"),
+        ("Found", "found"),
+        (0, "none"),
+        (1, "in_progress"),
+        (3, "found"),
+        (6, "lost"),
+        ("new word", None),
+        (True, None),
+        (None, None),
+        (64, None),
+    ],
+)
+async def test_valve_calibration_is_read_from_the_bridge(
+    hass: HomeAssistant, sent: Any, kept: str | None
+) -> None:
+    comp = _store(hass)[DATA_COORDINATOR].companion
+    comp.process_mqtt_message("zigbee2mqtt/Tete 1", json.dumps({"adaptation_run_status": sent}))
+    assert comp.valve_calibration.get("0xA1") == kept
+    # A later message without it changes nothing; a head that is gone is forgotten.
+    comp.process_mqtt_message("zigbee2mqtt/Tete 1", json.dumps({"battery": 50}))
+    assert comp.valve_calibration.get("0xA1") == kept
+    comp.process_mqtt_message("zigbee2mqtt/bridge/devices", "[]")
+    assert comp.valve_calibration == {}
+
+
+async def test_morning_and_calibration_in_the_analysis(hass: HomeAssistant) -> None:
+    comp = _store(hass)[DATA_COORDINATOR].companion
+    comp.process_mqtt_message("zigbee2mqtt/Tete 1", json.dumps({"adaptation_run_status": "none"}))
+    await _history(hass, {"0xA1": 30.0, "0xA2": 30.0, "0xA3": 30.0})
+    await _setpoints(hass, "room_1", "room_2")
+    connection = await _call(hass, ws.ws_heating_analysis, circuit=ZIGBEE_CIRCUIT, ready_at="08:30")
+    assert connection.errors == {}
+    result = connection.results[1]
+    morning = result["indicators"]["morning"]
+    assert morning["ready_at"] == "08:30" and morning["mornings"] == DAYS
+    assert morning["tight"] is False
+    heads = {h["head_id"]: h for h in result["heads"]}
+    assert heads["0xA1"]["calibration"] == "none" and heads["0xA2"]["calibration"] is None
+    assert "valve_not_calibrated" in heads["0xA1"]["confidence"]["reasons"]
+    json.dumps(result)

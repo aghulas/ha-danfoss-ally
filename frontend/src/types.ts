@@ -420,6 +420,7 @@ export type CircuitReading =
   | "water_too_cold"
   | "imbalance"
   | "water_too_hot"
+  | "water_too_hot_by_day"
   | "no_clear_sign"
   | "unknown";
 
@@ -457,6 +458,8 @@ export interface HeatingHead {
   short_share: number | null;
   rise: { c_per_h: number | null; mornings: number; relay_checked: boolean };
   throttle_candidate: boolean;
+  /** La tête connaît-elle la course de sa vanne, aujourd'hui ; `null` : elle ne le dit pas. */
+  calibration?: "none" | "in_progress" | "found" | "lost" | null;
   /** Ce que lit la tête elle-même, même quand une sonde de pièce la remplace (2.12.0). */
   head_temperature?: number | null;
   /** Période ancienne, puis récente (2.12.0). */
@@ -532,6 +535,19 @@ export interface HeatingComparisons {
   volumes_unavailable?: boolean;
 }
 
+/** Ce que font les vannes à l'heure où les pièces doivent être prêtes (contrat §3.7). */
+export interface HeatingMorning {
+  /** `HH:MM`. */
+  ready_at: string;
+  mornings: number;
+  tight_mornings: number;
+  /** `null` : trop peu de matins pour le dire. */
+  tight: boolean | null;
+  full_open_share: number | null;
+  cold_share: number | null;
+  days: { day: string; full_open_share: number; cold_share: number; tight: boolean }[];
+}
+
 /** Réponse de `heating/analysis`. Jours au format `AAAA-MM-JJ`, températures en °C. */
 export interface HeatingAnalysis {
   circuit: HeatingCircuit;
@@ -559,6 +575,8 @@ export interface HeatingAnalysis {
     suspect_days: string[];
     /** Les mêmes, écartés d'office : absents de `occupancy.days` et des chiffres. */
     left_out_days: (ValveFigures & { day: string })[];
+    /** À l'heure où les pièces doivent être prêtes ; `null` : heure non donnée. */
+    morning?: HeatingMorning | null;
   };
   heads: HeatingHead[];
   /** Absent d'une intégration plus ancienne que cet écran. */
@@ -575,6 +593,8 @@ export interface HeatingRequest {
   exclude_days?: string[];
   start_hour?: number;
   end_hour?: number;
+  /** `HH:MM`. */
+  ready_at?: string;
 }
 
 /** Objet d'un réglage fait à la main (contrat §3.8) : un radiateur, ou la loi d'eau du circuit. */

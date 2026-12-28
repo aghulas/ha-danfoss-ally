@@ -442,6 +442,7 @@ can raise it.
 | `days` | — | `YYYY-MM-DD` days to keep instead of the occupied days found, all past and at most 35 days old; replaces `period_days` |
 | `exclude_days` | `[]` | days to leave out (holidays, boiler off) |
 | `start_hour`, `end_hour` | — | occupied hours (local, end excluded) instead of those found; both or neither |
+| `ready_at` | — | `HH:MM`, local time the rooms must be warm; without it the mornings are not checked (see below) |
 | `volumes` | `false` | `true`: `comparisons` follow the volumes the user defined (§3.10) |
 
 **Response** (`HeatingAnalysis`):
@@ -462,7 +463,11 @@ can raise it.
     "valve_median": 52.0, "cold_share": 0.09,
     "days": [{"day": "2026-01-05", "readings": 336, "nearly_closed_share": 0.12, "regulating_share": 0.58, "full_open_share": 0.3, "valve_median": 50.0, "cold_share": 0.1}],
     "suspect_days": [],
-    "left_out_days": []
+    "left_out_days": [],
+    "morning": {
+      "ready_at": "08:30", "mornings": 8, "tight_mornings": 7, "tight": true, "full_open_share": 0.24, "cold_share": 0.12,
+      "days": [{"day": "2026-01-05", "full_open_share": 0.31, "cold_share": 0.11, "tight": true}]
+    }
   },
   "heads": [{
     "head_id": "…", "name": "Room 1 #1", "target": {"type": "room", "id": "…"},
@@ -472,7 +477,7 @@ can raise it.
     "setpoint": 21.0, "temperature": 19.6, "gap": -1.4, "valve_mean": 93.0,
     "full_open_share": 0.8, "nearly_closed_share": 0.0, "short_share": 0.65,
     "rise": {"c_per_h": 1.1, "mornings": 8, "relay_checked": true},
-    "throttle_candidate": false,
+    "throttle_candidate": false, "calibration": "found",
     "head_temperature": 19.6,
     "parts": [{"valve_mean": 94.0, "gap": -1.5, "head_temperature": 19.5}, {"valve_mean": 92.0, "gap": -1.3, "head_temperature": 19.7}]
   }],
@@ -523,13 +528,29 @@ history was available.
 |---|---|
 | `water_too_cold` | > 30 % of the readings fully open and > 15 % cold (more than 1 °C under the setpoint), on at least half of the radiators |
 | `imbalance` | ≥ 10 % of the radiators short of heat while ≥ 10 % of the readings are nearly closed (≤ 10 %); to be corrected before the heating curve |
+| `water_too_hot_by_day` | the rule of `water_too_hot`, but the mornings are tight (below): do not lower the slope yet |
 | `water_too_hot` | < 15 % fully open, median opening < 45 %, ≤ 15 % cold |
 | `no_clear_sign` | none of these |
 | `unknown` | fewer than 3 heads judged, fewer than 3 days, or occupancy unknown |
 
+**The morning** (`morning`, with `ready_at` only). Water that is too hot by day can be just enough
+for the warm-up. So the readings of the first 30 minutes from `ready_at` are looked at too, for the
+radiators judged and whose setpoint is then at comfort. A morning is **tight** when ≥ 15 % of them are
+fully open or > 15 % are cold, that is when the water would not be "too hot" by the daytime rule. A
+morning counts with 3 radiators read. `tight` is true from half of the mornings, and null under 3
+mornings. Without `ready_at` nothing is assumed (the start of the setpoints' comfort is not the time
+the rooms must be warm): `morning` is null. `water_too_hot` then carries the reason
+`morning_not_checked`, as it does when `tight` is null. The journal (§3.8) does not give `ready_at`.
+
+**Calibration** (`calibration` of a head): whether it knows the travel of its valve, as its bridge last
+published it (`adaptation_run_status`: `none`, `in_progress`, `found`, `lost`); null when it does
+not tell (direct cloud, older bridge). It is today's state, not that of the days read. `none` and
+`lost` give the reason `valve_not_calibrated`, on the head, and on the circuit when more than half of the
+radiators judged are so.
+
 The 90 / 0.5 / 50 / 20 / 25 / 70 % and 15 / 45 / 30 / 15 % thresholds come from the heating study of
 the reference install. The others (half of the radiators, 10 % and 10 % for the imbalance, 75 %, 95 %,
-15 °C, and the minimum data) are choices of this integration, made with that single install's
+15 °C, the 30 minutes and the half of the mornings, and the minimum data) are choices of this integration, made with that single install's
 figures in view: they are not proven elsewhere.
 
 **Confidence.** `level` is `none` (reading `unknown`), `low` or `medium`. Reasons that lower it to
@@ -537,8 +558,8 @@ figures in view: they are not proven elsewhere.
 `suspect_temperature` (≥ 30 °C: head covered or badly placed), `temperature_near_radiator` (amply
 served or too hot, judged without room sensors), `many_heads_excluded`, `hourly_means`,
 `suspect_days` (a day the boiler was probably off is counted, see above; the reason is given on the
-circuit and on every head read on such a day). For information:
-`no_room_sensor`, `outdoor_and_water_temperature_unknown`, `not_verified_on_site`. With `none`:
+circuit and on every head read on such a day), `valve_not_calibrated`. For information:
+`no_room_sensor`, `morning_not_checked`, `outdoor_and_water_temperature_unknown`, `not_verified_on_site`. With `none`:
 `occupancy_unknown`, `no_valve_history`, `no_temperature_history`, `not_enough_data`,
 `too_few_heads`.
 
@@ -1824,7 +1845,7 @@ explains, the user decides, nothing is set. Address `/balancing`. Reads `heating
   - Inside a room, the same order. Ties: the group, then the name (#2 before #10), then the id.
 - **Table**, folded: every radiator, with its setpoint, temperature, opening, time
   fully open and warm-up speed (with the median of the circuit from 3 radiators up, for comparison
-  only), what to check on site, and its confidence with every reason in a plain sentence. A
+  only), what to check on site, a valve the head says it has not calibrated, and its confidence with every reason in a plain sentence. A
   `throttle_candidate` is sent back to the comparisons. A radiator links to its room
   in the "Room" tab when the room is in `overview`.
 - **Errors**: each code of §5.4 this command can return has its sentence, as do a refusal of rights
@@ -1839,6 +1860,10 @@ Is the water of the circuit too hot or not hot enough, from what the valves do. 
 
 - **Reading** of the circuit (§3.7) with its confidence and reasons. It gives a **direction, never a
   value** for the slope, and says so: neither the water nor the outdoor temperature is known.
+- **The morning**: the days and hours settings (§8.5) hold the time the rooms must be ready
+  (`ready_at`), empty by default and remembered by the browser. With it, the share of readings fully open
+  and cold at that time and the number of mornings without margin are given. Without it, when the
+  water seems too hot, the tab says that the morning is not checked and what to give.
 - **Balance first** is always stated; when radiators are short of heat (`short_heads`), whatever the
   reading, their number is given with a link to "Balancing".
 - **Day by day**: share of the readings nearly closed, regulating and fully open, median opening and

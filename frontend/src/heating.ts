@@ -19,6 +19,8 @@ import {
   type HeatingPeriod,
   chooseDays,
   isWeekday,
+  readyTime,
+  saveReady,
   settingsProblem,
   usable,
 } from "./heating-request";
@@ -40,6 +42,7 @@ interface Draft {
   start: number | null;
   end: number | null;
   step: HeatingChoice["step"];
+  ready: string | null;
 }
 
 @customElement("danfoss-ally-heating")
@@ -286,13 +289,14 @@ export class DanfossAllyHeating extends LitElement {
   // --- Jours et heures -------------------------------------------------------------------------
 
   private _currentDraft(a: HeatingAnalysis): Draft {
-    const { hours, step } = this.session.choice;
+    const { hours, step, ready } = this.session.choice;
     return (
       this._draft ?? {
         days: new Set(a.occupancy.days),
         start: hours?.start ?? null,
         end: hours?.end ?? null,
         step,
+        ready,
       }
     );
   }
@@ -371,6 +375,16 @@ export class DanfossAllyHeating extends LitElement {
           </span>
         </fieldset>
         <fieldset>
+          <legend>${t(this.hass, "heat_ready")}</legend>
+          <input
+            type="time"
+            aria-label=${t(this.hass, "heat_ready")}
+            .value=${draft.ready ?? ""}
+            @change=${(ev: Event) => edit({ ready: readyTime((ev.target as HTMLInputElement).value) })}
+          />
+          <p class="note">${t(this.hass, "heat_ready_help")}</p>
+        </fieldset>
+        <fieldset>
           <legend>${t(this.hass, "heat_step")}</legend>
           <select
             aria-label=${t(this.hass, "heat_step")}
@@ -438,11 +452,13 @@ export class DanfossAllyHeating extends LitElement {
     if (problem) {
       return;
     }
-    const { start, end, step } = draft;
+    const { start, end, step, ready } = draft;
+    saveReady(ready);
     this.session.choose({
       ...chooseDays(this.session.choice, a.occupancy, days),
       hours: start === null || end === null ? null : { start, end },
       step,
+      ready,
     });
   }
 

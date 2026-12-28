@@ -108,6 +108,20 @@ def _parse_online_payload(raw: str | bytes) -> bool | None:
 HEAT_DEMAND_TS_REFRESH_S = 60
 
 
+def _calibration(value: Any) -> str | None:
+    """``adaptation_run_status``: Zigbee2MQTT's word, or the attribute's bits (0x404D)."""
+    if isinstance(value, str):
+        word = value.strip().lower()
+        return word if word in ("none", "in_progress", "found", "lost") else None
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 7:
+        return None
+    if value & 4:
+        return "lost"
+    if value & 2:
+        return "found"
+    return "in_progress" if value & 1 else "none"
+
+
 def _without_ts(heat_demand: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in heat_demand.items() if k != "ts"}
 
@@ -167,6 +181,9 @@ class MqttCompanionCoordinator:
         # Tuya room of a head on a cloud-only bridge (``danfoss.room_id`` in ``bridge/devices``):
         # the id space of the relay linkage (``relay_rooms``). Absent when the bridge gives none.
         self.head_cloud_room: dict[str, str] = {}
+        # Whether a head knows its valve's travel, as its bridge last said it: "none",
+        # "in_progress", "found" or "lost". Absent when the bridge does not tell.
+        self.valve_calibration: dict[str, str] = {}
         # Retained state / availability that arrived before ``bridge/devices`` declared the device
         # (the broker does not order retained messages across topics). Kept by topic, last one
         # wins, and applied as soon as the device is declared: a bridge republishes a reading only
@@ -551,6 +568,7 @@ class MqttCompanionCoordinator:
             self._advertised_set_keys.pop(dev_id, None)
             self.head_room_sensor.pop(dev_id, None)
             self.head_cloud_room.pop(dev_id, None)
+            self.valve_calibration.pop(dev_id, None)
             self.data.pop(dev_id, None)
 
         # A device list that changed may have dropped or (re)created devices: a re-created one
@@ -593,6 +611,9 @@ class MqttCompanionCoordinator:
             return False
 
         decode_z2m_state(self.data[dev_id], payload)
+        calibration = _calibration(payload.get("adaptation_run_status"))
+        if calibration is not None:
+            self.valve_calibration[dev_id] = calibration
         return True
 
     def _ingest_bridge_rooms(self, prefix: str, raw_payload: str | bytes) -> None:
