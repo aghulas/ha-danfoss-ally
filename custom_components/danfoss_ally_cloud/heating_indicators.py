@@ -59,7 +59,7 @@ NO_RISE_PEER_VALVE_PCT = 50.0  # radiators open at least this much tell whether 
 NO_RISE_MIN_PEERS = 3  # so many of them warmed up ...
 NO_RISE_PEERS_SHARE = 0.50  # ... and at least this share: the circuit was heating
 NO_RISE_MIN_DAYS = 3  # one day may be an open window or door
-NO_RISE_DAYS_SHARE = 0.75  # of the days it could be told: a radiator without heat fails nearly all
+NO_RISE_DAYS_SHARE = 0.75  # of the days that tell: a radiator without heat fails nearly all
 
 # --- Occupancy, read from the setpoints -----------------------------------------------------------
 COMFORT_MIN_HOURS = 3.0  # a setpoint held for less is not a comfort setpoint
@@ -128,7 +128,8 @@ class HeadSeries:
 
     ``own`` is what the head itself reads when ``temperature`` comes from the room sensor.
     ``calibration``: whether the head knows its valve's travel, as it reports it **now**; None when
-    it does not tell.
+    it does not tell. ``sensor``: which room sensor; the radiators that share one give one reading
+    of the room, not several.
     """
 
     head_id: str
@@ -138,6 +139,7 @@ class HeadSeries:
     room_sensor: bool = False
     own: Series = field(default_factory=dict)
     calibration: str | None = None
+    sensor: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -377,8 +379,12 @@ def no_rise(
     From ``RISE_WINDOW_HOURS`` before the occupied hours to their end, a window of two hours tests a
     radiator when its valve is fully open and its room below the setpoint all along, while most of
     the other widely open radiators warm up: without the water temperature, they are what tells that
-    heat was there. ``days``: the days it was tested; ``failed_days``: those with such a window and
-    no rise, neither in the room nor at the head.
+    heat was there. Radiators that read the same room sensor are one witness.
+
+    ``failed_days``: the days with such a window and no rise, neither in the room nor at the head. A
+    day when the radiator, fully open, warmed its room at another time is not one of them: it heats,
+    late or not enough. ``days``: the days that tell something, failed or not; a day when it warmed
+    its room, or when the room was at its setpoint, is one.
     """
     heads = list(heads)
     out: dict[str, dict[str, Any]] = {
@@ -407,11 +413,47 @@ def no_rise(
             head.valve.get(ts, 0.0), temperature, setpoint
         )
 
-    tested: dict[str, set[date]] = {}
-    failed: dict[str, set[date]] = {}
+    def at_comfort(head: HeadSeries, ts: float) -> bool:
+        wanted, setpoint = comfort[head.head_id], head.setpoint.get(ts)
+        return (
+            wanted is not None
+            and wanted >= HEATED_MIN_SETPOINT_C
+            and setpoint is not None
+            and setpoint >= wanted - AT_COMFORT_TOLERANCE_C
+        )
+
+    def heats(head: HeadSeries, window: list[float]) -> bool:
+        if not all(head.valve.get(t, 0.0) >= FULL_OPEN_PCT and at_comfort(head, t) for t in window):
+            return False
+        gains = [_gain(head.temperature, window)]
+        if head.room_sensor:
+            gains.append(_gain(head.own, window))
+        return any(gain is not None and gain >= NO_RISE_C for gain in gains)
+
+    told: dict[str, set[date]] = {head.head_id: set() for head in heads}
+    failed: dict[str, set[date]] = {head.head_id: set() for head in heads}
+    heated: dict[str, set[date]] = {head.head_id: set() for head in heads}
+    witness = {head.head_id: head.sensor or head.head_id for head in heads}
     steps = round(NO_RISE_WINDOW_S / step_s)
+    hour_steps = max(1, round(HOUR_S / step_s))
     for ts, day in places.items():
+        for head in heads:
+            temperature = head.temperature.get(ts)
+            if (
+                temperature is not None
+                and at_comfort(head, ts)
+                and temperature >= head.setpoint[ts] - SHORT_BELOW_SETPOINT_C
+            ):
+                told[head.head_id].add(day)
         window = [ts + i * step_s for i in range(steps + 1)]
+        # One hour is enough to see a radiator heat: once the room is warm its valve closes.
+        for length in (hour_steps, steps):
+            part = window[: length + 1]
+            if any(places.get(t) != day for t in part):
+                continue
+            for head in heads:
+                if day not in heated[head.head_id] and heats(head, part):
+                    heated[head.head_id].add(day)
         if any(places.get(t) != day for t in window):
             continue
         if relay_on is not None and any(relay_on.get(t, 1.0) < 0.5 for t in window):
@@ -426,16 +468,25 @@ def no_rise(
             and (gain := _gain(head.temperature, window)) is not None
         }
         for head in asking:
-            others = [up for head_id, up in warmed.items() if head_id != head.head_id]
-            if sum(others) < max(NO_RISE_MIN_PEERS, NO_RISE_PEERS_SHARE * len(others)):
+            others = {
+                witness[head_id]: up
+                for head_id, up in warmed.items()
+                if witness[head_id] != witness[head.head_id]
+            }
+            if sum(others.values()) < max(NO_RISE_MIN_PEERS, NO_RISE_PEERS_SHARE * len(others)):
                 continue
-            tested.setdefault(head.head_id, set()).add(day)
-            own = _gain(head.own, window) if head.room_sensor else None
-            if not warmed[head.head_id] and (own is None or own < NO_RISE_C):
-                failed.setdefault(head.head_id, set()).add(day)
+            failing = not warmed[head.head_id]
+            if failing and head.room_sensor:
+                own = _gain(head.own, window)
+                if own is None:
+                    continue  # a gap proves nothing
+                failing = own < NO_RISE_C
+            told[head.head_id].add(day)
+            if failing:
+                failed[head.head_id].add(day)
     for head_id, result in out.items():
-        bad = sorted(failed.get(head_id, ()))
-        result["days"] = len(tested.get(head_id, ()))
+        bad = sorted(failed[head_id] - heated[head_id])
+        result["days"] = len(told[head_id] | heated[head_id])
         result["failed_days"] = [day.isoformat() for day in bad]
         result["not_heating"] = (
             len(bad) >= NO_RISE_MIN_DAYS and len(bad) >= NO_RISE_DAYS_SHARE * result["days"]
@@ -599,7 +650,11 @@ def _head_result(
         reasons.append("no_room_sensor")
     if result["stalled_share"] >= SHORT_NET_SHARE:
         result["reading"] = HEAD_SHORT_NET
-    elif result["stalled_share"] >= SHORT_SOMETIMES_SHARE:
+    elif result["stalled_share"] >= SHORT_SOMETIMES_SHARE or (
+        # Cold just often enough, and not warming up for half of that time.
+        result["short_share"] >= SHORT_SOMETIMES_SHARE
+        and 2 * result["stalled_share"] >= result["short_share"]
+    ):
         result["reading"] = HEAD_SHORT_SOMETIMES
     elif result["short_share"] >= SHORT_SOMETIMES_SHARE:
         # Cold with the valve fully open, but warming up: late rather than short of heat.

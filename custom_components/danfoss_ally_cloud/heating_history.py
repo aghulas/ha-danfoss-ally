@@ -444,6 +444,7 @@ def _head_series(head: _Head, history: _History) -> hi.HeadSeries:
         temperature=sensor if use_sensor else own,
         setpoint=_setpoint(head, history),
         room_sensor=use_sensor,
+        sensor=head.sensor_temperature if use_sensor else None,
         own=own,
         calibration=head.calibration,
     )

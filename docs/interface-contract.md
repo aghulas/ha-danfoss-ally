@@ -511,8 +511,8 @@ read. A circuit that never heats enough looks the same, and must not be hidden.
 | `reading` | Rule |
 |---|---|
 | `short_net` | valve ≥ 90 %, more than 0.5 °C under the setpoint and **not warming up**, for ≥ 50 % of the time (`stalled_share`) |
-| `short_sometimes` | the same for ≥ 20 % of the time |
-| `catching_up` | valve ≥ 90 % and more than 0.5 °C under the setpoint for ≥ 20 % of the time (`short_share`), but the room was mostly warming up: late rather than short of heat |
+| `short_sometimes` | the same for ≥ 20 % of the time; or cold with the valve ≥ 90 % for ≥ 20 % of the time (`short_share`), at least half of it without warming up |
+| `catching_up` | valve ≥ 90 % and more than 0.5 °C under the setpoint for ≥ 20 % of the time (`short_share`), but the room was warming up for more than half of it: late rather than short of heat |
 | `always_open` | valve ≥ 90 % for ≥ 75 % of the time without lacking heat, or with the setpoint not read (see `setpoint_not_read`) |
 | `well_served` | mean opening < 25 %, at the setpoint (within 0.5 °C) |
 | `normal` | none of these |
@@ -529,11 +529,12 @@ radiator still counts as lacking heat beside a better served one.
 hours to their end, a radiator is tested over two hours when, all along, its setpoint is at comfort, its
 valve ≥ 90 %, its room more than 0.5 °C under the setpoint, and the boiler relay not known to be off. Heat was there if at least 3
 other radiators of the circuit open ≥ 50 %, and half of them, gained 0.3 °C over the same two hours: they
-replace the water temperature. The test fails when the room gained less than 0.3 °C, and the head too when
-a room sensor is linked. `days`: the days it was tested; `failed_days`: those with a failure.
-`not_heating`: at least 3 failed days, and 75 % of the days tested. It points to air, a stuck valve or a
+replace the water temperature. Radiators that read the same room sensor count as one. The test fails when the room gained less than 0.3 °C, and the head too when
+a room sensor is linked (nothing is told when its own temperature is missing). `failed_days`: the days with a failure, except those when the radiator, fully open at
+comfort, gained 0.3 °C over one or two hours at another time: it heats, late or not enough. `days`: the days that tell something: tested, warmed up so, or room
+within 0.5 °C of the setpoint at some time. `not_heating`: at least 3 failed days, and 75 % of `days`. It points to air, a stuck valve or a
 closed lockshield valve, but a door often open or a radiator far too small look the same. It does not
-change `reading`. In a room with several radiators the others can hide it. `null` when the radiator does not
+change `reading`. In a room with several radiators the others can hide it, and so can people or the sun when they warm the room. `null` when the radiator does not
 count for the circuit.
 
 `throttle_candidate`: `well_served` in a circuit where another radiator is short of heat or late. `rise` is
@@ -812,7 +813,7 @@ of the room's name ("E-0" in "E-0 Hall") is shared with another room (or the oth
 are proposed; its letters and digits alone count, so "E0" is "E-0". `short_alone`: the rooms left,
 which lack heat with nothing to be compared with.
 
-**Bottlenecks** (`bottlenecks`, unreleased): rooms (or volumes) that lack heat **at the very time** most of the
+**Bottlenecks** (`bottlenecks`, 2.18.0): rooms (or volumes) that lack heat **at the very time** most of the
 others have margin, so that hotter water for all would only make up for them. Where a pair compares means over
 a period, this is told step by step over the occupied hours, and against the whole circuit. Computation:
 `heating_bottleneck.py` (pure).

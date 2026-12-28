@@ -751,13 +751,14 @@ const STRINGS = {
     heat_cmp_inside: "{room}: its radiators",
     heat_cmp_more: "Show {n} more",
     heat_cmp_none: "None of the radiators compared lacks heat over both periods: nothing to adjust.",
-    heat_cmp_none_sometimes: "No comparison to suggest, but some radiators are short of heat at times: see “Radiator by radiator” below.",
+    heat_cmp_none_sometimes: "No comparison to suggest, but some radiators are short of heat at times, late, or do not seem to heat: see “Radiator by radiator” below.",
     heat_cmp_missing: "{n} radiators could not be compared: not enough measurements.",
     heat_cmp_missing_one: "{n} radiator could not be compared: not enough measurements.",
     heat_neck_title: "Short of heat while the others have some to spare:",
     heat_neck_clear: "{name}: most of the time ({share}), on {n} days out of {days}.",
     heat_neck_sometimes: "{name}: at times ({share} of the time), on {n} days out of {days}.",
     heat_neck_text: "Look there before touching the heating curve: hotter water for everyone would only make up for these places. Check the radiator, its lockshield valve, and whether a door or window stays open.",
+    heat_neck_text_cold: "The whole circuit is short of heat too, but these places are so even when the others have some to spare. Check the radiator, its lockshield valve, and whether a door or window stays open.",
     heat_curve_necks: "Places short of heat while most of the others have some to spare: {n}. Look at them before changing the curve.",
     heat_cmp_alone: "Short of heat, and no neighbouring place was found with some to spare: {names}. Check the radiator on site first; you can also compare them yourself with another place.",
     heat_cmp_pick: "Compare",
@@ -1095,7 +1096,7 @@ const STRINGS = {
     jrn_row_closed: "Readings nearly closed",
     jrn_row_circuit_full: "Readings fully open",
     jrn_row_cold: "Cold readings",
-    jrn_row_short_heads: "Radiators short of heat",
+    jrn_row_short_heads: "Radiators short of heat or late",
     jrn_row_judged: "Radiators counted",
     jrn_points: "pts",
     jrn_days: "Leave days out",
@@ -1460,13 +1461,14 @@ const STRINGS = {
     heat_cmp_inside: "{room} : ses radiateurs",
     heat_cmp_more: "En voir {n} de plus",
     heat_cmp_none: "Aucun des radiateurs comparés ne manque de chaleur sur les deux périodes : rien à régler.",
-    heat_cmp_none_sometimes: "Pas de comparaison à proposer, mais des radiateurs manquent de chaleur par moments : voir « Radiateur par radiateur », plus bas.",
+    heat_cmp_none_sometimes: "Pas de comparaison à proposer, mais des radiateurs manquent de chaleur par moments, montent en retard ou ne semblent pas chauffer : voir « Radiateur par radiateur », plus bas.",
     heat_cmp_missing: "{n} radiateurs n'ont pas pu être comparés : pas assez de mesures.",
     heat_cmp_missing_one: "{n} radiateur n'a pas pu être comparé : pas assez de mesures.",
     heat_neck_title: "Manquent de chaleur pendant que les autres ont de la marge :",
     heat_neck_clear: "{name} : la plupart du temps ({share}), {n} jours sur {days}.",
     heat_neck_sometimes: "{name} : par moments ({share} du temps), {n} jours sur {days}.",
     heat_neck_text: "À regarder avant de toucher à la loi d'eau : une eau plus chaude pour tous ne ferait que compenser ces lieux. Vérifiez le radiateur, son té de réglage, et si une porte ou une fenêtre reste ouverte.",
+    heat_neck_text_cold: "Tout le circuit manque aussi de chaleur, mais ces lieux en manquent même quand les autres ont de la marge. Vérifiez le radiateur, son té de réglage, et si une porte ou une fenêtre reste ouverte.",
     heat_curve_necks: "Lieux qui manquent de chaleur pendant que la plupart des autres ont de la marge : {n}. Regardez-les avant de changer la loi d'eau.",
     heat_cmp_alone: "Manquent de chaleur, et aucun lieu voisin n'a été trouvé avec de la marge : {names}. Vérifiez d'abord le radiateur sur place ; vous pouvez aussi les comparer vous-même à un autre lieu.",
     heat_cmp_pick: "Comparer",
@@ -1804,7 +1806,7 @@ const STRINGS = {
     jrn_row_closed: "Relevés presque fermés",
     jrn_row_circuit_full: "Relevés à fond",
     jrn_row_cold: "Relevés froids",
-    jrn_row_short_heads: "Radiateurs qui manquent de chaleur",
+    jrn_row_short_heads: "Radiateurs en manque de chaleur ou en retard",
     jrn_row_judged: "Radiateurs comptés",
     jrn_points: "pts",
     jrn_days: "Écarter des jours",
@@ -2134,7 +2136,7 @@ function formatDayTime(iso, lang2) {
     minute: "2-digit"
   }).format(date);
 }
-const CARD_VERSION = "2.17.0";
+const CARD_VERSION = "2.18.0";
 function needsReload(cardVersion, serverVersion) {
   if (!serverVersion) {
     return false;
@@ -8864,7 +8866,11 @@ let DanfossAllyBalancing = class extends i$1 {
           </li>`
     )}
       </ul>
-      ${t$1(this.hass, "heat_neck_text")}
+      ${t$1(
+      this.hass,
+      // Tout le circuit manque de chaleur : ne pas dire qu'une eau plus chaude ne servirait qu'à eux.
+      this.analysis.indicators.reading === "water_too_cold" ? "heat_neck_text_cold" : "heat_neck_text"
+    )}
     </div>`;
   }
   /** Rien à regarder : ne dire « rien à régler » que de ce qui a été comparé, sans démentir le tableau. */
@@ -8873,7 +8879,7 @@ let DanfossAllyBalancing = class extends i$1 {
     if (judged === 0) {
       return b`<div class="reading">${t$1(this.hass, "heat_cmp_unknown")}</div>`;
     }
-    const sometimes = this.analysis.heads.some(isShort) || (this.analysis.comparisons?.bottlenecks?.places.length ?? 0) > 0;
+    const sometimes = this.analysis.heads.some((h2) => isShort(h2) || groupOf(h2) === "late" || notHeating(h2) !== null) || (this.analysis.comparisons?.bottlenecks?.places.length ?? 0) > 0;
     return b`<div class="reading ${sometimes || missing > 0 ? "" : "fine"}">
       ${t$1(this.hass, sometimes ? "heat_cmp_none_sometimes" : "heat_cmp_none")}
       ${missing > 0 ? t$1(this.hass, "heat_cmp_missing", { n: missing }) : A}
@@ -9386,7 +9392,7 @@ function renderCurve(hass, nav, a2, note) {
               >${t$1(hass, "heat_curve_to_balancing")}</a
             >
           </p>` : A}
-      ${necks > 0 ? b`<p>
+      ${necks > 0 && c2.reading !== "water_too_cold" ? b`<p>
             ${t$1(hass, "heat_curve_necks", { n: necks })}
             <a href=${nav.href(BALANCING_PATH)} @click=${(ev) => nav.navigate(BALANCING_PATH, ev)}
               >${t$1(hass, "heat_curve_to_balancing")}</a
