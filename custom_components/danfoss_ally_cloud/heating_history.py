@@ -28,6 +28,7 @@ from . import heating_indicators as hi
 from .companion_relays import relay_slug
 from .const import DATA_COORDINATOR, DOMAIN
 from .heating_pairs import compare_heads, divide
+from .heating_weather import add_weather
 from .ops_common import OperationError
 from .ops_views import _sensor_rooms
 from .sensor import ACTIVE_SETPOINT
@@ -476,6 +477,7 @@ async def analysis(
     window: tuple[date, date] | None = None,
     volumes: Collection[dict[str, Any]] | None = None,
     facts_of: Collection[str] = (),
+    probes: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Indicators of a circuit and of its radiators over past days (contract §3.7).
 
@@ -483,6 +485,7 @@ async def analysis(
     §3.8, which reads days further back; the days are still found in the setpoints. ``facts_of``:
     heads whose ``head_facts`` are added under ``compared``, for the same journal. ``volumes``:
     those the user defined (§3.10), for the comparisons to follow them; None: they follow the rooms.
+    ``probes``: the water and outdoor sensors chosen (§3.11); None: the answer has nothing of them.
     """
     if (start_hour is None) != (end_hour is None) or (
         start_hour is not None and end_hour is not None and start_hour >= end_hour
@@ -501,6 +504,8 @@ async def analysis(
     statistic_ids = {
         i for h in heads for i in (h.valve, h.temperature, h.sensor_temperature, h.setpoint) if i
     }
+    probe_ids = {kind: (own or {}).get("entity_id") for kind, own in (probes or {}).items()}
+    statistic_ids.update(i for i in probe_ids.values() if i)
     climates = {h.climate for h in heads if h.climate}
     relay_ids = (
         registry.async_get_entity_id("binary_sensor", DOMAIN, uid)
@@ -540,6 +545,21 @@ async def analysis(
             relay_on=history.relay_on,
             ready_at=ready_at,
         )
+        if probes is not None:
+            # A sensor chosen then deleted is one without a measurement, not "none chosen".
+            water, outdoor = (
+                None if probes[kind] is None else history.statistics.get(probe_ids[kind] or "", {})
+                for kind in ("water", "outdoor")
+            )
+            add_weather(
+                result["circuit"],
+                result["occupancy"],
+                tz,
+                step_s=step_s,
+                water=water,
+                outdoor=outdoor,
+                relay_on=history.relay_on,
+            )
         compared = compare_heads(
             circuit.payload["rooms"],
             result["heads"],
@@ -579,6 +599,7 @@ async def analysis(
                 for head, own in zip(heads, series, strict=True)
             ],
             "comparisons": compared,
+            **({} if probes is None else {"probes": probes}),
             **({"compared": {h: facts[h] for h in facts_of if h in facts}} if facts_of else {}),
         }
 

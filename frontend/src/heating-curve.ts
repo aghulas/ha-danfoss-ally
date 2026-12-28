@@ -5,7 +5,8 @@
 import { type TemplateResult, html, nothing } from "lit";
 
 import { circuitText, curveDays, excludedHeads, reasonText } from "./heating-reading";
-import { dayText, openingText, partText, renderConfidence } from "./heating-text";
+import { dayText, degreesText, openingText, partText, renderConfidence } from "./heating-text";
+import { renderSlope } from "./heating-weather";
 import { t } from "./localize";
 import { BALANCING_PATH, type PanelNav } from "./nav";
 import type { HassLike, HeatingAnalysis, ValveFigures } from "./types";
@@ -53,11 +54,12 @@ export function renderCurve(
         : nothing}
       ${renderConfidence(hass, c.confidence, c.reading === "unknown")}
     </div>
+    ${renderSlope(hass, c.slope)}
     <div class="reading">
       <b>${t(hass, "heat_rule_title")}</b>
       <ul>
         <li>${t(hass, "heat_rule_order")}</li>
-        <li>${t(hass, "heat_rule_direction")}</li>
+        <li>${t(hass, knowsWeather(a) ? "heat_rule_direction_known" : "heat_rule_direction")}</li>
         <li>${t(hass, "heat_rule_step")}</li>
       </ul>
       ${note
@@ -82,6 +84,11 @@ export function renderCurve(
         </details>`
       : nothing}
   `;
+}
+
+/** L'eau et le dehors sont connus tous les deux, au moins un jour. */
+function knowsWeather(a: HeatingAnalysis): boolean {
+  return (["water", "outdoor"] as const).every((k) => a.indicators.days.some((d) => d[k] != null));
 }
 
 /** Le matin, à l'heure où les pièces doivent être prêtes ; sans cette heure, dire quoi donner. */
@@ -111,6 +118,13 @@ function renderDays(hass: HassLike | undefined, a: HeatingAnalysis): TemplateRes
   if (days.length === 0) {
     return nothing;
   }
+  // Une colonne sans aucune mesure ne dirait rien.
+  const degrees = (
+    [
+      ["outdoor", "heat_col_outdoor"],
+      ["water", "heat_col_water"],
+    ] as const
+  ).filter(([key]) => days.some((d) => d.figures?.[key] != null));
   return html`
     <h3>${t(hass, "heat_days_title")}</h3>
     <div class="legend">
@@ -129,6 +143,7 @@ function renderDays(hass: HassLike | undefined, a: HeatingAnalysis): TemplateRes
             <th scope="col" class="split">${t(hass, "heat_col_split")}</th>
             <th scope="col">${t(hass, "heat_col_median")}</th>
             <th scope="col">${t(hass, "heat_col_cold")}</th>
+            ${degrees.map(([, label]) => html`<th scope="col">${t(hass, label)}</th>`)}
           </tr>
         </thead>
         <tbody>
@@ -145,12 +160,19 @@ function renderDays(hass: HassLike | undefined, a: HeatingAnalysis): TemplateRes
                 ${openingText(figures?.valve_median ?? null)}
               </td>
               <td data-label=${t(hass, "heat_col_cold")}>${partText(figures?.cold_share ?? null)}</td>
+              ${degrees.map(
+                ([key, label]) => html`<td data-label=${t(hass, label)}>
+                  ${degreesText(hass, figures?.[key] ?? null)}
+                </td>`,
+              )}
             </tr>`,
           )}
         </tbody>
       </table>
     </div>
-    <p class="note">${t(hass, "heat_cold_note")}</p>
+    <p class="note">
+      ${t(hass, "heat_cold_note")} ${degrees.length > 0 ? t(hass, "heat_degrees_note") : nothing}
+    </p>
   `;
 }
 

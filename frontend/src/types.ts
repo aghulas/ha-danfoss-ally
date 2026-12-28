@@ -429,6 +429,37 @@ export interface HeatingConfidence {
   reasons: string[];
 }
 
+/** Ce que font les vannes un jour donné. Eau et dehors : 2.15.0, absents sans sonde choisie. */
+export interface HeatingDay extends ValveFigures {
+  day: string;
+  /** Moyenne des heures occupées, en °C ; `null` : pas de mesure. L'eau : relais en marche. */
+  water?: number | null;
+  outdoor?: number | null;
+}
+
+/** Les jours froids, ou les jours doux, ensemble (contrat §3.11). */
+export interface HeatingSide {
+  days: string[];
+  outdoor: number;
+  water: number | null;
+  valve_median: number;
+  full_open_share: number;
+  cold_share: number;
+}
+
+export interface HeatingSlope {
+  reading: "even" | "too_flat" | "too_steep" | "unknown";
+  reasons: string[];
+  colder: HeatingSide | null;
+  milder: HeatingSide | null;
+}
+
+/** Sonde choisie ; `entity_id` nul : elle n'existe plus. */
+export interface HeatingProbe {
+  entity_id: string | null;
+  name: string | null;
+}
+
 /** Ce que font les vannes, sur un jour ou sur toute la période. Parts de 0 à 1. */
 export interface ValveFigures {
   readings: number;
@@ -570,17 +601,21 @@ export interface HeatingAnalysis {
     judged_heads: number;
     excluded: { head_id: string; reason: string }[];
     short_heads: string[];
-    days: (ValveFigures & { day: string })[];
+    days: HeatingDay[];
     /** Jours où la chaudière était sans doute arrêtée, mais comptés. */
     suspect_days: string[];
     /** Les mêmes, écartés d'office : absents de `occupancy.days` et des chiffres. */
-    left_out_days: (ValveFigures & { day: string })[];
+    left_out_days: HeatingDay[];
     /** À l'heure où les pièces doivent être prêtes ; `null` : heure non donnée. */
     morning?: HeatingMorning | null;
+    /** Jours froids et jours doux comparés ; `null` : pas de sonde du dehors (2.15.0). */
+    slope?: HeatingSlope | null;
   };
   heads: HeatingHead[];
   /** Absent d'une intégration plus ancienne que cet écran. */
   comparisons?: HeatingComparisons;
+  /** Sondes choisies (2.15.0) ; `null` : leur fichier est illisible. */
+  probes?: { outdoor: HeatingProbe | null; water: HeatingProbe | null } | null;
 }
 
 /** Demande de `heating/analysis` : un circuit OU des pièces. */

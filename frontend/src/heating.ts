@@ -11,6 +11,7 @@ import { property, state } from "lit/decorators.js";
 
 import { customElement } from "./define";
 import "./heating-balancing";
+import "./heating-weather";
 import { renderCurve } from "./heating-curve";
 import { beyondKept, errorKey } from "./heating-reading";
 import {
@@ -147,7 +148,16 @@ export class DanfossAllyHeating extends LitElement {
     return html`
       ${this._renderSettings(a)} ${this._renderSuspects(a)} ${this._renderLeftOut(a)}
       ${this.tab === "curve"
-        ? renderCurve(this.hass, this.nav, a, this._canNote() ? () => noteChange(this, "curve") : null)
+        ? html`${renderCurve(this.hass, this.nav, a, this._canNote() ? () => noteChange(this, "curve") : null)}
+            <danfoss-ally-probes
+              .hass=${this.hass}
+              .analysis=${a}
+              .dark=${this.dark}
+              .canEdit=${this._canNote()}
+              .busy=${this.session.busy}
+              .saved=${() => this.session.probesChanged()}
+              @probes-open=${this._changed}
+            ></danfoss-ally-probes>`
         : html`<danfoss-ally-balancing
             .hass=${this.hass}
             .overview=${this.overview}

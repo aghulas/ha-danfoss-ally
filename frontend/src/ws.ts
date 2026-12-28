@@ -329,6 +329,24 @@ export async function deleteVolumes(hass: HassLike, volumes: string[]): Promise<
   }
 }
 
+/**
+ * Choisit les sondes du dehors et de l'eau (administrateur) ; `null` n'en garde aucune, un champ
+ * absent ne change pas. Ne règle rien dans le chauffage.
+ */
+export async function saveProbes(
+  hass: HassLike,
+  fields: Pick<HeatingRequest, "circuit" | "targets"> & {
+    outdoor?: string | null;
+    water?: string | null;
+  },
+): Promise<void> {
+  try {
+    await hass.callWS({ type: "danfoss_ally_cloud/heating/probes/save", ...fields });
+  } catch (err) {
+    throw toCommandError(err);
+  }
+}
+
 const JOURNAL = "danfoss_ally_cloud/heating/journal";
 
 /** Appelle une commande du journal des réglages ; un refus lève une `ScheduleCommandError`. */

@@ -406,8 +406,8 @@ room sensors and the boiler relays only. They say where to look; they command no
 sentence (the frontend translates the codes). Computation: `heating_indicators.py` (pure); circuits
 and history: `heating_history.py`.
 
-**What the heads cannot tell**: the flow and water temperatures, the outdoor temperature, the flow
-in a radiator, the cause of a lack of heat. Hence no confidence above `medium`: only a check on site
+**What the heads cannot tell**: the water temperature and the outdoor one (unless the user chose
+sensors for them, §3.11), the flow in a radiator, the cause of a lack of heat. Hence no confidence above `medium`: only a check on site
 can raise it.
 
 **Circuit** (`heating/circuits`):
@@ -487,6 +487,7 @@ can raise it.
 
 `head_temperature` (2.12.0) is what the head itself reads, even when a room sensor replaces it in
 `temperature`. `parts` and `comparisons` (2.12.0): §3.9.
+`probes`, `slope` of `indicators`, `water` and `outdoor` of a day (2.15.0): §3.11.
 
 Shares are 0–1, temperatures °C, speeds °C/h; a figure that cannot be computed is null.
 
@@ -559,7 +560,8 @@ figures in view: they are not proven elsewhere.
 served or too hot, judged without room sensors), `many_heads_excluded`, `hourly_means`,
 `suspect_days` (a day the boiler was probably off is counted, see above; the reason is given on the
 circuit and on every head read on such a day), `valve_not_calibrated`. For information:
-`no_room_sensor`, `morning_not_checked`, `outdoor_and_water_temperature_unknown`, `not_verified_on_site`. With `none`:
+`no_room_sensor`, `morning_not_checked`, `outdoor_and_water_temperature_unknown` (or
+`water_temperature_unknown`, `outdoor_temperature_unknown` when only one is, §3.11), `not_verified_on_site`. With `none`:
 `occupancy_unknown`, `no_valve_history`, `no_temperature_history`, `not_enough_data`,
 `too_few_heads`.
 
@@ -850,6 +852,60 @@ answer is that of 2.12.0, so an older page still open is not misled by positions
   temperature: they are compared by their own heads too (`by_head`).
 - **Near places** (`to_look_at`) come from the names of the radiators' Danfoss rooms, never from the name the user
   gave.
+
+### 3.11 Water and outdoor temperature (`probes`, 2.15.0)
+
+Two temperature sensors of Home Assistant, chosen by an administrator, read beside the valves: one
+for the outdoor air, for every circuit; one for the water of each circuit that has a relay. **They
+are only read**, nothing is sent to a device, and they change neither the reading of the circuit nor
+that of a radiator. Storage: `heating_probes.py`; figures: `heating_weather.py` (pure).
+
+**Choosing them** (`heating/probes/save`): `outdoor` and `water` are entity ids, or `null` for none; a
+field not given is left as it is. `water` needs a `circuit`; `targets` only tell which account is meant.
+A sensor must exist (`unknown_sensor`) and have a temperature unit and the state class `measurement`
+(`not_a_temperature`): without it Home Assistant keeps no statistics. It is remembered by its registry
+id when it has one, so renaming it changes nothing.
+
+**Storage.** As for the volumes (§3.10): a versioned `Store` per config entry
+(`danfoss_ally_cloud.<entry_id>.heating_probes`), every write read back (`probes_not_saved`), a file that
+cannot be read left as it is (`probes_unavailable`), deletion with the entry, nothing in the diagnostics.
+
+**In the analysis**
+
+- `probes`: `{"outdoor": Probe, "water": Probe}`, those that serve this circuit. `Probe` is `null` when
+  none is chosen, else `{"entity_id", "name"}`, both `null` when the sensor was deleted since. `probes` is
+  itself `null` when the file cannot be read; the fields below are then absent.
+- Each day of `indicators.days` and `left_out_days` has `outdoor` and `water`: °C, means of the occupied
+  hours, from the same statistics and step as the valves; `null` without a measurement. `outdoor` needs
+  half of the steps of the day. `water` leaves out the steps with the boiler relay off; a step the relay's
+  history does not cover is kept.
+- The reason `outdoor_and_water_temperature_unknown` becomes `water_temperature_unknown` or
+  `outdoor_temperature_unknown` when only one is missing, and goes away when both are known. The
+  confidence level does not change.
+- `indicators.slope`: `null` without an outdoor sensor, else:
+
+```json
+{
+  "reading": "even", "reasons": ["few_days"],
+  "colder": {"days": ["2026-01-05", "2026-01-06"], "outdoor": 1.9, "water": 66.8, "valve_median": 37.5, "full_open_share": 0.05, "cold_share": 0.12},
+  "milder": {"days": ["2026-01-07", "2026-01-08", "2026-01-09"], "outdoor": 10.1, "water": 52.6, "valve_median": 33.2, "full_open_share": 0.09, "cold_share": 0.06}
+}
+```
+
+**`slope`: do the valves work alike whatever the weather?** The days are split halfway between the coldest
+and the mildest one, suspect days left out, and those with fewer than half of the usual valve readings; each day counts once.
+
+| `reading` | Rule |
+|---|---|
+| `even` | median openings less than 10 points apart: the slope seems to follow the weather |
+| `too_flat` | valves at least 10 points more open on the colder days: the water may not rise enough |
+| `too_steep` | valves at least 10 points less open on the colder days: the water may rise too much |
+| `unknown` | see `reasons`: `circuit_unknown`; `outdoor_not_read`; `weather_alike` (fewer than 2 days on a side, or less than 5 °C between the two means); `suspect_days` (the boiler was probably off on all of them); `valves_at_their_limit` (more than half of the readings fully open, or a median of 10 % or less, on both sides); `against_circuit` (the circuit is `water_too_hot` or `water_too_hot_by_day` while the valves say `too_flat`, or `water_too_cold` or `water_too_hot_by_day` while they say `too_steep`: two opposite directions are never given) |
+
+`few_days`: fewer than 3 days on one side. It is a **direction, never a value**: sun, wind and people
+count too, and balancing comes first (§3.7). These thresholds are choices of this integration, checked
+against a single install: they are not proven elsewhere. The journal (§3.8) does not use the sensors, and
+does not correct for the weather.
 
 ## 4. Cloud calls (`api/` layer)
 
@@ -1411,6 +1467,7 @@ on for a supervised real-hardware validation session. Values are validated befor
 | `danfoss_ally_cloud/overview` | `entry_id` (optional) | `FleetOverview` (§3.6) | all |
 | `danfoss_ally_cloud/heating/circuits` | `entry_id` (optional) | `{"circuits": [Circuit]}` (§3.7) | all |
 | `danfoss_ally_cloud/heating/analysis` | `circuit` or `targets`, `step`?, `period_days`?, `days`?, `exclude_days`?, `start_hour`?, `end_hour`?, `volumes`? | `HeatingAnalysis` (§3.7) | all |
+| `danfoss_ally_cloud/heating/probes/save` | `outdoor`?, `water`? (entity id, or `null` for none), `circuit` or `targets`? | `{"outdoor": Probe, "water": Probe}` (§3.11) | administrator |
 | `danfoss_ally_cloud/heating/volumes` | `entry_id` (optional) | `{"volumes": [Volume]}` (§3.10) | all |
 | `danfoss_ally_cloud/heating/volumes/save` | `name`, `heads` (ids), `circuit` or `targets`, `volume`? (id: change that one) | `{"volume": Volume}` | administrator |
 | `danfoss_ally_cloud/heating/volumes/delete` | `volumes` (ids) | `{"volumes": ["…"]}`, those deleted | administrator |
@@ -1480,6 +1537,10 @@ stable.
 | `name_taken` | `heating/volumes/save`: another place of the circuit has this name |
 | `volumes_not_saved` | `heating/volumes/save`, `delete`: the disk refused the write, nothing is changed (§3.10) |
 | `volumes_unavailable` | `heating/volumes*`: the file of the volumes cannot be read (§3.10) |
+| `unknown_sensor` | `heating/probes/save`: no such sensor |
+| `not_a_temperature` | `heating/probes/save`: the sensor has no temperature statistics (§3.11) |
+| `probes_not_saved` | `heating/probes/save`: the disk refused the write, nothing is changed (§3.11) |
+| `probes_unavailable` | `heating/probes/save`: the file of the sensors cannot be read (§3.11) |
 | `empty_devices` | a room create/attach was given no head |
 | `no_members_left` | detaching would leave the room with no head (use `delete_room`) |
 
@@ -1855,11 +1916,11 @@ explains, the user decides, nothing is set. Address `/balancing`. Reads `heating
 
 ### 8.6 Heating curve (panel tab "Heating curve", 2.8.0)
 
-Is the water of the circuit too hot or not hot enough, from what the valves do. **Read only**, address
-`/heating-curve`, with the choices, days, suspect days and errors of §8.5.
+Is the water of the circuit too hot or not hot enough, from what the valves do. **Nothing is set in the
+heating**; an administrator can choose the two sensors of §3.11. Address `/heating-curve`, with the choices, days, suspect days and errors of §8.5.
 
 - **Reading** of the circuit (§3.7) with its confidence and reasons. It gives a **direction, never a
-  value** for the slope, and says so: neither the water nor the outdoor temperature is known.
+  value** for the slope, and says so, with or without the water and outdoor temperatures.
 - **The morning**: the days and hours settings (§8.5) hold the time the rooms must be ready
   (`ready_at`), empty by default and remembered by the browser. With it, the share of readings fully open
   and cold at that time and the number of mornings without margin are given. Without it, when the
@@ -1868,7 +1929,14 @@ Is the water of the circuit too hot or not hot enough, from what the valves do. 
   reading, their number is given with a link to "Balancing".
 - **Day by day**: share of the readings nearly closed, regulating and fully open, median opening and
   share of cold readings. An occupied day without a measurement stays in the list and says so.
-  When no radiator counts for the circuit there is no list: the reasons are given instead.
+  When no radiator counts for the circuit there is no list: the reasons are given instead. The columns
+  "Outdoors" and "Water" (§3.11) are there only when at least one day has a figure.
+- **Cold and mild days** (`slope`, §3.11): with an outdoor sensor, what the valves do on each, or why
+  they cannot be compared.
+- **Water and outdoor sensors**: folded at the bottom. An administrator picks them among the temperature
+  sensors that have statistics, this integration's own left out, then saves; the analysis is read again. Others see
+  which are used. Rooms picked by hand have no water sensor. With an older integration (no `probes` in
+  the answer) nothing of this is shown.
 - **Radiators not counted** (`excluded`) are listed by reason.
 
 ### 8.7 Journal (panel tab "Journal", 2.9.0)
