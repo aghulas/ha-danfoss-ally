@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.14.0 — The mornings checked before a lower heating curve
 
 **Added**
 
@@ -20,7 +20,10 @@
 - A Companion room (`companion_set_room`) that already lists a Popp or Hive head now refuses its
   setpoint, with a message. Until now that head was skipped silently and only the Danfoss heads
   followed. Take it out of the room to set the others. Rooms of Danfoss heads do not change.
-- `pydanfoss-cloud` 0.18.0 is now required.
+- `pydanfoss-cloud` 0.18.0 is now required (0.17.2 before).
+
+The morning check was replayed on recorded data from two circuits of a live site. The valve calibration, and
+the Popp and Hive heads, are covered by the test suite only: neither has been tried on real heads yet.
 
 ## 2.13.1 — No false holiday alerts in the last week
 
