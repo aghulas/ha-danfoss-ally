@@ -305,7 +305,7 @@ describe("panneau — relecture automatique", () => {
     expect(el._analysisData().overview).toBe(el._overview);
     push("sensor.ally");
     await tick(PERIOD_MS);
-    el._path = "/history/1";
+    el._path = "/room/1";
     expect(el._analysisData().overview).toBe(el._overview);
   });
 
@@ -402,8 +402,8 @@ describe("panneau — relecture automatique", () => {
     expect(el._overviewFailed).toBe(true);
   });
 
-  it("un onglet d'analyse ouvert avant les pièces se complète, puis se fige", async () => {
-    const { el, answers } = await openPanel("/history/1");
+  it("une page d'analyse ouverte avant les pièces se complète, puis se fige", async () => {
+    const { el, answers } = await openPanel("/room/1");
     el._overview = overview(0, 0);
     el._rooms = [];
     el._frozen = null;
@@ -422,8 +422,8 @@ describe("panneau — relecture automatique", () => {
     expect(el._analysisData()).toBe(complete);
   });
 
-  it("revenir sur un onglet d'analyse reprend l'état du moment", async () => {
-    const { el } = await openPanel("/history/1");
+  it("revenir sur une page d'analyse reprend l'état du moment", async () => {
+    const { el } = await openPanel("/room/1");
     const before = el._analysisData();
     const move = (path: string): void => {
       const old = el._path;
@@ -432,7 +432,7 @@ describe("panneau — relecture automatique", () => {
     };
     move("");
     await tick(PERIOD_MS);
-    move("/history/1");
+    move("/room/1");
     expect(el._analysisData()).not.toBe(before);
     expect(el._analysisData().overview).toBe(el._overview);
   });
@@ -456,6 +456,35 @@ describe("panneau — relecture automatique", () => {
     card.showRooms(rooms(true), older);
     card.showRooms([], readTicket());
     expect(card._rooms[0].heads[0].online).toBe(false);
+  });
+
+  it("« Actualiser » relit aussi le programme de la carte ; une relecture automatique, jamais", async () => {
+    const { el } = await openPanel("/room/1");
+    const refreshSchedule = vi.fn(async () => undefined);
+    el._roomCard = { showRooms: vi.fn(), refreshSchedule };
+    await tick(PERIOD_MS);
+    expect(refreshSchedule).not.toHaveBeenCalled();
+    await el._refresh();
+    expect(refreshSchedule).toHaveBeenCalledTimes(1);
+    // Un pont muet ne bloque pas le bouton.
+    refreshSchedule.mockReturnValue(new Promise(() => undefined));
+    await el._refresh();
+    expect(el._refreshing).toBe(false);
+  });
+
+  it("des appuis répétés ne font qu'une lecture du programme à la fois", async () => {
+    const card: Internals = new DanfossAllyRoomCard();
+    card.setConfig({ room_id: "1" });
+    let answer = (_: unknown): void => undefined;
+    const callWS = vi.fn(() => new Promise((resolve) => (answer = resolve)));
+    card.hass = { callWS, language: "en" };
+    const first = card.refreshSchedule();
+    void card.refreshSchedule();
+    expect(callWS).toHaveBeenCalledTimes(1);
+    answer({});
+    await first;
+    void card.refreshSchedule();
+    expect(callWS).toHaveBeenCalledTimes(2);
   });
 
   it("le panneau donne chaque lecture à sa carte, sans relire le programme", async () => {

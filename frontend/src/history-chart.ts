@@ -1,4 +1,4 @@
-/** Géométrie des courbes de l'onglet « Pièce » (contrat §8.4) : échelles, repères, tracés. */
+/** Géométrie des courbes de l'historique d'une pièce (contrat §8.4) : échelles, repères, tracés. */
 import { EXERCISE, type Span, type TimeWindow } from "./history-series";
 
 export type Scale = (value: number) => number;

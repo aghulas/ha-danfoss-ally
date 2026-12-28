@@ -705,7 +705,7 @@ const panel = document.createElement("danfoss-ally-panel") as DanfossAllyPanel;
 // Une copie : `fakeHass` est modifié sur place, alors que Home Assistant ne touche jamais l'ancien `hass`.
 panel.hass = { ...fakeHass };
 // `?panel` : le panneau seul, en pleine largeur ; `&dark` : thème sombre ; `&lang=en` ;
-// `&path=/history/13000000` : une page précise (l'adresse suit alors la navigation).
+// `&path=/room/13000000` : une page précise (l'adresse suit alors la navigation).
 if (params.has("panel")) {
   document.body.classList.add("panel-only");
   const keep = ["dark", "lang", "heat", "user", "live"].filter((k) => params.has(k)).map((k) => `&${k}=${params.get(k)}`);

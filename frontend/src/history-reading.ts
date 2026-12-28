@@ -1,5 +1,5 @@
 /**
- * Phrase de lecture de l'onglet « Pièce » (contrat §8.4) : des constats sur les mesures de la
+ * Phrase de lecture de l'historique d'une pièce (contrat §8.4) : des constats sur les mesures de la
  * période, pondérés par la durée. Ni cause, ni conseil, ni valeur supposée : un constat dont
  * les mesures manquent n'est pas écrit.
  */

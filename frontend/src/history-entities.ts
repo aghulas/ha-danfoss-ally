@@ -4,7 +4,7 @@
  * Elles sont retrouvées par les registres du frontend (appareil de cette intégration, puis
  * `translation_key` ou `device_class`) et par `reading_entities` (§3.3) pour les mesures que
  * Zigbee2MQTT crée lui-même. Jamais d'après leur nom : une entité se renomme. Ce qui n'est
- * pas retrouvé vaut `null`, et l'onglet le dit absent.
+ * pas retrouvé vaut `null`, et l'historique le dit absent.
  */
 import { ALLY_PLATFORM } from "./area";
 import { haDeviceId, roomHeads, roomSensors } from "./element";

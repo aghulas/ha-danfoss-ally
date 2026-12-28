@@ -1197,9 +1197,75 @@ describe("panneau — éléments", () => {
 
   it("la page d'une pièce liste ses têtes, chacune un lien", () => {
     const text = templateText(panel("/room/g1").render());
-    expect(text).toContain("Elements");
+    expect(text).toContain("<h2>Thermostats</h2>");
     expect(text).toContain("/p/room/g1/device/a");
     expect(text).toContain("Battery 80%");
+    expect(text).toContain("Low battery"); // E14, quelle que soit la charge annoncée
+    expect(text).toContain("Valve 20%");
+    expect(text).toContain("Fault E14"); // lequel, pas seulement combien
+  });
+
+  it("changer de pièce abandonne la carte de la précédente, même vers une tête seule", () => {
+    const el = panel("/room/g1");
+    const card = { refreshSchedule: vi.fn(async () => undefined) };
+    el._roomCard = card;
+    el._roomCardId = "g1";
+    el.render();
+    expect(el._roomCardId).toBe("g1");
+    el._path = "/room/g2";
+    el.render();
+    expect(el._roomCard).toBeUndefined();
+    expect(el._roomCardId).toBeUndefined();
+  });
+
+  it("la page d'une pièce montre son historique, tête seule comprise", () => {
+    expect(templateText(panel("/room/g1").render())).toContain("danfoss-ally-room-history");
+    expect(templateText(panel("/history/g1").render())).toContain("danfoss-ally-room-history");
+    expect(templateText(panel("").render())).not.toContain("danfoss-ally-room-history");
+    const el = panel("/room/g1");
+    el._overview = {
+      ...overview,
+      homes: [{ ...overview.homes[0], rooms: [{ ...overview.homes[0].rooms[0], kind: "single_head" }] }],
+    };
+    const text = templateText(el.render());
+    expect(text).toContain("danfoss-ally-room-history");
+    expect(text).toContain("no room-level setting");
+  });
+
+  it("choisir une pièce dans la liste ouvre sa page ; un refus de quitter remet la liste", () => {
+    const el = panel("/room/g1");
+    const select = { value: "g2" };
+    el._navigate = (path: string) => (el._path = path);
+    el._pickRoom(select, "g1");
+    expect(el._path).toBe("/room/g2");
+    expect(select.value).toBe("g2");
+    el._path = "/room/g1";
+    el._navigate = () => undefined;
+    el._pickRoom(select, "g1");
+    expect(select.value).toBe("g1");
+  });
+
+  it("la carte de la page ne redit ni le nom, ni la température, ni les têtes", () => {
+    const card = new DanfossAllyRoomCard() as Internals;
+    card.setConfig({ room_id: "g1" });
+    card.hass = { callWS: async () => ({}), callService: async () => undefined, language: "en" };
+    card._info = { is_admin: true };
+    const room = { ...rooms[0], temperature: 19.3, setpoint: 21, mode: "at_home", writable: true, climate_entity_id: "climate.x" };
+    card._rooms = [room];
+    const alone = templateText(card.render());
+    expect(alone).toContain("19.3");
+    expect(alone).toContain("Salle 1 #1");
+    card.inPanel = true;
+    const text = templateText(card.render());
+    expect(text).toContain("Setpoints and schedule");
+    expect(text).toContain("Edit schedule");
+    expect(text).toContain("Warmer");
+    expect(text).not.toContain("19.3");
+    expect(text).not.toContain("Salle 1");
+    expect(text).not.toContain("Refresh");
+    // Mode sans réglage : la consigne n'est dite que par la page.
+    card._rooms = [{ ...room, mode: "holiday" }];
+    expect(templateText(card.render())).not.toContain("Room setpoint");
   });
 
   it("la page d'une tête montre son état connu et un lien vers sa pièce", () => {

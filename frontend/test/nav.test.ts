@@ -1,7 +1,7 @@
 /** Navigation du panneau (contrat §8.2) : logique pure. Données synthétiques. */
 import { describe, expect, it } from "vitest";
 
-import { BALANCING_PATH, CURVE_PATH, FLEET_PATH, JOURNAL_PATH, PANEL_TABS, elementPath, findRoom, historyPath, parsePath, roomPath, showMenuButton, tabOf } from "../src/nav";
+import { BALANCING_PATH, CURVE_PATH, FLEET_PATH, JOURNAL_PATH, PANEL_TABS, elementPath, findRoom, parsePath, roomNeighbours, roomPath, showMenuButton, tabOf } from "../src/nav";
 import type { FleetOverview, FleetRoom } from "../src/types";
 
 const room = (id: string, name: string): FleetRoom => ({
@@ -56,24 +56,37 @@ describe("navigation du panneau", () => {
     expect(roomPath("a/b")).toBe("/room/a%2Fb");
   });
 
-  it("`/history[/<id>]` est l'onglet « Pièce »", () => {
-    expect(parsePath("/history")).toEqual({ view: "history" });
-    expect(parsePath(historyPath("a/b"))).toEqual({ view: "history", roomId: "a/b" });
+  it("les anciennes adresses de l'onglet « Pièce » mènent à la page de la pièce", () => {
+    expect(parsePath("/history/a%2Fb")).toEqual({ view: "room", roomId: "a/b" });
+    expect(parsePath("/history")).toEqual({ view: "fleet" });
     expect(parsePath("/history/g1/x")).toEqual({ view: "fleet" });
-    expect(historyPath()).toBe("/history");
+  });
+
+  it("la pièce d'avant et celle d'après suivent l'ordre du bâtiment, en boucle, d'une maison à l'autre", () => {
+    const ids = (id: string): (string | undefined)[] => {
+      const around = roomNeighbours(overview, id);
+      return [around?.previous.id, around?.next.id];
+    };
+    const all = overview.homes.flatMap((h) => h.rooms.map((r) => r.id));
+    all.forEach((id, i) => {
+      expect(ids(id)).toEqual([all[(i + all.length - 1) % all.length], all[(i + 1) % all.length]]);
+    });
+    expect(roomNeighbours(overview, "gone")).toBeNull();
+    const alone = { ...overview, homes: [{ ...overview.homes[0]!, rooms: overview.homes[0]!.rooms.slice(0, 1) }] };
+    expect(roomNeighbours(alone, all[0]!)).toBeNull();
   });
 
   it("les pages de pièce et d'élément gardent leur adresse, sous l'onglet du bâtiment", () => {
     for (const path of ["", roomPath("g1"), elementPath("d1"), elementPath("d1", "g1")]) {
       expect(tabOf(parsePath(path))).toBe("building");
     }
-    expect(tabOf(parsePath("/history/g1"))).toBe("history");
+    expect(tabOf(parsePath("/history/g1"))).toBe("building");
     expect(tabOf(parsePath(BALANCING_PATH))).toBe("balancing");
     expect(tabOf(parsePath(CURVE_PATH))).toBe("curve");
     expect(tabOf(parsePath(JOURNAL_PATH))).toBe("journal");
     expect(tabOf(parsePath("/room/g1"))).toBe("building");
     expect(parsePath("/balancing/x")).toEqual({ view: "fleet" });
-    expect(PANEL_TABS).toEqual(["building", "history", "balancing", "curve", "journal"]);
+    expect(PANEL_TABS).toEqual(["building", "balancing", "curve", "journal"]);
   });
 
   it("retrouve une pièce et sa maison dans la vue d'ensemble", () => {

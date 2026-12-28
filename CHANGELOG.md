@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+**Changed**
+
+- Side panel: a room now has a single page. Click a room in the building and everything is there: its state,
+  its history charts, its setpoints and schedule, its thermostats and its entities. The "Room" tab is gone;
+  links to it still work.
+- That page has the list of the rooms, and arrows to the previous and next one. The period of the charts is
+  kept from room to room.
+- Rooms with a single thermostat show their history on their page too.
+- Nothing is shown twice any more: one state, one list of thermostats, one "Refresh" button, which also
+  reads the schedule and the charts again. The room card on dashboards does not change.
+
 ## 2.15.0 — Water and outdoor temperature beside the valves
 
 **Added**

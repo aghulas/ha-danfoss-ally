@@ -1,9 +1,9 @@
 /**
- * Onglet « Pièce » du panneau (contrat §8.4), en LECTURE SEULE : pour une pièce et une période,
+ * Historique de la page d'une pièce (contrat §8.4), en LECTURE SEULE : pour une pièce et une période,
  * la température de chaque tête et de la sonde de pièce, la consigne, l'ouverture des vannes,
  * la demande de chauffe et l'état du relais, sur le même axe du temps.
  *
- * Un trou de mesure reste un trou, une mesure absente est dite absente. L'onglet montre ; il ne
+ * Un trou de mesure reste un trou, une mesure absente est dite absente. Il montre ; il ne
  * règle rien et ne conseille rien. Calculs : `history-series`, `history-reading`,
  * `history-chart` ; entités : `history-entities` ; lecture : `history-data`.
  */
@@ -44,6 +44,20 @@ const TIP_WIDTH = 210;
 /** Au-dessous de cette part mesurée, la série est citée comme incomplète. */
 const COMPLETE = 0.98;
 
+/** Choix de lecture, gardés par le panneau d'une pièce à l'autre. */
+export interface HistoryView {
+  days: PeriodDays;
+  /** Nombre de périodes en arrière (0 = celle qui finit aujourd'hui). */
+  back: number;
+  /** Vannes, demande et relais dépliés ; `null` : selon la largeur. */
+  more: boolean | null;
+}
+
+export const newHistoryView = (): HistoryView => ({ days: 1, back: 0, more: null });
+
+/** Au-dessous (téléphone), les graphiques qui suivent la température sont repliés d'office. */
+const WIDE = 560;
+
 interface Mark {
   series: Series;
   /** Classe ou couleur du trait ; `dash` au-delà de huit têtes, plutôt qu'une teinte répétée seule. */
@@ -57,15 +71,13 @@ export class DanfossAllyRoomHistory extends LitElement {
   @property({ attribute: false }) public hass?: HassLike;
   @property({ attribute: false }) public overview: FleetOverview | null = null;
   @property({ attribute: false }) public rooms: Room[] = [];
-  /** `id` de la pièce dans la vue d'ensemble ; sans lui, la première. */
-  @property({ attribute: false }) public roomId?: string;
+  /** `id` de la pièce dans la vue d'ensemble. */
+  @property({ attribute: false }) public roomId = "";
+  @property({ attribute: false }) public view: HistoryView = newHistoryView();
   /** Change à chaque appui sur « Actualiser » du panneau : force une relecture. */
   @property({ attribute: false }) public refreshKey = 0;
   @property({ type: Boolean, reflect: true }) public dark = false;
 
-  @state() private _days: PeriodDays = 1;
-  /** Nombre de périodes en arrière (0 = celle qui finit aujourd'hui). */
-  @state() private _back = 0;
   @state() private _history: RoomHistory | null = null;
   @state() private _busy = false;
   @state() private _width = 600;
@@ -133,22 +145,22 @@ export class DanfossAllyRoomHistory extends LitElement {
     globalThis.document?.removeEventListener("pointerdown", this._onOutside);
   }
 
-  private _found(): ReturnType<typeof findRoom> {
-    const first = this.overview?.homes.find((h) => h.rooms.length > 0)?.rooms[0]?.id;
-    const id = this.roomId ?? first;
-    return id === undefined ? null : findRoom(this.overview, id);
+  /** Change un choix de lecture, sur l'objet partagé avec le panneau. */
+  private _choose(change: Partial<HistoryView>): void {
+    Object.assign(this.view, change);
+    this.requestUpdate();
   }
 
   /** Relit l'historique si la pièce, la période, ses entités ou `refreshKey` ont changé. */
   private async _load(): Promise<void> {
-    const found = this._found();
+    const found = findRoom(this.overview, this.roomId);
     if (!this.hass || !found) {
       return;
     }
     const sources = roomSources(this.hass, found.home, found.room, this.rooms);
-    const win = timeWindow(this._days, this._back, Date.now());
+    const win = timeWindow(this.view.days, this.view.back, Date.now());
     // `win.start` : une page laissée ouverte passe minuit, ses dates et ses courbes ensemble.
-    const key = [found.room.id, this._days, win.start, this.refreshKey, sourcesKey(sources)].join("|");
+    const key = [found.room.id, this.view.days, win.start, this.refreshKey, sourcesKey(sources)].join("|");
     if (key === this._key) {
       return;
     }
@@ -163,7 +175,7 @@ export class DanfossAllyRoomHistory extends LitElement {
       this._history = null;
       this._shownRoom = found.room.id;
     }
-    const history = await fetchRoomHistory(this.hass, sources, this._days, win);
+    const history = await fetchRoomHistory(this.hass, sources, this.view.days, win);
     if (key === this._key) {
       this._history = history;
       this._busy = false;
@@ -187,84 +199,54 @@ export class DanfossAllyRoomHistory extends LitElement {
   // --- Rendu ---------------------------------------------------------------------------------
 
   protected render(): TemplateResult {
-    const homes = (this.overview?.homes ?? []).filter((h) => h.rooms.length > 0);
-    const found = this._found();
     const history = this._history;
     return html`
       <section>
-        <h2>${t(this.hass, "hist_title")}</h2>
-        ${homes.length === 0
-          ? html`<p class="note">${t(this.hass, "hist_no_rooms")}</p>`
-          : this._renderFilters(homes, found?.room.id)}
+        <div class="history-head">
+          <h2>${t(this.hass, "hist_title")}</h2>
+          ${this._renderFilters()}
+        </div>
         <div class="measure"></div>
-        ${homes.length > 0 && !found
-          ? html`<p class="note">${t(this.hass, "nav_room_not_found")}</p>`
-          : nothing}
-        ${found && !history
-          ? html`<p class="note" role="status">${t(this.hass, "hist_loading")}</p>`
-          : nothing}
-        ${found && history
+        ${history
           ? html`<div class=${this._busy ? "busy" : ""} aria-busy=${this._busy}>
               ${this._renderHistory(history)}
             </div>`
-          : nothing}
+          : html`<p class="note loading" role="status">${t(this.hass, "hist_loading")}</p>`}
       </section>
     `;
   }
 
-  private _renderFilters(homes: FleetOverview["homes"], current: string | undefined): TemplateResult {
-    const win = timeWindow(this._days, this._back, Date.now());
+  private _renderFilters(): TemplateResult {
+    const { days: shown, back } = this.view;
+    const win = timeWindow(shown, back, Date.now());
     const day: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short" };
     const from = this._date(win.start, day);
     const to = this._date(win.end - 1, day);
     return html`
       <div class="filters">
-        <select
-          aria-label=${t(this.hass, "hist_room")}
-          @change=${(ev: Event) => this._pickRoom((ev.target as HTMLSelectElement).value)}
-        >
-          ${homes.map((home) => {
-            const options = home.rooms.map(
-              (r) => html`<option value=${r.id} .selected=${r.id === current}>${r.name}</option>`,
-            );
-            return homes.length > 1
-              ? html`<optgroup label=${home.name}>${options}</optgroup>`
-              : options;
-          })}
-        </select>
         <span class="group" role="group" aria-label=${t(this.hass, "hist_period")}>
           ${PERIODS.map(
             (days) => html`<button
-              aria-pressed=${days === this._days ? "true" : "false"}
-              @click=${() => this._pickPeriod(days)}
+              aria-pressed=${days === shown ? "true" : "false"}
+              @click=${() => this._choose({ days, back: 0 })}
             >
               ${days === 1 ? t(this.hass, "hist_day") : t(this.hass, "hist_days_n", { n: days })}
             </button>`,
           )}
         </span>
         <span class="group">
-          <button aria-label=${t(this.hass, "hist_previous")} @click=${() => (this._back += 1)}>‹</button>
+          <button aria-label=${t(this.hass, "hist_previous")} @click=${() => this._choose({ back: back + 1 })}>‹</button>
           <span class="dates">${from === to ? from : `${from} – ${to}`}</span>
           <button
             aria-label=${t(this.hass, "hist_next")}
-            ?disabled=${this._back === 0}
-            @click=${() => (this._back -= 1)}
+            ?disabled=${back === 0}
+            @click=${() => this._choose({ back: back - 1 })}
           >
             ›
           </button>
         </span>
       </div>
     `;
-  }
-
-  private _pickPeriod(days: PeriodDays): void {
-    this._days = days;
-    this._back = 0;
-  }
-
-  /** Le panneau possède l'adresse : il change de pièce, puis redonne `roomId`. */
-  private _pickRoom(roomId: string): void {
-    this.dispatchEvent(new CustomEvent("room-picked", { detail: { roomId } }));
   }
 
   private _renderHistory(h: RoomHistory): TemplateResult {
@@ -309,8 +291,8 @@ export class DanfossAllyRoomHistory extends LitElement {
     const onOff = (v: number): string =>
       t(this.hass, v === EXERCISE ? "valve_exercise" : v > 0 ? "hist_on" : "hist_off");
     const temperatureTitle = t(this.hass, "hist_temperature", { unit });
+    const more = this.view.more ?? this._width >= WIDE;
     return html`
-      ${this._renderReading(h, unit)}
       <div
         class="charts"
         @pointerleave=${this._onLeave}
@@ -326,6 +308,8 @@ export class DanfossAllyRoomHistory extends LitElement {
           ? html`<p class="absent">${t(this.hass, "hist_no_sensor")}</p>`
           : nothing}
 
+        <details class="more" ?open=${more}>
+        <summary @click=${(ev: Event) => this._toggleMore(ev)}>${t(this.hass, "hist_more")}</summary>
         <h3>${t(this.hass, "hist_valve")}</h3>
         ${this._renderLegend(valves)}
         ${valves.some((m) => m.series.status === "ok")
@@ -338,6 +322,7 @@ export class DanfossAllyRoomHistory extends LitElement {
           ? this._renderBands(h, "hist_relay", relays)
           : html`<h3>${t(this.hass, "hist_relay")}</h3>
               <p class="absent">${t(this.hass, "hist_no_relay")}</p>`}
+        </details>
         ${this._renderTip(h, [
           { title: "", marks: temperatures, format: degrees },
           { title: t(this.hass, "hist_valve"), marks: valves, format: percent },
@@ -345,7 +330,8 @@ export class DanfossAllyRoomHistory extends LitElement {
           { title: t(this.hass, "hist_relay"), marks: relays, format: onOff },
         ])}
       </div>
-      ${this._days > RECENT_DAYS
+      ${this._renderReading(h, unit)}
+      ${this.view.days > RECENT_DAYS
         ? html`<p class="note">
             ${t(this.hass, "hist_hourly")} ${t(this.hass, "hist_recent_only")}
           </p>`
@@ -358,6 +344,11 @@ export class DanfossAllyRoomHistory extends LitElement {
         { title: t(this.hass, "hist_relay"), marks: relays, digits: 0, binary: true },
       ])}
     `;
+  }
+
+  /** Le clic arrive avant que le navigateur n'ouvre ou ne ferme. */
+  private _toggleMore(ev: Event): void {
+    this.view.more = !(ev.currentTarget as HTMLElement).closest("details")!.open;
   }
 
   /** Lecture de la période : seulement ce que les mesures montrent, et ce qui leur manque. */
@@ -427,7 +418,7 @@ export class DanfossAllyRoomHistory extends LitElement {
         ${facts.length > 0
           ? html`<p class="note">
               ${t(this.hass, "hist_read_caveat")}
-              ${this._days > RECENT_DAYS ? t(this.hass, "hist_read_hourly") : nothing}
+              ${this.view.days > RECENT_DAYS ? t(this.hass, "hist_read_hourly") : nothing}
             </p>`
           : nothing}
       </div>
@@ -465,7 +456,7 @@ export class DanfossAllyRoomHistory extends LitElement {
     return timeTicks(h.window, this._width - LEFT - RIGHT).map(({ t: at, midnight }) => {
       const px = x(at);
       const label =
-        this._days === 1
+        this.view.days === 1
           ? this._date(at, { hour: "2-digit", minute: "2-digit" })
           : midnight
             ? this._date(at, { day: "numeric", month: "short" })

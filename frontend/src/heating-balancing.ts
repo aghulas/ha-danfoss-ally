@@ -51,7 +51,7 @@ import {
 } from "./heating-text";
 import { noteChange } from "./journal";
 import { numberText, t } from "./localize";
-import { CURVE_PATH, type PanelNav, findRoom, historyPath } from "./nav";
+import { CURVE_PATH, type PanelNav, findRoom, roomPath } from "./nav";
 import { roomHistoryStyles } from "./room-history-styles";
 import type {
   FleetOverview,
@@ -384,13 +384,13 @@ export class DanfossAllyBalancing extends LitElement {
 
   // --- Tableau ---------------------------------------------------------------------------------
 
-  /** Nom du radiateur, lien vers sa pièce dans l'onglet « Pièce » quand elle est connue. */
+  /** Nom du radiateur, lien vers la page de sa pièce quand elle est connue. */
   private _renderName(head: HeatingHead): TemplateResult {
     const found = findRoom(this.overview, head.target.id);
     if (!found) {
       return html`${head.name}`;
     }
-    const path = historyPath(found.room.id);
+    const path = roomPath(found.room.id);
     return html`<a
       href=${this.nav.href(path)}
       title=${t(this.hass, "heat_open_room", { room: found.room.name })}

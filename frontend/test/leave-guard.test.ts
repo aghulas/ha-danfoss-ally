@@ -346,13 +346,13 @@ describe("panneau — programme modifié", () => {
     const el = panel();
     modify(editor(true));
     const ev = { preventDefault: vi.fn(), button: 0 };
-    el._navigate("/history", ev);
+    el._navigate("/balancing", ev);
     expect(ev.preventDefault).toHaveBeenCalled();
     expect(el._path).toBe("/room/1");
     expect(pushState).not.toHaveBeenCalled();
     ask.mockReturnValue(true);
-    el._navigate("/history", ev);
-    expect(el._path).toBe("/history");
+    el._navigate("/balancing", ev);
+    expect(el._path).toBe("/balancing");
   });
 
   it("retour vu après coup (sans API Navigation) : un refus remet l'adresse", () => {
