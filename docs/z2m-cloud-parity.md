@@ -213,6 +213,14 @@ silently fought forever.
   other members, cleared when it closes or after a maximum duration. There is no proof the
   Danfoss gateway does this [H]; the lever is real [Z]. It also opens the way to door and window
   contacts later.
+  **Limit: covered radiators.** A head with `radiator_covered` true is reported to ignore
+  `window_open_external`: it never shows `open` and keeps heating. This comes from another
+  project's trial (one Popp-branded Ally head, firmware 28, Zigbee2MQTT 2.14.3:
+  [storm1ng/hass-danfoss-ally-gateway#28](https://github.com/storm1ng/hass-danfoss-ally-gateway/pull/28)),
+  not from our hardware [H]. If it holds, propagation has no effect on heads in room-sensor mode
+  (§5.6). The same author's workaround, switching `radiator_covered` off while the window is open
+  and back on afterwards
+  ([#30](https://github.com/storm1ng/hass-danfoss-ally-gateway/pull/30)), is not implemented here.
 - **Heat demand.** The coordinator publishes `<prefix>/bridge/heat_demand` (retained): rooms
   calling for heat, highest valve opening, a timestamp, and a validity period. A consumer treats
   an expired or missing message as "unknown" and applies its own safe default; the coordinator's
