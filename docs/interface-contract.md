@@ -753,7 +753,8 @@ circuit. Computation: `heating_pairs.py` (pure).
   }],
   "pairs": [{"rooms": [0, 3], "reading": "uneven", "favoured": 0, "short": 3, "doubts": ["very_cold"]}],
   "to_look_at": [[0, 3], [2]],
-  "short_alone": [5]
+  "short_alone": [5],
+  "bottlenecks": {"compared": 12, "places": [{"place": 5, "reading": "sometimes", "share": 0.35, "hours": 54.5, "days": 8, "held_days": 8}]}
 }
 ```
 
@@ -810,6 +811,24 @@ least open of those that can; else `[room]` if its radiators could be compared. 
 of the room's name ("E-0" in "E-0 Hall") is shared with another room (or the other half of a split room), only rooms with that same word
 are proposed; its letters and digits alone count, so "E0" is "E-0". `short_alone`: the rooms left,
 which lack heat with nothing to be compared with.
+
+**Bottlenecks** (`bottlenecks`, unreleased): rooms (or volumes) that lack heat **at the very time** most of the
+others have margin, so that hotter water for all would only make up for them. Where a pair compares means over
+a period, this is told step by step over the occupied hours, and against the whole circuit. Computation:
+`heating_bottleneck.py` (pure).
+
+- **A step says nothing of a room**, and is left out, when a value of one of its radiators is missing or at 30 °C or
+  more, the room is not heated or not at its comfort setpoint, the setpoint moved or was not known in the last
+  90 minutes, or the boiler relay was off. These exclusions are only made here: the figures of §3.7 do not change.
+- **Lacks heat**: every radiator ≥ 90 % open, more than 0.5 °C under the setpoint, and not up by 0.2 °C or more
+  over the last hour (a late room is not a bottleneck as long as it warms up). **Has margin**: every radiator under 60 % and
+  within 0.5 °C of the setpoint, or above.
+- A step counts for a room when at least 2 others say something at that time; it counts as held when the room lacks
+  heat and at least half of these others have margin. `compared`: the rooms with 3 days and 12 hours that count.
+- `reading`: `clear` from 50 % of the time (`share`), `sometimes` from 20 %, on at least 3 days (`held_days`); below, the
+  room is not listed. The most often first; `place` is its position in `rooms`.
+- **Not known**: an open window or door, and a silent sensor, whose last value is recorded as if it were read. The
+  thresholds were tried on 8 mild days of December on one install only.
 
 **Not known**: which radiators share a riser, and whether the radiators of a Danfoss room share the
 same air (toilets, floors of a staircase): the user can say it, §3.10. On an Ally gateway, load balancing may also bring the
@@ -1958,7 +1977,8 @@ heating**; an administrator can choose the two sensors and the time of the morni
   and cold at that time and the number of mornings without margin are given. Without it, when the
   water seems too hot, the tab says that the morning is not checked and what to give.
 - **Balance first** is always stated; when radiators are short of heat (`short_heads`), whatever the
-  reading, their number is given with a link to "Balancing". The number of late ones (`late_heads`) is told apart.
+  reading, their number is given with a link to "Balancing". The number of late ones (`late_heads`) is told apart, and so is the
+  number of bottlenecks (§3.9), which "Balancing" names under the comparisons.
 - **Day by day**: share of the readings nearly closed, regulating and fully open, median opening and
   share of cold readings. An occupied day without a measurement stays in the list and says so.
   When no radiator counts for the circuit there is no list: the reasons are given instead. The columns

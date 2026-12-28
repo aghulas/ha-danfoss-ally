@@ -303,6 +303,8 @@ async def test_analysis_of_a_relay_circuit(hass: HomeAssistant) -> None:
     compared = result["comparisons"]
     assert [r["target"]["id"] for r in compared["rooms"]] == ["room_1", "room_2"]
     assert compared["rooms"][0]["reading"] == "no_spare"
+    # Two rooms only: nothing to call one of them the bottleneck of the circuit.
+    assert compared["bottlenecks"] == {"compared": 0, "places": []}
     assert compared["rooms"][0]["short"] == "0xA1"
     assert sum(len(p) for p in compared["periods"]) == DAYS - 1
     assert heads["0xA1"]["parts"][1] == {"valve_mean": 100.0, "gap": -2.0, "head_temperature": 18.0}

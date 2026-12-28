@@ -7,6 +7,9 @@
 - Balancing: a radiator that does not seem to heat is told in the table, with the number of days. Its valve
   is fully open for two hours and its room does not warm up, while others of the circuit do, on at least 3 days
   and on most of the days when it could be told. To check: air, a stuck valve pin, a closed lockshield valve.
+- Balancing: names the places that lack heat at the very time most of the others have some to spare, and how
+  often. "Heating curve" gives their number: look at them before making the water hotter for everyone. The 90
+  minutes after a setpoint change do not count.
 
 **Changed**
 

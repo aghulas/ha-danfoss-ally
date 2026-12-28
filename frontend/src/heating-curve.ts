@@ -27,6 +27,7 @@ export function renderCurve(
   const text = circuitText(c.reading);
   const short = c.short_heads.length;
   const late = c.late_heads?.length ?? 0;
+  const necks = a.comparisons?.bottlenecks?.places.length ?? 0;
   const excluded = excludedHeads(a);
   const tone = { water_too_hot: "ample", water_too_hot_by_day: "alert", water_too_cold: "net", imbalance: "alert" } as const;
   return html`
@@ -48,6 +49,14 @@ export function renderCurve(
       ${short > 0
         ? html`<p>
             ${t(hass, "heat_curve_short", { n: short })}
+            <a href=${nav.href(BALANCING_PATH)} @click=${(ev: Event) => nav.navigate(BALANCING_PATH, ev)}
+              >${t(hass, "heat_curve_to_balancing")}</a
+            >
+          </p>`
+        : nothing}
+      ${necks > 0
+        ? html`<p>
+            ${t(hass, "heat_curve_necks", { n: necks })}
             <a href=${nav.href(BALANCING_PATH)} @click=${(ev: Event) => nav.navigate(BALANCING_PATH, ev)}
               >${t(hass, "heat_curve_to_balancing")}</a
             >
