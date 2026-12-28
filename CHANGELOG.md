@@ -13,15 +13,23 @@
 - Balancing and heating curve: a cold room with its valve fully open is no longer always "short of heat". When
   it was mostly warming up, it is now "Late: cold, but warming up", with other things to check first. Late
   radiators still count for the reading "imbalance".
+
+Nothing is sent to the thermostats or to the heating. Replayed on 8 days recorded in December on two circuits of
+a live site: on one of them, 15 radiators out of 48 are late rather than short of heat. None was reported as not
+heating, and one made up as dead was found whatever its place. Not tried on a real faulty radiator.
+
+## 2.17.0 — The time the rooms must be ready, kept by Home Assistant
+
+**Changed**
+
 - Heating curve: the time the rooms must be ready ("Rooms ready at") is now kept by Home Assistant, for every
   circuit and every device, when an administrator gives it. Until now each browser had its own. For anyone else it
   counts for the visit only.
 - A time already given in a browser still serves there. To have Home Assistant keep it, an administrator opens the
   days and hours settings and presses "Apply" once.
 
-Late and not heating were replayed on 8 days recorded in December on two circuits of a live site: on one of them, 15 radiators out of
-48 are late rather than short of heat. No radiator was reported as not heating, and one made up as dead was found
-whatever its place. Neither has been checked on a real faulty radiator.
+This time only serves the computation; nothing is sent to the thermostats or to the heating. Checked with the test
+suite and in a demo with made-up data. This version has not yet run on a live Home Assistant.
 
 ## 2.16.0 — One page per room
 
