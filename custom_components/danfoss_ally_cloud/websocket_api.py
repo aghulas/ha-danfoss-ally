@@ -319,7 +319,7 @@ def ws_heating_circuits(hass: HomeAssistant, connection, msg: dict) -> None:
         vol.Optional("exclude_days", default=list): [cv.date],
         vol.Optional("start_hour"): vol.All(int, vol.Range(min=0, max=23)),
         vol.Optional("end_hour"): vol.All(int, vol.Range(min=1, max=24)),
-        vol.Optional("ready_at"): cv.time,
+        vol.Optional("ready_at"): vol.Any(None, cv.time),  # not given: the one kept (§3.11)
         vol.Optional("volumes", default=False): bool,
         vol.Optional("entry_id"): str,
     }
@@ -330,6 +330,8 @@ async def ws_heating_analysis(hass: HomeAssistant, connection, msg: dict) -> Non
         store = _read_store(hass, msg)
         book = volumes.find(store) if msg["volumes"] else None
         sensors = probes.find(store)
+        # Read once: a time saved during the analysis is not that of its figures.
+        kept, kept_text = (sensors.ready_at, sensors.ready_text) if sensors else (None, None)
         result = await heating.analysis(
             hass,
             store,
@@ -341,12 +343,13 @@ async def ws_heating_analysis(hass: HomeAssistant, connection, msg: dict) -> Non
             exclude_days=msg["exclude_days"],
             start_hour=msg.get("start_hour"),
             end_hour=msg.get("end_hour"),
-            ready_at=msg.get("ready_at"),
+            ready_at=msg.get("ready_at", kept),
             volumes=(book.volumes.values() if book else ()) if msg["volumes"] else None,
             probes=sensors.payload(msg.get("circuit")) if sensors else None,
         )
         # None: their file cannot be read, which is not the same as "none chosen".
         result.setdefault("probes", None)
+        result["ready_at"] = kept_text
         if msg["volumes"]:
             # Compared by room for want of a readable file: to be said, not passed over.
             result["comparisons"]["volumes_unavailable"] = book is None
@@ -355,7 +358,7 @@ async def ws_heating_analysis(hass: HomeAssistant, connection, msg: dict) -> Non
     await _ws_read(hass, connection, msg, run)
 
 
-# --- Water and outdoor sensors (§3.11): read beside the valves, nothing is set by them ------------
+# --- Sensors and time of the morning (§3.11): for the computation, nothing is set by them ---------
 
 
 @websocket_api.require_admin
@@ -366,6 +369,7 @@ async def ws_heating_analysis(hass: HomeAssistant, connection, msg: dict) -> Non
         vol.Optional("targets"): [dict],  # rooms picked by hand: they only tell which account
         vol.Optional("outdoor"): vol.Any(None, cv.entity_id),
         vol.Optional("water"): vol.Any(None, cv.entity_id),
+        vol.Optional("ready_at"): vol.Any(None, cv.time),
         vol.Optional("entry_id"): str,
     }
 )

@@ -9,8 +9,9 @@
 import {
   DEFAULT_CHOICE,
   type HeatingChoice,
+  browserReady,
   buildRequest,
-  savedReady,
+  forgetBrowserReady,
   usable,
   windowDays,
 } from "./heating-request";
@@ -29,7 +30,7 @@ const codeOf = (err: unknown): string => (err instanceof ScheduleCommandError ? 
 const subject = (r: HeatingRequest): string => JSON.stringify([r.circuit, r.targets]);
 
 export class HeatingSession {
-  public choice: HeatingChoice = { ...DEFAULT_CHOICE, ready: savedReady() };
+  public choice: HeatingChoice = { ...DEFAULT_CHOICE, ready: browserReady() };
   /** `null` tant que les circuits ne sont pas lus. */
   public circuits: HeatingCircuit[] | null = null;
   public analysis: HeatingAnalysis | null = null;
@@ -60,7 +61,12 @@ export class HeatingSession {
     void this._pump();
   }
 
-  public choose(choice: HeatingChoice): void {
+  /** `saved` : Home Assistant garde autre chose qu'avant, la même demande n'a plus la même réponse. */
+  public choose(choice: HeatingChoice, saved = false): void {
+    if (saved || !choice.ready) {
+      forgetBrowserReady();
+    }
+    this._volumes += saved ? 1 : 0;
     this.choice = choice;
     this._dropOther();
     this.onChange?.();
@@ -180,6 +186,14 @@ export class HeatingSession {
     try {
       const analysis = await fetchHeatingAnalysis(hass, request);
       this.analysis = analysis;
+      const own = browserReady();
+      if (analysis.ready_at && own) {
+        // Home Assistant en garde une : elle remplace celle de ce navigateur.
+        forgetBrowserReady();
+        if (this.choice.ready === own) {
+          this.choice = { ...this.choice, ready: undefined };
+        }
+      }
       if (!request.days) {
         this.calendar = windowDays(analysis.window);
       }

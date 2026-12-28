@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+**Changed**
+
+- Heating curve: the time the rooms must be ready ("Rooms ready at") is now kept by Home Assistant, for every
+  circuit and every device, when an administrator gives it. Until now each browser had its own. For anyone else it
+  counts for the visit only.
+- A time already given in a browser still serves there. To have Home Assistant keep it, an administrator opens the
+  days and hours settings and presses "Apply" once.
+
 ## 2.16.0 — One page per room
 
 **Changed**

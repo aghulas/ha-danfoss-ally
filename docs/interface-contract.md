@@ -442,7 +442,7 @@ can raise it.
 | `days` | — | `YYYY-MM-DD` days to keep instead of the occupied days found, all past and at most 35 days old; replaces `period_days` |
 | `exclude_days` | `[]` | days to leave out (holidays, boiler off) |
 | `start_hour`, `end_hour` | — | occupied hours (local, end excluded) instead of those found; both or neither |
-| `ready_at` | — | `HH:MM`, local time the rooms must be warm; without it the mornings are not checked (see below) |
+| `ready_at` | the time kept (§3.11) | `HH:MM`, local time the rooms must be warm; `null`, or none kept: the mornings are not checked (see below) |
 | `volumes` | `false` | `true`: `comparisons` follow the volumes the user defined (§3.10) |
 
 **Response** (`HeatingAnalysis`):
@@ -534,14 +534,14 @@ history was available.
 | `no_clear_sign` | none of these |
 | `unknown` | fewer than 3 heads judged, fewer than 3 days, or occupancy unknown |
 
-**The morning** (`morning`, with `ready_at` only). Water that is too hot by day can be just enough
+**The morning** (`morning`, with a time `ready_at` only, given or kept). Water that is too hot by day can be just enough
 for the warm-up. So the readings of the first 30 minutes from `ready_at` are looked at too, for the
 radiators judged and whose setpoint is then at comfort. A morning is **tight** when ≥ 15 % of them are
 fully open or > 15 % are cold, that is when the water would not be "too hot" by the daytime rule. A
 morning counts with 3 radiators read. `tight` is true from half of the mornings, and null under 3
-mornings. Without `ready_at` nothing is assumed (the start of the setpoints' comfort is not the time
+mornings. Without that time nothing is assumed (the start of the setpoints' comfort is not the time
 the rooms must be warm): `morning` is null. `water_too_hot` then carries the reason
-`morning_not_checked`, as it does when `tight` is null. The journal (§3.8) does not give `ready_at`.
+`morning_not_checked`, as it does when `tight` is null. The journal (§3.8) does not check the mornings, even with a time kept.
 
 **Calibration** (`calibration` of a head): whether it knows the travel of its valve, as its bridge last
 published it (`adaptation_run_status`: `none`, `in_progress`, `found`, `lost`); null when it does
@@ -865,6 +865,11 @@ field not given is left as it is. `water` needs a `circuit`; `targets` only tell
 A sensor must exist (`unknown_sensor`) and have a temperature unit and the state class `measurement`
 (`not_a_temperature`): without it Home Assistant keeps no statistics. It is remembered by its registry
 id when it has one, so renaming it changes nothing.
+
+**The time the rooms must be ready** (`ready_at`, 2.17.0) is chosen by the same command and kept in the same
+file: `HH:MM`, or `null` for none; one time for every circuit of the config entry. An analysis that does not give
+`ready_at` uses it. The answer of `heating/analysis` has the time kept in `ready_at`, whatever the request gave
+(the one used is in `morning`), `null` when none is kept or the file cannot be read.
 
 **Storage.** As for the volumes (§3.10): a versioned `Store` per config entry
 (`danfoss_ally_cloud.<entry_id>.heating_probes`), every write read back (`probes_not_saved`), a file that
@@ -1466,8 +1471,8 @@ on for a supervised real-hardware validation session. Values are validated befor
 | `danfoss_ally_cloud/relays` | `entry_id` (optional) | `{"relays": [Relay]}` | all |
 | `danfoss_ally_cloud/overview` | `entry_id` (optional) | `FleetOverview` (§3.6) | all |
 | `danfoss_ally_cloud/heating/circuits` | `entry_id` (optional) | `{"circuits": [Circuit]}` (§3.7) | all |
-| `danfoss_ally_cloud/heating/analysis` | `circuit` or `targets`, `step`?, `period_days`?, `days`?, `exclude_days`?, `start_hour`?, `end_hour`?, `volumes`? | `HeatingAnalysis` (§3.7) | all |
-| `danfoss_ally_cloud/heating/probes/save` | `outdoor`?, `water`? (entity id, or `null` for none), `circuit` or `targets`? | `{"outdoor": Probe, "water": Probe}` (§3.11) | administrator |
+| `danfoss_ally_cloud/heating/analysis` | `circuit` or `targets`, `step`?, `period_days`?, `days`?, `exclude_days`?, `start_hour`?, `end_hour`?, `ready_at`?, `volumes`? | `HeatingAnalysis` (§3.7) | all |
+| `danfoss_ally_cloud/heating/probes/save` | `outdoor`?, `water`? (entity id, or `null` for none), `ready_at`? (`HH:MM`, or `null`), `circuit` or `targets`? | `{"outdoor": Probe, "water": Probe, "ready_at": "08:30"}` (§3.11) | administrator |
 | `danfoss_ally_cloud/heating/volumes` | `entry_id` (optional) | `{"volumes": [Volume]}` (§3.10) | all |
 | `danfoss_ally_cloud/heating/volumes/save` | `name`, `heads` (ids), `circuit` or `targets`, `volume`? (id: change that one) | `{"volume": Volume}` | administrator |
 | `danfoss_ally_cloud/heating/volumes/delete` | `volumes` (ids) | `{"volumes": ["…"]}`, those deleted | administrator |
@@ -1923,12 +1928,14 @@ explains, the user decides, nothing is set. Address `/balancing`. Reads `heating
 ### 8.6 Heating curve (panel tab "Heating curve", 2.8.0)
 
 Is the water of the circuit too hot or not hot enough, from what the valves do. **Nothing is set in the
-heating**; an administrator can choose the two sensors of §3.11. Address `/heating-curve`, with the choices, days, suspect days and errors of §8.5.
+heating**; an administrator can choose the two sensors and the time of the morning of §3.11. Address `/heating-curve`, with the choices, days, suspect days and errors of §8.5.
 
 - **Reading** of the circuit (§3.7) with its confidence and reasons. It gives a **direction, never a
   value** for the slope, and says so, with or without the water and outdoor temperatures.
 - **The morning**: the days and hours settings (§8.5) hold the time the rooms must be ready
-  (`ready_at`), empty by default and remembered by the browser. With it, the share of readings fully open
+  (`ready_at`), empty by default. "Apply" has Home Assistant keep it (§3.11) when an administrator changes it: it then
+  serves every circuit and every browser. For anyone else, or when the file cannot be read, it counts for the visit. A
+  time an earlier version left in the browser serves until Home Assistant keeps one. With it, the share of readings fully open
   and cold at that time and the number of mornings without margin are given. Without it, when the
   water seems too hot, the tab says that the morning is not checked and what to give.
 - **Balance first** is always stated; when radiators are short of heat (`short_heads`), whatever the

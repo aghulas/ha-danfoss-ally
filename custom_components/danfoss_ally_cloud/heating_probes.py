@@ -1,15 +1,17 @@
-"""Water and outdoor sensors the user chose for the heating curve (contract §3.11).
+"""What an administrator chose once for the heating curve (contract §3.11): sensors and morning.
 
 Any temperature sensor of Home Assistant that keeps statistics: one for the outdoor air, one for the
 water of each circuit. They are only read. Kept in Home Assistant's own storage, one file per config
 entry, like the volumes of §3.10. A sensor is remembered by its registry id when it has one, so
-renaming it changes nothing.
+renaming it changes nothing. The same file holds the time the rooms must be ready in the morning,
+for every circuit: it only serves the computation.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
+from datetime import time
 from typing import Any
 
 from homeassistant.const import UnitOfTemperature
@@ -76,8 +78,16 @@ def _checked(hass: HomeAssistant, entity_id: str) -> str:
     return entry.id if entry is not None else entity_id
 
 
+def _time(value: str | None) -> time | None:
+    return None if value is None else time.fromisoformat(value)
+
+
+def _text(value: time | None) -> str | None:
+    return None if value is None else value.strftime("%H:%M")
+
+
 class HeatingProbes:
-    """Sensors chosen for one config entry."""
+    """Sensors, and time of the morning, chosen for one config entry."""
 
     def __init__(self, hass: HomeAssistant, store: dict, entry_id: str) -> None:
         self._hass = hass
@@ -86,13 +96,15 @@ class HeatingProbes:
         self._lock = asyncio.Lock()
         self.outdoor: str | None = None
         self.water: dict[str, str] = {}
+        self.ready_at: time | None = None
 
     async def async_load(self) -> None:
         data = await _storage(self._hass, self._entry_id).async_load() or {}
         outdoor, water = data.get("outdoor"), dict(data.get("water") or {})
         if not all(isinstance(v, str) for v in (outdoor or "", *water, *water.values())):
             raise ValueError("unexpected content")
-        self.outdoor, self.water = outdoor, water
+        ready_at = _time(data.get("ready_at"))  # absent from a file written before 2.17.0
+        self.outdoor, self.water, self.ready_at = outdoor, water, ready_at
 
     @callback
     def _describe(self, remembered: str | None) -> dict[str, Any] | None:
@@ -114,8 +126,13 @@ class HeatingProbes:
             "water": self._describe(self.water.get(circuit_id or "")),
         }
 
+    @property
+    def ready_text(self) -> str | None:
+        return _text(self.ready_at)
+
     async def async_put(self, fields: dict[str, Any]) -> dict[str, Any]:
-        """Set (or forget, with None) the outdoor sensor, and the water sensor of ``circuit``.
+        """Set (or forget, with None) the outdoor sensor, the water sensor of ``circuit``, and the
+        time the rooms must be ready.
 
         A field that is not given is left as it is.
         """
@@ -133,8 +150,9 @@ class HeatingProbes:
                     water.pop(circuit_id, None)
                 else:
                     water[circuit_id] = _checked(self._hass, entity_id)
-            data = {"outdoor": outdoor, "water": water}
+            ready_at = fields.get("ready_at", self.ready_at)
+            data = {"outdoor": outdoor, "water": water, "ready_at": _text(ready_at)}
             if not await async_save(self._hass, lambda: _storage(self._hass, self._entry_id), data):
                 raise OperationError("probes_not_saved", "the heating sensors were not written")
-            self.outdoor, self.water = outdoor, water
-        return self.payload(circuit_id)
+            self.outdoor, self.water, self.ready_at = outdoor, water, ready_at
+            return {**self.payload(circuit_id), "ready_at": self.ready_text}

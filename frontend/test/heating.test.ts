@@ -25,6 +25,7 @@ import {
   windowDays,
 } from "../src/heating-request";
 import { HeatingSession } from "../src/heating-session";
+import { DanfossAllyHeating } from "../src/heating";
 import { DanfossAllyVolumes, type VolumeDraft, roomChoices, scopeOf, volumeDraft } from "../src/heating-volumes";
 import { DanfossAllyProbes, probeOptions, renderSlope, slopeText } from "../src/heating-weather";
 import { renderCurve } from "../src/heating-curve";
@@ -506,6 +507,8 @@ describe("matin et calibration", () => {
   it("n'envoie l'heure que si elle est donnée", () => {
     const choice = { ...DEFAULT_CHOICE, circuit: "c1" };
     expect(buildRequest(choice, [circuit("c1")], null)).not.toHaveProperty("ready_at");
+    // `null` : ne pas contrôler le matin, même si Home Assistant garde une heure.
+    expect(buildRequest({ ...choice, ready: null }, [circuit("c1")], null)).toHaveProperty("ready_at", null);
     expect(buildRequest({ ...choice, ready: "08:30" }, [circuit("c1")], null)).toMatchObject({
       ready_at: "08:30",
     });
@@ -842,6 +845,156 @@ describe("mise en forme", () => {
     expect(gapText(en, null)).toBe("–");
     expect(shareText(0.004)).toBe("< 1 %");
     expect(shareText(0.996)).toBe("99 %");
+  });
+});
+
+describe("heure « prêt à » gardée par Home Assistant", () => {
+  interface Tab {
+    session: HeatingSession;
+    _problem: string | null;
+    _currentDraft(a: HeatingAnalysis): { ready: string | null };
+    _applySettings(a: HeatingAnalysis, draft: object): Promise<void>;
+    _renderSettings(a: HeatingAnalysis): unknown;
+  }
+  const kept = (ready_at?: string | null): HeatingAnalysis => {
+    const a = analysis();
+    a.occupancy = { ...a.occupancy, days: ["2026-01-05"], start_hour: 8, end_hour: 17, hours_source: "setpoints" };
+    return { ...a, probes: { outdoor: null, water: null }, ready_at };
+  };
+  function open(a: HeatingAnalysis, admin = true, refuse = false) {
+    const send = vi.fn(async (_msg: unknown) => {
+      if (refuse) {
+        throw { code: "probes_not_saved", message: "" };
+      }
+      return {};
+    });
+    const session = new HeatingSession();
+    session.analysis = a;
+    session.circuits = [circuit("c1")];
+    session.choice = { ...session.choice, circuit: "c1" };
+    const choose = vi.spyOn(session, "choose");
+    const el = Object.assign(new DanfossAllyHeating(), {
+      session,
+      tab: "curve",
+      hass: { language: "en", user: { is_admin: admin }, callWS: send },
+    }) as unknown as Tab;
+    const apply = (ready: string | null) =>
+      el._applySettings(a, { days: new Set(["2026-01-05"]), start: null, end: null, step: "15min", ready });
+    return { a, el, send, session, choose, apply };
+  }
+  const SAVE = { type: "danfoss_ally_cloud/heating/probes/save", circuit: "c1" };
+
+  it("un administrateur la fait garder, la change et l'efface", async () => {
+    const { el, send, session, choose, apply } = open(kept(null));
+    await apply("08:30");
+    expect(send.mock.calls).toEqual([[{ ...SAVE, ready_at: "08:30" }]]);
+    expect(choose).toHaveBeenCalledWith(expect.anything(), true); // l'analyse est relue
+    expect(session.choice.ready).toBeUndefined();
+    const note = (ready_at: string | null) => JSON.stringify(el._renderSettings(kept(ready_at)));
+    expect(note("08:30")).toContain("Home Assistant keeps it");
+    // Une heure venue de ce navigateur n'est pas encore gardée.
+    session.choice = { ...session.choice, ready: "07:30" };
+    expect(note(null)).toContain("Press Apply to have");
+    expect(note(null)).not.toContain("Home Assistant keeps it");
+    const other = open(kept("08:30"));
+    expect(other.el._currentDraft(kept("08:30")).ready).toBe("08:30");
+    await other.apply("08:30");
+    expect(other.send).not.toHaveBeenCalled();
+    await other.apply(null);
+    expect(other.send.mock.calls).toEqual([[{ ...SAVE, ready_at: null }]]);
+  });
+
+  it("sans droit, avec un fichier illisible ou une intégration ancienne : pour la visite", async () => {
+    for (const { a, el, send, session, apply } of [
+      open(kept("08:30"), false),
+      open({ ...kept(null), probes: null }),
+      open(kept(undefined)),
+    ]) {
+      await apply("07:45");
+      expect(send).not.toHaveBeenCalled();
+      expect(session.choice.ready).toBe("07:45");
+      expect(JSON.stringify(el._renderSettings(a))).toContain("this visit only");
+    }
+  });
+
+  it("une heure déjà gardée le dit, même à qui ne peut pas la changer", () => {
+    const { a, el } = open(kept("08:30"), false);
+    expect(JSON.stringify(el._renderSettings(a))).toContain("Home Assistant keeps it");
+  });
+
+  it("rien ne part pendant une relecture : l'heure affichée n'est peut-être plus la bonne", async () => {
+    const { send, session, choose, apply } = open(kept("07:00"));
+    session.busy = true;
+    await apply("07:00");
+    await apply("06:00");
+    expect(send).not.toHaveBeenCalled();
+    expect(choose).not.toHaveBeenCalled();
+  });
+
+  it("une analyse du même circuit arrivée pendant l'enregistrement ne perd pas les jours", async () => {
+    const { a, el, session } = open(kept(null));
+    a.occupancy.days = ["2026-01-05", "2026-01-06"];
+    const done = el._applySettings(a, { days: new Set(["2026-01-06"]), start: null, end: null, step: "15min", ready: "09:00" });
+    session.analysis = { ...a };
+    await done;
+    expect(session.choice.exclude).toEqual(["2026-01-05"]);
+  });
+
+  it("un refus le dit et n'applique rien", async () => {
+    const { el, choose, apply } = open(kept(null), true, true);
+    await apply("08:30");
+    expect(el._problem).toBe("jrn_err_disk");
+    expect(choose).not.toHaveBeenCalled();
+  });
+
+  it("circuit changé pendant l'enregistrement : ses jours ne sont pas touchés", async () => {
+    const { session, apply } = open(kept(null));
+    const done = apply("08:30");
+    session.analysis = null;
+    session.choice = { ...session.choice, circuit: "c2" };
+    await done;
+    expect(session.choice).toMatchObject({ circuit: "c2", days: null, exclude: [] });
+  });
+
+  it("celle d'un navigateur sert encore, puis cède à celle de Home Assistant", async () => {
+    const box = new Map([["danfoss-ally-heating-ready", "07:30"]]);
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => box.get(k) ?? null,
+      removeItem: (k: string) => box.delete(k),
+    });
+    try {
+      let ready: string | null = null;
+      const calls: Record<string, unknown>[] = [];
+      const hass = {
+        callWS: async (msg: Record<string, unknown>) => {
+          if (msg.type === "danfoss_ally_cloud/heating/circuits") {
+            return { circuits: [circuit("c1")] };
+          }
+          calls.push(msg);
+          return kept(ready);
+        },
+      } as unknown as HassLike;
+      const session = new HeatingSession();
+      session.onChange = vi.fn();
+      session.update(hass, overview, 0);
+      await new Promise((r) => setTimeout(r, 5));
+      expect(calls.map((c) => c.ready_at)).toEqual(["07:30"]);
+      expect(box.size).toBe(1);
+      // Une autre heure pour la visite ne l'efface pas.
+      session.choose({ ...session.choice, ready: "08:00" });
+      await new Promise((r) => setTimeout(r, 5));
+      expect(box.size).toBe(1);
+      session.choose({ ...session.choice, ready: "07:30" });
+      await new Promise((r) => setTimeout(r, 5));
+      ready = "08:30";
+      session.update(hass, overview, 1);
+      await new Promise((r) => setTimeout(r, 5));
+      expect(box.size).toBe(0);
+      expect(session.choice.ready).toBeUndefined();
+      expect(calls[calls.length - 1]).not.toHaveProperty("ready_at");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 
