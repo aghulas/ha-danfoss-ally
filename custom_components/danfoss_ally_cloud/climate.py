@@ -350,7 +350,10 @@ class DanfossHeadClimate(DanfossEntity, ClimateEntity):
     @property
     def max_temp(self) -> float:
         dev = self.device
-        return dev.max_setpoint if dev and dev.max_setpoint is not None else self._attr_max_temp
+        if dev is not None and dev.max_setpoint is not None:
+            return dev.max_setpoint
+        brand = dev.white_label if dev is not None else None
+        return brand.max_setpoint if brand is not None else self._attr_max_temp
 
     @property
     def hvac_mode(self) -> HVACMode:
@@ -404,10 +407,10 @@ class DanfossHeadClimate(DanfossEntity, ClimateEntity):
         attrs.update(_setpoint_attributes(dev.setpoint, dev.setpoints))
         companion = getattr(self.coordinator, "companion", None)
         if companion is not None:
-            # Isolated heads over danfoss2mqtt have no proven path-1a setpoint write (read-only).
-            attrs["write_path"] = (
-                _PATH_NONE if companion.is_cloud_bridge_device(dev.id) else _PATH_COMPANION
-            )
+            # Isolated heads over danfoss2mqtt have no proven path-1a setpoint write (read-only);
+            # white-label heads (Popp, Hive) have no verified write at all.
+            no_write = dev.read_only or companion.is_cloud_bridge_device(dev.id)
+            attrs["write_path"] = _PATH_NONE if no_write else _PATH_COMPANION
             route = companion.device_route.get(dev.id)
             if route is not None:
                 attrs["mqtt_bridge"] = route[0]
@@ -424,6 +427,11 @@ class DanfossHeadClimate(DanfossEntity, ClimateEntity):
         dev = self.device
         companion = getattr(self.coordinator, "companion", None)
         if companion is not None and dev is not None:
+            if dev.read_only:
+                raise HomeAssistantError(
+                    f"Read-only: writes are not verified on {dev.vendor} heads; set this one in "
+                    "Zigbee2MQTT."
+                )
             if companion.is_cloud_bridge_device(dev.id):
                 raise HomeAssistantError(
                     "Read-only: isolated heads over danfoss2mqtt have no proven setpoint write "

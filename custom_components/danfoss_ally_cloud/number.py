@@ -141,7 +141,7 @@ async def async_setup_entry(
         # registry entry is removed so it does not linger "restored, unavailable".
         closed: list[str] = []
         for dev in coordinator.data.values():
-            if not dev.is_head:
+            if not dev.is_head or dev.read_only:
                 continue
             if companion is not None:
                 for desc in HEAD_BOUNDS:

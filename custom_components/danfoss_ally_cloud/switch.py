@@ -175,6 +175,8 @@ async def async_setup_entry(
         for dev in coordinator.data.values():
             if not (dev.is_head and (companion is not None or write_allowed(dev))):
                 continue
+            if dev.read_only:
+                continue
             for desc in SWITCHES:
                 uid = f"{dev.id}_{desc.key}"
                 if uid in known_switch_uids:

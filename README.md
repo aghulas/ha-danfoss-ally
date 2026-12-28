@@ -3,6 +3,10 @@
 An **unofficial** community integration for Danfoss Ally thermostatic heads (`014G2461`), room
 sensors (`014G2480`), and boiler relays (`014G2479`).
 
+Ally heads sold as **Popp** (`701721`) and **Hive** (`UK7004240`), paired to Zigbee2MQTT, are shown
+**read only**: not verified on real hardware, so nothing is sent to them. If you own one, a report is
+welcome.
+
 It supports **two connection modes**:
 
 1. **MQTT Companion (v2.x, recommended)** — connects solely to Home Assistant's local Mosquitto
