@@ -136,6 +136,11 @@ export const heatingStyles = css`
   .mark-sometimes {
     fill: var(--sometimes);
   }
+  .mark-late {
+    fill: var(--surface);
+    stroke: var(--sometimes);
+    stroke-width: 2;
+  }
   .mark-ample {
     fill: var(--ample);
   }

@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 import { choiceOf, compared as comparedHeads, comparisonFields, currentChoice, divisionKey, knowsVolumes, mayAdjust, hasSeveral, readCase, roomNames, steps, verdictText, verdictTone } from "../src/heating-pairs";
 import {
   calibrationDoubt,
+  isShort,
+  notHeating,
   circuitText,
   curveDays,
   excludedHeads,
@@ -523,6 +525,27 @@ describe("matin et calibration", () => {
       null,
       null,
     ]);
+  });
+
+  it("met à part un radiateur en retard, après ceux en manque", () => {
+    const late = head("a", "catching_up", { gap: -3 });
+    expect(groupOf(late)).toBe("late");
+    expect(isShort(late)).toBe(false);
+    expect(headText(late)).toBe("heat_read_catching_up");
+    expect(headCheck(late)).toBe("heat_check_late");
+    const rooms = groupRooms(analysis([late, head("b", "short_sometimes", { gap: -0.6 }), head("c", "always_open")]));
+    expect(rooms[0]!.heads.map((h) => h.head_id)).toEqual(["b", "a", "c"]);
+  });
+
+  it("ne dit « ne chauffe pas » que si l'intégration le dit", () => {
+    const failed_days = ["2026-01-05", "2026-01-06", "2026-01-07"];
+    expect(notHeating(head("a", "short_net", { no_rise: { days: 4, failed_days, not_heating: true } }))).toEqual({
+      failed: 3,
+      days: 4,
+    });
+    expect(notHeating(head("a", "short_net", { no_rise: { days: 9, failed_days, not_heating: false } }))).toBeNull();
+    expect(notHeating(head("a", "short_net", { no_rise: null }))).toBeNull();
+    expect(notHeating(head("a", "short_net"))).toBeNull();
   });
 
   it("signale une vanne non calibrée, et elle seule", () => {

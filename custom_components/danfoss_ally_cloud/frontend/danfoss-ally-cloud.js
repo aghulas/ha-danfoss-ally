@@ -860,6 +860,9 @@ const STRINGS = {
     heat_morning: "In the morning, from {time}: {full} of the readings fully open, {cold} cold. Mornings without margin: {tight} out of {n}.",
     heat_morning_none: "In the morning, from {time}: not enough radiators read at their comfort setpoint.",
     heat_morning_unset: "The morning is not checked. Before lowering the slope, give the time the rooms must be ready, in the days and hours settings above.",
+    heat_check_late: "the heat comes, but late. See first whether the heating starts early enough before the rooms are used; then compare with a room that is ready on time.",
+    heat_check_dead_title: "Does not seem to heat:",
+    heat_check_dead: "valve fully open for two hours, the room did not warm up while others did, on {n} days out of the {days} when it could be told. Check for air in the radiator, a stuck valve pin or a closed lockshield valve. A door or window often open looks the same.",
     heat_check_calibration_title: "Valve calibration:",
     heat_check_calibration: "the head says it does not know the travel of its valve, so its opening is not reliable. Check that the head is firmly fitted and let it finish its adaptation with the heating on, before touching the lockshield valve.",
     heat_why_calibration: "The head says today that it does not know the travel of its valve: the opening read may be wrong.",
@@ -885,6 +888,7 @@ const STRINGS = {
     heat_bal_everywhere: "The whole circuit is short of heat: see first",
     heat_read_short_net: "Clearly short of heat",
     heat_read_short_sometimes: "Short of heat at times",
+    heat_read_catching_up: "Late: cold, but warming up",
     heat_read_always_open: "Always fully open, no lack of heat seen",
     heat_read_closed: "Almost always closed, setpoint not read",
     heat_read_well_served: "Amply served",
@@ -928,13 +932,14 @@ const STRINGS = {
     heat_curve_cold: "The water does not seem hot enough.",
     heat_curve_cold_text: "Many valves are fully open and at least half of the radiators are in cold rooms. First check that the boiler was running and in comfort mode. Then, direction to try: a higher slope.",
     heat_curve_imbalance: "The circuit is unbalanced: do not touch the slope yet.",
-    heat_curve_imbalance_text: "Some radiators are short of heat while others are almost closed. Another slope would not settle that.",
+    heat_curve_imbalance_text: "Some radiators are short of heat, or warm up late, while others are almost closed. Another slope would not settle that.",
     heat_curve_none: "No clear sign.",
     heat_curve_none_text: "The valves point neither to water too hot nor to water too cold. Nothing here calls for changing the slope.",
     heat_curve_unknown: "Nothing can be said yet.",
     heat_curve_unknown_text: "Data are missing. What is needed: three radiators read with their setpoint, over three occupied days at least.",
     heat_curve_figures: "Radiators counted: {n}. Median valve opening: {median}. Almost closed: {closed} of the readings; fully open: {full}; cold readings: {cold}.",
     heat_curve_short: "Radiators short of heat: {n}. Balance first:",
+    heat_curve_late: "Radiators that warm up late: {n}. See “Balancing”, and whether the heating starts early enough.",
     heat_curve_to_balancing: "open Balancing",
     heat_rule_title: "Before touching the slope",
     heat_rule_order: "Balance first: one radiator short of flow pushes for hotter water for everyone.",
@@ -1559,6 +1564,9 @@ const STRINGS = {
     heat_morning: "Le matin, à partir de {time} : {full} des relevés à fond, {cold} froids. Matins sans marge : {tight} sur {n}.",
     heat_morning_none: "Le matin, à partir de {time} : pas assez de radiateurs lus à leur consigne de confort.",
     heat_morning_unset: "Le matin n'est pas contrôlé. Avant de baisser la pente, donnez l'heure où les pièces doivent être prêtes, dans les réglages des jours et des heures ci-dessus.",
+    heat_check_late: "la chaleur arrive, mais tard. Voyez d'abord si le chauffage démarre assez tôt avant l'occupation ; comparez ensuite avec une pièce prête à l'heure.",
+    heat_check_dead_title: "Ne semble pas chauffer :",
+    heat_check_dead: "vanne à fond pendant deux heures, la pièce n'a pas monté alors que d'autres montaient, {n} jours sur les {days} où l'on pouvait le voir. Cherchez de l'air dans le radiateur, un pointeau de vanne bloqué ou un té fermé. Une porte ou une fenêtre souvent ouverte donne le même signe.",
     heat_check_calibration_title: "Calibration de la vanne :",
     heat_check_calibration: "la tête dit ne pas connaître la course de sa vanne, son ouverture n'est donc pas fiable. Vérifiez que la tête est bien fixée et laissez-la finir son adaptation, chauffage en marche, avant de toucher au té.",
     heat_why_calibration: "La tête dit aujourd'hui ne pas connaître la course de sa vanne : l'ouverture lue est peut-être fausse.",
@@ -1584,6 +1592,7 @@ const STRINGS = {
     heat_bal_everywhere: "Tout le circuit manque de chaleur : voyez d'abord",
     heat_read_short_net: "Manque net de chaleur",
     heat_read_short_sometimes: "Manque de chaleur par moments",
+    heat_read_catching_up: "En retard : froid, mais il monte",
     heat_read_always_open: "Toujours à fond, sans manque constaté",
     heat_read_closed: "Presque toujours fermé, consigne non lue",
     heat_read_well_served: "Servi largement",
@@ -1627,13 +1636,14 @@ const STRINGS = {
     heat_curve_cold: "L'eau ne semble pas assez chaude.",
     heat_curve_cold_text: "Beaucoup de vannes sont à fond et au moins la moitié des radiateurs ont une pièce froide. Vérifiez d'abord que la chaudière tournait, en confort. Ensuite, sens à essayer : monter la pente.",
     heat_curve_imbalance: "Le circuit est déséquilibré : ne touchez pas encore à la pente.",
-    heat_curve_imbalance_text: "Des radiateurs manquent de chaleur pendant que d'autres sont presque fermés. Changer la pente ne réglerait pas cela.",
+    heat_curve_imbalance_text: "Des radiateurs manquent de chaleur, ou montent en retard, pendant que d'autres sont presque fermés. Changer la pente ne réglerait pas cela.",
     heat_curve_none: "Pas de signe clair.",
     heat_curve_none_text: "Les vannes n'indiquent ni une eau trop chaude, ni une eau trop froide. Rien ici ne demande de changer la pente.",
     heat_curve_unknown: "On ne peut encore rien dire.",
     heat_curve_unknown_text: "Il manque des données. Il faut au moins trois radiateurs lus avec leur consigne, sur trois jours occupés.",
     heat_curve_figures: "Radiateurs comptés : {n}. Vanne médiane : {median}. Presque fermées : {closed} des relevés ; à fond : {full} ; relevés froids : {cold}.",
     heat_curve_short: "Radiateurs qui manquent de chaleur : {n}. Équilibrez d'abord :",
+    heat_curve_late: "Radiateurs qui montent en retard : {n}. Voyez « Équilibrage », et si le chauffage démarre assez tôt.",
     heat_curve_to_balancing: "ouvrir Équilibrage",
     heat_rule_title: "Avant de toucher à la pente",
     heat_rule_order: "Équilibrez d'abord : un seul radiateur mal servi pousse à chauffer l'eau pour tous.",
@@ -6984,10 +6994,11 @@ function steps(c2) {
     "heat_cmp_step_wait"
   ];
 }
-const HEAD_GROUPS = ["net", "sometimes", "check", "ample", "normal", "off", "unknown"];
+const HEAD_GROUPS = ["net", "sometimes", "late", "check", "ample", "normal", "off", "unknown"];
 const GROUP_OF = {
   short_net: "net",
   short_sometimes: "sometimes",
+  catching_up: "late",
   always_open: "check",
   closed_setpoint_unknown: "check",
   well_served: "ample",
@@ -7051,6 +7062,7 @@ function groupRooms(analysis) {
 const HEAD_TEXT = {
   short_net: "heat_read_short_net",
   short_sometimes: "heat_read_short_sometimes",
+  catching_up: "heat_read_catching_up",
   always_open: "heat_read_always_open",
   closed_setpoint_unknown: "heat_read_closed",
   well_served: "heat_read_well_served",
@@ -7066,6 +7078,8 @@ function headCheck(head) {
     case "short_net":
     case "short_sometimes":
       return "heat_check_short";
+    case "catching_up":
+      return "heat_check_late";
     case "always_open":
       return "heat_check_always_open";
     case "closed_setpoint_unknown":
@@ -7078,6 +7092,10 @@ function headCheck(head) {
 }
 function calibrationDoubt(head) {
   return head.confidence.reasons.includes("valve_not_calibrated");
+}
+function notHeating(head) {
+  const told = head.no_rise;
+  return told?.not_heating ? { failed: told.failed_days.length, days: told.days } : null;
 }
 const CIRCUIT_TEXT = {
   water_too_hot: { title: "heat_curve_hot", text: "heat_curve_hot_text" },
@@ -7329,6 +7347,11 @@ const heatingStyles = i$4`
   }
   .mark-sometimes {
     fill: var(--sometimes);
+  }
+  .mark-late {
+    fill: var(--surface);
+    stroke: var(--sometimes);
+    stroke-width: 2;
   }
   .mark-ample {
     fill: var(--ample);
@@ -8699,6 +8722,7 @@ function shape(group, x2, y3, cls = `mark-${group}`) {
     case "net":
       return w`<path class=${cls} d="M${x2} ${y3 - 6}L${x2 + 6.5} ${y3 + 5}H${x2 - 6.5}Z"></path>`;
     case "sometimes":
+    case "late":
       return w`<path class=${cls} d="M${x2} ${y3 - 6.5}L${x2 + 6.5} ${y3}L${x2} ${y3 + 6.5}L${x2 - 6.5} ${y3}Z"></path>`;
     case "check":
       return w`<rect class=${cls} x=${x2 - 4.5} y=${y3 - 4.5} width="9" height="9"></rect>`;
@@ -9013,6 +9037,7 @@ let DanfossAllyBalancing = class extends i$1 {
   /** Les deux lignes d'un radiateur : ses chiffres, puis quoi vérifier et la confiance. */
   _renderHead(head, columns, label) {
     const check = headCheck(head);
+    const dead = notHeating(head);
     return b`<tr class="head">
         <th scope="row">${this._renderName(head)}</th>
         <td class="what">
@@ -9028,6 +9053,10 @@ let DanfossAllyBalancing = class extends i$1 {
       </tr>
       <tr class="more">
         <td colspan=${columns}>
+          ${dead ? b`<p>
+                <b>${t$1(this.hass, "heat_check_dead_title")}</b>
+                ${t$1(this.hass, "heat_check_dead", { n: dead.failed, days: dead.days })}
+              </p>` : A}
           ${check ? b`<p><b>${t$1(this.hass, "heat_to_check")}</b> ${t$1(this.hass, check)}</p>` : A}
           ${calibrationDoubt(head) ? b`<p>
                 <b>${t$1(this.hass, "heat_check_calibration_title")}</b>
@@ -9299,6 +9328,7 @@ function renderCurve(hass, nav, a2, note) {
   const c2 = a2.indicators;
   const text = circuitText(c2.reading);
   const short = c2.short_heads.length;
+  const late = c2.late_heads?.length ?? 0;
   const excluded = excludedHeads(a2);
   const tone = { water_too_hot: "ample", water_too_hot_by_day: "alert", water_too_cold: "net", imbalance: "alert" };
   return b`
@@ -9321,6 +9351,7 @@ function renderCurve(hass, nav, a2, note) {
               >${t$1(hass, "heat_curve_to_balancing")}</a
             >
           </p>` : A}
+      ${late > 0 ? b`<p>${t$1(hass, "heat_curve_late", { n: late })}</p>` : A}
       ${renderConfidence(hass, c2.confidence, c2.reading === "unknown")}
     </div>
     ${renderSlope(hass, c2.slope)}

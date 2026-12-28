@@ -26,6 +26,7 @@ export function renderCurve(
   const c = a.indicators;
   const text = circuitText(c.reading);
   const short = c.short_heads.length;
+  const late = c.late_heads?.length ?? 0;
   const excluded = excludedHeads(a);
   const tone = { water_too_hot: "ample", water_too_hot_by_day: "alert", water_too_cold: "net", imbalance: "alert" } as const;
   return html`
@@ -52,6 +53,7 @@ export function renderCurve(
             >
           </p>`
         : nothing}
+      ${late > 0 ? html`<p>${t(hass, "heat_curve_late", { n: late })}</p>` : nothing}
       ${renderConfidence(hass, c.confidence, c.reading === "unknown")}
     </div>
     ${renderSlope(hass, c.slope)}

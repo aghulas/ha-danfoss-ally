@@ -35,6 +35,7 @@ import {
   groupRooms,
   isShort,
   calibrationDoubt,
+  notHeating,
   headCheck,
   headText,
   medianRise,
@@ -71,6 +72,7 @@ function shape(group: HeadGroup, x: number, y: number, cls = `mark-${group}`) {
     case "net":
       return svg`<path class=${cls} d="M${x} ${y - 6}L${x + 6.5} ${y + 5}H${x - 6.5}Z"></path>`;
     case "sometimes":
+    case "late":
       return svg`<path class=${cls} d="M${x} ${y - 6.5}L${x + 6.5} ${y}L${x} ${y + 6.5}L${x - 6.5} ${y}Z"></path>`;
     case "check":
       return svg`<rect class=${cls} x=${x - 4.5} y=${y - 4.5} width="9" height="9"></rect>`;
@@ -471,6 +473,7 @@ export class DanfossAllyBalancing extends LitElement {
     label: (column: "setpoint" | "measured" | "valve" | "full" | "rise") => string,
   ): TemplateResult {
     const check = headCheck(head);
+    const dead = notHeating(head);
     return html`<tr class="head">
         <th scope="row">${this._renderName(head)}</th>
         <td class="what">
@@ -486,6 +489,12 @@ export class DanfossAllyBalancing extends LitElement {
       </tr>
       <tr class="more">
         <td colspan=${columns}>
+          ${dead
+            ? html`<p>
+                <b>${t(this.hass, "heat_check_dead_title")}</b>
+                ${t(this.hass, "heat_check_dead", { n: dead.failed, days: dead.days })}
+              </p>`
+            : nothing}
           ${check
             ? html`<p><b>${t(this.hass, "heat_to_check")}</b> ${t(this.hass, check)}</p>`
             : nothing}

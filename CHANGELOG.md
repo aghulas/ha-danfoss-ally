@@ -2,13 +2,26 @@
 
 ## Unreleased
 
+**Added**
+
+- Balancing: a radiator that does not seem to heat is told in the table, with the number of days. Its valve
+  is fully open for two hours and its room does not warm up, while others of the circuit do, on at least 3 days
+  and on most of the days when it could be told. To check: air, a stuck valve pin, a closed lockshield valve.
+
 **Changed**
 
+- Balancing and heating curve: a cold room with its valve fully open is no longer always "short of heat". When
+  it was mostly warming up, it is now "Late: cold, but warming up", with other things to check first. Late
+  radiators still count for the reading "imbalance".
 - Heating curve: the time the rooms must be ready ("Rooms ready at") is now kept by Home Assistant, for every
   circuit and every device, when an administrator gives it. Until now each browser had its own. For anyone else it
   counts for the visit only.
 - A time already given in a browser still serves there. To have Home Assistant keep it, an administrator opens the
   days and hours settings and presses "Apply" once.
+
+Late and not heating were replayed on 8 days recorded in December on two circuits of a live site: on one of them, 15 radiators out of
+48 are late rather than short of heat. No radiator was reported as not heating, and one made up as dead was found
+whatever its place. Neither has been checked on a real faulty radiator.
 
 ## 2.16.0 — One page per room
 

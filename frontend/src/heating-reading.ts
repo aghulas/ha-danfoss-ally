@@ -14,12 +14,13 @@ import type {
 } from "./types";
 
 /** Classes de radiateurs, de la plus pressante à la moins pressante. */
-export const HEAD_GROUPS = ["net", "sometimes", "check", "ample", "normal", "off", "unknown"] as const;
+export const HEAD_GROUPS = ["net", "sometimes", "late", "check", "ample", "normal", "off", "unknown"] as const;
 export type HeadGroup = (typeof HEAD_GROUPS)[number];
 
 const GROUP_OF: Record<HeadReading, HeadGroup> = {
   short_net: "net",
   short_sometimes: "sometimes",
+  catching_up: "late",
   always_open: "check",
   closed_setpoint_unknown: "check",
   well_served: "ample",
@@ -138,6 +139,7 @@ export function groupRooms(analysis: Pick<HeatingAnalysis, "circuit" | "heads">)
 const HEAD_TEXT: Record<HeadReading, StringKey> = {
   short_net: "heat_read_short_net",
   short_sometimes: "heat_read_short_sometimes",
+  catching_up: "heat_read_catching_up",
   always_open: "heat_read_always_open",
   closed_setpoint_unknown: "heat_read_closed",
   well_served: "heat_read_well_served",
@@ -156,6 +158,8 @@ export function headCheck(head: Pick<HeatingHead, "reading" | "throttle_candidat
     case "short_net":
     case "short_sometimes":
       return "heat_check_short";
+    case "catching_up":
+      return "heat_check_late";
     case "always_open":
       return "heat_check_always_open";
     case "closed_setpoint_unknown":
@@ -170,6 +174,12 @@ export function headCheck(head: Pick<HeatingHead, "reading" | "throttle_candidat
 /** La tête dit ne pas connaître la course de sa vanne : à vérifier avant de croire son ouverture. */
 export function calibrationDoubt(head: Pick<HeatingHead, "confidence">): boolean {
   return head.confidence.reasons.includes("valve_not_calibrated");
+}
+
+/** Jours où la pièce n'a pas monté, sur les jours où l'on pouvait le voir ; `null` : rien à signaler. */
+export function notHeating(head: Pick<HeatingHead, "no_rise">): { failed: number; days: number } | null {
+  const told = head.no_rise;
+  return told?.not_heating ? { failed: told.failed_days.length, days: told.days } : null;
 }
 
 const CIRCUIT_TEXT: Record<CircuitReading, { title: StringKey; text: StringKey }> = {
