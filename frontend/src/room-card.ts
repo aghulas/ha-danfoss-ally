@@ -59,7 +59,8 @@ import {
   renderSetpoints,
 } from "./card-shared";
 import { roomCardStyles } from "./room-card-styles";
-import { actionLabel, errorText, modeLabel, t } from "./localize";
+import { actionLabel, errorText, language, modeLabel, t } from "./localize";
+import { formatReadAt } from "./schedule";
 import {
   type SetpointRequest,
   canAdjustSetpoint,
@@ -108,6 +109,11 @@ type EmbeddedScheduleCard = HTMLElement & {
 @customElement("danfoss-ally-room-card")
 export class DanfossAllyRoomCard extends LitElement {
   @property({ attribute: false }) public hass?: HassLike;
+  /**
+   * Dans la page d'une pièce du panneau (§8.2) : la page dit déjà le nom, la température, les têtes
+   * et porte le bouton « Actualiser ». La carte n'y garde que les consignes et le programme.
+   */
+  @property({ type: Boolean }) public inPanel = false;
 
   @state() private _config?: RoomCardConfig;
   @state() private _rooms: Room[] = [];
@@ -131,6 +137,7 @@ export class DanfossAllyRoomCard extends LitElement {
   /** Pièce dont `_schedule` est le programme (la pièce d'une zone se résout après `rooms`). */
   private _scheduleRoomId: string | undefined;
   private _loading = false;
+  private _scheduleRead: Promise<void> | null = null;
 
   private _unsubscribe: (() => void) | null = null;
   private _subscribing = false;
@@ -391,15 +398,31 @@ export class DanfossAllyRoomCard extends LitElement {
     }
     this._refreshing = true;
     try {
-      const [schedule] = await Promise.all([
-        fetchSchedule(this.hass, target, true),
-        this._reloadRooms(),
-      ]);
-      if (schedule && target.id === this._roomId) {
-        this._schedule = schedule;
-      }
+      await Promise.all([this.refreshSchedule(), this._reloadRooms()]);
     } finally {
       this._refreshing = false;
+    }
+  }
+
+  /**
+   * Relit le programme à sa source : un geste de l'utilisateur, ici ou dans le panneau. Des appuis
+   * répétés pendant une lecture lente ne la relancent pas.
+   */
+  public refreshSchedule(): Promise<void> {
+    this._scheduleRead ??= this._readSchedule().finally(() => {
+      this._scheduleRead = null;
+    });
+    return this._scheduleRead;
+  }
+
+  private async _readSchedule(): Promise<void> {
+    const target = this._target;
+    if (!this.hass || !target) {
+      return;
+    }
+    const schedule = await fetchSchedule(this.hass, target, true);
+    if (schedule && target.id === this._roomId) {
+      this._schedule = schedule;
     }
   }
 
@@ -558,7 +581,9 @@ export class DanfossAllyRoomCard extends LitElement {
         <div class="content">
           ${showReload ? renderReloadBanner(this.hass, () => this._reload()) : nothing}
           <div class="titlebar">
-            <div class="room">${loading ? t(this.hass, "loading") : this._title(room)}</div>
+            ${this.inPanel
+              ? html`<h2 class="room">${t(this.hass, "room_schedule_title")}</h2>`
+              : html`<div class="room">${loading ? t(this.hass, "loading") : this._title(room)}</div>`}
             ${this._renderActions(room)}
           </div>
           ${areaMode ? this._renderRoomSensors() : nothing}
@@ -573,7 +598,9 @@ export class DanfossAllyRoomCard extends LitElement {
               ? this._renderAllyBody(room, comfort, setback)
               : nothing}
           ${areaMode ? this._renderAreaClimates(room) : nothing}
-          ${room || !areaMode
+          ${this.inPanel
+            ? this._renderScheduleRead()
+            : room || !areaMode
             ? renderCardFooter(
                 this.hass,
                 this._schedule,
@@ -603,9 +630,15 @@ export class DanfossAllyRoomCard extends LitElement {
         : this._schedule
           ? renderReadGrid(this.hass, this._schedule)
           : html`<div class="hint">${t(this.hass, "schedule_unavailable")}</div>`}
-      ${this._renderHeads(room)}
+      ${this.inPanel ? nothing : this._renderHeads(room)}
       ${renderJobBanner(this.hass, this._job)}
     `;
+  }
+
+  /** Quand le programme montré a été lu : l'heure de la page est celle des états. */
+  private _renderScheduleRead(): TemplateResult | typeof nothing {
+    const when = formatReadAt(this._schedule?.read_at, language(this.hass));
+    return when ? html`<div class="hint">${t(this.hass, "schedule_read", { when })}</div>` : nothing;
   }
 
   private _title(room: Room | undefined): string {
@@ -657,18 +690,23 @@ export class DanfossAllyRoomCard extends LitElement {
     const deg = (v: number | null | undefined): string =>
       v === null || v === undefined ? "—" : t(this.hass, "degree", { value: v });
     const canAdjust = this._isAdmin && Boolean(this.hass?.callService) && canAdjustSetpoint(room);
+    if (this.inPanel && !canAdjust && !this._request) {
+      return html``; // la page montre déjà la consigne, et rien n'est à régler ici
+    }
     return html`
       <div class="climate">
-        <div class="metric">
-          <span class="big">${deg(room.temperature)}</span>
-          <span class="metric-label"
-            >${modeLabel(this.hass, room.mode)}${room.heating
-              ? ` · ${t(this.hass, "room_calling")}`
-              : room.valve_exercise
-                ? ` · ${t(this.hass, "valve_exercise")}`
-                : ""}</span
-          >
-        </div>
+        ${this.inPanel
+          ? html`<span class="metric-label">${t(this.hass, "hist_setpoint")}</span>`
+          : html`<div class="metric">
+              <span class="big">${deg(room.temperature)}</span>
+              <span class="metric-label"
+                >${modeLabel(this.hass, room.mode)}${room.heating
+                  ? ` · ${t(this.hass, "room_calling")}`
+                  : room.valve_exercise
+                    ? ` · ${t(this.hass, "valve_exercise")}`
+                    : ""}</span
+              >
+            </div>`}
         <div class="setpoint">
           ${canAdjust
             ? html`<button

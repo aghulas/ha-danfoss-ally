@@ -117,11 +117,6 @@ export const panelStyles = css`
     outline: 2px solid var(--primary-color, #03a9f4);
     outline-offset: -2px;
   }
-  .history-link {
-    display: inline-block;
-    margin-top: 10px;
-    font-size: 0.9rem;
-  }
   .bar-actions {
     display: inline-flex;
     gap: 8px;
@@ -274,9 +269,6 @@ export const panelStyles = css`
   .relay-dot.on-ok {
     background: var(--success-color, #2e7d32);
   }
-  .section-title {
-    margin: 18px 0 6px;
-  }
   .ent-list {
     display: flex;
     flex-direction: column;
@@ -317,14 +309,17 @@ export const panelStyles = css`
   .troubles a:focus-visible,
   .troubles summary:focus-visible,
   .ent-row:focus-visible,
-  .crumb-link:focus-visible {
+  .crumb-link:focus-visible,
+  .room-picker select:focus-visible,
+  .room-step:focus-visible,
+  .entities > summary:focus-visible {
     outline: 2px solid var(--primary-color, #03a9f4);
     outline-offset: 2px;
   }
   .crumbs {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
+    align-items: center;
     gap: 6px;
     margin: 0 0 12px;
     font-size: 0.9rem;
@@ -344,8 +339,64 @@ export const panelStyles = css`
   .room-sub.note {
     margin: 10px 0 0;
   }
-  .room-card-slot {
-    max-width: 520px;
+  .room-now {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 12px;
+  }
+  .room-now .room-climate {
+    margin: 0;
+    font-size: 1.5rem;
+  }
+  .room-now .room-sub {
+    font-size: 0.9rem;
+  }
+  .room-card-slot,
+  danfoss-ally-room-history {
+    display: block;
+    margin-bottom: 16px;
+  }
+  .room-picker {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .room-picker select,
+  .room-step {
+    box-sizing: border-box;
+    min-height: 36px;
+    border: 1px solid var(--divider-color, #e0e0e0);
+    border-radius: 8px;
+    background: var(--card-background-color, #fff);
+    color: var(--primary-text-color);
+    font: inherit;
+  }
+  .room-picker select {
+    flex: 0 1 auto;
+    min-width: 0;
+    padding: 4px 8px;
+    font-weight: 500;
+  }
+  .room-step {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    min-width: 36px;
+    text-decoration: none;
+  }
+  .entities > summary {
+    padding: 8px 0;
+    color: var(--primary-text-color);
+    font-size: 1.1rem;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .entities > .room-sub {
+    margin: 0 0 10px;
   }
   @media (prefers-reduced-motion: reduce) {
     a.room.link {
@@ -563,9 +614,17 @@ export const panelStyles = css`
     .ent-row,
     .relay-room-action,
     .sensor-room-pick select,
+    .room-picker select,
+    .room-step,
     a.relay.chip {
       box-sizing: border-box;
       min-height: 44px;
+    }
+    .room-step {
+      min-width: 44px;
+    }
+    .entities > summary {
+      padding: 12px 0;
     }
     .refresh,
     a.relay.chip {
@@ -576,9 +635,6 @@ export const panelStyles = css`
       display: inline-flex;
       align-items: center;
       min-height: 44px;
-    }
-    .crumbs {
-      align-items: center;
     }
     .troubles summary {
       padding: 12px 0;

@@ -1,6 +1,10 @@
 import { css } from "lit";
 
 export const roomCardStyles = css`
+  h2.room {
+    margin: 0;
+    font-size: 1.1rem;
+  }
   .climate {
     display: flex;
     align-items: center;

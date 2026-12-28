@@ -1559,7 +1559,7 @@ stable.
 - Declared elements: `danfoss-ally-schedule-card` (Schedule card) and, since 0.6.0 (axis D),
   `danfoss-ally-room-card` (Room card, §8) and the `danfoss-ally-panel` side panel (§8).
 - The frontend calls **only** the commands of section 5.3 and the entities; never the cloud. One
-  addition: the "Room" tab (§8.4) reads Home Assistant's own history and statistics commands. It
+  addition: the room page (§8.4) reads Home Assistant's own history and statistics commands. It
   also reads the frontend registries (`hass.states`, `hass.entities`, `hass.devices`,
   `hass.areas`) for the area view (§8.3).
 - A non-administrator user (`is_admin` false) sees the cards read-only.
@@ -1644,13 +1644,18 @@ sidebar entry; `require_admin` is false (read-only view). Reads `overview` (§3.
   the `route` Home Assistant gives a custom panel (`{ prefix, path }`): an empty path is the
   building (the overview above), `/room/<id>` is a room, `<id>` being the room's `id` in `overview`
   (the group id, or the head id for a single-head room). An unknown or malformed path falls back to
-  the building. Every room tile is a link to its room page; a breadcrumb (building › home › room)
-  leads back. Moving pushes a history entry and fires `location-changed`, so the browser's back
+  the building. `/history/<id>`, the "Room" tab until 2.15.0, opens the same room page, so a saved link
+  still works; `/history` alone is the building. Every room tile is a link to its room page, the **only
+  place** where a room is shown; a breadcrumb (building › home) leads back. The breadcrumb ends with the list of every room, by
+  home, and links to the previous and next one, in the building's order and in a loop. Moving pushes a history entry and fires `location-changed`, so the browser's back
   button and a copied link work. The new page opens at its top; going back returns to the position left.
-- **Room page**: the room's name, head count, temperature / active setpoint and health flags, from
-  `overview`. For a grouped room, the page then embeds the room card of §8.1 unchanged, configured
+- **Room page**, from top to bottom: the room's name, head count, temperature / active setpoint, mode and health flags, from
+  `overview` (the mode from `rooms`); its history (§8.4); its setpoints and schedule; its heads and
+  sensors; its entities, folded. For a grouped room, the setpoints and schedule are the room card of §8.1, configured
   with that `room_id`: its reads, its actions and its rules (administrator only, `writable`, write
-  jobs) are exactly those of §8.1. A single-head room has no room-level setting: its page is
+  jobs) are exactly those of §8.1. There (`inPanel`) it does not repeat what the page shows: no room name,
+  temperature, head list or "Refresh"; the setpoint appears only with its − / + buttons. The page's "Refresh"
+  reads the schedule again at its source, as the card's own button does, and the history. A single-head room has no room-level setting: its page is
   read-only and says so. A room that is no longer in `overview` shows a notice and the breadcrumb.
 - **Elements** (unreleased): the panel also reads `rooms` (§3.4) for the heads of each room. A
   room page lists its heads (a single-head room: its one head, from `overview`), each a link.
@@ -1679,7 +1684,7 @@ sidebar entry; `require_admin` is false (read-only view). Reads `overview` (§3.
     Assistant's own dialog shows it. A setting is changed there, through the entity, under that
     entity's rules (value validation, availability, proven channel only).
 - **Tabs** (unreleased): a row of links under the title, each with its own address: "Building" (all of
-  the above; its addresses are unchanged), "Room" (§8.4), "Balancing" (§8.5), "Heating curve"
+  the above), "Balancing" (§8.5), "Heating curve"
   (§8.6) and "Journal" (§8.7). A room or element page belongs to "Building". The list is `PANEL_TABS`
   (`frontend/src/nav.ts`).
 - **Automatic read** (2.11.0): the panel reads `overview` and `rooms` again by itself, one read at a
@@ -1687,7 +1692,7 @@ sidebar entry; `require_admin` is false (read-only view). Reads `overview` (§3.
   every 10 s; every 2 minutes otherwise (30 s after a failure). Nothing is read while the page is
   hidden; it is read again when it comes back. Both commands answer from Home Assistant's memory; `schedule/get`, which
   reads the cloud or the bridge once its cache is an hour old, is **never** called this way. The embedded room card gets
-  the same `rooms`, not its schedule. The "Room", "Balancing", "Heating curve" and "Journal" tabs keep the
+  the same `rooms`, not its schedule. The room history and the "Balancing", "Heating curve" and "Journal" tabs keep the
   `overview` / `rooms` they opened with until the user moves or presses "Refresh": their heavy reads never start
   because of an automatic read. One exception: a tab opened before the rooms were known is completed when they arrive.
 - **Reading time** (2.11.0): the building, room and element pages show when the state shown was read
@@ -1774,16 +1779,17 @@ read from the frontend registries; no WebSocket command is added.
   thermostat's area. An install whose Ally devices have no area shows no Ally section in an area
   card; give the devices an area first.
 
-### 8.4 Room history (panel tab "Room", unreleased)
+### 8.4 Room history (on the room page)
 
-The past of one room, **read only**: it shows and states facts, it advises and sets nothing. Address
-`/history` (last room seen, else the first) or `/history/<id>`, `<id>` being the room's `id` in
-`overview`. The room page links to it.
+The past of one room, **read only**: it shows and states facts, it advises and sets nothing. It is a
+section of the room page (§8.2), for grouped and single-head rooms alike. It is read when the page opens and on
+"Refresh", never because the page read its state again.
 
-- **Choices**: the room (every room of `overview`, by home) and the period: 1, 3, 7 or 30 calendar
-  days ending today, then earlier periods of the same length. Days are those of the browser.
+- **Choices**: the period: 1, 3, 7 or 30 calendar
+  days ending today, then earlier periods of the same length. It is kept from one room to the next, until the panel is left. Days are those of the browser.
 - **Shown on one time axis**: temperature of each head and of the room sensor, room setpoint; valve
-  opening of each head; heat demand of each head; state of the linked boiler relay. A cursor reads
+  opening of each head; heat demand of each head; state of the linked boiler relay. The temperature is always shown; the
+  other charts can be folded, and are at first on a narrow screen. A cursor reads
   every series at one instant (mouse, touch, or arrow keys); a table gives the same in figures.
 - **Entities**, found through the frontend registries, never by their name:
 
@@ -1807,7 +1813,7 @@ The past of one room, **read only**: it shows and states facts, it advises and s
   means of `recorder/statistics_during_period`; beyond 3 days, those means first, and the history for a
   measurement that has no statistics. Setpoint (read on the thermostat, not yet from the "active
   setpoint" sensor of §5.1), heat demand and relay have no statistics: they go back only
-  as far as the recorder keeps history, and the tab says so. A read that fails is retried entity by
+  as far as the recorder keeps history, and the history says so. A read that fails is retried entity by
   entity, so one unreadable series does not hide the others.
 - **Valve exercise** (2.11.0): where the thermostat recorded `valve_exercise: true`, a head's
   demand is shown as "valve exercise", with its own colour, and is not counted as demand. Nothing was
@@ -1908,11 +1914,11 @@ explains, the user decides, nothing is set. Address `/balancing`. Reads `heating
   fully open and warm-up speed (with the median of the circuit from 3 radiators up, for comparison
   only), what to check on site, a valve the head says it has not calibrated, and its confidence with every reason in a plain sentence. A
   `throttle_candidate` is sent back to the comparisons. A radiator links to its room
-  in the "Room" tab when the room is in `overview`.
+  page when the room is in `overview`.
 - **Errors**: each code of §5.4 this command can return has its sentence, as do a refusal of rights
   and an older integration that does not know the command.
 - **Touch** (2.11.0): on a phone or a touch screen, the buttons, links and fields of this tab and
-  of "Room" (§8.4), "Heating curve" (§8.6) and "Journal" (§8.7) are at least 44 px high.
+  of the room history (§8.4), "Heating curve" (§8.6) and "Journal" (§8.7) are at least 44 px high.
 
 ### 8.6 Heating curve (panel tab "Heating curve", 2.8.0)
 

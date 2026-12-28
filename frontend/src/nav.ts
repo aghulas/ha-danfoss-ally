@@ -4,8 +4,8 @@
  * Le panneau a une adresse par niveau, sous son préfixe (`/danfoss-ally-cloud`) :
  * `""` ou `/` = le bâtiment (vue d'ensemble), `/room/<id>` = une pièce,
  * `/device/<id>` = un élément (tête, relais, passerelle), `/room/<id>/device/<id>` = une
- * tête atteinte depuis sa pièce (même page, le fil d'Ariane garde la pièce). `/history` et
- * `/history/<id>` = l'onglet « Pièce » (historique d'une pièce, §8.4), `/balancing` =
+ * tête atteinte depuis sa pièce (même page, le fil d'Ariane garde la pièce). `/history/<id>`,
+ * l'ancien onglet « Pièce », mène à la page de la pièce (liens enregistrés). `/balancing` =
  * « Équilibrage » (§8.5), `/heating-curve` = « Loi d'eau » (§8.6), `/journal` = le journal
  * des réglages faits à la main (§8.7). Home Assistant
  * donne au panneau sa `route` (`{ prefix, path }`) ; ce module ne fait que lire et
@@ -40,13 +40,12 @@ export type PanelView =
   | { view: "fleet" }
   | { view: "room"; roomId: string }
   | { view: "element"; deviceId: string; roomId?: string }
-  | { view: "history"; roomId?: string }
   | { view: "balancing" }
   | { view: "curve" }
   | { view: "journal" };
 
 /** Onglets du panneau, dans l'ordre. */
-export const PANEL_TABS = ["building", "history", "balancing", "curve", "journal"] as const;
+export const PANEL_TABS = ["building", "balancing", "curve", "journal"] as const;
 export type PanelTab = (typeof PANEL_TABS)[number];
 
 /** Onglet d'une vue : les pages de pièce et d'élément sont celles du bâtiment. */
@@ -61,11 +60,8 @@ export function parsePath(path: string | undefined | null): PanelView {
   const parts = (path ?? "").split("/").filter((p) => p !== "");
   try {
     const ids = parts.map((p, i) => (i % 2 === 1 ? decodeURIComponent(p) : p));
-    if (ids.length === 2 && ids[0] === "room" && ids[1]) {
+    if (ids.length === 2 && (ids[0] === "room" || ids[0] === "history") && ids[1]) {
       return { view: "room", roomId: ids[1] };
-    }
-    if (ids[0] === "history" && ids.length <= 2) {
-      return ids[1] ? { view: "history", roomId: ids[1] } : { view: "history" };
     }
     if (ids.length === 1 && ids[0] === "balancing") {
       return { view: "balancing" };
@@ -106,11 +102,6 @@ export function roomPath(roomId: string): string {
   return `/room/${encodeURIComponent(roomId)}`;
 }
 
-/** `path` de l'onglet « Pièce », sur une pièce de la vue d'ensemble si elle est donnée. */
-export function historyPath(roomId?: string): string {
-  return roomId ? `/history/${encodeURIComponent(roomId)}` : "/history";
-}
-
 /** `path` d'un élément ; avec `roomId`, la tête garde sa pièce dans le fil d'Ariane. */
 export function elementPath(deviceId: string, roomId?: string): string {
   const tail = `/device/${encodeURIComponent(deviceId)}`;
@@ -129,4 +120,20 @@ export function findRoom(
     }
   }
   return null;
+}
+
+/** Pièces d'avant et d'après, dans l'ordre du bâtiment, en boucle ; `null` s'il n'y en a pas d'autre. */
+export function roomNeighbours(
+  overview: FleetOverview,
+  roomId: string,
+): { previous: FleetRoom; next: FleetRoom } | null {
+  const rooms = overview.homes.flatMap((h) => h.rooms);
+  const i = rooms.findIndex((r) => r.id === roomId);
+  if (i < 0 || rooms.length < 2) {
+    return null;
+  }
+  return {
+    previous: rooms[(i + rooms.length - 1) % rooms.length]!,
+    next: rooms[(i + 1) % rooms.length]!,
+  };
 }

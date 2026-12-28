@@ -688,13 +688,15 @@ const STRINGS = {
     head_low_battery: "Low battery",
     head_child_lock: "Child lock",
     head_fault: "Fault {code}",
-    // Onglets du panneau et onglet « Pièce » (historique)
+    // Onglets du panneau et historique d'une pièce
     tabs_label: "Panel tabs",
     tab_building: "Building",
-    tab_history: "Room",
-    hist_title: "Room history",
-    hist_open: "Room history",
-    hist_room: "Room",
+    room_previous: "Previous room: {name}",
+    room_next: "Next room: {name}",
+    room_schedule_title: "Setpoints and schedule",
+    schedule_read: "Schedule read {when}",
+    hist_title: "History",
+    hist_more: "Valves, heat demand and relay",
     hist_period: "Period",
     hist_day: "Day",
     hist_days_n: "{n} days",
@@ -897,7 +899,7 @@ const STRINGS = {
     heat_col_valve: "Valve",
     heat_col_full: "Fully open",
     heat_col_rise: "Warm-up",
-    heat_open_room: "History of {room}",
+    heat_open_room: "Open {room}",
     heat_rise_none: "not enough mornings",
     heat_rise_mornings: "{n} mornings",
     heat_rise_mornings_one: "{n} morning",
@@ -1210,7 +1212,7 @@ const STRINGS = {
     nav_room_not_found: "This room is no longer in the fleet overview.",
     nav_single_head_note: "This room has a single thermostat and no schedule group: it has no room-level setting. Its settings are those of the thermostat.",
     nav_element_not_found: "This element is no longer in the fleet overview.",
-    el_elements: "Elements",
+    el_elements: "Thermostats and sensors",
     el_gateways: "Gateways",
     el_kind_head: "Thermostat",
     el_kind_sensor: "Room sensor",
@@ -1382,13 +1384,15 @@ const STRINGS = {
     head_child_lock: "Verrouillage enfant",
     head_fault: "Défaut {code}",
     // Panneau (vue d'ensemble)
-    // Onglets du panneau et onglet « Pièce » (historique)
+    // Onglets du panneau et historique d'une pièce
     tabs_label: "Onglets du panneau",
     tab_building: "Bâtiment",
-    tab_history: "Pièce",
-    hist_title: "Historique d'une pièce",
-    hist_open: "Historique de la pièce",
-    hist_room: "Pièce",
+    room_previous: "Pièce précédente : {name}",
+    room_next: "Pièce suivante : {name}",
+    room_schedule_title: "Consignes et programme",
+    schedule_read: "Programme lu le {when}",
+    hist_title: "Historique",
+    hist_more: "Vannes, demande de chauffe et relais",
     hist_period: "Période",
     hist_day: "Jour",
     hist_days_n: "{n} jours",
@@ -1591,7 +1595,7 @@ const STRINGS = {
     heat_col_valve: "Vanne",
     heat_col_full: "À fond",
     heat_col_rise: "Montée",
-    heat_open_room: "Historique de {room}",
+    heat_open_room: "Ouvrir {room}",
     heat_rise_none: "pas assez de matins",
     heat_rise_mornings: "{n} matins",
     heat_rise_mornings_one: "{n} matin",
@@ -1903,7 +1907,7 @@ const STRINGS = {
     nav_room_not_found: "Cette pièce n'est plus dans la vue d'ensemble.",
     nav_single_head_note: "Cette pièce n'a qu'une tête et pas de groupe-programme : elle n'a aucun réglage de pièce. Ses réglages sont ceux de la tête.",
     nav_element_not_found: "Cet élément n'est plus dans la vue d'ensemble.",
-    el_elements: "Éléments",
+    el_elements: "Têtes et sondes",
     el_gateways: "Passerelles",
     el_kind_head: "Tête thermostatique",
     el_kind_sensor: "Capteur de pièce",
@@ -4494,6 +4498,10 @@ function areaClimateLine(hass, summary) {
   return `${left} → ${right}`;
 }
 const roomCardStyles = i$4`
+  h2.room {
+    margin: 0;
+    font-size: 1.1rem;
+  }
   .climate {
     display: flex;
     align-items: center;
@@ -4811,6 +4819,7 @@ var __decorateClass$7 = (decorators, target, key, kind) => {
 let DanfossAllyRoomCard = class extends i$1 {
   constructor() {
     super(...arguments);
+    this.inPanel = false;
     this._rooms = [];
     this._info = null;
     this._schedule = null;
@@ -4824,6 +4833,7 @@ let DanfossAllyRoomCard = class extends i$1 {
     this._job = null;
     this._busyClimate = null;
     this._loading = false;
+    this._scheduleRead = null;
     this._unsubscribe = null;
     this._subscribing = false;
     this._sendingRoom = null;
@@ -5039,15 +5049,29 @@ let DanfossAllyRoomCard = class extends i$1 {
     }
     this._refreshing = true;
     try {
-      const [schedule] = await Promise.all([
-        fetchSchedule(this.hass, target, true),
-        this._reloadRooms()
-      ]);
-      if (schedule && target.id === this._roomId) {
-        this._schedule = schedule;
-      }
+      await Promise.all([this.refreshSchedule(), this._reloadRooms()]);
     } finally {
       this._refreshing = false;
+    }
+  }
+  /**
+   * Relit le programme à sa source : un geste de l'utilisateur, ici ou dans le panneau. Des appuis
+   * répétés pendant une lecture lente ne la relancent pas.
+   */
+  refreshSchedule() {
+    this._scheduleRead ??= this._readSchedule().finally(() => {
+      this._scheduleRead = null;
+    });
+    return this._scheduleRead;
+  }
+  async _readSchedule() {
+    const target = this._target;
+    if (!this.hass || !target) {
+      return;
+    }
+    const schedule = await fetchSchedule(this.hass, target, true);
+    if (schedule && target.id === this._roomId) {
+      this._schedule = schedule;
     }
   }
   async _adjust(direction) {
@@ -5188,7 +5212,7 @@ let DanfossAllyRoomCard = class extends i$1 {
         <div class="content">
           ${showReload ? renderReloadBanner(this.hass, () => this._reload()) : A}
           <div class="titlebar">
-            <div class="room">${loading ? t$1(this.hass, "loading") : this._title(room)}</div>
+            ${this.inPanel ? b`<h2 class="room">${t$1(this.hass, "room_schedule_title")}</h2>` : b`<div class="room">${loading ? t$1(this.hass, "loading") : this._title(room)}</div>`}
             ${this._renderActions(room)}
           </div>
           ${areaMode ? this._renderRoomSensors() : A}
@@ -5197,7 +5221,7 @@ let DanfossAllyRoomCard = class extends i$1 {
           ${this._error ? b`<div class="banner error" role="alert">${this._error}</div>` : A}
           ${loading ? A : room || !areaMode || this._editing ? this._renderAllyBody(room, comfort, setback) : A}
           ${areaMode ? this._renderAreaClimates(room) : A}
-          ${room || !areaMode ? renderCardFooter(
+          ${this.inPanel ? this._renderScheduleRead() : room || !areaMode ? renderCardFooter(
       this.hass,
       this._schedule,
       Boolean(this._target),
@@ -5216,9 +5240,14 @@ let DanfossAllyRoomCard = class extends i$1 {
       ${room ? this._renderClimate(room) : A}
       ${renderSetpoints(this.hass, comfort, setback)}
       ${this._editing && this._schedCard ? this._schedCard : this._schedule ? renderReadGrid(this.hass, this._schedule) : b`<div class="hint">${t$1(this.hass, "schedule_unavailable")}</div>`}
-      ${this._renderHeads(room)}
+      ${this.inPanel ? A : this._renderHeads(room)}
       ${renderJobBanner(this.hass, this._job)}
     `;
+  }
+  /** Quand le programme montré a été lu : l'heure de la page est celle des états. */
+  _renderScheduleRead() {
+    const when = formatReadAt(this._schedule?.read_at, language(this.hass));
+    return when ? b`<div class="hint">${t$1(this.hass, "schedule_read", { when })}</div>` : A;
   }
   _title(room) {
     const areaId = this._config?.area_id;
@@ -5262,14 +5291,17 @@ let DanfossAllyRoomCard = class extends i$1 {
   _renderClimate(room) {
     const deg = (v2) => v2 === null || v2 === void 0 ? "—" : t$1(this.hass, "degree", { value: v2 });
     const canAdjust = this._isAdmin && Boolean(this.hass?.callService) && canAdjustSetpoint(room);
+    if (this.inPanel && !canAdjust && !this._request) {
+      return b``;
+    }
     return b`
       <div class="climate">
-        <div class="metric">
-          <span class="big">${deg(room.temperature)}</span>
-          <span class="metric-label"
-            >${modeLabel(this.hass, room.mode)}${room.heating ? ` · ${t$1(this.hass, "room_calling")}` : room.valve_exercise ? ` · ${t$1(this.hass, "valve_exercise")}` : ""}</span
-          >
-        </div>
+        ${this.inPanel ? b`<span class="metric-label">${t$1(this.hass, "hist_setpoint")}</span>` : b`<div class="metric">
+              <span class="big">${deg(room.temperature)}</span>
+              <span class="metric-label"
+                >${modeLabel(this.hass, room.mode)}${room.heating ? ` · ${t$1(this.hass, "room_calling")}` : room.valve_exercise ? ` · ${t$1(this.hass, "valve_exercise")}` : ""}</span
+              >
+            </div>`}
         <div class="setpoint">
           ${canAdjust ? b`<button
                 class="step"
@@ -5473,6 +5505,9 @@ __decorateClass$7([
   n2({ attribute: false })
 ], DanfossAllyRoomCard.prototype, "hass", 2);
 __decorateClass$7([
+  n2({ type: Boolean })
+], DanfossAllyRoomCard.prototype, "inPanel", 2);
+__decorateClass$7([
   r$1()
 ], DanfossAllyRoomCard.prototype, "_config", 2);
 __decorateClass$7([
@@ -5663,7 +5698,7 @@ function showMenuButton(hass, narrow) {
   }
   return narrow || hass.dockedSidebar === "always_hidden";
 }
-const PANEL_TABS = ["building", "history", "balancing", "curve", "journal"];
+const PANEL_TABS = ["building", "balancing", "curve", "journal"];
 function tabOf(view) {
   return view.view === "fleet" || view.view === "room" || view.view === "element" ? "building" : view.view;
 }
@@ -5671,11 +5706,8 @@ function parsePath(path) {
   const parts = (path ?? "").split("/").filter((p2) => p2 !== "");
   try {
     const ids = parts.map((p2, i3) => i3 % 2 === 1 ? decodeURIComponent(p2) : p2);
-    if (ids.length === 2 && ids[0] === "room" && ids[1]) {
+    if (ids.length === 2 && (ids[0] === "room" || ids[0] === "history") && ids[1]) {
       return { view: "room", roomId: ids[1] };
-    }
-    if (ids[0] === "history" && ids.length <= 2) {
-      return ids[1] ? { view: "history", roomId: ids[1] } : { view: "history" };
     }
     if (ids.length === 1 && ids[0] === "balancing") {
       return { view: "balancing" };
@@ -5703,9 +5735,6 @@ const JOURNAL_PATH = "/journal";
 function roomPath(roomId) {
   return `/room/${encodeURIComponent(roomId)}`;
 }
-function historyPath(roomId) {
-  return roomId ? `/history/${encodeURIComponent(roomId)}` : "/history";
-}
 function elementPath(deviceId, roomId) {
   const tail = `/device/${encodeURIComponent(deviceId)}`;
   return roomId ? `${roomPath(roomId)}${tail}` : tail;
@@ -5718,6 +5747,17 @@ function findRoom(overview, roomId) {
     }
   }
   return null;
+}
+function roomNeighbours(overview, roomId) {
+  const rooms = overview.homes.flatMap((h2) => h2.rooms);
+  const i3 = rooms.findIndex((r2) => r2.id === roomId);
+  if (i3 < 0 || rooms.length < 2) {
+    return null;
+  }
+  return {
+    previous: rooms[(i3 + rooms.length - 1) % rooms.length],
+    next: rooms[(i3 + 1) % rooms.length]
+  };
 }
 function isSingleHead(room) {
   return room.kind === "single_head";
@@ -6102,11 +6142,6 @@ const panelStyles = i$4`
     outline: 2px solid var(--primary-color, #03a9f4);
     outline-offset: -2px;
   }
-  .history-link {
-    display: inline-block;
-    margin-top: 10px;
-    font-size: 0.9rem;
-  }
   .bar-actions {
     display: inline-flex;
     gap: 8px;
@@ -6259,9 +6294,6 @@ const panelStyles = i$4`
   .relay-dot.on-ok {
     background: var(--success-color, #2e7d32);
   }
-  .section-title {
-    margin: 18px 0 6px;
-  }
   .ent-list {
     display: flex;
     flex-direction: column;
@@ -6302,14 +6334,17 @@ const panelStyles = i$4`
   .troubles a:focus-visible,
   .troubles summary:focus-visible,
   .ent-row:focus-visible,
-  .crumb-link:focus-visible {
+  .crumb-link:focus-visible,
+  .room-picker select:focus-visible,
+  .room-step:focus-visible,
+  .entities > summary:focus-visible {
     outline: 2px solid var(--primary-color, #03a9f4);
     outline-offset: 2px;
   }
   .crumbs {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
+    align-items: center;
     gap: 6px;
     margin: 0 0 12px;
     font-size: 0.9rem;
@@ -6329,8 +6364,64 @@ const panelStyles = i$4`
   .room-sub.note {
     margin: 10px 0 0;
   }
-  .room-card-slot {
-    max-width: 520px;
+  .room-now {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 12px;
+  }
+  .room-now .room-climate {
+    margin: 0;
+    font-size: 1.5rem;
+  }
+  .room-now .room-sub {
+    font-size: 0.9rem;
+  }
+  .room-card-slot,
+  danfoss-ally-room-history {
+    display: block;
+    margin-bottom: 16px;
+  }
+  .room-picker {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .room-picker select,
+  .room-step {
+    box-sizing: border-box;
+    min-height: 36px;
+    border: 1px solid var(--divider-color, #e0e0e0);
+    border-radius: 8px;
+    background: var(--card-background-color, #fff);
+    color: var(--primary-text-color);
+    font: inherit;
+  }
+  .room-picker select {
+    flex: 0 1 auto;
+    min-width: 0;
+    padding: 4px 8px;
+    font-weight: 500;
+  }
+  .room-step {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    min-width: 36px;
+    text-decoration: none;
+  }
+  .entities > summary {
+    padding: 8px 0;
+    color: var(--primary-text-color);
+    font-size: 1.1rem;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .entities > .room-sub {
+    margin: 0 0 10px;
   }
   @media (prefers-reduced-motion: reduce) {
     a.room.link {
@@ -6548,9 +6639,17 @@ const panelStyles = i$4`
     .ent-row,
     .relay-room-action,
     .sensor-room-pick select,
+    .room-picker select,
+    .room-step,
     a.relay.chip {
       box-sizing: border-box;
       min-height: 44px;
+    }
+    .room-step {
+      min-width: 44px;
+    }
+    .entities > summary {
+      padding: 12px 0;
     }
     .refresh,
     a.relay.chip {
@@ -6561,9 +6660,6 @@ const panelStyles = i$4`
       display: inline-flex;
       align-items: center;
       min-height: 44px;
-    }
-    .crumbs {
-      align-items: center;
     }
     .troubles summary {
       padding: 12px 0;
@@ -7526,6 +7622,20 @@ const roomHistoryStyles = i$4`
     font-weight: 600;
     margin: 18px 0 4px;
     color: var(--ink2);
+  }
+  .history-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 16px;
+  }
+  .history-head h2 {
+    margin: 0;
+  }
+  /* La page ne saute pas quand on passe d'une pièce à la suivante. */
+  .loading {
+    min-height: 260px;
   }
   .filters {
     display: flex;
@@ -8831,13 +8941,13 @@ let DanfossAllyBalancing = class extends i$1 {
     </li>`;
   }
   // --- Tableau ---------------------------------------------------------------------------------
-  /** Nom du radiateur, lien vers sa pièce dans l'onglet « Pièce » quand elle est connue. */
+  /** Nom du radiateur, lien vers la page de sa pièce quand elle est connue. */
   _renderName(head) {
     const found = findRoom(this.overview, head.target.id);
     if (!found) {
       return b`${head.name}`;
     }
-    const path = historyPath(found.room.id);
+    const path = roomPath(found.room.id);
     return b`<a
       href=${this.nav.href(path)}
       title=${t$1(this.hass, "heat_open_room", { room: found.room.name })}
@@ -11319,15 +11429,17 @@ const LEFT = 34;
 const RIGHT = 8;
 const TIP_WIDTH = 210;
 const COMPLETE = 0.98;
+const newHistoryView = () => ({ days: 1, back: 0, more: null });
+const WIDE = 560;
 let DanfossAllyRoomHistory = class extends i$1 {
   constructor() {
     super(...arguments);
     this.overview = null;
     this.rooms = [];
+    this.roomId = "";
+    this.view = newHistoryView();
     this.refreshKey = 0;
     this.dark = false;
-    this._days = 1;
-    this._back = 0;
     this._history = null;
     this._busy = false;
     this._width = 600;
@@ -11406,20 +11518,20 @@ let DanfossAllyRoomHistory = class extends i$1 {
     this._observer?.disconnect();
     globalThis.document?.removeEventListener("pointerdown", this._onOutside);
   }
-  _found() {
-    const first = this.overview?.homes.find((h2) => h2.rooms.length > 0)?.rooms[0]?.id;
-    const id = this.roomId ?? first;
-    return id === void 0 ? null : findRoom(this.overview, id);
+  /** Change un choix de lecture, sur l'objet partagé avec le panneau. */
+  _choose(change) {
+    Object.assign(this.view, change);
+    this.requestUpdate();
   }
   /** Relit l'historique si la pièce, la période, ses entités ou `refreshKey` ont changé. */
   async _load() {
-    const found = this._found();
+    const found = findRoom(this.overview, this.roomId);
     if (!this.hass || !found) {
       return;
     }
     const sources = roomSources(this.hass, found.home, found.room, this.rooms);
-    const win = timeWindow(this._days, this._back, Date.now());
-    const key = [found.room.id, this._days, win.start, this.refreshKey, sourcesKey(sources)].join("|");
+    const win = timeWindow(this.view.days, this.view.back, Date.now());
+    const key = [found.room.id, this.view.days, win.start, this.refreshKey, sourcesKey(sources)].join("|");
     if (key === this._key) {
       return;
     }
@@ -11433,7 +11545,7 @@ let DanfossAllyRoomHistory = class extends i$1 {
       this._history = null;
       this._shownRoom = found.room.id;
     }
-    const history2 = await fetchRoomHistory(this.hass, sources, this._days, win);
+    const history2 = await fetchRoomHistory(this.hass, sources, this.view.days, win);
     if (key === this._key) {
       this._history = history2;
       this._busy = false;
@@ -11451,71 +11563,51 @@ let DanfossAllyRoomHistory = class extends i$1 {
   }
   // --- Rendu ---------------------------------------------------------------------------------
   render() {
-    const homes = (this.overview?.homes ?? []).filter((h2) => h2.rooms.length > 0);
-    const found = this._found();
     const history2 = this._history;
     return b`
       <section>
-        <h2>${t$1(this.hass, "hist_title")}</h2>
-        ${homes.length === 0 ? b`<p class="note">${t$1(this.hass, "hist_no_rooms")}</p>` : this._renderFilters(homes, found?.room.id)}
+        <div class="history-head">
+          <h2>${t$1(this.hass, "hist_title")}</h2>
+          ${this._renderFilters()}
+        </div>
         <div class="measure"></div>
-        ${homes.length > 0 && !found ? b`<p class="note">${t$1(this.hass, "nav_room_not_found")}</p>` : A}
-        ${found && !history2 ? b`<p class="note" role="status">${t$1(this.hass, "hist_loading")}</p>` : A}
-        ${found && history2 ? b`<div class=${this._busy ? "busy" : ""} aria-busy=${this._busy}>
+        ${history2 ? b`<div class=${this._busy ? "busy" : ""} aria-busy=${this._busy}>
               ${this._renderHistory(history2)}
-            </div>` : A}
+            </div>` : b`<p class="note loading" role="status">${t$1(this.hass, "hist_loading")}</p>`}
       </section>
     `;
   }
-  _renderFilters(homes, current) {
-    const win = timeWindow(this._days, this._back, Date.now());
+  _renderFilters() {
+    const { days: shown, back } = this.view;
+    const win = timeWindow(shown, back, Date.now());
     const day = { weekday: "short", day: "numeric", month: "short" };
     const from = this._date(win.start, day);
     const to = this._date(win.end - 1, day);
     return b`
       <div class="filters">
-        <select
-          aria-label=${t$1(this.hass, "hist_room")}
-          @change=${(ev) => this._pickRoom(ev.target.value)}
-        >
-          ${homes.map((home) => {
-      const options = home.rooms.map(
-        (r2) => b`<option value=${r2.id} .selected=${r2.id === current}>${r2.name}</option>`
-      );
-      return homes.length > 1 ? b`<optgroup label=${home.name}>${options}</optgroup>` : options;
-    })}
-        </select>
         <span class="group" role="group" aria-label=${t$1(this.hass, "hist_period")}>
           ${PERIODS.map(
       (days) => b`<button
-              aria-pressed=${days === this._days ? "true" : "false"}
-              @click=${() => this._pickPeriod(days)}
+              aria-pressed=${days === shown ? "true" : "false"}
+              @click=${() => this._choose({ days, back: 0 })}
             >
               ${days === 1 ? t$1(this.hass, "hist_day") : t$1(this.hass, "hist_days_n", { n: days })}
             </button>`
     )}
         </span>
         <span class="group">
-          <button aria-label=${t$1(this.hass, "hist_previous")} @click=${() => this._back += 1}>‹</button>
+          <button aria-label=${t$1(this.hass, "hist_previous")} @click=${() => this._choose({ back: back + 1 })}>‹</button>
           <span class="dates">${from === to ? from : `${from} – ${to}`}</span>
           <button
             aria-label=${t$1(this.hass, "hist_next")}
-            ?disabled=${this._back === 0}
-            @click=${() => this._back -= 1}
+            ?disabled=${back === 0}
+            @click=${() => this._choose({ back: back - 1 })}
           >
             ›
           </button>
         </span>
       </div>
     `;
-  }
-  _pickPeriod(days) {
-    this._days = days;
-    this._back = 0;
-  }
-  /** Le panneau possède l'adresse : il change de pièce, puis redonne `roomId`. */
-  _pickRoom(roomId) {
-    this.dispatchEvent(new CustomEvent("room-picked", { detail: { roomId } }));
   }
   _renderHistory(h2) {
     const unit = this._unit;
@@ -11557,8 +11649,8 @@ let DanfossAllyRoomHistory = class extends i$1 {
     const percent = (v2) => `${Math.round(v2)} %`;
     const onOff = (v2) => t$1(this.hass, v2 === EXERCISE ? "valve_exercise" : v2 > 0 ? "hist_on" : "hist_off");
     const temperatureTitle = t$1(this.hass, "hist_temperature", { unit });
+    const more = this.view.more ?? this._width >= WIDE;
     return b`
-      ${this._renderReading(h2, unit)}
       <div
         class="charts"
         @pointerleave=${this._onLeave}
@@ -11570,6 +11662,8 @@ let DanfossAllyRoomHistory = class extends i$1 {
         ${this._renderAbsent(temperatures)}
         ${h2.sensors.length === 0 ? b`<p class="absent">${t$1(this.hass, "hist_no_sensor")}</p>` : A}
 
+        <details class="more" ?open=${more}>
+        <summary @click=${(ev) => this._toggleMore(ev)}>${t$1(this.hass, "hist_more")}</summary>
         <h3>${t$1(this.hass, "hist_valve")}</h3>
         ${this._renderLegend(valves)}
         ${valves.some((m2) => m2.series.status === "ok") ? this._renderLines(h2, valves, { lo: 0, hi: 100, step: 25 }, 130, t$1(this.hass, "hist_valve")) : A}
@@ -11578,6 +11672,7 @@ let DanfossAllyRoomHistory = class extends i$1 {
         ${this._renderBands(h2, "hist_demand", demands)}
         ${relays.length > 0 ? this._renderBands(h2, "hist_relay", relays) : b`<h3>${t$1(this.hass, "hist_relay")}</h3>
               <p class="absent">${t$1(this.hass, "hist_no_relay")}</p>`}
+        </details>
         ${this._renderTip(h2, [
       { title: "", marks: temperatures, format: degrees },
       { title: t$1(this.hass, "hist_valve"), marks: valves, format: percent },
@@ -11585,7 +11680,8 @@ let DanfossAllyRoomHistory = class extends i$1 {
       { title: t$1(this.hass, "hist_relay"), marks: relays, format: onOff }
     ])}
       </div>
-      ${this._days > RECENT_DAYS ? b`<p class="note">
+      ${this._renderReading(h2, unit)}
+      ${this.view.days > RECENT_DAYS ? b`<p class="note">
             ${t$1(this.hass, "hist_hourly")} ${t$1(this.hass, "hist_recent_only")}
           </p>` : A}
       <p class="note">${t$1(this.hass, "hist_head_note")}</p>
@@ -11596,6 +11692,10 @@ let DanfossAllyRoomHistory = class extends i$1 {
       { title: t$1(this.hass, "hist_relay"), marks: relays, digits: 0, binary: true }
     ])}
     `;
+  }
+  /** Le clic arrive avant que le navigateur n'ouvre ou ne ferme. */
+  _toggleMore(ev) {
+    this.view.more = !ev.currentTarget.closest("details").open;
   }
   /** Lecture de la période : seulement ce que les mesures montrent, et ce qui leur manque. */
   _renderReading(h2, unit) {
@@ -11656,7 +11756,7 @@ let DanfossAllyRoomHistory = class extends i$1 {
         ${partial.length > 0 ? b`<p>${t$1(this.hass, "hist_gaps", { list: partial.join(", ") })}</p>` : A}
         ${facts.length > 0 ? b`<p class="note">
               ${t$1(this.hass, "hist_read_caveat")}
-              ${this._days > RECENT_DAYS ? t$1(this.hass, "hist_read_hourly") : A}
+              ${this.view.days > RECENT_DAYS ? t$1(this.hass, "hist_read_hourly") : A}
             </p>` : A}
       </div>
     `;
@@ -11683,7 +11783,7 @@ let DanfossAllyRoomHistory = class extends i$1 {
   _renderTimeAxis(h2, x2, bottom, height) {
     return timeTicks(h2.window, this._width - LEFT - RIGHT).map(({ t: at, midnight }) => {
       const px = x2(at);
-      const label = this._days === 1 ? this._date(at, { hour: "2-digit", minute: "2-digit" }) : midnight ? this._date(at, { day: "numeric", month: "short" }) : this._date(at, { hour: "2-digit", minute: "2-digit" });
+      const label = this.view.days === 1 ? this._date(at, { hour: "2-digit", minute: "2-digit" }) : midnight ? this._date(at, { day: "numeric", month: "short" }) : this._date(at, { hour: "2-digit", minute: "2-digit" });
       const edge = px > this._width - 24;
       return w`<line class="grid" x1=${px} x2=${px} y1="4" y2=${bottom}></line>
         <text x=${edge ? this._width : px} y=${height - 4} text-anchor=${edge ? "end" : "middle"}>${label}</text>`;
@@ -11876,16 +11976,13 @@ __decorateClass$1([
 ], DanfossAllyRoomHistory.prototype, "roomId", 2);
 __decorateClass$1([
   n2({ attribute: false })
+], DanfossAllyRoomHistory.prototype, "view", 2);
+__decorateClass$1([
+  n2({ attribute: false })
 ], DanfossAllyRoomHistory.prototype, "refreshKey", 2);
 __decorateClass$1([
   n2({ type: Boolean, reflect: true })
 ], DanfossAllyRoomHistory.prototype, "dark", 2);
-__decorateClass$1([
-  r$1()
-], DanfossAllyRoomHistory.prototype, "_days", 2);
-__decorateClass$1([
-  r$1()
-], DanfossAllyRoomHistory.prototype, "_back", 2);
 __decorateClass$1([
   r$1()
 ], DanfossAllyRoomHistory.prototype, "_history", 2);
@@ -11934,6 +12031,7 @@ let DanfossAllyPanel = class extends i$1 {
     this._roomsFailed = false;
     this._refreshes = 0;
     this._shownTab = null;
+    this._historyView = newHistoryView();
     this._heating = new HeatingSession();
     this._journal = new JournalSession();
     this._nav = {
@@ -12085,6 +12183,7 @@ let DanfossAllyPanel = class extends i$1 {
     this._refreshing = true;
     this._refreshes += 1;
     try {
+      void this._roomCard?.refreshSchedule();
       await this._live.read();
     } finally {
       this._refreshed += 1;
@@ -12092,7 +12191,7 @@ let DanfossAllyPanel = class extends i$1 {
     }
   }
   /**
-   * Données des onglets d'analyse : celles de l'ouverture de la page ou du dernier
+   * Données de l'historique d'une pièce et des onglets d'analyse : celles de l'ouverture de la page ou du dernier
    * « Actualiser ». Une relecture automatique ne les change pas : elle relancerait leurs lectures
    * lourdes (pièce ou relais modifié, passage de minuit) et bougerait une saisie en cours. Seule
    * exception : une ouverture sans pièces (démarrage, lecture en échec) se complète quand elles arrivent.
@@ -12187,12 +12286,9 @@ let DanfossAllyPanel = class extends i$1 {
     const overview = this._overview;
     const toolbar = showMenuButton(this.hass, this.narrow);
     const view = parsePath(this._path);
-    if (view.view !== "room") {
+    if (view.view !== "room" || view.roomId !== this._roomCardId) {
       this._roomCard = void 0;
       this._roomCardId = void 0;
-    }
-    if (view.view === "history" && view.roomId) {
-      this._historyRoom = view.roomId;
     }
     return b`
       ${toolbar ? this._renderToolbar() : A}
@@ -12215,7 +12311,7 @@ let DanfossAllyPanel = class extends i$1 {
         </header>
         ${this._renderTabs(view)}
         ${tabOf(view) === "building" ? this._renderReadAt(view) : A}
-        ${view.view === "history" ? this._renderHistoryPage(view.roomId ?? this._historyRoom) : view.view === "balancing" || view.view === "curve" ? this._renderHeating(view.view) : view.view === "journal" ? this._renderJournal() : view.view === "room" ? this._renderRoomPage(overview, view.roomId) : view.view === "element" ? this._renderElementPage(overview, view.deviceId) : b`${overview ? this._renderBody(overview) : this._renderUnavailable()}
+        ${view.view === "balancing" || view.view === "curve" ? this._renderHeating(view.view) : view.view === "journal" ? this._renderJournal() : view.view === "room" ? this._renderRoomPage(overview, view.roomId) : view.view === "element" ? this._renderElementPage(overview, view.deviceId) : b`${overview ? this._renderBody(overview) : this._renderUnavailable()}
             ${this._showOtherAreas ? this._renderOtherAreas() : A}`}
         <footer class="foot">${t$1(this.hass, "version", { version: CARD_VERSION })}</footer>
       </div>
@@ -12224,10 +12320,8 @@ let DanfossAllyPanel = class extends i$1 {
   /** Onglets : des liens, pour garder une adresse et le bouton retour. */
   _renderTabs(view) {
     const current = tabOf(view);
-    const room = ("roomId" in view ? view.roomId : void 0) ?? this._historyRoom;
     const paths = {
       building: FLEET_PATH,
-      history: historyPath(room),
       balancing: BALANCING_PATH,
       curve: CURVE_PATH,
       journal: JOURNAL_PATH
@@ -12245,21 +12339,6 @@ let DanfossAllyPanel = class extends i$1 {
     )}
       </nav>
     `;
-  }
-  /** Onglet « Pièce » (§8.4) : historique d'une pièce, en lecture seule. */
-  _renderHistoryPage(roomId) {
-    const data = this._analysisData();
-    if (!data) {
-      return this._ready ? this._renderUnavailable() : b`<div class="unavailable">${t$1(this.hass, "loading")}</div>`;
-    }
-    return b`<danfoss-ally-room-history
-      .hass=${this.hass}
-      .overview=${data.overview}
-      .rooms=${data.rooms}
-      .roomId=${roomId}
-      .refreshKey=${this._refreshes}
-      @room-picked=${(ev) => this._navigate(historyPath(ev.detail.roomId))}
-    ></danfoss-ally-room-history>`;
   }
   /** Onglets « Équilibrage » et « Loi d'eau » (§8.5, §8.6) : un seul élément, une seule analyse. */
   _renderHeating(tab) {
@@ -12325,8 +12404,8 @@ let DanfossAllyPanel = class extends i$1 {
       ${overview.homes.map((home) => renderHome(this.hass, this._nav, home))}
     `;
   }
-  /** Fil d'Ariane : bâtiment (lien) › maison › pièce. */
-  _renderCrumbs(trail) {
+  /** Fil d'Ariane : bâtiment (lien) › maison › pièce, ou `last` à la place du niveau courant. */
+  _renderCrumbs(trail, last) {
     return b`
       <nav class="crumbs" aria-label=${t$1(this.hass, "nav_breadcrumb")}>
         <a
@@ -12343,14 +12422,66 @@ let DanfossAllyPanel = class extends i$1 {
                   href=${this._href(path)}
                   @click=${(ev) => this._navigate(path, ev)}
                   >${crumb.label}</a
-                >` : b`<span class="crumb" aria-current=${i3 === trail.length - 1 ? "page" : A}
+                >` : b`<span class="crumb" aria-current=${!last && i3 === trail.length - 1 ? "page" : A}
                   >${crumb.label}</span
                 >`}`;
     })}
+        ${last ? b`<span class="crumb-sep" aria-hidden="true">›</span>${last}` : A}
       </nav>
     `;
   }
-  /** Page d'une pièce (§8.2) : fil d'Ariane, santé, puis la carte pièce (§8.1) si elle a un groupe. */
+  /** Choix de la pièce, dans le fil d'Ariane : la liste, la précédente et la suivante. */
+  _renderRoomPicker(overview, room) {
+    const homes = overview.homes.filter((h2) => h2.rooms.length > 0);
+    const around = roomNeighbours(overview, room.id);
+    const step = (to, key, sign) => {
+      const path = roomPath(to.id);
+      const label = t$1(this.hass, key, { name: to.name });
+      return b`<a
+        class="room-step"
+        href=${this._href(path)}
+        aria-label=${label}
+        title=${label}
+        @click=${(ev) => this._navigate(path, ev)}
+        >${sign}</a
+      >`;
+    };
+    return b`<span class="room-picker">
+      <select
+        aria-label=${t$1(this.hass, "pick_room")}
+        @change=${(ev) => this._pickRoom(ev.target, room.id)}
+      >
+        ${homes.map((home) => {
+      const options = home.rooms.map(
+        (r2) => b`<option value=${r2.id} .selected=${r2.id === room.id}>${r2.name}</option>`
+      );
+      return homes.length > 1 ? b`<optgroup label=${home.name}>${options}</optgroup>` : options;
+    })}
+      </select>
+      ${around ? b`${step(around.previous, "room_previous", "‹")}${step(around.next, "room_next", "›")}` : A}
+    </span>`;
+  }
+  _pickRoom(select, current) {
+    const path = roomPath(select.value);
+    this._navigate(path);
+    if (this._path !== path) {
+      select.value = current;
+    }
+  }
+  /** Historique (§8.4), sur des données figées : une relecture de la page ne le relance pas. */
+  _renderHistory(overview, roomId) {
+    const frozen = this._analysisData();
+    const data = findRoom(frozen?.overview ?? null, roomId) ? frozen : { overview, rooms: this._rooms };
+    return b`<danfoss-ally-room-history
+      .hass=${this.hass}
+      .overview=${data.overview}
+      .rooms=${data.rooms}
+      .roomId=${roomId}
+      .view=${this._historyView}
+      .refreshKey=${this._refreshes}
+    ></danfoss-ally-room-history>`;
+  }
+  /** Page d'une pièce (§8.2) : son état, son historique, ses consignes et son programme, ses têtes. */
   _renderRoomPage(overview, roomId) {
     if (!overview) {
       return b`${this._renderCrumbs([])}${this._renderUnavailable()}`;
@@ -12365,24 +12496,23 @@ let DanfossAllyPanel = class extends i$1 {
     const single = isSingleHead(room);
     const hint = headNameHint(room);
     const climate = climateLine(this.hass, room);
+    const mode = this._rooms.find((r2) => r2.id === room.id)?.mode;
     return b`
-      ${this._renderCrumbs([{ label: home.name }, { label: room.name }])}
+      ${this._renderCrumbs([{ label: home.name }], this._renderRoomPicker(overview, room))}
       <section class="home room-page">
         <div class="home-head">
           <h2>${room.name}</h2>
           <span class="heads-count">${t$1(this.hass, "nav_heads_n", { n: room.head_count })}</span>
         </div>
         ${hint ? b`<div class="room-sub">${hint}</div>` : A}
-        ${climate ? b`<div class="room-climate">${climate}</div>` : A}
+        ${climate || mode ? b`<div class="room-now">
+              ${climate ? b`<span class="room-climate">${climate}</span>` : A}
+              ${mode ? b`<span class="room-sub">${modeLabel(this.hass, mode)}</span>` : A}
+            </div>` : A}
         ${renderRoomFlags(this.hass, room, offlineSensors(home, room))}
         ${single ? b`<div class="room-sub wrap note">${t$1(this.hass, "nav_single_head_note")}</div>` : A}
-        <a
-          class="crumb-link history-link"
-          href=${this._href(historyPath(room.id))}
-          @click=${(ev) => this._navigate(historyPath(room.id), ev)}
-          >${t$1(this.hass, "hist_open")}</a
-        >
       </section>
+      ${this._renderHistory(overview, room.id)}
       ${single && !this._unsavedRoom(roomId) ? A : this._roomCardSlot(roomId)}
       ${this._renderRoomElements(home, room)}
       ${single ? A : this._renderEntities(haDeviceId(this.hass, roomDeviceIdent(room.id)), "el_room_entities", false)}
@@ -12410,7 +12540,7 @@ let DanfossAllyPanel = class extends i$1 {
     }
     return b`
       <section class="home">
-        <div class="home-head"><h2>${t$1(this.hass, "el_elements")}</h2></div>
+        <div class="home-head"><h2>${t$1(this.hass, sensors.length > 0 ? "el_elements" : "heads_heading")}</h2></div>
         <div class="rooms">
           ${heads.map((h2) => {
       const path = elementPath(h2.id, room.id);
@@ -12428,8 +12558,15 @@ let DanfossAllyPanel = class extends i$1 {
                 <div class="flags">
                   ${h2.online ? b`<span class="flag ok">${t$1(this.hass, "head_online")}</span>` : b`<span class="flag warn">${t$1(this.hass, "head_offline")}</span>`}
                   ${head && head.battery !== null ? b`<span class="flag">${t$1(this.hass, "head_battery", { value: head.battery })}</span>` : A}
+                  ${head && isLowBattery(head) ? b`<span class="flag warn">${t$1(this.hass, "head_low_battery")}</span>` : A}
+                  ${head && head.valve_opening !== null ? b`<span class="flag">${t$1(this.hass, "head_valve", { value: head.valve_opening })}</span>` : A}
+                  ${head?.inconsistent ? b`<span class="flag warn">${t$1(this.hass, "head_inconsistent")}</span>` : A}
+                  ${head?.mounting ? b`<span class="flag warn">${t$1(this.hass, "head_mounting")}</span>` : A}
+                  ${head?.child_lock ? b`<span class="flag">${t$1(this.hass, "head_child_lock")}</span>` : A}
                   ${head?.window_open ? b`<span class="flag warn">${t$1(this.hass, "head_window_open")}</span>` : A}
-                  ${head && head.faults.length > 0 ? b`<span class="flag bad">${t$1(this.hass, "room_faults_n", { n: head.faults.length })}</span>` : A}
+                  ${(head?.faults ?? []).map(
+        (f2) => b`<span class="flag bad">${t$1(this.hass, "head_fault", { code: f2.code })}</span>`
+      )}
                 </div>
               </a>
             `;
@@ -12788,9 +12925,7 @@ let DanfossAllyPanel = class extends i$1 {
             ${t$1(this.hass, deviceId ? "el_no_entities" : "el_no_device")}
           </div>` : A;
     }
-    const titled = titleKey === "el_room_entities";
-    return b`
-      ${titled ? b`<h2 class="section-title">${t$1(this.hass, titleKey)}</h2>` : A}
+    const list = b`
       <div class="room-sub wrap">${t$1(this.hass, "el_entities_hint")}</div>
       ${ENTITY_GROUPS.filter((g2) => groups[g2].length > 0).map(
       (g2) => b`
@@ -12801,6 +12936,10 @@ let DanfossAllyPanel = class extends i$1 {
         `
     )}
     `;
+    return titleKey === "el_room_entities" ? b`<details class="entities">
+          <summary>${t$1(this.hass, titleKey)}</summary>
+          ${list}
+        </details>` : list;
   }
   _renderEntityRow(row) {
     const stateObj = this.hass?.states?.[row.entity_id];
@@ -12842,6 +12981,7 @@ let DanfossAllyPanel = class extends i$1 {
     }
     if (!this._roomCard || this._roomCardId !== roomId) {
       const card = document.createElement("danfoss-ally-room-card");
+      card.inPanel = true;
       card.setConfig({ room_id: roomId });
       this._roomCard = card;
       this._roomCardId = roomId;

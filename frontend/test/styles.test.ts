@@ -122,7 +122,23 @@ describe("tailles", () => {
   });
 });
 
-describe("cibles tactiles des onglets Pièce, Équilibrage, Loi d'eau et Journal", () => {
+describe("styles partagés de l'historique", () => {
+  it("rien n'y change les lignes du tableau d'Équilibrage (`tr.head`)", () => {
+    expect(roomHistoryStyles.cssText).not.toMatch(/(^|[\s,])(\.head|\.heads|tr)[\s,{]/);
+  });
+});
+
+describe("choix de la pièce", () => {
+  it("44 px au moins au doigt, après la règle de base", () => {
+    const at = panel.lastIndexOf("(pointer: coarse)");
+    const touch = panel.slice(at);
+    expect(panel.lastIndexOf("min-height: 36px")).toBeLessThan(at);
+    expect(touch).toMatch(/\.room-picker select,\s+\.room-step,[^{}]*\{[^}]*min-height: 44px/);
+    expect(touch).toMatch(/\.room-step \{\s+min-width: 44px/);
+  });
+});
+
+describe("cibles tactiles de l'historique et des onglets Équilibrage, Loi d'eau et Journal", () => {
   const journal = DanfossAllyJournal.styles[2]!.cssText;
   /** Règles du bloc tactile, et ce qui le précède : à égalité, la dernière règle gagne. */
   function touch(css: string): { before: string; block: string } {

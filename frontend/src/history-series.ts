@@ -1,5 +1,5 @@
 /**
- * Séries temporelles de l'onglet « Pièce » (contrat §8.4) : logique pure, sans DOM.
+ * Séries temporelles de l'historique d'une pièce (contrat §8.4) : logique pure, sans DOM.
  *
  * Une série est une suite de tranches `{ start, end, value }`, triées et sans
  * recouvrement. Un trou est une tranche sans valeur, ou l'absence de tranche : il n'est

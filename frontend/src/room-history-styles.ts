@@ -1,6 +1,7 @@
 import { css } from "lit";
 
 /**
+ * Partagé avec « Équilibrage », « Loi d'eau » et « Journal » : une règle d'ici vaut aussi chez eux.
  * Couleurs des séries : ordre fixe, vérifié pour le daltonisme et pour le contraste sur fond
  * clair et sur fond sombre (deux jeux de teintes, pas une inversion). Les textes gardent les
  * couleurs de texte du thème ; un trait de couleur à côté donne l'identité.
@@ -54,6 +55,20 @@ export const roomHistoryStyles = css`
     font-weight: 600;
     margin: 18px 0 4px;
     color: var(--ink2);
+  }
+  .history-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 16px;
+  }
+  .history-head h2 {
+    margin: 0;
+  }
+  /* La page ne saute pas quand on passe d'une pièce à la suivante. */
+  .loading {
+    min-height: 260px;
   }
   .filters {
     display: flex;
