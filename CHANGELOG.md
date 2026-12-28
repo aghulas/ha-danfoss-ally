@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.17.0 — The time the rooms must be ready, kept by Home Assistant
 
 **Changed**
 
@@ -9,6 +9,9 @@
   counts for the visit only.
 - A time already given in a browser still serves there. To have Home Assistant keep it, an administrator opens the
   days and hours settings and presses "Apply" once.
+
+This time only serves the computation; nothing is sent to the thermostats or to the heating. Checked with the test
+suite and in a demo with made-up data. This version has not yet run on a live Home Assistant.
 
 ## 2.16.0 — One page per room
 
