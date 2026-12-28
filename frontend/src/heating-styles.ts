@@ -285,8 +285,11 @@ export const heatingStyles = css`
     background: var(--q3);
     fill: var(--q3);
   }
+  .days tbody th {
+    white-space: nowrap;
+  }
   .days td.split {
-    width: 60%;
+    width: 50%;
     text-align: left;
   }
   .suspect {

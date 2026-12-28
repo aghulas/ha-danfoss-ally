@@ -5,7 +5,7 @@
  *
  * `&heat=` dans l'adresse : `none` (aucun relais), `unresolved`, `unknown` (occupation inconnue),
  * `few` (trop peu de données), `previous` (intégration d'avant les comparaisons), `volumes` (volumes
- * déjà définis, dont un perdu), `novolumes` (leur fichier est illisible), `hot`, `cold`, `error`, `denied`, `old`, `slow`.
+ * déjà définis, dont un perdu), `noprobes` (sondes illisibles), `novolumes` (leur fichier est illisible), `hot`, `cold`, `error`, `denied`, `old`, `slow`.
  */
 import type {
   ComparedPlace,
@@ -15,8 +15,11 @@ import type {
   HeatingAnalysis,
   HeatingCircuit,
   HeatingComparisons,
+  HeatingDay,
   HeatingHead,
+  HeatingProbe,
   HeatingRequest,
+  HeatingSide,
   HeatingVolume,
   ValveFigures,
 } from "../src/types";
@@ -192,6 +195,62 @@ function divide(mode: string | null, circuit: HeatingCircuit) {
     .map((r) => ({ target: r.target, volume: null, name: r.name, head_ids: r.head_ids.filter((h) => !taken.has(h)), absent: [], moved: [] }))
     .filter((r) => r.head_ids.length > 0);
   return [...left, ...made];
+}
+
+/** Sondes de l'eau et du dehors choisies dans la démo. */
+let probes: { outdoor: HeatingProbe | null; water: HeatingProbe | null } = { outdoor: null, water: null };
+
+export function demoProbes(
+  mode: string | null,
+  msg: Record<string, unknown>,
+  nameOf: (id: string) => string,
+): unknown {
+  if (mode === "disk") {
+    throw { code: "probes_not_saved", message: "" };
+  }
+  for (const kind of ["outdoor", "water"] as const) {
+    const id = msg[kind] as string | null | undefined;
+    if (id !== undefined) {
+      probes = { ...probes, [kind]: id === null ? null : { entity_id: id, name: nameOf(id) } };
+    }
+  }
+  return probes;
+}
+
+/** Deux jours froids puis des jours doux, comme l'intégration les rangerait. */
+function withWeather(a: HeatingAnalysis): HeatingAnalysis {
+  const mean = (all: number[]): number => all.reduce((s, v) => s + v, 0) / all.length;
+  const water = a.circuit.id === null ? null : probes.water;
+  a.indicators.days = a.indicators.days.map((d, i) => ({
+    ...d,
+    outdoor: probes.outdoor ? (i < 2 ? 1.5 + i / 2 : 9 + i / 4) : null,
+    water: water ? (i < 2 ? 62 - i : 48 - i / 2) : null,
+  }));
+  const side = (days: HeatingDay[]): HeatingSide => ({
+    days: days.map((d) => d.day),
+    outdoor: mean(days.map((d) => d.outdoor!)),
+    water: water ? mean(days.map((d) => d.water!)) : null,
+    valve_median: mean(days.map((d) => d.valve_median!)),
+    full_open_share: mean(days.map((d) => d.full_open_share!)),
+    cold_share: mean(days.map((d) => d.cold_share!)),
+  });
+  const { days } = a.indicators;
+  a.indicators.slope = !probes.outdoor
+    ? null
+    : a.indicators.reading === "unknown" || days.length < 4
+      ? { reading: "unknown", reasons: ["weather_alike"], colder: null, milder: null }
+      : { reading: "even", reasons: ["few_days"], colder: side(days.slice(0, 2)), milder: side(days.slice(2)) };
+  const { confidence } = a.indicators;
+  confidence.reasons = confidence.reasons.flatMap((r) =>
+    r !== "outdoor_and_water_temperature_unknown" || (!water && !probes.outdoor)
+      ? [r]
+      : !water
+        ? ["water_temperature_unknown"]
+        : !probes.outdoor
+          ? ["outdoor_temperature_unknown"]
+          : [],
+  );
+  return { ...a, probes: { outdoor: probes.outdoor, water } };
 }
 
 export async function demoVolumes(mode: string | null, msg: Record<string, unknown>): Promise<unknown> {
@@ -469,7 +528,7 @@ export async function demoAnalysis(mode: string | null, req: HeatingRequest): Pr
         unresolved_rooms: [],
       }
     : CIRCUIT;
-  return {
+  const answer: HeatingAnalysis = {
     circuit,
     window: {
       first_day: req.days?.[0] ?? window[0]!,
@@ -538,4 +597,5 @@ export async function demoAnalysis(mode: string | null, req: HeatingRequest): Pr
     heads,
     ...(mode === "previous" ? {} : { comparisons: comparisons(heads, days, mode, circuit) }),
   };
+  return mode === "previous" ? answer : mode === "noprobes" ? { ...answer, probes: null } : withWeather(answer);
 }

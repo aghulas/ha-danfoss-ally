@@ -6,7 +6,7 @@
  * développer la carte sans instance HA. Démarrage : `npm run demo`.
  */
 import "../src/main";
-import { HEATING_ROOMS, demoAnalysis, demoCircuits, demoVolumes } from "./heating";
+import { HEATING_ROOMS, demoAnalysis, demoCircuits, demoProbes, demoVolumes } from "./heating";
 import { demoJournal } from "./journal";
 import { demoHistory, demoStatistics } from "./history";
 import type { DanfossAllyPanel } from "../src/panel";
@@ -492,11 +492,13 @@ const demoEntity = (
     attributes: {
       friendly_name: name,
       ...(unit ? { unit_of_measurement: unit } : {}),
-      ...(unit === "°C" && entity_id.startsWith("sensor.") ? { device_class: "temperature" } : {}),
+      ...(unit === "°C" && entity_id.startsWith("sensor.") ? { device_class: "temperature", state_class: "measurement" } : {}),
     },
   },
 });
 const DEMO_ENTITIES = [
+  demoEntity("sensor.outdoor_temperature", "dev-boiler", "Température extérieure", "9.4", "°C", null, null, "mqtt"),
+  demoEntity("sensor.circuit_1_flow", "dev-boiler", "Circuit 1 départ", "48.2", "°C", null, null, "mqtt"),
   demoEntity("climate.salle_1_1", "dev-h1", "Salle 1 #1", "heat", null, null),
   demoEntity("sensor.salle_1_1_battery", "dev-h1", "Salle 1 #1 Batterie", "86", "%", "diagnostic"),
   demoEntity("sensor.salle_1_1_valve", "dev-h1", "Salle 1 #1 Ouverture de vanne", "35", "%", null, "valve_opening"),
@@ -677,6 +679,11 @@ const fakeHass: HassLike = {
     }
     if (msg.type === "danfoss_ally_cloud/heating/analysis") {
       return (await demoAnalysis(params.get("heat"), msg as unknown as HeatingRequest)) as unknown as T;
+    }
+    if (msg.type === "danfoss_ally_cloud/heating/probes/save") {
+      return demoProbes(params.get("heat"), msg, (id) =>
+        String(fakeHass.states?.[id]?.attributes.friendly_name ?? id),
+      ) as T;
     }
     if (String(msg.type).startsWith("danfoss_ally_cloud/heating/volumes")) {
       return (await demoVolumes(params.get("heat"), msg)) as unknown as T;

@@ -17,6 +17,7 @@ from homeassistant.loader import async_get_integration
 
 from . import heating_history as heating
 from . import heating_journal as journal
+from . import heating_probes as probes
 from . import heating_volumes as volumes
 from . import operations as ops
 from .const import (
@@ -162,6 +163,7 @@ def async_register(hass: HomeAssistant) -> None:
     reg(hass, ws_local_survey)
     reg(hass, ws_heating_circuits)
     reg(hass, ws_heating_analysis)
+    reg(hass, ws_heating_probes_save)
     reg(hass, ws_heating_volumes)
     reg(hass, ws_heating_volumes_save)
     reg(hass, ws_heating_volumes_delete)
@@ -327,6 +329,7 @@ async def ws_heating_analysis(hass: HomeAssistant, connection, msg: dict) -> Non
     async def run() -> dict[str, Any]:
         store = _read_store(hass, msg)
         book = volumes.find(store) if msg["volumes"] else None
+        sensors = probes.find(store)
         result = await heating.analysis(
             hass,
             store,
@@ -340,13 +343,38 @@ async def ws_heating_analysis(hass: HomeAssistant, connection, msg: dict) -> Non
             end_hour=msg.get("end_hour"),
             ready_at=msg.get("ready_at"),
             volumes=(book.volumes.values() if book else ()) if msg["volumes"] else None,
+            probes=sensors.payload(msg.get("circuit")) if sensors else None,
         )
+        # None: their file cannot be read, which is not the same as "none chosen".
+        result.setdefault("probes", None)
         if msg["volumes"]:
             # Compared by room for want of a readable file: to be said, not passed over.
             result["comparisons"]["volumes_unavailable"] = book is None
         return result
 
     await _ws_read(hass, connection, msg, run)
+
+
+# --- Water and outdoor sensors (§3.11): read beside the valves, nothing is set by them ------------
+
+
+@websocket_api.require_admin
+@_command(
+    {
+        vol.Required("type"): "danfoss_ally_cloud/heating/probes/save",
+        vol.Optional("circuit"): str,
+        vol.Optional("targets"): [dict],  # rooms picked by hand: they only tell which account
+        vol.Optional("outdoor"): vol.Any(None, cv.entity_id),
+        vol.Optional("water"): vol.Any(None, cv.entity_id),
+        vol.Optional("entry_id"): str,
+    }
+)
+@websocket_api.async_response
+async def ws_heating_probes_save(hass: HomeAssistant, connection, msg: dict) -> None:
+    async def run(_hass: HomeAssistant, store: dict) -> dict[str, Any]:
+        return await probes.of(store).async_put(msg)
+
+    await _ws_write(hass, connection, msg, run)
 
 
 # --- Volumes (§3.10): how the comparisons group the radiators; no room is changed by it -----------

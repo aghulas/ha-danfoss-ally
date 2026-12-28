@@ -9,8 +9,8 @@ import type {
   HeadReading,
   HeatingAnalysis,
   HeatingConfidence,
+  HeatingDay,
   HeatingHead,
-  ValveFigures,
 } from "./types";
 
 /** Classes de radiateurs, de la plus pressante à la moins pressante. */
@@ -198,6 +198,8 @@ const REASON_TEXT: Record<string, StringKey> = {
   morning_not_checked: "heat_why_morning",
   no_room_sensor: "heat_why_no_sensor",
   outdoor_and_water_temperature_unknown: "heat_why_no_water",
+  outdoor_temperature_unknown: "heat_why_no_outdoor",
+  water_temperature_unknown: "heat_why_no_water_only",
   not_verified_on_site: "heat_why_not_verified",
   occupancy_unknown: "heat_why_occupancy",
   no_valve_history: "heat_why_no_valve",
@@ -241,6 +243,10 @@ const ERROR_TEXT: Record<string, StringKey> = {
   invalid_comparison: "jrn_err_comparison",
   volumes_unavailable: "heat_vol_err_file",
   volumes_not_saved: "jrn_err_disk",
+  probes_unavailable: "heat_probe_err_file",
+  probes_not_saved: "jrn_err_disk",
+  unknown_sensor: "heat_probe_err_gone",
+  not_a_temperature: "heat_probe_err_kind",
   unknown_volume: "heat_vol_err_gone",
   missing_name: "heat_vol_err_name",
   name_taken: "heat_vol_err_taken",
@@ -277,7 +283,7 @@ export function medianRise(heads: readonly HeatingHead[]): number | null {
 export interface CurveDay {
   day: string;
   /** `null` : jour occupé, mais aucun radiateur jugé n'a de mesure. */
-  figures: ValveFigures | null;
+  figures: HeatingDay | null;
   suspect: boolean;
 }
 

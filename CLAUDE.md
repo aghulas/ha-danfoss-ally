@@ -57,7 +57,9 @@ fetched by the integration itself and serve both the local tunnel and the cloud-
   - heating indicators (read only): `heating_indicators.py` (pure computation), `heating_history.py`
     (circuits, recorder), contract §3.7; journal of manual adjustments: `heating_journal.py`,
     `heating_compare.py`, contract §3.8; radiators and rooms compared: `heating_pairs.py` (pure),
-    contract §3.9; volumes defined by the user: `heating_volumes.py`, contract §3.10; checked writes
+    contract §3.9; volumes defined by the user: `heating_volumes.py`, contract §3.10; water and outdoor
+    sensors chosen by the user: `heating_probes.py`, their figures: `heating_weather.py` (pure),
+    contract §3.11; checked writes
     of both files: `heating_storage.py`.
   - v1 Direct Cloud (frozen): `coordinator.py` (cloud polling + local overlay),
     `mqtt_publisher.py`, `mqtt_write.py`, `local_write.py`.

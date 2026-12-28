@@ -933,7 +933,7 @@ const STRINGS = {
     heat_curve_to_balancing: "open Balancing",
     heat_rule_title: "Before touching the slope",
     heat_rule_order: "Balance first: one radiator short of flow pushes for hotter water for everyone.",
-    heat_rule_direction: "This page gives a direction only. It knows neither the water temperature nor the outdoor one, so never by how much.",
+    heat_rule_direction: "This page gives a direction only. It does not know both the water and the outdoor temperature, and never says by how much.",
     heat_rule_step: "One small step at a time, one circuit at a time, then a week of waiting. Watch the morning warm-up.",
     heat_days_title: "What the valves do, day by day",
     heat_nearly_closed: "almost closed (10 % or less)",
@@ -943,6 +943,42 @@ const STRINGS = {
     heat_col_median: "Median valve",
     heat_col_cold: "Cold readings",
     heat_cold_note: "A cold reading: more than 1 °C below the setpoint. Median valve: half of the readings are more open, half less.",
+    heat_col_outdoor: "Outdoors",
+    heat_col_water: "Water",
+    heat_degrees_note: "Outdoors and water: averages over the occupied hours; the water only while the boiler relay is on, when its history is known.",
+    heat_rule_direction_known: "This page gives a direction only, never by how much, even with the water and outdoor temperatures.",
+    heat_why_no_outdoor: "The outdoor temperature is not known.",
+    heat_why_no_water_only: "The water temperature is not known.",
+    heat_slope_even: "Cold days and mild days: the valves work alike",
+    heat_slope_even_text: "The slope seems to follow the weather. If the water is too hot or not hot enough, it is so in all weathers.",
+    heat_slope_flat: "The valves open more on cold days",
+    heat_slope_flat_text: "The water may not rise enough when it is cold: a steeper slope would be the direction to look in, once the circuit is balanced.",
+    heat_slope_steep: "The valves open less on cold days",
+    heat_slope_steep_text: "The water may rise too much when it is cold: a gentler slope would be the direction to look in, once the circuit is balanced.",
+    heat_slope_unknown: "Cold days and mild days: no comparison",
+    heat_slope_why_circuit: "The circuit itself could not be read.",
+    heat_slope_why_outdoor: "The outdoor sensor has no measurement on these days.",
+    heat_slope_why_alike: "The days read are too much alike outdoors: at least 5 °C between the cold and the mild ones, and two days of each, are needed.",
+    heat_slope_why_limit: "The valves are fully open, or almost closed, most of the time on both: they cannot tell the days apart.",
+    heat_slope_why_suspect: "The boiler was probably off on these days.",
+    heat_slope_why_against: "The valves of the cold and mild days point one way, the circuit's reading above the other: leave the slope alone and look again with more days.",
+    heat_slope_why_other: "These days cannot be compared.",
+    heat_slope_colder: "Cold days ({n}), {outdoor} outdoors.",
+    heat_slope_milder: "Mild days ({n}), {outdoor} outdoors.",
+    heat_slope_water: "Water at {water}.",
+    heat_slope_valves: "Median valve {median}, fully open {full}, cold readings {cold}.",
+    heat_slope_few: "Fewer than three days on one side: to be confirmed. Sun, wind and people count too.",
+    heat_probe_title: "Water and outdoor sensors",
+    heat_probe_help: "Two temperature sensors of Home Assistant, only read. The outdoor one serves every circuit; the water one is that of this circuit's flow. Nothing is set in the heating.",
+    heat_probe_outdoor: "Outdoor temperature",
+    heat_probe_water: "Water temperature of this circuit",
+    heat_probe_none: "none",
+    heat_probe_gone: "sensor deleted since",
+    heat_probe_by_hand: "The water sensor goes with a boiler relay: rooms picked by hand have none.",
+    heat_probe_admin: "Only an administrator can choose them.",
+    heat_probe_err_file: "The file of the water and outdoor sensors cannot be read, or comes from a newer version of the integration. It is left as it is; the Home Assistant log says why.",
+    heat_probe_err_gone: "This sensor does not exist any more. Choose another one.",
+    heat_probe_err_kind: "Home Assistant keeps no temperature history for this sensor. Choose another one.",
     heat_excluded_n: "Radiators not counted: {n} of {total}",
     heat_level_none: "Confidence: none. What is missing",
     heat_level_low: "Confidence: low. Why",
@@ -1016,7 +1052,7 @@ const STRINGS = {
     jrn_early: "Too early to compare.",
     jrn_unknown: "Not known: the comparison is not possible.",
     jrn_weather: "The weather is not corrected.",
-    jrn_weather_text: "This tool does not know the outdoor temperature. It shows what changed, not why.",
+    jrn_weather_text: "The weather is not corrected here. This page shows what changed, not why.",
     jrn_before: "Before",
     jrn_after: "After",
     jrn_difference: "Change",
@@ -1049,7 +1085,7 @@ const STRINGS = {
     jrn_points: "pts",
     jrn_days: "Leave days out",
     jrn_days_help: "Untick holidays and unusual days. The choice is kept with this adjustment.",
-    jrn_why_weather: "The weather is not corrected: the outdoor temperature is not known.",
+    jrn_why_weather: "The weather is not corrected.",
     jrn_why_setpoint: "The setpoint is not the same before and after.",
     jrn_why_sensor: "The temperature is not read in the same place before and after (thermostat or room sensor).",
     jrn_why_heads: "The radiators counted are not the same before and after.",
@@ -1591,7 +1627,7 @@ const STRINGS = {
     heat_curve_to_balancing: "ouvrir Équilibrage",
     heat_rule_title: "Avant de toucher à la pente",
     heat_rule_order: "Équilibrez d'abord : un seul radiateur mal servi pousse à chauffer l'eau pour tous.",
-    heat_rule_direction: "Cet écran donne seulement un sens. Il ne connaît ni la température de l'eau ni celle du dehors, donc jamais de combien.",
+    heat_rule_direction: "Cet écran donne seulement un sens. Il ne connaît pas à la fois l'eau et le dehors, et ne dit jamais de combien.",
     heat_rule_step: "Un petit cran à la fois, un circuit à la fois, puis une semaine d'attente. Surveillez la remontée du matin.",
     heat_days_title: "Ce que font les vannes, jour par jour",
     heat_nearly_closed: "presque fermées (10 % ou moins)",
@@ -1601,6 +1637,42 @@ const STRINGS = {
     heat_col_median: "Vanne médiane",
     heat_col_cold: "Relevés froids",
     heat_cold_note: "Relevé froid : plus de 1 °C sous la consigne. Vanne médiane : la moitié des relevés est plus ouverte, l'autre moins.",
+    heat_col_outdoor: "Dehors",
+    heat_col_water: "Eau",
+    heat_degrees_note: "Dehors et eau : moyennes des heures occupées ; l'eau seulement quand le relais chaudière est en marche, si son historique est connu.",
+    heat_rule_direction_known: "Cet écran donne seulement un sens, jamais de combien, même avec la température de l'eau et celle du dehors.",
+    heat_why_no_outdoor: "La température du dehors n'est pas connue.",
+    heat_why_no_water_only: "La température de l'eau n'est pas connue.",
+    heat_slope_even: "Jours froids et jours doux : les vannes travaillent pareil",
+    heat_slope_even_text: "La pente semble suivre la météo. Si l'eau est trop chaude ou pas assez, elle l'est par tous les temps.",
+    heat_slope_flat: "Les vannes s'ouvrent plus les jours froids",
+    heat_slope_flat_text: "L'eau ne monte peut-être pas assez quand il fait froid : le sens à étudier serait une pente plus forte, une fois le circuit équilibré.",
+    heat_slope_steep: "Les vannes s'ouvrent moins les jours froids",
+    heat_slope_steep_text: "L'eau monte peut-être trop quand il fait froid : le sens à étudier serait une pente plus faible, une fois le circuit équilibré.",
+    heat_slope_unknown: "Jours froids et jours doux : pas de comparaison",
+    heat_slope_why_circuit: "Le circuit lui-même n'a pas pu être lu.",
+    heat_slope_why_outdoor: "La sonde du dehors n'a pas de mesure ces jours-là.",
+    heat_slope_why_alike: "Il a fait à peu près le même temps tous les jours lus : il faut au moins 5 °C entre les jours froids et les jours doux, et deux jours de chaque.",
+    heat_slope_why_limit: "Les vannes sont à fond, ou presque fermées, la plupart du temps des deux côtés : elles ne peuvent pas distinguer ces jours.",
+    heat_slope_why_suspect: "La chaudière était sans doute arrêtée ces jours-là.",
+    heat_slope_why_against: "Les vannes des jours froids et doux indiquent un sens, la lecture du circuit ci-dessus l'autre : ne touchez pas à la pente et regardez à nouveau avec plus de jours.",
+    heat_slope_why_other: "Ces jours ne peuvent pas être comparés.",
+    heat_slope_colder: "Jours froids ({n}), {outdoor} dehors.",
+    heat_slope_milder: "Jours doux ({n}), {outdoor} dehors.",
+    heat_slope_water: "Eau à {water}.",
+    heat_slope_valves: "Vanne médiane {median}, à fond {full}, relevés froids {cold}.",
+    heat_slope_few: "Moins de trois jours d'un côté : à confirmer. Le soleil, le vent et les occupants comptent aussi.",
+    heat_probe_title: "Sondes de l'eau et du dehors",
+    heat_probe_help: "Deux sondes de température de Home Assistant, seulement lues. Celle du dehors sert à tous les circuits ; celle de l'eau est celle du départ de ce circuit. Rien n'est réglé dans le chauffage.",
+    heat_probe_outdoor: "Température du dehors",
+    heat_probe_water: "Température de l'eau de ce circuit",
+    heat_probe_none: "aucune",
+    heat_probe_gone: "sonde supprimée depuis",
+    heat_probe_by_hand: "La sonde de l'eau va avec un relais chaudière : des pièces choisies à la main n'en ont pas.",
+    heat_probe_admin: "Seul un administrateur peut les choisir.",
+    heat_probe_err_file: "Le fichier des sondes de l'eau et du dehors est illisible, ou vient d'une version plus récente de l'intégration. Il est laissé tel quel ; le journal de Home Assistant dit pourquoi.",
+    heat_probe_err_gone: "Cette sonde n'existe plus. Choisissez-en une autre.",
+    heat_probe_err_kind: "Home Assistant ne garde pas d'historique de température pour cette sonde. Choisissez-en une autre.",
     heat_excluded_n: "Radiateurs non comptés : {n} sur {total}",
     heat_level_none: "Confiance : aucune. Ce qu'il manque",
     heat_level_low: "Confiance : faible. Pourquoi",
@@ -1674,7 +1746,7 @@ const STRINGS = {
     jrn_early: "Trop tôt pour comparer.",
     jrn_unknown: "On ne sait pas : la comparaison n'est pas possible.",
     jrn_weather: "La météo n'est pas corrigée.",
-    jrn_weather_text: "Cet outil ne connaît pas la température du dehors. Il montre ce qui a changé, pas pourquoi.",
+    jrn_weather_text: "La météo n'est pas corrigée ici. Cet écran montre ce qui a changé, pas pourquoi.",
     jrn_before: "Avant",
     jrn_after: "Après",
     jrn_difference: "Écart",
@@ -1707,7 +1779,7 @@ const STRINGS = {
     jrn_points: "pts",
     jrn_days: "Écarter des jours",
     jrn_days_help: "Décochez les congés et les jours inhabituels. Le choix est gardé avec ce réglage.",
-    jrn_why_weather: "La météo n'est pas corrigée : la température du dehors n'est pas connue.",
+    jrn_why_weather: "La météo n'est pas corrigée.",
     jrn_why_setpoint: "La consigne n'est pas la même avant et après.",
     jrn_why_sensor: "La température n'est pas lue au même endroit avant et après (tête ou sonde de pièce).",
     jrn_why_heads: "Les radiateurs comptés ne sont pas les mêmes avant et après.",
@@ -2854,6 +2926,13 @@ async function deleteVolumes(hass, volumes) {
     throw toCommandError(err);
   }
 }
+async function saveProbes(hass, fields) {
+  try {
+    await hass.callWS({ type: "danfoss_ally_cloud/heating/probes/save", ...fields });
+  } catch (err) {
+    throw toCommandError(err);
+  }
+}
 const JOURNAL = "danfoss_ally_cloud/heating/journal";
 async function callJournal(hass, command, fields = {}) {
   try {
@@ -2875,14 +2954,14 @@ async function deleteChange(hass, change) {
 async function compareChange(hass, change) {
   return callJournal(hass, "/compare", { change });
 }
-var __defProp$9 = Object.defineProperty;
-var __getOwnPropDesc$9 = Object.getOwnPropertyDescriptor;
-var __decorateClass$9 = (decorators, target, key, kind) => {
-  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$9(target, key) : target;
+var __defProp$a = Object.defineProperty;
+var __getOwnPropDesc$a = Object.getOwnPropertyDescriptor;
+var __decorateClass$a = (decorators, target, key, kind) => {
+  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$a(target, key) : target;
   for (var i3 = decorators.length - 1, decorator; i3 >= 0; i3--)
     if (decorator = decorators[i3])
       result = (kind ? decorator(target, key, result) : decorator(result)) || result;
-  if (kind && result) __defProp$9(target, key, result);
+  if (kind && result) __defProp$a(target, key, result);
   return result;
 };
 let DanfossAllyScheduleCardEditor = class extends i$1 {
@@ -2964,19 +3043,19 @@ DanfossAllyScheduleCardEditor.styles = i$4`
       font-size: 0.9rem;
     }
   `;
-__decorateClass$9([
+__decorateClass$a([
   n2({ attribute: false })
 ], DanfossAllyScheduleCardEditor.prototype, "hass", 2);
-__decorateClass$9([
+__decorateClass$a([
   r$1()
 ], DanfossAllyScheduleCardEditor.prototype, "_config", 2);
-__decorateClass$9([
+__decorateClass$a([
   r$1()
 ], DanfossAllyScheduleCardEditor.prototype, "_rooms", 2);
-__decorateClass$9([
+__decorateClass$a([
   r$1()
 ], DanfossAllyScheduleCardEditor.prototype, "_loaded", 2);
-DanfossAllyScheduleCardEditor = __decorateClass$9([
+DanfossAllyScheduleCardEditor = __decorateClass$a([
   customElement("danfoss-ally-schedule-card-editor")
 ], DanfossAllyScheduleCardEditor);
 const SNAP_MINUTES = 5;
@@ -3243,14 +3322,14 @@ function validateDay(ranges, day = null) {
     errors
   };
 }
-var __defProp$8 = Object.defineProperty;
-var __getOwnPropDesc$8 = Object.getOwnPropertyDescriptor;
-var __decorateClass$8 = (decorators, target, key, kind) => {
-  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$8(target, key) : target;
+var __defProp$9 = Object.defineProperty;
+var __getOwnPropDesc$9 = Object.getOwnPropertyDescriptor;
+var __decorateClass$9 = (decorators, target, key, kind) => {
+  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$9(target, key) : target;
   for (var i3 = decorators.length - 1, decorator; i3 >= 0; i3--)
     if (decorator = decorators[i3])
       result = (kind ? decorator(target, key, result) : decorator(result)) || result;
-  if (kind && result) __defProp$8(target, key, result);
+  if (kind && result) __defProp$9(target, key, result);
   return result;
 };
 let DanfossAllyScheduleCard = class extends i$1 {
@@ -4069,61 +4148,61 @@ let DanfossAllyScheduleCard = class extends i$1 {
   }
 };
 DanfossAllyScheduleCard.styles = [cardSharedStyles, scheduleCardStyles];
-__decorateClass$8([
+__decorateClass$9([
   n2({ attribute: false })
 ], DanfossAllyScheduleCard.prototype, "hass", 2);
-__decorateClass$8([
+__decorateClass$9([
   n2({ type: Boolean })
 ], DanfossAllyScheduleCard.prototype, "embedded", 2);
-__decorateClass$8([
+__decorateClass$9([
   r$1()
 ], DanfossAllyScheduleCard.prototype, "_config", 2);
-__decorateClass$8([
+__decorateClass$9([
   r$1()
 ], DanfossAllyScheduleCard.prototype, "_rooms", 2);
-__decorateClass$8([
+__decorateClass$9([
   r$1()
 ], DanfossAllyScheduleCard.prototype, "_info", 2);
-__decorateClass$8([
+__decorateClass$9([
   r$1()
 ], DanfossAllyScheduleCard.prototype, "_schedule", 2);
-__decorateClass$8([
+__decorateClass$9([
   r$1()
 ], DanfossAllyScheduleCard.prototype, "_loaded", 2);
-__decorateClass$8([
+__decorateClass$9([
   r$1()
 ], DanfossAllyScheduleCard.prototype, "_refreshing", 2);
-__decorateClass$8([
+__decorateClass$9([
   r$1()
 ], DanfossAllyScheduleCard.prototype, "_ready", 2);
-__decorateClass$8([
+__decorateClass$9([
   r$1()
 ], DanfossAllyScheduleCard.prototype, "_editing", 2);
-__decorateClass$8([
+__decorateClass$9([
   r$1()
 ], DanfossAllyScheduleCard.prototype, "_draft", 2);
-__decorateClass$8([
+__decorateClass$9([
   r$1()
 ], DanfossAllyScheduleCard.prototype, "_saving", 2);
-__decorateClass$8([
+__decorateClass$9([
   r$1()
 ], DanfossAllyScheduleCard.prototype, "_error", 2);
-__decorateClass$8([
+__decorateClass$9([
   r$1()
 ], DanfossAllyScheduleCard.prototype, "_job", 2);
-__decorateClass$8([
+__decorateClass$9([
   r$1()
 ], DanfossAllyScheduleCard.prototype, "_restoring", 2);
-__decorateClass$8([
+__decorateClass$9([
   r$1()
 ], DanfossAllyScheduleCard.prototype, "_copyFrom", 2);
-__decorateClass$8([
+__decorateClass$9([
   r$1()
 ], DanfossAllyScheduleCard.prototype, "_copyTargets", 2);
-__decorateClass$8([
+__decorateClass$9([
   r$1()
 ], DanfossAllyScheduleCard.prototype, "_serverValidation", 2);
-DanfossAllyScheduleCard = __decorateClass$8([
+DanfossAllyScheduleCard = __decorateClass$9([
   customElement("danfoss-ally-schedule-card")
 ], DanfossAllyScheduleCard);
 const ALLY_PLATFORM = "danfoss_ally_cloud";
@@ -4564,14 +4643,14 @@ const roomCardStyles = i$4`
     color: var(--primary-text-color);
   }
 `;
-var __defProp$7 = Object.defineProperty;
-var __getOwnPropDesc$7 = Object.getOwnPropertyDescriptor;
-var __decorateClass$7 = (decorators, target, key, kind) => {
-  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$7(target, key) : target;
+var __defProp$8 = Object.defineProperty;
+var __getOwnPropDesc$8 = Object.getOwnPropertyDescriptor;
+var __decorateClass$8 = (decorators, target, key, kind) => {
+  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$8(target, key) : target;
   for (var i3 = decorators.length - 1, decorator; i3 >= 0; i3--)
     if (decorator = decorators[i3])
       result = (kind ? decorator(target, key, result) : decorator(result)) || result;
-  if (kind && result) __defProp$7(target, key, result);
+  if (kind && result) __defProp$8(target, key, result);
   return result;
 };
 let DanfossAllyRoomCardEditor = class extends i$1 {
@@ -4704,29 +4783,29 @@ DanfossAllyRoomCardEditor.styles = i$4`
       font-weight: 400;
     }
   `;
-__decorateClass$7([
+__decorateClass$8([
   n2({ attribute: false })
 ], DanfossAllyRoomCardEditor.prototype, "hass", 2);
-__decorateClass$7([
+__decorateClass$8([
   r$1()
 ], DanfossAllyRoomCardEditor.prototype, "_config", 2);
-__decorateClass$7([
+__decorateClass$8([
   r$1()
 ], DanfossAllyRoomCardEditor.prototype, "_rooms", 2);
-__decorateClass$7([
+__decorateClass$8([
   r$1()
 ], DanfossAllyRoomCardEditor.prototype, "_loaded", 2);
-DanfossAllyRoomCardEditor = __decorateClass$7([
+DanfossAllyRoomCardEditor = __decorateClass$8([
   customElement("danfoss-ally-room-card-editor")
 ], DanfossAllyRoomCardEditor);
-var __defProp$6 = Object.defineProperty;
-var __getOwnPropDesc$6 = Object.getOwnPropertyDescriptor;
-var __decorateClass$6 = (decorators, target, key, kind) => {
-  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$6(target, key) : target;
+var __defProp$7 = Object.defineProperty;
+var __getOwnPropDesc$7 = Object.getOwnPropertyDescriptor;
+var __decorateClass$7 = (decorators, target, key, kind) => {
+  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$7(target, key) : target;
   for (var i3 = decorators.length - 1, decorator; i3 >= 0; i3--)
     if (decorator = decorators[i3])
       result = (kind ? decorator(target, key, result) : decorator(result)) || result;
-  if (kind && result) __defProp$6(target, key, result);
+  if (kind && result) __defProp$7(target, key, result);
   return result;
 };
 let DanfossAllyRoomCard = class extends i$1 {
@@ -5390,52 +5469,52 @@ let DanfossAllyRoomCard = class extends i$1 {
   }
 };
 DanfossAllyRoomCard.styles = [cardSharedStyles, roomCardStyles];
-__decorateClass$6([
+__decorateClass$7([
   n2({ attribute: false })
 ], DanfossAllyRoomCard.prototype, "hass", 2);
-__decorateClass$6([
+__decorateClass$7([
   r$1()
 ], DanfossAllyRoomCard.prototype, "_config", 2);
-__decorateClass$6([
+__decorateClass$7([
   r$1()
 ], DanfossAllyRoomCard.prototype, "_rooms", 2);
-__decorateClass$6([
+__decorateClass$7([
   r$1()
 ], DanfossAllyRoomCard.prototype, "_info", 2);
-__decorateClass$6([
+__decorateClass$7([
   r$1()
 ], DanfossAllyRoomCard.prototype, "_schedule", 2);
-__decorateClass$6([
+__decorateClass$7([
   r$1()
 ], DanfossAllyRoomCard.prototype, "_loaded", 2);
-__decorateClass$6([
+__decorateClass$7([
   r$1()
 ], DanfossAllyRoomCard.prototype, "_pending", 2);
-__decorateClass$6([
+__decorateClass$7([
   r$1()
 ], DanfossAllyRoomCard.prototype, "_refreshing", 2);
-__decorateClass$6([
+__decorateClass$7([
   r$1()
 ], DanfossAllyRoomCard.prototype, "_busy", 2);
-__decorateClass$6([
+__decorateClass$7([
   r$1()
 ], DanfossAllyRoomCard.prototype, "_requested", 2);
-__decorateClass$6([
+__decorateClass$7([
   r$1()
 ], DanfossAllyRoomCard.prototype, "_error", 2);
-__decorateClass$6([
+__decorateClass$7([
   r$1()
 ], DanfossAllyRoomCard.prototype, "_editing", 2);
-__decorateClass$6([
+__decorateClass$7([
   r$1()
 ], DanfossAllyRoomCard.prototype, "_job", 2);
-__decorateClass$6([
+__decorateClass$7([
   r$1()
 ], DanfossAllyRoomCard.prototype, "_busyClimate", 2);
-__decorateClass$6([
+__decorateClass$7([
   r$1()
 ], DanfossAllyRoomCard.prototype, "_sendingRoom", 2);
-DanfossAllyRoomCard = __decorateClass$6([
+DanfossAllyRoomCard = __decorateClass$7([
   customElement("danfoss-ally-room-card")
 ], DanfossAllyRoomCard);
 function roomHeads(room, rooms) {
@@ -6922,6 +7001,8 @@ const REASON_TEXT = {
   morning_not_checked: "heat_why_morning",
   no_room_sensor: "heat_why_no_sensor",
   outdoor_and_water_temperature_unknown: "heat_why_no_water",
+  outdoor_temperature_unknown: "heat_why_no_outdoor",
+  water_temperature_unknown: "heat_why_no_water_only",
   not_verified_on_site: "heat_why_not_verified",
   occupancy_unknown: "heat_why_occupancy",
   no_valve_history: "heat_why_no_valve",
@@ -6963,6 +7044,10 @@ const ERROR_TEXT = {
   invalid_comparison: "jrn_err_comparison",
   volumes_unavailable: "heat_vol_err_file",
   volumes_not_saved: "jrn_err_disk",
+  probes_unavailable: "heat_probe_err_file",
+  probes_not_saved: "jrn_err_disk",
+  unknown_sensor: "heat_probe_err_gone",
+  not_a_temperature: "heat_probe_err_kind",
   unknown_volume: "heat_vol_err_gone",
   missing_name: "heat_vol_err_name",
   name_taken: "heat_vol_err_taken"
@@ -7292,8 +7377,11 @@ const heatingStyles = i$4`
     background: var(--q3);
     fill: var(--q3);
   }
+  .days tbody th {
+    white-space: nowrap;
+  }
   .days td.split {
-    width: 60%;
+    width: 50%;
     text-align: left;
   }
   .suspect {
@@ -7683,14 +7771,14 @@ const roomHistoryStyles = i$4`
     }
   }
 `;
-var __defProp$5 = Object.defineProperty;
-var __getOwnPropDesc$5 = Object.getOwnPropertyDescriptor;
-var __decorateClass$5 = (decorators, target, key, kind) => {
-  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$5(target, key) : target;
+var __defProp$6 = Object.defineProperty;
+var __getOwnPropDesc$6 = Object.getOwnPropertyDescriptor;
+var __decorateClass$6 = (decorators, target, key, kind) => {
+  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$6(target, key) : target;
   for (var i3 = decorators.length - 1, decorator; i3 >= 0; i3--)
     if (decorator = decorators[i3])
       result = (kind ? decorator(target, key, result) : decorator(result)) || result;
-  if (kind && result) __defProp$5(target, key, result);
+  if (kind && result) __defProp$6(target, key, result);
   return result;
 };
 function volumeDraft(analysis, choice, volume) {
@@ -7976,37 +8064,37 @@ DanfossAllyVolumes.styles = [
       }
     `
 ];
-__decorateClass$5([
+__decorateClass$6([
   n2({ attribute: false })
 ], DanfossAllyVolumes.prototype, "hass", 2);
-__decorateClass$5([
+__decorateClass$6([
   n2({ attribute: false })
 ], DanfossAllyVolumes.prototype, "analysis", 2);
-__decorateClass$5([
+__decorateClass$6([
   n2({ attribute: false })
 ], DanfossAllyVolumes.prototype, "names", 2);
-__decorateClass$5([
+__decorateClass$6([
   n2({ attribute: false })
 ], DanfossAllyVolumes.prototype, "choice", 2);
-__decorateClass$5([
+__decorateClass$6([
   n2({ attribute: false })
 ], DanfossAllyVolumes.prototype, "canEdit", 2);
-__decorateClass$5([
+__decorateClass$6([
   n2({ attribute: false })
 ], DanfossAllyVolumes.prototype, "busy", 2);
-__decorateClass$5([
+__decorateClass$6([
   n2({ type: Boolean, reflect: true })
 ], DanfossAllyVolumes.prototype, "dark", 2);
-__decorateClass$5([
+__decorateClass$6([
   r$1()
 ], DanfossAllyVolumes.prototype, "_draft", 2);
-__decorateClass$5([
+__decorateClass$6([
   r$1()
 ], DanfossAllyVolumes.prototype, "_saving", 2);
-__decorateClass$5([
+__decorateClass$6([
   r$1()
 ], DanfossAllyVolumes.prototype, "_problem", 2);
-DanfossAllyVolumes = __decorateClass$5([
+DanfossAllyVolumes = __decorateClass$6([
   customElement("danfoss-ally-volumes")
 ], DanfossAllyVolumes);
 const HEATING_PERIODS = [7, 14, 28];
@@ -8480,14 +8568,14 @@ function comparisonRows(what, before, after) {
     return { label, format, before: one, after: two, change };
   }).filter((row) => row.before !== null || row.after !== null);
 }
-var __defProp$4 = Object.defineProperty;
-var __getOwnPropDesc$4 = Object.getOwnPropertyDescriptor;
-var __decorateClass$4 = (decorators, target, key, kind) => {
-  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$4(target, key) : target;
+var __defProp$5 = Object.defineProperty;
+var __getOwnPropDesc$5 = Object.getOwnPropertyDescriptor;
+var __decorateClass$5 = (decorators, target, key, kind) => {
+  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$5(target, key) : target;
   for (var i3 = decorators.length - 1, decorator; i3 >= 0; i3--)
     if (decorator = decorators[i3])
       result = (kind ? decorator(target, key, result) : decorator(result)) || result;
-  if (kind && result) __defProp$4(target, key, result);
+  if (kind && result) __defProp$5(target, key, result);
   return result;
 };
 const FULL_VALVE = 100;
@@ -8863,36 +8951,231 @@ let DanfossAllyBalancing = class extends i$1 {
   }
 };
 DanfossAllyBalancing.styles = [roomHistoryStyles, heatingStyles];
-__decorateClass$4([
+__decorateClass$5([
   n2({ attribute: false })
 ], DanfossAllyBalancing.prototype, "hass", 2);
-__decorateClass$4([
+__decorateClass$5([
   n2({ attribute: false })
 ], DanfossAllyBalancing.prototype, "overview", 2);
-__decorateClass$4([
+__decorateClass$5([
   n2({ attribute: false })
 ], DanfossAllyBalancing.prototype, "nav", 2);
-__decorateClass$4([
+__decorateClass$5([
   n2({ attribute: false })
 ], DanfossAllyBalancing.prototype, "analysis", 2);
-__decorateClass$4([
+__decorateClass$5([
   n2({ type: Boolean, reflect: true })
 ], DanfossAllyBalancing.prototype, "dark", 2);
-__decorateClass$4([
+__decorateClass$5([
   n2({ attribute: false })
 ], DanfossAllyBalancing.prototype, "canNote", 2);
-__decorateClass$4([
+__decorateClass$5([
   n2({ attribute: false })
 ], DanfossAllyBalancing.prototype, "busy", 2);
-__decorateClass$4([
+__decorateClass$5([
   r$1()
 ], DanfossAllyBalancing.prototype, "_picked", 2);
-__decorateClass$4([
+__decorateClass$5([
   r$1()
 ], DanfossAllyBalancing.prototype, "_allCases", 2);
-DanfossAllyBalancing = __decorateClass$4([
+DanfossAllyBalancing = __decorateClass$5([
   customElement("danfoss-ally-balancing")
 ], DanfossAllyBalancing);
+var __defProp$4 = Object.defineProperty;
+var __getOwnPropDesc$4 = Object.getOwnPropertyDescriptor;
+var __decorateClass$4 = (decorators, target, key, kind) => {
+  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc$4(target, key) : target;
+  for (var i3 = decorators.length - 1, decorator; i3 >= 0; i3--)
+    if (decorator = decorators[i3])
+      result = (kind ? decorator(target, key, result) : decorator(result)) || result;
+  if (kind && result) __defProp$4(target, key, result);
+  return result;
+};
+const SLOPE_TEXT = {
+  even: { title: "heat_slope_even", text: "heat_slope_even_text" },
+  too_flat: { title: "heat_slope_flat", text: "heat_slope_flat_text" },
+  too_steep: { title: "heat_slope_steep", text: "heat_slope_steep_text" }
+};
+const SLOPE_WHY = {
+  circuit_unknown: "heat_slope_why_circuit",
+  outdoor_not_read: "heat_slope_why_outdoor",
+  weather_alike: "heat_slope_why_alike",
+  valves_at_their_limit: "heat_slope_why_limit",
+  suspect_days: "heat_slope_why_suspect",
+  against_circuit: "heat_slope_why_against"
+};
+function slopeText(slope) {
+  return SLOPE_TEXT[slope.reading] ?? {
+    title: "heat_slope_unknown",
+    text: SLOPE_WHY[slope.reasons[0] ?? ""] ?? "heat_slope_why_other"
+  };
+}
+function renderSlope(hass, slope) {
+  if (!slope) {
+    return A;
+  }
+  const { title, text } = slopeText(slope);
+  const side = (label, s2) => b`<li>
+    ${t$1(hass, label, { n: s2.days.length, outdoor: degreesText(hass, s2.outdoor) })}
+    ${s2.water === null ? A : t$1(hass, "heat_slope_water", { water: degreesText(hass, s2.water) })}
+    ${t$1(hass, "heat_slope_valves", {
+    median: openingText(s2.valve_median),
+    full: partText(s2.full_open_share),
+    cold: partText(s2.cold_share)
+  })}
+  </li>`;
+  return b`<div class="reading">
+    <b>${t$1(hass, title)}</b>
+    ${t$1(hass, text)}
+    ${slope.colder && slope.milder ? b`<ul>
+          ${side("heat_slope_colder", slope.colder)} ${side("heat_slope_milder", slope.milder)}
+        </ul>` : A}
+    ${slope.reasons.includes("few_days") ? b`<p>${t$1(hass, "heat_slope_few")}</p>` : A}
+  </div>`;
+}
+function probeOptions(hass) {
+  return Object.values(hass?.states ?? {}).filter(
+    ({ entity_id: id, attributes: a2 }) => id.startsWith("sensor.") && a2.state_class === "measurement" && ["°C", "°F", "K"].includes(String(a2.unit_of_measurement)) && hass?.entities?.[id]?.platform !== "danfoss_ally_cloud"
+  ).map((s2) => ({ id: s2.entity_id, name: String(s2.attributes.friendly_name ?? s2.entity_id) })).sort((a2, b2) => a2.name.localeCompare(b2.name, void 0, { numeric: true }) || (a2.id < b2.id ? -1 : 1));
+}
+const GONE = "?";
+const valueOf = (probe) => probe ? probe.entity_id ?? GONE : "";
+let DanfossAllyProbes = class extends i$1 {
+  constructor() {
+    super(...arguments);
+    this.canEdit = false;
+    this.busy = false;
+    this.dark = false;
+    this._draft = {};
+    this._saving = false;
+    this._problem = null;
+  }
+  willUpdate(changed) {
+    const old = changed.get("analysis");
+    if (old && JSON.stringify(scopeOf(old)) !== JSON.stringify(scopeOf(this.analysis))) {
+      this._draft = {};
+      this._problem = null;
+    } else if (old && this._changes() === null) {
+      this._draft = {};
+    }
+  }
+  render() {
+    const { probes, circuit } = this.analysis;
+    if (probes === void 0) {
+      return A;
+    }
+    if (probes === null) {
+      return b`<p class="reading alert">${t$1(this.hass, "heat_probe_err_file")}</p>`;
+    }
+    const off = this._saving || this.busy;
+    return b`<details class="settings" @toggle=${(ev) => this._opened(ev)}>
+      <summary>${t$1(this.hass, "heat_probe_title")}</summary>
+      <p class="note">${t$1(this.hass, "heat_probe_help")}</p>
+      ${this._renderProbe("outdoor", probes.outdoor)}
+      ${circuit.id === null ? b`<p class="note">${t$1(this.hass, "heat_probe_by_hand")}</p>` : this._renderProbe("water", probes.water)}
+      ${this._problem ? b`<p class="problem" role="alert">${t$1(this.hass, this._problem)}</p>` : A}
+      ${this.canEdit ? b`<div class="actions">
+            <button class="primary" ?disabled=${off || !this._changes()} @click=${() => this._save()}>
+              ${t$1(this.hass, "jrn_save")}
+            </button>
+          </div>` : b`<p class="note">${t$1(this.hass, "heat_probe_admin")}</p>`}
+    </details>`;
+  }
+  /** Une sonde créée depuis l'ouverture de la page doit être dans la liste. */
+  _opened(ev) {
+    if (ev.target.open) {
+      this.dispatchEvent(new CustomEvent("probes-open"));
+    }
+  }
+  _renderProbe(kind, probe) {
+    const label = t$1(this.hass, kind === "water" ? "heat_probe_water" : "heat_probe_outdoor");
+    const gone = t$1(this.hass, "heat_probe_gone");
+    const none = t$1(this.hass, "heat_probe_none");
+    if (!this.canEdit) {
+      return b`<p>${label} : ${probe ? probe.name ?? gone : none}</p>`;
+    }
+    const now = valueOf(probe);
+    const picked = this._draft[kind] ?? now;
+    const options = [{ id: "", name: none }, ...probeOptions(this.hass)];
+    if (!options.some((o2) => o2.id === now)) {
+      options.push({ id: now, name: probe?.name ?? gone });
+    }
+    return b`<fieldset>
+      <legend>${label}</legend>
+      <select
+        aria-label=${label}
+        ?disabled=${this._saving}
+        @change=${(ev) => this._draft = { ...this._draft, [kind]: ev.target.value }}
+      >
+        ${options.map(
+      (o2) => b`<option value=${o2.id} .selected=${o2.id === picked}>
+            ${o2.id === "" || o2.id === GONE || o2.name === o2.id ? o2.name : `${o2.name} (${o2.id})`}
+          </option>`
+    )}
+      </select>
+    </fieldset>`;
+  }
+  /** Ce qui change vraiment ; `null` : rien. Une sonde laissée telle quelle n'est pas envoyée. */
+  _changes() {
+    const { probes } = this.analysis;
+    const out = {};
+    for (const kind of ["outdoor", "water"]) {
+      const picked = this._draft[kind];
+      if (probes && picked !== void 0 && picked !== valueOf(probes[kind])) {
+        out[kind] = picked === "" ? null : picked;
+      }
+    }
+    return Object.keys(out).length > 0 ? out : null;
+  }
+  async _save() {
+    const { hass } = this;
+    const changes = this._changes();
+    if (!hass || !changes || this._saving || this.busy) {
+      return;
+    }
+    this._saving = true;
+    this._problem = null;
+    try {
+      await saveProbes(hass, { ...scopeOf(this.analysis), ...changes });
+      this.saved?.();
+    } catch (err) {
+      this._problem = errorKey(err instanceof ScheduleCommandError ? err.code : "unknown");
+    } finally {
+      this._saving = false;
+    }
+  }
+};
+DanfossAllyProbes.styles = [roomHistoryStyles, heatingStyles];
+__decorateClass$4([
+  n2({ attribute: false })
+], DanfossAllyProbes.prototype, "hass", 2);
+__decorateClass$4([
+  n2({ attribute: false })
+], DanfossAllyProbes.prototype, "analysis", 2);
+__decorateClass$4([
+  n2({ attribute: false })
+], DanfossAllyProbes.prototype, "canEdit", 2);
+__decorateClass$4([
+  n2({ attribute: false })
+], DanfossAllyProbes.prototype, "busy", 2);
+__decorateClass$4([
+  n2({ type: Boolean, reflect: true })
+], DanfossAllyProbes.prototype, "dark", 2);
+__decorateClass$4([
+  n2({ attribute: false })
+], DanfossAllyProbes.prototype, "saved", 2);
+__decorateClass$4([
+  r$1()
+], DanfossAllyProbes.prototype, "_draft", 2);
+__decorateClass$4([
+  r$1()
+], DanfossAllyProbes.prototype, "_saving", 2);
+__decorateClass$4([
+  r$1()
+], DanfossAllyProbes.prototype, "_problem", 2);
+DanfossAllyProbes = __decorateClass$4([
+  customElement("danfoss-ally-probes")
+], DanfossAllyProbes);
 const PARTS = [
   { cls: "b1", key: "nearly_closed_share", label: "heat_nearly_closed" },
   { cls: "b2", key: "regulating_share", label: "heat_regulating" },
@@ -8926,11 +9209,12 @@ function renderCurve(hass, nav, a2, note) {
           </p>` : A}
       ${renderConfidence(hass, c2.confidence, c2.reading === "unknown")}
     </div>
+    ${renderSlope(hass, c2.slope)}
     <div class="reading">
       <b>${t$1(hass, "heat_rule_title")}</b>
       <ul>
         <li>${t$1(hass, "heat_rule_order")}</li>
-        <li>${t$1(hass, "heat_rule_direction")}</li>
+        <li>${t$1(hass, knowsWeather(a2) ? "heat_rule_direction_known" : "heat_rule_direction")}</li>
         <li>${t$1(hass, "heat_rule_step")}</li>
       </ul>
       ${note ? b`<div class="actions">
@@ -8951,6 +9235,9 @@ function renderCurve(hass, nav, a2, note) {
           </ul>
         </details>` : A}
   `;
+}
+function knowsWeather(a2) {
+  return ["water", "outdoor"].every((k2) => a2.indicators.days.some((d2) => d2[k2] != null));
 }
 function renderMorning(hass, a2) {
   const { morning, reading } = a2.indicators;
@@ -8975,6 +9262,10 @@ function renderDays(hass, a2) {
   if (days.length === 0) {
     return A;
   }
+  const degrees = [
+    ["outdoor", "heat_col_outdoor"],
+    ["water", "heat_col_water"]
+  ].filter(([key]) => days.some((d2) => d2.figures?.[key] != null));
   return b`
     <h3>${t$1(hass, "heat_days_title")}</h3>
     <div class="legend">
@@ -8993,6 +9284,7 @@ function renderDays(hass, a2) {
             <th scope="col" class="split">${t$1(hass, "heat_col_split")}</th>
             <th scope="col">${t$1(hass, "heat_col_median")}</th>
             <th scope="col">${t$1(hass, "heat_col_cold")}</th>
+            ${degrees.map(([, label]) => b`<th scope="col">${t$1(hass, label)}</th>`)}
           </tr>
         </thead>
         <tbody>
@@ -9009,12 +9301,19 @@ function renderDays(hass, a2) {
                 ${openingText(figures?.valve_median ?? null)}
               </td>
               <td data-label=${t$1(hass, "heat_col_cold")}>${partText(figures?.cold_share ?? null)}</td>
+              ${degrees.map(
+      ([key, label]) => b`<td data-label=${t$1(hass, label)}>
+                  ${degreesText(hass, figures?.[key] ?? null)}
+                </td>`
+    )}
             </tr>`
   )}
         </tbody>
       </table>
     </div>
-    <p class="note">${t$1(hass, "heat_cold_note")}</p>
+    <p class="note">
+      ${t$1(hass, "heat_cold_note")} ${degrees.length > 0 ? t$1(hass, "heat_degrees_note") : A}
+    </p>
   `;
 }
 function renderSplit(f2) {
@@ -9112,7 +9411,16 @@ let DanfossAllyHeating = class extends i$1 {
   _renderAnalysis(a2) {
     return b`
       ${this._renderSettings(a2)} ${this._renderSuspects(a2)} ${this._renderLeftOut(a2)}
-      ${this.tab === "curve" ? renderCurve(this.hass, this.nav, a2, this._canNote() ? () => noteChange(this, "curve") : null) : b`<danfoss-ally-balancing
+      ${this.tab === "curve" ? b`${renderCurve(this.hass, this.nav, a2, this._canNote() ? () => noteChange(this, "curve") : null)}
+            <danfoss-ally-probes
+              .hass=${this.hass}
+              .analysis=${a2}
+              .dark=${this.dark}
+              .canEdit=${this._canNote()}
+              .busy=${this.session.busy}
+              .saved=${() => this.session.probesChanged()}
+              @probes-open=${this._changed}
+            ></danfoss-ally-probes>` : b`<danfoss-ally-balancing
             .hass=${this.hass}
             .overview=${this.overview}
             .nav=${this.nav}
@@ -10414,6 +10722,10 @@ class HeatingSession {
   volumesChanged() {
     this._volumes += 1;
     void this._pump();
+  }
+  /** Les sondes de l'eau et du dehors ont changé : de même. */
+  probesChanged() {
+    this.volumesChanged();
   }
   /** Demande des choix courants, `null` s'il en manque. */
   request() {

@@ -47,7 +47,7 @@ export class HeatingSession {
   private _circuitsKey: number | null = null;
   /** Demande de `analysis` ou de `error`. */
   private _doneKey = "";
-  /** Change quand les volumes changent : l'analyse affichée ne les suit plus. */
+  /** Change avec les volumes et les sondes : l'analyse affichée ne les suit plus. */
   private _volumes = 0;
   private _subject = "";
   private _running = false;
@@ -83,6 +83,11 @@ export class HeatingSession {
   public volumesChanged(): void {
     this._volumes += 1;
     void this._pump();
+  }
+
+  /** Les sondes de l'eau et du dehors ont changé : de même. */
+  public probesChanged(): void {
+    this.volumesChanged();
   }
 
   /** Demande des choix courants, `null` s'il en manque. */

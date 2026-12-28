@@ -26,6 +26,8 @@ import {
 } from "../src/heating-request";
 import { HeatingSession } from "../src/heating-session";
 import { DanfossAllyVolumes, type VolumeDraft, roomChoices, scopeOf, volumeDraft } from "../src/heating-volumes";
+import { DanfossAllyProbes, probeOptions, renderSlope, slopeText } from "../src/heating-weather";
+import { renderCurve } from "../src/heating-curve";
 import { dayText, gapText } from "../src/heating-text";
 import { shareText } from "../src/history-reading";
 import { t } from "../src/localize";
@@ -40,6 +42,7 @@ import type {
   HeatingCircuit,
   HeatingComparisons,
   HeatingHead,
+  HeatingSlope,
 } from "../src/types";
 
 const room = (id: string, extra: Partial<FleetRoom> = {}): FleetRoom => ({
@@ -376,6 +379,126 @@ describe("loi d'eau", () => {
         expect(t(hass, title) + t(hass, text)).not.toMatch(/\d/);
       }
     }
+  });
+});
+
+describe("eau et dehors", () => {
+  const side = { days: ["2026-01-05"], outdoor: 1.9, water: null, valve_median: 40, full_open_share: 0.1, cold_share: 0.1 };
+  const slope = (reading: string, reasons: string[] = []): HeatingSlope =>
+    ({ reading, reasons, colder: null, milder: null }) as HeatingSlope;
+  const nav = { href: (p: string) => p, navigate: () => {} } as never;
+  const drawn = (a: HeatingAnalysis) => JSON.stringify(renderCurve(undefined, nav, a, null));
+  const text = (key: Parameters<typeof t>[1]) => JSON.stringify(t(undefined, key)).slice(1, -1);
+
+  it("aucun texte ne chiffre un changement de pente", () => {
+    for (const language of ["fr", "en"]) {
+      for (const reading of ["even", "too_flat", "too_steep"]) {
+        const { title, text: key } = slopeText(slope(reading));
+        const hass = { language } as HassLike;
+        expect(t(hass, title) + t(hass, key)).not.toMatch(/\d/);
+      }
+    }
+  });
+
+  it("un code inconnu reste neutre, et rien sans sonde ou avec une intégration ancienne", () => {
+    expect(slopeText(slope("new_code")).title).toBe("heat_slope_unknown");
+    expect(slopeText(slope("unknown", ["new_reason"])).text).toBe("heat_slope_why_other");
+    expect(renderSlope(undefined, null)).toBe(renderSlope(undefined, undefined));
+    expect(JSON.stringify(renderSlope(undefined, { ...slope("even"), colder: side, milder: side }))).not.toContain(
+      "{water}",
+    );
+  });
+
+  it("une colonne n'est là que si un jour a une mesure", () => {
+    const a = analysis();
+    expect(drawn(a)).not.toContain(text("heat_degrees_note"));
+    expect(drawn(a)).toContain(text("heat_rule_direction"));
+    Object.assign(a.indicators.days[0]!, { outdoor: 2, water: null });
+    Object.assign(a.indicators.days[1]!, { outdoor: null, water: null });
+    expect(drawn(a)).toContain(text("heat_degrees_note"));
+    expect(drawn(a)).not.toContain(`"${text("heat_col_water")}"`);
+    a.indicators.days[0]!.water = 60;
+    expect(drawn(a)).toContain(`"${text("heat_col_water")}"`);
+    expect(drawn(a)).toContain(text("heat_rule_direction_known"));
+  });
+
+  const state = (id: string, attributes: Record<string, unknown>) => ({
+    [id]: { entity_id: id, state: "1", attributes: { state_class: "measurement", unit_of_measurement: "°C", ...attributes } },
+  });
+  const states = {
+    ...state("sensor.b", { friendly_name: "Sonde 10" }),
+    ...state("sensor.a", { friendly_name: "Sonde 2" }),
+    ...state("sensor.head", {}),
+    ...state("sensor.humidity", { unit_of_measurement: "%" }),
+    ...state("sensor.once", { state_class: undefined }),
+    ...state("climate.room", {}),
+  };
+  const entities = { "sensor.head": { entity_id: "sensor.head", platform: "danfoss_ally_cloud" } };
+
+  it("ne propose que des températures gardées par Home Assistant, sans les têtes", () => {
+    expect(probeOptions({ states, entities } as unknown as HassLike).map((o) => o.id)).toEqual(["sensor.a", "sensor.b"]);
+    expect(probeOptions(undefined)).toEqual([]);
+  });
+
+  interface Inside {
+    _draft: Record<string, string>;
+    _save(): Promise<void>;
+    willUpdate(changed: Map<string, unknown>): void;
+    render(): unknown;
+  }
+  const page = (a: HeatingAnalysis, callWS: (msg: unknown) => Promise<unknown>, canEdit = true) =>
+    Object.assign(new DanfossAllyProbes(), {
+      analysis: a,
+      canEdit,
+      hass: { states, entities, callWS },
+    }) as unknown as Inside;
+
+  it("n'envoie que ce qui change, et sait retirer une sonde supprimée", async () => {
+    const a = analysis();
+    a.probes = { outdoor: { entity_id: null, name: null }, water: { entity_id: "sensor.a", name: "Sonde 2" } };
+    const send = vi.fn(async (_msg: unknown) => ({}));
+    const own = page(a, send);
+    const saved = vi.fn();
+    Object.assign(own, { saved });
+    own._draft = { water: "sensor.a", outdoor: "?" };
+    await own._save();
+    expect(send).not.toHaveBeenCalled();
+    own._draft = { water: "sensor.a", outdoor: "" };
+    await own._save();
+    expect(send.mock.calls).toEqual([
+      [{ type: "danfoss_ally_cloud/heating/probes/save", circuit: "c1", outdoor: null }],
+    ]);
+    // La sonde choisie reste affichée jusqu'à la relecture, puis la saisie est finie.
+    expect(own._draft).toEqual({ water: "sensor.a", outdoor: "" });
+    expect(saved).toHaveBeenCalledTimes(1);
+    Object.assign(own, { analysis: { ...a, probes: { ...a.probes, outdoor: null } } });
+    own.willUpdate(new Map([["analysis", a]]));
+    expect(own._draft).toEqual({});
+  });
+
+  it("un refus garde la saisie et le dit ; un autre circuit l'efface", async () => {
+    const a = analysis();
+    a.probes = { outdoor: null, water: null };
+    const own = page(a, async () => {
+      throw { code: "probes_not_saved", message: "" };
+    });
+    own._draft = { water: "sensor.b" };
+    await own._save();
+    expect(own._draft).toEqual({ water: "sensor.b" });
+    expect(JSON.stringify(own.render())).toContain(text("jrn_err_disk"));
+    Object.assign(own, { analysis: { ...analysis([], "c2"), probes: a.probes } });
+    own.willUpdate(new Map([["analysis", a]]));
+    expect(own._draft).toEqual({});
+  });
+
+  it("intégration ancienne, fichier illisible, simple lecture", () => {
+    const send = async () => ({});
+    const old = analysis();
+    expect(typeof page(old, send).render()).toBe("symbol");
+    expect(JSON.stringify(page({ ...old, probes: null }, send).render())).toContain(text("heat_probe_err_file"));
+    const read = JSON.stringify(page({ ...old, probes: { outdoor: null, water: null } }, send, false).render());
+    expect(read).toContain(text("heat_probe_admin"));
+    expect(read).not.toContain("<select");
   });
 });
 
