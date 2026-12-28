@@ -589,3 +589,21 @@ async def test_repairs_use_the_seen_end_when_the_record_is_dropped(hass: HomeAss
     sync_head_schedule_drift(hass, "e3", {"head-1": flat}, devices, {"home-1": "junk"}, home)
     clear_repairs(hass, "e3")
     assert _issues(hass) == set()
+
+
+async def test_repairs_last_week_of_a_holiday(hass: HomeAssistant) -> None:
+    """The end in the account's record reaches the verdict while the holiday runs."""
+    devices, home = {"head-1": _dev("head-1")}, {"head-1": "home-1"}
+    detail = {"endDate": "20270103", "endTime": "00:00", "temperature": 50, "isRunning": True}
+    running = {"home-1": {"active": True, "detail": detail}}
+    # Ends Sunday 00:00, read the Monday before: Sunday already holds the normal week.
+    last_week = _entry({**_flat(5.0), "sun": _tr(("00:00", 17.0))}, mode="holiday", source=1)
+    last_week["read_at"] = "2026-12-28T03:00:00"  # local time, as the end
+    sync_head_schedule_drift(hass, "e4", {"head-1": last_week}, devices, running, home)
+    assert _issues(hass) == set()
+    # A head that heats before the end is still reported.
+    heats = _entry({**_flat(5.0), "wed": _tr(("00:00", 5.0), ("08:00", 20.0))}, mode="holiday")
+    heats["read_at"] = "2026-12-28T03:00:00"
+    sync_head_schedule_drift(hass, "e4", {"head-1": heats}, devices, running, home)
+    assert _issues(hass) == {_issue_id("head_holiday_not_applied", "e4", "head-1")}
+    clear_repairs(hass, "e4")

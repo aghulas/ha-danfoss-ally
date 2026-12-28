@@ -353,6 +353,11 @@ While `zigbee2mqtt` manages individual Zigbee devices, a Danfoss heating system 
            externally) at the holiday setpoint, or if its week never goes above it (the gateway
            replaces the week with a flat one at the holiday temperature about an hour after the
            start). Otherwise the repair **`head_holiday_not_applied`** says so explicitly.
+           The head's week is a rolling one: in the last 7 days of a holiday, the days after its
+           end already hold the normal week (seen 2026-12-28). So only what falls between the
+           read and the end of the holiday, in local time, is judged, a partial last day included.
+           With the end unknown, or a week or more away, the whole week is judged. A head read
+           after the end while the record still says active is unknown.
          - *Home holiday active, any other label*: a head that keeps it is fine, and any other
            head is compared with its week. The rooms a holiday covers are not known, so a room
            left out of it is not flagged.
