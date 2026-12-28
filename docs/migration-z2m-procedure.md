@@ -105,6 +105,9 @@ Open (as of 2026-12-22):
 - `viewing_direction`: not retained by one head (read back `normal` by `/get` after an accepted
   write); read "OK" without `/get` on two others, so unproven. Not a general defect yet.
 - Adaptation is `none` on every wiped head; it should redo itself when heating resumes.
+  **Check it, do not assume it**: per Danfoss the automatic run is tried for one week at most and
+  needs the heating on (`docs/z2m-cloud-parity.md` §3), so heads migrated with the heating off may
+  have stopped trying. Read `adaptation_run_status` once heating is back, before any balancing.
 - The coordinator's exit from an active holiday has not been seen on real hardware yet.
 
 ## 2. Batch procedure

@@ -140,6 +140,15 @@ bench in stage C.
   `0x4059` *Heating System Mode*: in `auto`, the head switches itself to boiler mode for 48 h when
   it receives `Heat Available = false` [D]. Zigbee2MQTT exposes both, as `heat_available` (with the
   note "not clear how this affects operation") and `heating_system_mode` [Z].
+  Danfoss's *Feature Catalogue* (AU417130778872, p. 39:
+  `https://assets.danfoss.com/documents/latest/602270/AU417130778872en-000201.pdf`)
+  says what boiler mode does: the head stops asking for heat when the room is above its setpoint
+  (0.5 K hysteresis), instead of sometimes asking early to avoid over-cooling. So
+  `Heat Available = false` does **not** mean "stop asking for heat" [D].
+  Zigbee2MQTT's full note adds something Danfoss does not write: with `false`, "it would appear that
+  the device does not execute any motor functions", perhaps to save the battery while the heating
+  system is off, in summer for instance [Z]. It is worded as an impression. If true, a head left on
+  `false` would not regulate, so it needs its own trial before any write [H].
 - The head's schema has DP `138` `boiler_relay` (read only) and DP `139` `heat_status` (write)
   [R] `danfoss-app-capture/dp_schema_officiel.md`. Their meaning was never observed.
 - The head's fault bit 11 is read as E12, "boiler relay communication lost", in the MCP connector

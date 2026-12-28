@@ -210,7 +210,9 @@ source (`docs/architecture.md`, rules for adding a route).
   - **Not the run launch/cancel command.** The multi-value enum that triggers or cancels an
     adaptation run is a **separate** attribute, `0x404C` `adaptation_run_control`
     (`idle` / `initiate_adaptation` / `cancel_adaptation`). It is not read back by `0x404E`, so it
-    is **not** implemented here; only the enable/disable setting `0x404E` is.
+    is **not** implemented here; only the enable/disable setting `0x404E` is. Danfoss's rules for
+    the run (heating on, valve closed for the first hour, one week of tries, what cancels it):
+    `docs/z2m-cloud-parity.md` §3.
 
 - **A2, done.** Danfoss Ally™ Room Sensor (014G2480, `wsdcg`) decoded from the cloud device list:
   temperature / humidity / battery read-only sensors (§4). No write.

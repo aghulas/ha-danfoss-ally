@@ -555,6 +555,8 @@ restore `V0` from the same entity and read it back the same way.
    nightly adaptation (`0x404E`); it does **not** launch a run now — that is a separate command
    (`0x404C`, not implemented). No immediate visible effect is expected; the "adaptation run"
    status sensor (`0x404D`) will only change when a run actually occurs. Restore `V0`.
+   A setpoint written as a user change cancels a run in progress (Danfoss's rules:
+   `docs/z2m-cloud-parity.md` §3).
 
 #### Feeding the external sensor live (user-side automation)
 

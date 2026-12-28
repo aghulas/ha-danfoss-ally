@@ -13,6 +13,10 @@ Every statement carries its level of proof:
 - **[Z]** read in Zigbee2MQTT's documentation or sources (`zigbee2mqtt.io/devices/014G2461.html`,
   `zigbee-herdsman-converters` `src/devices/danfoss.ts`, `src/converters/toZigbee.ts`, fetched
   2026-11-23) — not observed on our hardware;
+- **[D]** read in Danfoss's *Feature Catalogue* for the Ally radiator thermostat, AU417130778872
+  ([PDF](https://assets.danfoss.com/documents/latest/602270/AU417130778872en-000201.pdf),
+  read 2026-12-28; page numbers are the printed ones) — what Danfoss asks of a gateway, not
+  observed on our hardware;
 - **[H]** hypothesis, to settle on real hardware with the owner present.
 
 ## 1. Summary
@@ -50,13 +54,13 @@ taken over each function, one supervised trial at a time, then are retired (§6,
 | 4 | **Modes** (schedule, manual, pause, `at_home` / `leaving_home`) | DP 2. `manual` erases the head's schedule (R4); the others are cloud-side labels (R5); back to schedule = rewrite the schedule | [R] contract R4, R5, R6 | `programming_operation_mode` (`setpoint`, `schedule`, `schedule_with_preheat`, `eco`); changing it does **not** clear the schedule [Z] |
 | 5 | **Room-wide settings** | Child lock (DP 30), window detection (116), upper bound (18), preheat (1) published to the room apply to **every** head | [R] contract §4.2 (two-head room, 2026-11-19) | Each setting is a per-head attribute |
 | 6 | **Preheat and its re-imposition** | The real lever is attribute `0x0025` bit 1; the cloud reprograms the head when the app toggles it, and puts a head back to the cloud's value overnight | [R] `docs/preheat.md` | `programming_operation_mode = schedule_with_preheat`; nothing re-imposes it |
-| 7 | **Load balancing** | The room's mean load (attribute `0x4040`, DP 107) is identical on every head of a room while each head reports its own estimate (`0x404A`, DP 108): "presumably written by the gateway" | [R] `docs/cloud-mqtt-channel.md` §6, §7 (observation; the writer is inferred) | Reports `load_estimate`; with `load_balancing_enable` on, "the gateway must update `load_room_mean`" [Z] |
+| 7 | **Load balancing** | The room's mean load (attribute `0x4040`, DP 107) is identical on every head of a room while each head reports its own estimate (`0x404A`, DP 108): "presumably written by the gateway" | [R] `docs/cloud-mqtt-channel.md` §6, §7 (observation; the writer is inferred) | Reports `load_estimate`; with `load_balancing_enable` on, "the gateway must update `load_room_mean`" [Z]; back to normal mode after 90 min (or 3 h, §3) without a mean [D] |
 | 8 | **Room sensor 014G2480** | Heads of a room with a sensor receive DP 140 (`room_sensor`) and DP 141 (`sensor_avg_temp`), together | [R] `docs/cloud-mqtt-channel.md` §6 (six heads of one room; that DP 141 is that sensor is likely, not established) | Regulates on `external_measured_room_sensor` while it is fed; resets it to −8000 by itself after 35 min (`radiator_covered` true) or 3 h (false) [Z] |
 | 9 | **Open window across a room** | Not observed. The head exposes an input, `window_open_external` | [H] no record that the gateway propagates a window between heads | Own detection (`window_open_feature`, `window_open_internal`) |
 | 10 | **Holidays** | Server-side plan per home and room list (`solution.wkf.vacation.*`): away at a fixed temperature, or at home following Saturday | [R] contract §4.5 (`plan.leave` and `cancel` validated; the rest not) | No calendar. `day_of_week = away_or_vacation` concerns valve exercise only [Z] |
-| 11 | **Boiler relay 014G2479** | The Danfoss server switches the relay from the heat demand of the rooms linked to it; there is no manual on/off | [R] contract §4.6 | Publishes `heat_required` and `pi_heating_demand`; `heat_available` is a writable input whose effect is unclear [Z] |
+| 11 | **Boiler relay 014G2479** | The Danfoss server switches the relay from the heat demand of the rooms linked to it; there is no manual on/off | [R] contract §4.6 | Publishes `heat_required` and `pi_heating_demand`; `heat_available` is a writable input whose effect is unclear [Z]; per Danfoss it drives the head's boiler mode [D] (`docs/relay-zigbee.md` §3.1) |
 | 12 | **Alerts** | The app's message center: low battery, device added or removed, firmware | [R] `docs/message-center.md` | `battery`, `system_status_code`, availability |
-| 13 | **Clock** | Not studied on the gateway side | — | Zigbee2MQTT writes the time cluster at configure, on every device announce and every 24 h [Z] |
+| 13 | **Clock** | Not studied on the gateway side | — | Zigbee2MQTT writes the time cluster at configure, on every device announce and every 24 h [Z]; more often than Danfoss asks (§3) |
 | 14 | **Room management, pairing, firmware** | Cloud routes for rooms (§4.7); pairing over Tuya cloud MQTT | [R] contract §4.7, `docs/roadmap.md` | Pairing, removal and OTA are Zigbee2MQTT's own |
 
 Two things the cloud does *to* the heads have no equivalent to rebuild, because the cause is gone:
@@ -75,8 +79,29 @@ second is a deliberate reconciliation (§5.5).
 - **External sensor timing.** `radiator_covered` true (room-sensor mode): write at least every
   30 min, at most every 5 min or 0.1 °C; reset after 35 min. False (offset mode): at least every
   3 h, at most every 30 min or 0.1 °C [Z].
-- **Load balancing.** Zigbee2MQTT gives no formula, cadence or timeout. The 15-minute cadence in
-  `companion_rooms.py` ("Danfoss gateway cadence") has no source in this repository [H].
+- **Load balancing.** Zigbee2MQTT gives no formula, cadence or timeout; Danfoss does [D] (p. 23–26):
+  - the gateway sends the plain average of the room's estimates to every head **every 15 minutes**;
+  - it must discard estimates below −500 (down to −8000, invalid or inactive: adaptation run, open
+    window) and those older than 90 minutes, and average the **other** heads;
+  - it is not for rooms with a single head;
+  - −8000 as the mean, or `load_balancing_enable` false, turns it off; without a mean for more than
+    90 minutes the head goes back to normal mode. Danfoss's cluster specification (AM375549618098,
+    linked in [`relay-zigbee.md`](relay-zigbee.md) §2.1) says **3 hours** instead ("value changes to
+    −8000"); the two documents disagree and we have not measured it.
+- **Adaptation run** [D] (p. 12–14). The head learns its valve's characteristic in 1 to 3 hours, with
+  the **heating on**. The valve stays **closed for the first 60 minutes**, then the radiator gets
+  warm for about 15 to 30 minutes.
+  - The automatic run (`0x404E`, on by default) goes at night, only while the characteristic is not
+    found, and is repeated for **one week at most**. Heads paired while the heating is off can
+    therefore use up their tries before it resumes [H].
+  - `0x404C` = 1 starts a run at once, unless the characteristic is already found; 2 cancels it.
+    Nothing here writes it, and it has never been tried on our hardware.
+  - A user setpoint (setpoint command type 1), the dial or mounting mode **cancels** a run in progress.
+- **Clock** [D] (p. 4–5). The head loses the time on a battery change, a firmware update, a reset or a
+  watchdog error; without it, the weekly schedule does not work and the valve exercise runs at the
+  wrong time. Danfoss asks for the six time attributes to be written when a head joins or rejoins
+  with its time lost, at least yearly for the DST dates, and preferably weekly. The catalogue also
+  says that the **schedule itself is lost** after a power cycle or a firmware update (p. 42).
 - **Reporting.** Zigbee2MQTT configures reporting for temperature, setpoint, mode, valve, status
   code and battery only. `load_estimate`, `heat_required`, window and preheat states arrive when
   the head decides to report them [Z]; the cloud capture shows the head does report its load
@@ -204,8 +229,11 @@ silently fought forever.
   degraded, not dangerous.
 - **Load mean.** Only for rooms of two heads or more where every member has
   `load_balancing_enable` on. Mean of the valid `load_estimate` values, written every 15 minutes
-  or on a significant change. What a head does with a mean that is no longer refreshed is unknown
-  [H]: until the trial says otherwise, a clean stop writes −8000 (undefined) to the members.
+  or on a significant change. Estimates below −500 or older than 90 minutes, and heads that are
+  offline, are left out; with fewer than two usable estimates nothing is sent (`pydanfoss-cloud`
+  0.18.1, following §3). A head whose mean is no longer refreshed goes back to normal mode by
+  itself, after 90 minutes or 3 hours depending on the Danfoss document [D] (§3); a clean stop still
+  writes −8000 to the members, which turns the function off without waiting.
 
 ### 5.7 Open window, heat demand, alerts
 
@@ -217,9 +245,11 @@ silently fought forever.
   `window_open_external`: it never shows `open` and keeps heating. This comes from another
   project's trial (one Popp-branded Ally head, firmware 28, Zigbee2MQTT 2.14.3:
   [storm1ng/hass-danfoss-ally-gateway#28](https://github.com/storm1ng/hass-danfoss-ally-gateway/pull/28)),
-  not from our hardware [H]. If it holds, propagation has no effect on heads in room-sensor mode
-  (§5.6). The same author's workaround, switching `radiator_covered` off while the window is open
-  and back on afterwards
+  not from our hardware [H]. Danfoss's catalogue points the same way: "The Window open detection
+  feature is disabled in Covered Radiator Mode" [D] (p. 31), without naming the
+  external input. If it holds, propagation has no effect on heads in room-sensor mode (§5.6). The
+  same author's workaround, switching `radiator_covered` off while the window is open and back on
+  afterwards
   ([#30](https://github.com/storm1ng/hass-danfoss-ally-gateway/pull/30)), is not implemented here.
 - **Heat demand.** The coordinator publishes `<prefix>/bridge/heat_demand` (retained): rooms
   calling for heat, highest valve opening, a timestamp, and a validity period. A consumer treats
@@ -336,7 +366,10 @@ the room from `armed_rooms` again until the next supervised step. Procedure:
 - Does `programming_operation_mode = setpoint` keep the schedule on our firmware, as Zigbee2MQTT
   says? (Stage 4.)
 - What does a head do with a `load_room_mean` that stops being refreshed, and at what cadence did
-  the gateway write it? A cloud-MQTT listen on a gateway room would give the cadence, read-only.
+  the gateway write it?
+  **Answered by Danfoss's documentation (2026-12-28)**: back to normal mode, after 90 minutes or 3
+  hours (its two documents disagree); every 15 minutes (§3) [D]. Neither has been observed on our
+  hardware.
 - Does the Danfoss gateway propagate an open window between the heads of a room, and does it
   write `heat_available` from the relay state?
 - Are the `schedule_<day>` properties present in the installed Zigbee2MQTT?
