@@ -69,16 +69,23 @@ Every bridge prefix `<prefix>` (e.g. `zigbee2mqtt` or `danfoss2mqtt`) exposes:
 
 ### 2.1 Device Descriptor (`<prefix>/bridge/devices`)
 
-The Companion recognises a device entry from `<prefix>/bridge/devices` as a Danfoss device when
-`definition.vendor` is `"Danfoss"` (case-insensitive) or `definition.model` / `model_id` is in the
-known model table:
+The Companion takes a device entry from `<prefix>/bridge/devices` when its `danfoss` block states a
+`category` (`danfoss2mqtt`), or when its `definition.model` (`model_id` without a definition) is in
+the known model table:
 
 | Category | Zigbee2MQTT `model` / `model_id` | Tuya `product_id` (`danfoss2mqtt`) | Normalized `category` |
 |---|---|---|---|
-| Radiator thermostat | `014G2461` | `03wvrwpv` | `"head"` |
+| Radiator thermostat | `014G2461` / `014G2463` | `03wvrwpv` | `"head"` |
 | Radiator thermostat sold by Popp or Hive (**read only**) | `701721` / `UK7004240` | none | `"head"` |
 | Room temperature & humidity sensor | `014G2480` | `mxzo5rhf` | `"sensor"` |
 | Boiler relay | `014G2479` / `014G2400` (alias) / `Ally Boiler Relay` | `ypieax1h` | `"relay"` |
+
+**Any other Danfoss model is ignored** (`pydanfoss-cloud` 0.19.2), like a device of another brand: the
+vendor alone is not enough. Before, the category was guessed from the description, a head by default:
+Icon floor heating controllers and the Zigbee repeater passed for writable heads, Icon2 for a room
+sensor. An Ally head that Zigbee2MQTT has no definition for yet, or that a user's converter names
+differently, is still known by its own Zigbee model (`eTRV0100`, `eTRV0101`, `eTRV0103`) with Danfoss
+as its maker.
 
 **White-label heads (Popp `701721`, Hive `UK7004240`).** Zigbee2MQTT drives them with the code of the
 Danfoss head, and other users report the same hardware; we own none, so no write is verified on them.

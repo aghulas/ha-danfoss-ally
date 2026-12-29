@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.18.1 — Unknown Danfoss devices are left alone
+
+**Fixed**
+
+- Zigbee2MQTT: a Danfoss device this integration does not know is now ignored. Icon floor heating controllers
+  and the Danfoss Zigbee repeater showed up as thermostats that could be written to, and Icon2 as a room sensor.
+  Use the entities Zigbee2MQTT makes for them. Remove the old entry by hand if one is left.
+
+Nothing changes for Ally heads, room sensors, boiler relays, or Popp and Hive heads: on the device lists of a live
+site, the result is the same before and after. No Icon, Icon2 or repeater at hand: made-up data only. Requires
+`pydanfoss-cloud` 0.19.2. This version has not yet run on a live Home Assistant.
+
 ## 2.18.0 — Late rooms, radiators that do not heat, places short of heat
 
 **Added**
