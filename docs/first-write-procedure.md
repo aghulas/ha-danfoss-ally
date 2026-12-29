@@ -621,6 +621,42 @@ Record in the local validation notes (never real identifiers in the repository):
 - a setting that passed becomes proven in a change of its own, which also decides how its entity
   exists outside a trial (today: trial head only).
 
+## Sheet — setpoint of a Danfoss Icon / Icon2 room (MQTT Companion)
+
+For the owner of an Icon paired to Zigbee2MQTT: the project has none. The preconditions about the Danfoss
+app, the gateways and the test head do not apply here; these do.
+
+**Before**
+
+- Zigbee2MQTT up to date, and the room visible and online in the integration.
+- A room that nobody relies on, with its thermostat in sight. Floor heating is slow: this trial checks the
+  setpoint, not the warmth.
+- The system is heating, not cooling. No vacation mode on the Icon: it uses another setpoint then.
+- No automation writes to that room, and no schedule change is due in the next 15 minutes.
+- Write down the setpoint shown by the thermostat.
+
+**Trial**
+
+1. Integration options, "Supervised trial": choose the room. A "Setpoint (trial)" number appears on its device.
+2. Set it 0.5 °C away from the present value.
+3. **Look at the thermostat itself**: it must show the new setpoint. This is the only proof. Zigbee2MQTT
+   first publishes the value asked for; the integration then has the controller read again, but a state message
+   does not say why it was sent.
+4. Wait 10 minutes and look again, at the thermostat and in Home Assistant: the setpoint has not moved back.
+5. Check that the other rooms did not change.
+6. Put the first setpoint back, and check it at the thermostat.
+7. Options: set the room back to "—". The number disappears.
+
+**Stop at once** if another room changes, if the thermostat shows a fault, or if the setpoint cannot be put
+back: set it at the thermostat, then close the option.
+
+**Expected limits.** Danfoss's document says that a running schedule goes on after such a write: its next
+change replaces the setpoint.
+
+**Report**: Icon or Icon2, its firmware, the Zigbee2MQTT version, what the thermostat showed at steps 3, 4 and 6,
+and the diagnostics file of the integration. The write is opened to every room only after such a report, in a
+change of its own.
+
 ## Returning to the released build
 
 Turn the options off (the link closes on reload), then redeploy the released build and restart.

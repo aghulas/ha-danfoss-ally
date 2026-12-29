@@ -359,6 +359,13 @@ class MqttCompanionCoordinator:
         for listener in list(self._listeners):
             listener()
 
+    @callback
+    def async_set_icon_trial_room(self, room: str | None) -> None:
+        """Open the Icon setpoint trial on one room, or close it (None, the default)."""
+        if room != self.icons.trial_room:
+            self.icons.trial_room = room
+            self._notify_listeners()
+
     async def async_start(self) -> None:
         """Subscribe to all configured bridge prefixes on Mosquitto."""
         if not await mqtt.async_wait_for_mqtt_client(self.hass):
@@ -414,6 +421,7 @@ class MqttCompanionCoordinator:
             return
 
         suffix = topic[len(matched_prefix) + 1 :]
+        self.icons.observe(matched_prefix, suffix, raw_payload)
         if self._is_repeat(topic, suffix, raw_payload):
             return
         if suffix == "bridge/state":

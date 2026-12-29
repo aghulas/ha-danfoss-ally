@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+**Added**
+
+- Icon and Icon2 floor heating: a supervised trial can open the setpoint of ONE room, chosen in the options.
+  **Closed by default**: nothing is sent to an Icon unless its owner opens it. The new setpoint is sent through
+  Zigbee2MQTT, then read again from the controller; an error is shown if it did not take it. The option only
+  appears when an Icon is there.
+
+Not tried on real hardware: we own no Icon. For an owner who wants to help, next to the thermostat:
+`docs/first-write-procedure.md`.
+
 ## 2.19.0 — Icon floor heating rooms, read only
 
 **Added**

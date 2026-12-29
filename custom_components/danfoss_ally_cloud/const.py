@@ -271,4 +271,7 @@ COMPANION_TELEMETRY_INTERVAL = 360  # seconds
 CONF_COMPANION_FEED_EXTERNAL_SENSOR = "companion_feed_external_sensor"
 DEFAULT_COMPANION_FEED_EXTERNAL_SENSOR = False
 CONF_COMPANION_FEED_LOAD_MEAN = "companion_feed_load_mean"
+# Supervised trial: the ONE Icon room (``icon_<ieee>_<n>``) whose setpoint may be written. Empty by
+# default: nothing is then ever sent to an Icon (companion_icon_write).
+CONF_COMPANION_ICON_TRIAL_ROOM = "companion_icon_trial_room"
 DEFAULT_COMPANION_FEED_LOAD_MEAN = False

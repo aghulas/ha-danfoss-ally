@@ -115,7 +115,8 @@
         "data": {
           "mqtt_prefixes": "MQTT bridge prefixes (comma-separated)",
           "companion_feed_external_sensor": "Feed each virtual room's sensor temperature to its heads (external_measured_room_sensor): on a change of 0.2 °C or every 20 minutes, at most once every 5 minutes per head",
-          "companion_feed_load_mean": "Write the room's mean load to its heads (load_room_mean) — NOT validated on real hardware. Only for rooms of two heads or more where every head reports load_balancing_enable on"
+          "companion_feed_load_mean": "Write the room's mean load to its heads (load_room_mean) — NOT validated on real hardware. Only for rooms of two heads or more where every head reports load_balancing_enable on",
+          "companion_icon_trial_room": "Supervised trial — the ONE Danfoss Icon room whose setpoint can be changed from here. NOT validated on real hardware: only for the owner of an Icon, next to the thermostat (see docs/first-write-procedure.md). Leave on — otherwise: nothing is then sent to the Icon"
         }
       }
     },
@@ -325,6 +326,9 @@
       },
       "regulation_speed_setting": {
         "name": "Regulation speed setting"
+      },
+      "icon_setpoint_trial": {
+        "name": "Setpoint (trial)"
       },
       "external_room_sensor_setting": {
         "name": "External room sensor setting"

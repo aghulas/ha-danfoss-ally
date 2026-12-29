@@ -40,6 +40,7 @@ from .const import (
     CONF_CLOUD_MQTT_SUPERVISED_HEAD,
     CONF_COMPANION_FEED_EXTERNAL_SENSOR,
     CONF_COMPANION_FEED_LOAD_MEAN,
+    CONF_COMPANION_ICON_TRIAL_ROOM,
     CONF_CONNECTION_MODE,
     CONF_COUNTRY_CODE,
     CONF_DEVICE_ID,
@@ -203,6 +204,7 @@ async def _async_setup_companion_entry(hass: HomeAssistant, entry: ConfigEntry) 
     )
     companion = MqttCompanionCoordinator(hass, prefixes=prefixes or DEFAULT_COMPANION_PREFIXES)
     room_manager = CompanionRoomManager(companion)
+    companion.async_set_icon_trial_room(entry.options.get(CONF_COMPANION_ICON_TRIAL_ROOM) or None)
     await room_manager.async_load(hass, entry.entry_id)
 
     # The two feeds are closed unless their option is on. One-time carry-over: an entry that has
@@ -295,6 +297,9 @@ async def _async_setup_companion_entry(hass: HomeAssistant, entry: ConfigEntry) 
                 await hass.config_entries.async_reload(updated.entry_id)
                 return
         _apply_companion_feed_options(room_manager, updated)
+        companion.async_set_icon_trial_room(
+            updated.options.get(CONF_COMPANION_ICON_TRIAL_ROOM) or None
+        )
 
     entry.async_on_unload(entry.add_update_listener(_on_options_update))
     entry.async_on_unload(companion.async_add_listener(_on_companion_update))

@@ -3,6 +3,7 @@
 Kept apart from the Companion's fleet on purpose. ``MqttCompanionCoordinator.data`` feeds the rooms,
 the heat demand, the balancing, the repairs and every write path; an Icon room is none of their
 business, so it never enters that table: it lives in ``IconFleet``, which has no way to send.
+The one exception, a setpoint trial closed by default, is in ``companion_icon_write``.
 
 Sensors only, no thermostat entity: Zigbee2MQTT's own discovery already gives one that works, and
 one that refuses every setpoint would only be in the way. No such hardware was at hand.
@@ -10,7 +11,10 @@ one that refuses every setpoint would only be in the way. No such hardware was a
 
 from __future__ import annotations
 
+import asyncio
 import copy
+import json
+import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
@@ -40,12 +44,20 @@ if TYPE_CHECKING:
     from .mqtt_companion import MqttCompanionCoordinator
 
 
+_LIMIT_KEY = re.compile(r"(min|max)_heat_setpoint_limit_l?(\d+)")
+
+
 class IconFleet:
     """The Icon devices the bridges declare, by id, with the topic each one publishes on."""
 
     def __init__(self) -> None:
         self.devices: dict[str, IconDevice] = {}
         self._topics: dict[tuple[str, str], str] = {}  # (prefix, friendly name) -> id
+        # Setpoint trial (``companion_icon_write``): the ONE room it is open on, None = closed.
+        self.trial_room: str | None = None
+        self.limits: dict[tuple[str, int], tuple[float | None, float | None]] = {}
+        self.write_lock = asyncio.Lock()
+        self._watchers: list[tuple[str, int, Callable[[float], None]]] = []
 
     def prefix_of(self, dev_id: str) -> str | None:
         return next((key[0] for key, value in self._topics.items() if value == dev_id), None)
@@ -69,11 +81,48 @@ class IconFleet:
         dev_id = self._topics.get((prefix, friendly))
         return self.devices.get(dev_id) if dev_id is not None else None
 
-    @staticmethod
-    def apply_state(dev: IconDevice, payload: dict[str, Any]) -> bool:
+    def apply_state(self, dev: IconDevice, payload: dict[str, Any]) -> bool:
         """Apply a state message; True when it changed what the entities show."""
         before = copy.deepcopy(dev)
-        return decode_icon_state(dev, payload) != before
+        return self._apply_limits(dev, payload) | (decode_icon_state(dev, payload) != before)
+
+    def _apply_limits(self, dev: IconDevice, payload: dict[str, Any]) -> bool:
+        """Keep each room's own setpoint limits, the bounds of the trial's setpoint."""
+        changed = False
+        for key, value in payload.items():
+            match = _LIMIT_KEY.fullmatch(key)
+            if match is None or isinstance(value, bool) or not isinstance(value, int | float):
+                continue
+            room = (dev.id, int(match[2]))
+            low, high = self.limits.get(room, (None, None))
+            fresh = (float(value), high) if match[1] == "min" else (low, float(value))
+            changed |= fresh != (low, high)
+            self.limits[room] = fresh
+        return changed
+
+    def watch(self, dev_id: str, endpoint: int, heard: Callable[[float], None]) -> CALLBACK_TYPE:
+        """Call ``heard`` with the setpoint of EVERY state message of a room, repeats included."""
+        watcher = (dev_id, endpoint, heard)
+        self._watchers.append(watcher)
+        return lambda: self._watchers.remove(watcher)
+
+    def observe(self, prefix: str, friendly: str, raw_payload: str | bytes) -> None:
+        """Show a raw state message to the watchers; free when there is none."""
+        if not self._watchers or (dev := self.get(prefix, friendly)) is None:
+            return
+        try:
+            payload = json.loads(raw_payload)
+        except (ValueError, UnicodeDecodeError):
+            return
+        if not isinstance(payload, dict):
+            return
+        for dev_id, endpoint, heard in list(self._watchers):
+            value = payload.get(
+                f"occupied_heating_setpoint_{endpoint}",
+                payload.get(f"occupied_heating_setpoint_l{endpoint}"),
+            )
+            if dev_id == dev.id and isinstance(value, int | float):
+                heard(float(value))
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -141,7 +190,7 @@ def icon_device_keys(companion: MqttCompanionCoordinator) -> set[str]:
     return {icon_room_key(d.id, n) for d in companion.icons.devices.values() for n in d.rooms}
 
 
-class _IconEntity(Entity):
+class IconEntity(Entity):
     """One reading of one room. Unavailable rather than wrong."""
 
     _attr_has_entity_name = True
@@ -177,7 +226,7 @@ class _IconEntity(Entity):
         return (dev, room) if self._companion.bridge_online.get(prefix, False) else None
 
 
-class IconSensor(_IconEntity, SensorEntity):
+class IconSensor(IconEntity, SensorEntity):
     entity_description: IconSensorDescription
 
     def __init__(
@@ -201,7 +250,7 @@ class IconSensor(_IconEntity, SensorEntity):
         return None if reading is None else self.entity_description.value(*reading)
 
 
-class IconRoomProblem(_IconEntity, BinarySensorEntity):
+class IconRoomProblem(IconEntity, BinarySensorEntity):
     """Fault the controller reports in a room; stays available when the thermostat is lost."""
 
     _attr_device_class = BinarySensorDeviceClass.PROBLEM
@@ -241,7 +290,7 @@ def async_track_icon_entities(
 
     @callback
     def _sync() -> None:
-        added: list[_IconEntity] = []
+        added: list[IconEntity] = []
         for dev in companion.icons.devices.values():
             for number, room in dev.rooms.items():
                 for desc in ICON_SENSORS if sensors else ():

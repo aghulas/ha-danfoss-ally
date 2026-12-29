@@ -54,6 +54,7 @@ from pydanfoss_cloud import (
 from pydanfoss_cloud.mqtt_client import CloudMqttLink
 from pydanfoss_cloud.rooms import RoomState
 
+from .companion_icon_write import async_track_icon_trial
 from .const import (
     DATA_CLOUD_MQTT,
     DATA_COORDINATOR,
@@ -186,6 +187,11 @@ async def async_setup_entry(
         return entities
 
     async_add_entities(_collect_new_entities())
+
+    companion = getattr(coordinator, "companion", None)
+    if companion is not None:
+        # Setpoint of the one Icon room under supervised trial: none by default.
+        entry.async_on_unload(async_track_icon_trial(hass, entry, companion, async_add_entities))
 
     # Local-tunnel settings under supervised trial (setpoint offset, regulation speed): only on the
     # designated head while armed; the registry entries of the others are removed.

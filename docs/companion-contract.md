@@ -233,7 +233,7 @@ Companion entry, the **options flow is mode-aware**: a Companion entry's options
 subscribed bridge prefixes (`CONF_MQTT_PREFIXES`), not the inert direct-cloud toggles. Editing them
 reloads the entry. This keeps the UI honest — an option that does nothing is not shown.
 
-### 2.5 Danfoss Icon / Icon2 floor heating (read only)
+### 2.5 Danfoss Icon / Icon2 floor heating (read only, but for a closed setpoint trial)
 
 Zigbee2MQTT publishes a whole Icon controller as ONE device: up to 15 rooms (endpoints 1 to 15) in one
 state message, each property suffixed with its room. The Companion reads it with
@@ -250,12 +250,19 @@ state message, each property suffixed with its room. The Companion reads it with
 | `room_status_code` | `_l<n>` | `_<n>` | problem, with the code in `status` |
 | `system_status_water` | `_l16` | `_232` | turns `heating` into `cooling` when cold water flows |
 
-- **Never written, and seen by nothing else.** These devices live in a table of their own
-  (`MqttCompanionCoordinator.icons`), not in `data` or `device_route`: no command can be addressed to
+- **Seen by nothing else, and never written by default.** These devices live in a table of their own
+  (`MqttCompanionCoordinator.icons`), not in `data` or `device_route`: the general write path cannot address
   them, and no Companion room, room coordinator, boiler relay demand, balancing figure or repair takes them
   into account.
-- **No thermostat entity.** Zigbee2MQTT's own discovery already creates one per room, which works; one that
-  refuses every setpoint would only be in the way.
+- **No thermostat entity.** Zigbee2MQTT's own discovery already creates one per room. On an Icon2, setting a
+  value for a room from Zigbee2MQTT's page (`No converter available for 'occupied_heating_setpoint_1'`) needs
+  Zigbee2MQTT 2.14.3 or later.
+- **Setpoint trial, closed by default** (option `companion_icon_trial_room`, one room; shown only when an Icon is
+  there). It adds a "Setpoint (trial)" number to that room and nothing to the others
+  (`companion_icon_write.py`): `<prefix>/<friendly_name>/<n>/set` with `{"occupied_heating_setpoint": 21.5}`,
+  then the same topic with `/get`. Refused: a value outside 5 to 35 °C or the room's own limits, or not a
+  multiple of 0.5; a room that is offline, lost, cooling, or whose setpoint is not known in °C. Procedure:
+  `docs/first-write-procedure.md`, Icon sheet.
 - **No ghost rooms.** Zigbee2MQTT lists 15 rooms for any Icon2. An entity is created only for a reading heard
   at least once, in a room whose endpoint the controller declares.
 - **Names.** The controller does not give the rooms' names: devices are called `<friendly_name> <n>`, to be
