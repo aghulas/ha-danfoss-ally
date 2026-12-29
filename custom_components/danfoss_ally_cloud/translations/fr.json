@@ -115,7 +115,8 @@
     "data": {
      "mqtt_prefixes": "Préfixes MQTT des ponts (séparés par des virgules)",
      "companion_feed_external_sensor": "Envoyer la température de la sonde de chaque pièce virtuelle à ses têtes (external_measured_room_sensor) : sur un écart de 0,2 °C ou toutes les 20 minutes, au plus une fois toutes les 5 minutes par tête",
-     "companion_feed_load_mean": "Écrire la charge moyenne de la pièce sur ses têtes (load_room_mean) — NON validé en réel. Seulement pour les pièces de deux têtes ou plus dont chaque tête indique load_balancing_enable actif"
+     "companion_feed_load_mean": "Écrire la charge moyenne de la pièce sur ses têtes (load_room_mean) — NON validé en réel. Seulement pour les pièces de deux têtes ou plus dont chaque tête indique load_balancing_enable actif",
+     "companion_icon_trial_room": "Essai surveillé — la SEULE pièce Danfoss Icon dont la consigne peut être changée d’ici. NON validé sur du vrai matériel : réservé au propriétaire d’un Icon, à côté du thermostat (voir docs/first-write-procedure.md). Laisser sur — sinon : rien n’est alors envoyé à l’Icon"
     }
    }
   },
@@ -325,6 +326,9 @@
    },
    "regulation_speed_setting": {
     "name": "Réglage vitesse de régulation"
+   },
+   "icon_setpoint_trial": {
+    "name": "Consigne (essai)"
    },
    "external_room_sensor_setting": {
     "name": "Sonde de pièce externe (réglage)"

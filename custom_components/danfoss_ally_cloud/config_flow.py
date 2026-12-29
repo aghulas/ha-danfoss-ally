@@ -38,6 +38,7 @@ from pydanfoss_cloud import (
     write_allowed,
 )
 
+from .companion_icon import icon_room_key
 from .const import (
     CONF_CH_KEY,
     CONF_CLOUD_MQTT_PROBE,
@@ -45,6 +46,7 @@ from .const import (
     CONF_CLOUD_MQTT_SUPERVISED_HEAD,
     CONF_COMPANION_FEED_EXTERNAL_SENSOR,
     CONF_COMPANION_FEED_LOAD_MEAN,
+    CONF_COMPANION_ICON_TRIAL_ROOM,
     CONF_CONNECTION_MODE,
     CONF_COUNTRY_CODE,
     CONF_DEVICE_ID,
@@ -476,6 +478,24 @@ class DanfossAllyCloudOptionsFlow(OptionsFlow):
             choices[current] = "(head not available)"
         return choices
 
+    def _icon_trial_choices(self, current: str) -> dict[str, str]:
+        """Icon rooms whose setpoint can be tried, by name. Empty without an Icon."""
+        data = self.hass.data.get(DOMAIN, {}).get(self.config_entry.entry_id) or {}
+        companion = data.get("companion")
+        rooms = (
+            {
+                icon_room_key(dev.id, n): f"{dev.name} {n}"
+                for dev in companion.icons.devices.values()
+                for n, room in sorted(dev.rooms.items())
+                if room.setpoint is not None
+            }
+            if companion is not None
+            else {}
+        )
+        if current and current not in rooms:
+            rooms[current] = "(room not available)"
+        return {"": "—", **rooms} if rooms else {}
+
     async def async_step_companion(self, user_input: dict[str, Any] | None = None) -> Any:
         """Options of a v2.x MQTT Companion entry: the subscribed bridge prefixes and the two
         virtual-room feeds (each closed unless ticked, docs/z2m-cloud-parity.md §4). The
@@ -515,6 +535,11 @@ class DanfossAllyCloudOptionsFlow(OptionsFlow):
                 ): bool,
             }
         )
+        trial_room = str(o.get(CONF_COMPANION_ICON_TRIAL_ROOM) or "")
+        if choices := self._icon_trial_choices(trial_room):
+            schema = schema.extend(
+                {vol.Optional(CONF_COMPANION_ICON_TRIAL_ROOM, default=trial_room): vol.In(choices)}
+            )
         return self.async_show_form(step_id="companion", data_schema=_schema(schema), errors=errors)
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> Any:

@@ -203,6 +203,9 @@
       },
       "external_room_sensor_setting": {
         "default": "mdi:home-thermometer-outline"
+      },
+      "icon_setpoint_trial": {
+        "default": "mdi:thermostat"
       }
     },
     "select": {
