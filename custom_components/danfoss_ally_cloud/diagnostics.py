@@ -73,6 +73,15 @@ async def async_get_config_entry_diagnostics(
     # entry. No identifier is exposed.
     companion = getattr(coordinator, "companion", None)
     local = data.get(DATA_LOCAL)
+    if companion is not None and companion.icons.devices:
+        # Floor heating: no hardware here to check against, so an owner's report is what counts.
+        diag["icon"] = [
+            async_redact_data(
+                {**asdict(dev), "declared_rooms": sorted(dev.declared_rooms or ())},
+                {"id", "name"},
+            )
+            for dev in companion.icons.devices.values()
+        ]
     if companion is not None:
         preheat_reason = (
             "MQTT-companion mode: no local tunnel reaches these heads, so no preheat switch is "

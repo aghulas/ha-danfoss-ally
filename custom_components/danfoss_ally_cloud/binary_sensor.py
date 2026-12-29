@@ -16,6 +16,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from pydanfoss_cloud.mqtt_client import CloudMqttLink
 
+from .companion_icon import async_track_icon_entities
 from .companion_relays import BINARY_SENSOR_CLASSES, async_track_relay_entities
 from .const import DATA_COORDINATOR, DATA_LOCAL, DATA_MQTT_LINK, DOMAIN
 from .coordinator import DanfossCoordinator, DanfossLocalCoordinator
@@ -102,6 +103,9 @@ async def async_setup_entry(
             if added:
                 async_add_entities(added)
 
+        entry.async_on_unload(
+            async_track_icon_entities(companion, async_add_entities, sensors=False)
+        )
         entry.async_on_unload(companion.async_add_listener(_sync_companion_devices))
         _sync_companion_devices()
 

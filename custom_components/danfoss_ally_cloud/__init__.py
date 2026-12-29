@@ -29,6 +29,7 @@ from pydanfoss_cloud.mqtt_client import (
 )
 
 from . import heating_journal, heating_probes, heating_volumes
+from .companion_icon import icon_device_keys
 from .companion_relays import RELAY_STATUS_RECHECK_S
 from .const import (
     CLOUD_MQTT_PROBE_MAX_SECONDS,
@@ -755,6 +756,9 @@ def _live_device_keys(coordinator: DanfossCoordinator) -> set[str]:
     keys = set(coordinator.data)
     keys |= {f"group_{group_id}" for group_id in coordinator.rooms}
     keys |= {f"home_{gid}" for gid in coordinator.holidays}
+    companion = getattr(coordinator, "companion", None)
+    if companion is not None:
+        keys |= icon_device_keys(companion)
     return keys
 
 

@@ -97,6 +97,9 @@ Zigbee2MQTT. A Hive head names Danfoss as its maker: while Zigbee2MQTT has no de
 (unfinished interview), its Zigbee model (`TRV001`, `TRV003`) already makes it read only. Opening
 writes needs one supervised write read back by an owner.
 
+**Floor heating (Icon, Icon2).** Ignored by this table, and read apart since `pydanfoss-cloud` 0.20.0,
+read only and never in the fleet (§2.5).
+
 When `danfoss2mqtt` publishes `bridge/devices`, it includes a `"danfoss"` metadata block on each
 entry (`{"dev_id": dev.id, "product_id": dev.product_id, "mesh_id": dev.mesh_id, "category": dev.category}`)
 so the Companion keeps the cloud `devId` when available, while falling back to `ieee_address` for
@@ -229,6 +232,42 @@ Because none of the direct-cloud options (`enable_local`, `enable_cloud_mqtt`,
 Companion entry, the **options flow is mode-aware**: a Companion entry's options show only its
 subscribed bridge prefixes (`CONF_MQTT_PREFIXES`), not the inert direct-cloud toggles. Editing them
 reloads the entry. This keeps the UI honest — an option that does nothing is not shown.
+
+### 2.5 Danfoss Icon / Icon2 floor heating (read only)
+
+Zigbee2MQTT publishes a whole Icon controller as ONE device: up to 15 rooms (endpoints 1 to 15) in one
+state message, each property suffixed with its room. The Companion reads it with
+`pydanfoss_cloud.icon` and shows one Home Assistant device per room.
+
+| Z2M property (`n` = room) | Icon | Icon2 | Entity |
+|---|---|---|---|
+| `local_temperature` | `_l<n>` | `_<n>` | temperature |
+| `occupied_heating_setpoint` | `_l<n>` | `_<n>` | active setpoint (diagnostic) |
+| `output_status` | `_l<n>` | `_<n>` | floor heating: `heating`, `cooling`, `idle` |
+| `battery` | `_l<n>` | `_<n>` | battery |
+| `temperature` | none | `_<n>` | floor temperature (-327.68 = no floor sensor: no entity) |
+| `humidity` | none | `_<n>` | humidity |
+| `room_status_code` | `_l<n>` | `_<n>` | problem, with the code in `status` |
+| `system_status_water` | `_l16` | `_232` | turns `heating` into `cooling` when cold water flows |
+
+- **Never written, and seen by nothing else.** These devices live in a table of their own
+  (`MqttCompanionCoordinator.icons`), not in `data` or `device_route`: no command can be addressed to
+  them, and no Companion room, room coordinator, boiler relay demand, balancing figure or repair takes them
+  into account.
+- **No thermostat entity.** Zigbee2MQTT's own discovery already creates one per room, which works; one that
+  refuses every setpoint would only be in the way.
+- **No ghost rooms.** Zigbee2MQTT lists 15 rooms for any Icon2. An entity is created only for a reading heard
+  at least once, in a room whose endpoint the controller declares.
+- **Names.** The controller does not give the rooms' names: devices are called `<friendly_name> <n>`, to be
+  renamed in Home Assistant.
+- **Availability.** Unavailable when the bridge or the controller is offline, or when the room is no longer
+  declared. When the controller has lost a thermostat (`missing_rt`), Zigbee2MQTT repeats the last values:
+  the readings become unavailable and only the problem sensor stays.
+
+**What is known.** We own no Icon. The suffixes, temperatures, setpoints, output, battery and the
+"no floor sensor" value come from messages published by owners (one Icon, two Icon2 controllers, one Icon2
+thermostat on its own). Fault codes, a lost thermostat, cooling and a real floor temperature come from
+Danfoss's document and Zigbee2MQTT's code only: a report from an owner is welcome.
 
 ---
 
