@@ -7,6 +7,9 @@ Ally heads sold as **Popp** (`701721`) and **Hive** (`UK7004240`), paired to Zig
 **read only**: not verified on real hardware, so nothing is sent to them. If you own one, a report is
 welcome.
 
+**Icon** and **Icon2** floor heating controllers paired to Zigbee2MQTT are also shown **read only**, one device
+per room ([`docs/companion-contract.md`](docs/companion-contract.md) §2.5). Not tried on real hardware either.
+
 It supports **two connection modes**:
 
 1. **MQTT Companion (v2.x, recommended)** — connects solely to Home Assistant's local Mosquitto

@@ -74,6 +74,12 @@
         "state": {
           "drive": "mdi:electric-switch"
         }
+      },
+      "icon_action": {
+        "default": "mdi:heating-coil"
+      },
+      "floor_temperature": {
+        "default": "mdi:thermometer-lines"
       }
     },
     "binary_sensor": {

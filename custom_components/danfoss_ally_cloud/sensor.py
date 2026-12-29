@@ -30,6 +30,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from pydanfoss_cloud import DanfossDevice, holiday_temperature
 from pydanfoss_cloud.local.tunnel import DESCALE_DAYS
 
+from .companion_icon import async_track_icon_entities
 from .companion_relays import SENSOR_CLASSES, async_track_relay_entities
 from .const import DATA_COORDINATOR, DATA_LOCAL, DATA_MESSAGES, DOMAIN, MESSAGES_RECENT
 from .coordinator import DanfossCoordinator, DanfossLocalCoordinator, DanfossMessageCoordinator
@@ -358,6 +359,9 @@ async def async_setup_entry(
             if added:
                 async_add_entities(added)
 
+        entry.async_on_unload(
+            async_track_icon_entities(companion, async_add_entities, sensors=True)
+        )
         entry.async_on_unload(companion.async_add_listener(_sync_companion_devices))
         _sync_companion_devices()
 

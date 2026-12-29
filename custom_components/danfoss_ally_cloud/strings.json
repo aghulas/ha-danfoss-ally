@@ -233,6 +233,17 @@
           "shadow": "Shadow (read only)",
           "drive": "Drive (commanded)"
         }
+      },
+      "icon_action": {
+        "name": "Floor heating",
+        "state": {
+          "heating": "Heating",
+          "cooling": "Cooling",
+          "idle": "Idle"
+        }
+      },
+      "floor_temperature": {
+        "name": "Floor temperature"
       }
     },
     "binary_sensor": {

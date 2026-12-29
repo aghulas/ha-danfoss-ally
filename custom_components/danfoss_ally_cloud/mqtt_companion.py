@@ -11,6 +11,9 @@ into a single fleet:
 - ``014G2479`` (alias ``014G2400``) / ``ypieax1h`` boiler relays
   -> ``DanfossDevice(category="relay")``
 
+Danfoss Icon / Icon2 floor heating is read too, but kept out of that fleet (``icons``): no room, no
+heat demand and no command ever sees it.
+
 Non-Danfoss devices on ``zigbee2mqtt`` (Sonoff routers, Aqara contacts, lights, etc.) are ignored.
 Commands to any discovered device are published via ``async_send_device_set`` to the device's own
 bridge prefix (``<prefix>/<friendly_name>/set``).
@@ -30,11 +33,13 @@ from homeassistant.components import mqtt
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from pydanfoss_cloud import (
     DanfossDevice,
+    IconDevice,
     decode_z2m_descriptor,
     decode_z2m_state,
     encode_z2m_set_command,
 )
 
+from .companion_icon import IconFleet
 from .companion_relays import (
     RELAY_STATUS_TS_REFRESH_S,
     is_relay_status_payload,
@@ -140,6 +145,8 @@ class MqttCompanionCoordinator:
         )
         # dev_id -> DanfossDevice
         self.data: dict[str, DanfossDevice] = {}
+        # Icon / Icon2 floor heating, read only: never in ``data`` nor in ``device_route``.
+        self.icons = IconFleet()
         # dev_id -> (prefix, friendly_name)
         self.device_route: dict[str, tuple[str, str]] = {}
         # (prefix, friendly_name) -> dev_id
@@ -459,8 +466,10 @@ class MqttCompanionCoordinator:
             online = _parse_online_payload(raw_payload)
             if online is None:
                 return
-            if dev_id is not None and dev_id in self.data:
-                dev = self.data[dev_id]
+            dev: DanfossDevice | IconDevice | None = self.icons.get(matched_prefix, friendly)
+            if dev is None and dev_id is not None:
+                dev = self.data.get(dev_id)
+            if dev is not None:
                 if dev.online != online:
                     dev.online = online
                     self._notify_listeners()
@@ -571,6 +580,8 @@ class MqttCompanionCoordinator:
             self.valve_calibration.pop(dev_id, None)
             self.data.pop(dev_id, None)
 
+        self.icons.declare(prefix, entries)
+
         # A device list that changed may have dropped or (re)created devices: a re-created one
         # starts from its descriptor, so its next state / availability must be applied even if it
         # repeats the last one seen on its topic.
@@ -581,15 +592,33 @@ class MqttCompanionCoordinator:
     def _apply_early_messages(self, prefix: str) -> None:
         """Apply the state / availability kept for devices ``bridge/devices`` now declares."""
         for key in [k for k in self._early_states if k[0] == prefix]:
+            if (icon := self.icons.get(*key)) is not None:
+                self._apply_icon_state(icon, self._early_states.pop(key))
+                continue
             dev_id = self._by_topic_key.get(key)
             if dev_id is not None and dev_id in self.data:
                 self._decode_state(dev_id, self._early_states.pop(key))
         for key in [k for k in self._early_availability if k[0] == prefix]:
+            if (icon := self.icons.get(*key)) is not None:
+                icon.online = self._early_availability.pop(key)
+                continue
             dev_id = self._by_topic_key.get(key)
             if dev_id is not None and dev_id in self.data:
                 self.data[dev_id].online = self._early_availability.pop(key)
 
+    def _apply_icon_state(self, icon: IconDevice, raw_payload: str | bytes) -> bool:
+        """Apply a state JSON onto an Icon device; True when it changed what is shown."""
+        try:
+            payload = json.loads(raw_payload)
+        except (ValueError, UnicodeDecodeError):
+            return False
+        return isinstance(payload, dict) and self.icons.apply_state(icon, payload)
+
     def _ingest_device_state(self, prefix: str, friendly: str, raw_payload: str | bytes) -> None:
+        if (icon := self.icons.get(prefix, friendly)) is not None:
+            if self._apply_icon_state(icon, raw_payload):
+                self._notify_listeners()
+            return
         dev_id = self._by_topic_key.get((prefix, friendly))
         if dev_id is None or dev_id not in self.data:
             self._early_states[(prefix, friendly)] = raw_payload

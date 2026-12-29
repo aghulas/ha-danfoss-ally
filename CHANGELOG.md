@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+**Added**
+
+- MQTT Companion: floor heating rooms of a Danfoss Icon or Icon2 controller paired to Zigbee2MQTT are shown,
+  **read only**: temperature, setpoint, heating or not, fault, and, when the controller reports them, battery,
+  floor temperature and humidity. One device per room that exists. Nothing is ever sent to them, and rooms,
+  boiler relays and balancing do not count them. Zigbee2MQTT's own thermostats remain the way to set them.
+
+Not tried on real hardware: written from messages published by owners, from Danfoss's document and from
+Zigbee2MQTT's code. Requires `pydanfoss-cloud` 0.20.0. Heads, room sensors and boiler relays do not change.
+
 ## 2.18.1 — Unknown Danfoss devices are left alone
 
 **Fixed**

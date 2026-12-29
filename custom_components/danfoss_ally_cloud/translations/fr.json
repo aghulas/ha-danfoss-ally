@@ -227,6 +227,17 @@
      "other": "Autre"
     }
    },
+   "icon_action": {
+    "name": "Plancher chauffant",
+    "state": {
+     "heating": "Chauffe",
+     "cooling": "Refroidit",
+     "idle": "Au repos"
+    }
+   },
+   "floor_temperature": {
+    "name": "Température du sol"
+   },
    "coordinator_relay_mode": {
     "name": "Mode de commande du relais",
     "state": {
