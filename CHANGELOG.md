@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.20.0 — Icon setpoint trial, closed by default
 
 **Added**
 
@@ -10,7 +10,8 @@
   appears when an Icon is there.
 
 Not tried on real hardware: we own no Icon. For an owner who wants to help, next to the thermostat:
-`docs/first-write-procedure.md`.
+`docs/first-write-procedure.md`. Heads, room sensors and boiler relays do not change. This version has not yet run
+on a live Home Assistant.
 
 ## 2.19.0 — Icon floor heating rooms, read only
 
