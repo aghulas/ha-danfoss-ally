@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.19.0 — Icon floor heating rooms, read only
 
 **Added**
 
@@ -10,7 +10,9 @@
   boiler relays and balancing do not count them. Zigbee2MQTT's own thermostats remain the way to set them.
 
 Not tried on real hardware: written from messages published by owners, from Danfoss's document and from
-Zigbee2MQTT's code. Requires `pydanfoss-cloud` 0.20.0. Heads, room sensors and boiler relays do not change.
+Zigbee2MQTT's code. Requires `pydanfoss-cloud` 0.20.0. Heads, room sensors and boiler relays do not change. This
+version has not yet run on a live Home Assistant. If you own an Icon, a report is welcome: the integration's
+diagnostics file shows how its rooms were read, without device ids or names.
 
 ## 2.18.1 — Unknown Danfoss devices are left alone
 
