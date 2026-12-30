@@ -1,13 +1,19 @@
 # Changelog
 
-## Unreleased
+## 2.22.0 — Heads that do not detect an open window
 
 **Added**
 
 - Side panel and room card: a head in covered-radiator mode (used with a room sensor) is marked "No open-window
   detection", and a room page says how many of its heads are concerned. Danfoss turns the head's own detection off
   in that mode, so "Window closed" was misleading there. Zigbee2MQTT heads now; heads on `danfoss2mqtt` always once the
-  bridge runs `pydanfoss-cloud` 0.24.0. Nothing is written to the heads.
+  bridge runs `pydanfoss-cloud` 0.24.0.
+
+**Changed**
+
+- Documentation: stale "unreleased" marks replaced by the version that shipped each feature; roadmap updated.
+
+What is written to the heads does not change. This version has not yet run on a live Home Assistant.
 
 ## 2.21.1 — The state of the cloud reads is really shown
 
