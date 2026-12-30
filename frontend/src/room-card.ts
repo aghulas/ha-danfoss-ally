@@ -953,6 +953,9 @@ export class DanfossAllyRoomCard extends LitElement {
           ${head.window_open
             ? renderBadge("warn", ICON_WINDOW, t(this.hass, "head_window_open"))
             : nothing}
+          ${head.radiator_covered && !head.window_open
+            ? renderBadge("muted", ICON_WINDOW, t(this.hass, "head_window_blind"))
+            : nothing}
           ${head.child_lock
             ? renderBadge("muted", ICON_LOCK, t(this.hass, "head_child_lock"))
             : nothing}

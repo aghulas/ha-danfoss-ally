@@ -37,6 +37,8 @@ export interface HeadState {
   valve_exercise?: boolean;
   window_open: boolean | null;
   window_detection: boolean | null;
+  /** Mode « radiateur couvert » : la tête ne détecte pas une fenêtre ouverte (absent : backend ancien). */
+  radiator_covered?: boolean | null;
   child_lock: boolean | null;
   faults: Fault[];
   /**
@@ -282,6 +284,8 @@ export interface FleetRoom {
   /** Exercice de vanne prouvé : `heating` est alors faux (absent : backend ancien). */
   valve_exercise?: boolean;
   window_open: boolean;
+  /** Têtes en mode « radiateur couvert », sans détection de fenêtre (absent : backend ancien). */
+  window_blind?: number;
   inconsistent: number;
   faults: number;
   temperature?: number | null;
