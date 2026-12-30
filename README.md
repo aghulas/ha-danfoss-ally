@@ -26,7 +26,8 @@ It supports **two connection modes**:
 
 ## Disclaimer
 
-An independent project, **not affiliated with Danfoss or Tuya**. The cloud API used by
+An independent project, **not affiliated with Danfoss or Tuya**. The Danfoss name and logo
+belong to Danfoss; the icon uses them only to say which products this works with. The cloud API used by
 `danfoss2mqtt` and the legacy direct-cloud mode is undocumented and obtained by observing the app's
 network protocol. It can change or be cut off at any time, which would break cloud-backed setups.
 Use at your own risk. Passwords are never requested by Home Assistant outside the integration's
