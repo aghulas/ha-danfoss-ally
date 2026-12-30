@@ -62,6 +62,7 @@ def _z2m_reading_entities(coordinator: DanfossCoordinator, dev_id: str) -> dict[
 
 def _head_entry(coordinator: DanfossCoordinator, dev: DanfossDevice, group_id: str) -> dict:
     head = head_state(dev, group_id)
+    head["radiator_covered"] = dev.radiator_covered
     if readings := _z2m_reading_entities(coordinator, dev.id):
         head["reading_entities"] = readings
     return head
@@ -151,6 +152,7 @@ def _room_overview(coordinator: DanfossCoordinator, group_id: str) -> dict[str, 
         "heating": not exercise and (bool(rs.heating) or any(h.get("heat_request") for h in heads)),
         "valve_exercise": exercise,
         "window_open": any(h.get("window_open") for h in heads),
+        "window_blind": sum(1 for h in heads if h["radiator_covered"] is True),
         "inconsistent": sum(1 for h in heads if h["inconsistent"]),
         "faults": sum(1 for h in heads if h["faults"]),
         "temperature": rs.temperature,
@@ -189,6 +191,7 @@ def _single_head_overview(dev: DanfossDevice, room: dict | None) -> dict[str, An
         # No source proves one for a head without a schedule-group: its demand stays shown.
         "valve_exercise": False,
         "window_open": bool(h.get("window_open")),
+        "window_blind": 1 if dev.radiator_covered is True else 0,
         "inconsistent": 1 if h["inconsistent"] else 0,
         "faults": 1 if h["faults"] else 0,
         "temperature": dev.temperature if dev.online else None,

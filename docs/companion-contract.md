@@ -173,6 +173,7 @@ Both bridges use the canonical Zigbee2MQTT property names established in
 | `battery` | `float` (0–100 %) | `battery` |
 | `window_open_internal` / `window_open` | `bool` or Z2M 5-state enum | `window_open` |
 | `window_open_feature` | `bool` | `window_detection` |
+| `radiator_covered` | `bool` | `radiator_covered` (`danfoss2mqtt`: always from `pydanfoss-cloud` 0.24.0; before, only once the head had reported it) |
 | `keypad_lockout` | `"lock"` \| `"unlock"` (or `bool`) | `child_lock` |
 | `max_heat_setpoint_limit` | `float` (°C) | `max_setpoint` |
 | `min_heat_setpoint_limit` | `float` (°C) | `min_setpoint` |
@@ -185,6 +186,10 @@ Both bridges use the canonical Zigbee2MQTT property names established in
 `danfoss2mqtt` also includes an optional `"danfoss"` extension object in the state JSON for
 cloud-only fields that have no native Z2M equivalent (`setpoints` dict `{comfort, setback, pause}`,
 `mode`, `faults`, `inconsistent`).
+
+From `pydanfoss-cloud` 0.24.0, `danfoss2mqtt` publishes `"idle"` for a head whose cloud state says `Heat`
+while everything else contradicts it: covered-radiator mode with no external temperature, no preheat, valve at
+0 %, no heat demand, room at least 3 °C above its setpoint. Seen on real hardware on 2026-12-30.
 
 #### Room Sensor (`category == "sensor"`, `014G2480`)
 

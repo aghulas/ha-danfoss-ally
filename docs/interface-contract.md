@@ -128,6 +128,7 @@ All times are `HH:MM` strings over 24 h, from `00:00` to `23:59`. Days are named
   "heat_request": true,
   "window_open": false,
   "window_detection": true,
+  "radiator_covered": false,
   "child_lock": false,
   "faults": [{ "code": "E14", "bit": 13, "label": "low battery", "action": "…" }]
 }
@@ -142,6 +143,10 @@ All times are `HH:MM` strings over 24 h, from `00:00` to `23:59`. Days are named
   fault list (DP 45 / DP 184, same table as ZHA/Z2M); `E14`/`E15` mark low / critical battery. These
   were surfaced on `HeadState` in 0.6.0 (axis D) so the UI can show per-head battery / valve / window
   / fault; they add **no** cloud call (all come from `tuya.m.my.group.device.list`, §4.3).
+- `radiator_covered`: covered-radiator mode (attribute `0x4016`), used with a room sensor; `null` when
+  not reported (with `danfoss2mqtt`, always known from `pydanfoss-cloud` 0.24.0). Danfoss turns the head's own
+  open-window detection off in that mode ([D] of `z2m-cloud-parity.md` §5.7), so a `window_open` of `false`
+  proves nothing there: the UI says "No open-window detection" instead of "Window closed".
 - `mode_displayed` is the head's own mode: `null` for a Zigbee2MQTT head, which has none. The UI then
   shows the mode of its room.
 - `valve_exercise` (2.11.0): this head's `heat_request` is proven to be a valve exercise, not a
@@ -270,6 +275,7 @@ cached state** — no extra cloud call (added in 0.6.0, axis D).
           "low_battery": 1,
           "heating": true,
           "window_open": false,
+          "window_blind": 0,
           "inconsistent": 0,
           "faults": 1,
           "temperature": 20.4,
@@ -289,6 +295,7 @@ cached state** — no extra cloud call (added in 0.6.0, axis D).
           "low_battery": 0,
           "heating": false,
           "window_open": false,
+          "window_blind": 0,
           "inconsistent": 0,
           "faults": 0,
           "temperature": 19.5,
@@ -312,6 +319,9 @@ cached state** — no extra cloud call (added in 0.6.0, axis D).
   "offline": []
 }
 ```
+- **Heads that do not detect an open window** (`window_blind`): how many heads of the room are in
+  covered-radiator mode (`radiator_covered` of §3.3). The room page says it; it is a property of the
+  setup, not a fault, so the room stays "OK". 0 when not reported.
 - **Relay rooms** (`linked_room_names`, 2.0.13): the names of the rooms that drive the relay
   (those counted by `linked_rooms`), sorted. They are Tuya *room* names, a different id space from
   the `rooms` of this payload: display text only, never a navigation or write target. The relay

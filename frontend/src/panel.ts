@@ -746,6 +746,11 @@ export class DanfossAllyPanel extends LitElement {
             </div>`
           : nothing}
         ${renderRoomFlags(this.hass, room, offlineSensors(home, room))}
+        ${room.window_blind
+          ? html`<div class="room-sub" title=${t(this.hass, "head_window_blind_why")}>
+              ${t(this.hass, "room_window_blind_n", { n: room.window_blind, total: room.head_count })}
+            </div>`
+          : nothing}
         ${single
           ? html`<div class="room-sub wrap note">${t(this.hass, "nav_single_head_note")}</div>`
           : nothing}
@@ -829,6 +834,11 @@ export class DanfossAllyPanel extends LitElement {
                     : nothing}
                   ${head?.window_open
                     ? html`<span class="flag warn">${t(this.hass, "head_window_open")}</span>`
+                    : nothing}
+                  ${head?.radiator_covered && !head.window_open
+                    ? html`<span class="flag" title=${t(this.hass, "head_window_blind_why")}
+                        >${t(this.hass, "head_window_blind")}</span
+                      >`
                     : nothing}
                   ${(head?.faults ?? []).map(
                     (f) => html`<span class="flag bad">${t(this.hass, "head_fault", { code: f.code })}</span>`,
@@ -1233,11 +1243,16 @@ export class DanfossAllyPanel extends LitElement {
                   : "el_no_heat_request",
             )}</span
           >`}
-      ${head.window_open === null
+      ${head.window_open === null || (head.radiator_covered && !head.window_open)
         ? nothing
         : html`<span class="flag ${head.window_open ? "warn" : ""}"
             >${t(this.hass, head.window_open ? "head_window_open" : "el_window_closed")}</span
           >`}
+      ${head.radiator_covered && !head.window_open
+        ? html`<span class="flag" title=${t(this.hass, "head_window_blind_why")}
+            >${t(this.hass, "head_window_blind")}</span
+          >`
+        : nothing}
       ${head.child_lock ? html`<span class="flag">${t(this.hass, "head_child_lock")}</span>` : nothing}
       ${head.faults.map(
         (f) =>
