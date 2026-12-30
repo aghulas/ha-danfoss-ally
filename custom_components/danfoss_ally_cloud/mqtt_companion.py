@@ -394,6 +394,7 @@ class MqttCompanionCoordinator:
                 f"{prefix}/bridge/sensor_rooms",
                 f"{prefix}/bridge/heat_demand",
                 f"{prefix}/bridge/head_schedules",
+                f"{prefix}/bridge/cloud",
                 f"{prefix}/bridge/response/#",
                 f"{prefix}/+",
                 f"{prefix}/+/availability",

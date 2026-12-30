@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 2.21.1 — The state of the cloud reads is really shown
+
+**Fixed**
+
+- The attributes announced in 2.21.0 (`cloud_read`, `cloud_push`, `devices_kept`) never appeared: the integration
+  could read the bridge's topic but did not subscribe to it. Seen on a live Home Assistant right after 2.21.0 was
+  installed; nothing else was affected.
 
 **Changed**
 
