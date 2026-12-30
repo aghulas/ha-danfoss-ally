@@ -8,7 +8,10 @@ topic is processed; the first one after a subscription always is. Synthetic data
 
 from __future__ import annotations
 
+import inspect
 import json
+import re
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock
 
@@ -289,3 +292,36 @@ async def test_cloud_health_refreshes_on_states_not_on_times(hass: HomeAssistant
     assert "cloud_read" not in sensor.extra_state_attributes
     _send(ok, {"state": "connected"})
     assert sensor.extra_state_attributes["cloud_read"] == "ok"
+
+
+async def test_every_bridge_topic_read_is_subscribed(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A topic the companion can read but never asks the broker for stays empty (2.21.0)."""
+    retained = {
+        f"{PREFIX}/bridge/state": "online",
+        f"{PREFIX}/bridge/cloud": json.dumps(
+            {"schema": 1, "read": {"state": "ok"}, "push": {"state": "connected"}}
+        ),
+    }
+    patterns: list[str] = []
+
+    async def _subscribe(_hass: HomeAssistant, pattern: str, handler: Any) -> Any:
+        patterns.append(pattern)
+        if pattern in retained:
+            handler(SimpleNamespace(topic=pattern, payload=retained[pattern]))
+        return lambda: None
+
+    monkeypatch.setattr(mqtt_mod, "async_wait_for_mqtt_client", AsyncMock(return_value=True))
+    monkeypatch.setattr(mqtt_mod, "async_subscribe", _subscribe)
+    comp = MqttCompanionCoordinator(hass, (PREFIX,))
+    await comp.async_start()
+
+    sensor = DanfossBridgeConnectivity("entry", comp, PREFIX)
+    assert sensor.extra_state_attributes["cloud_read"] == "ok"
+    assert sensor.extra_state_attributes["cloud_push"] == "connected"
+    source = inspect.getsource(MqttCompanionCoordinator.process_mqtt_message)
+    read = set(re.findall(r'suffix == "(bridge/\w+)"', source))
+    assert "bridge/cloud" in read
+    assert {f"{PREFIX}/{suffix}" for suffix in read} <= set(patterns)
+    await comp.async_stop()
