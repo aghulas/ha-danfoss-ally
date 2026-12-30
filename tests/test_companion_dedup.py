@@ -17,6 +17,7 @@ from homeassistant.components import mqtt as mqtt_mod
 from homeassistant.core import HomeAssistant
 from pydanfoss_cloud import DanfossDevice, encode_z2m_descriptor
 
+from custom_components.danfoss_ally_cloud.binary_sensor import DanfossBridgeConnectivity
 from custom_components.danfoss_ally_cloud.mqtt_companion import MqttCompanionCoordinator
 
 PREFIX = "danfoss_rooms"
@@ -255,3 +256,36 @@ async def test_heat_demand_timestamp_alone_refreshes_at_most_every_minute(
     # A timestamp going back (bridge clock reset) refreshes too.
     comp.process_mqtt_message(f"{PREFIX}/bridge/heat_demand", _heat(500, calling=True))
     assert calls[0] == 4
+
+
+async def test_cloud_health_refreshes_on_states_not_on_times(hass: HomeAssistant) -> None:
+    comp = MqttCompanionCoordinator(hass, (PREFIX,))
+    calls = _counted(comp)
+
+    def _send(read: Any, push: Any = None) -> None:
+        document = {"schema": 1, "read": read, "push": push}
+        comp.process_mqtt_message(f"{PREFIX}/bridge/cloud", json.dumps(document))
+
+    ok = {"state": "ok", "last_success": 100, "failures": 0, "devices_kept": 0}
+    _send(ok, {"state": "connected", "last_message": 90})
+    _send({**ok, "last_success": 280}, {"state": "connected", "last_message": 270})
+    assert calls[0] == 1
+    assert comp.cloud_documents[PREFIX]["read"]["last_success"] == 280
+    _send({**ok, "state": "stale", "secret": "x"}, {"state": "refused"})
+    assert calls[0] == 2
+    assert comp.cloud_status[PREFIX] == {
+        "cloud_read": "stale",
+        "cloud_push": "refused",
+        "devices_kept": 0,
+    }
+    assert "secret" not in json.dumps(comp.cloud_documents)
+    for payload in ("not json", "[]"):
+        comp.process_mqtt_message(f"{PREFIX}/bridge/cloud", payload)
+    assert calls[0] == 2
+    _send("bad", 3)
+    assert comp.cloud_status[PREFIX]["cloud_read"] is None
+
+    sensor = DanfossBridgeConnectivity("entry", comp, PREFIX)
+    assert "cloud_read" not in sensor.extra_state_attributes
+    _send(ok, {"state": "connected"})
+    assert sensor.extra_state_attributes["cloud_read"] == "ok"

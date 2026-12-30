@@ -83,6 +83,8 @@ async def async_get_config_entry_diagnostics(
             )
             for dev in companion.icons.devices.values()
         ]
+    if companion is not None and companion.cloud_documents:
+        diag["cloud_bridges"] = dict(companion.cloud_documents)
     if companion is not None:
         preheat_reason = (
             "MQTT-companion mode: no local tunnel reaches these heads, so no preheat switch is "

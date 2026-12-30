@@ -6,6 +6,8 @@ timestamp that can stay frozen - see docs/architecture.md).
 
 from __future__ import annotations
 
+from typing import Any
+
 from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass,
     BinarySensorEntity,
@@ -152,12 +154,18 @@ class DanfossBridgeConnectivity(BinarySensorEntity):
         return bool(self._companion.bridge_online.get(self._prefix, False))
 
     @property
-    def extra_state_attributes(self) -> dict[str, str | int]:
+    def extra_state_attributes(self) -> dict[str, Any]:
         count = sum(1 for p, _ in self._companion.device_route.values() if p == self._prefix)
         return {
             "prefix": self._prefix,
             "state": "online" if self.is_on else "offline",
             "devices": count,
+            # Only a cloud bridge says how its reads go (``bridge/cloud``).
+            **{
+                k: v
+                for k, v in self._companion.cloud_status.get(self._prefix, {}).items()
+                if v is not None
+            },
         }
 
 

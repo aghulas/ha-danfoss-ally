@@ -89,6 +89,11 @@ class ReadOnlyHeadError(CompanionBridgeError):
         )
 
 
+# Keys of ``bridge/cloud`` kept for the diagnostics (states, counts and times: no identifier).
+_CLOUD_READ_KEYS = ("state", "last_success", "failures", "devices_kept", "stale_after_s")
+_CLOUD_PUSH_KEYS = ("state", "last_message")
+
+
 def _parse_online_payload(raw: str | bytes) -> bool | None:
     text = (raw.decode("utf-8") if isinstance(raw, bytes) else raw).strip()
     if not text:
@@ -153,6 +158,10 @@ class MqttCompanionCoordinator:
         self._by_topic_key: dict[tuple[str, str], str] = {}
         # prefix -> bridge online bool
         self.bridge_online: dict[str, bool] = {p: False for p in self.prefixes}
+        # How the cloud bridge's reads are going (``bridge/cloud``), per prefix: states and counts
+        # in ``cloud_status`` (refreshed on change), the whole document for the diagnostics.
+        self.cloud_status: dict[str, dict[str, Any]] = {}
+        self.cloud_documents: dict[str, dict[str, Any]] = {}
         # Rooms/holidays are indexed BY PREFIX: each bridge (danfoss2mqtt, the standalone room
         # coordinator, …) publishes its own ``bridge/rooms`` / ``bridge/holidays`` and must not
         # overwrite another's. The flat ``native_rooms`` / ``holidays`` properties merge them for
@@ -459,6 +468,10 @@ class MqttCompanionCoordinator:
             self._ingest_bridge_head_schedules(matched_prefix, raw_payload)
             return
 
+        if suffix == "bridge/cloud":
+            self._ingest_bridge_cloud(matched_prefix, raw_payload)
+            return
+
         if suffix.startswith("bridge/response/"):
             self._ingest_bridge_response(raw_payload)
             return
@@ -682,6 +695,32 @@ class MqttCompanionCoordinator:
         except (ValueError, UnicodeDecodeError):
             return
         self._store_bridge_view(self._holidays_by_prefix, prefix, holidays)
+
+    def _ingest_bridge_cloud(self, prefix: str, raw_payload: str | bytes) -> None:
+        """Ingest ``bridge/cloud``. Its times move at every poll: only the states refresh."""
+        try:
+            text = raw_payload.decode("utf-8") if isinstance(raw_payload, bytes) else raw_payload
+            document = json.loads(text)
+        except (ValueError, UnicodeDecodeError):
+            return
+        if not isinstance(document, dict):
+            return
+        read, push = document.get("read"), document.get("push")
+        read = read if isinstance(read, dict) else {}
+        push = push if isinstance(push, dict) else {}
+        self.cloud_documents[prefix] = {
+            "read": {k: read.get(k) for k in _CLOUD_READ_KEYS},
+            "push": {k: push.get(k) for k in _CLOUD_PUSH_KEYS},
+        }
+        self._store_bridge_view(
+            self.cloud_status,
+            prefix,
+            {
+                "cloud_read": read.get("state"),
+                "cloud_push": push.get("state"),
+                "devices_kept": read.get("devices_kept"),
+            },
+        )
 
     def _ingest_bridge_relays(self, prefix: str, raw_payload: str | bytes) -> None:
         """Ingest ``bridge/relays``, whose shape depends on the bridge.

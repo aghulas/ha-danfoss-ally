@@ -66,6 +66,39 @@ Every bridge prefix `<prefix>` (e.g. `zigbee2mqtt` or `danfoss2mqtt`) exposes:
 | `<prefix>/<friendly_name>/availability` | yes | Bridge → Companion | `"online"` or `"offline"` (or `{"state": "online"}`) |
 | `<prefix>/<friendly_name>` | yes | Bridge → Companion | JSON state object with Z2M property names (§2.2) |
 | `<prefix>/<friendly_name>/set` | no | Companion → Bridge | JSON command object with Z2M property names (§2.3) |
+| `<prefix>/bridge/cloud` | yes | Bridge → Companion | `danfoss2mqtt` only, optional: how its reads of the cloud go (§2.0) |
+
+### 2.0 When the cloud bridge reads badly (`danfoss2mqtt`, `pydanfoss-cloud` 0.23.0)
+
+`bridge/state` says that the bridge runs, not that the cloud answers it. From 0.23.0:
+
+- **`bridge/state` waits for the first read** before it says `online`: until then, the states retained on
+  the broker are those of an earlier run. An incomplete first list is read again twice before it is used.
+- **A device neither read nor heard for 30 minutes** (or three polls if that is longer) is published
+  `offline` on its `availability`: its last values are no longer shown as current. A head that still
+  reports on cloud MQTT stays `online`. The next good read brings everything back.
+- **An incomplete device list removes nothing.** When a home gives no list, its devices stay in
+  `bridge/devices` with their last values, then go `offline` after the same delay. When a home answers
+  with an empty list, its devices are dropped after three such reads. No home answering counts as a
+  failed read.
+- **After a setpoint command**, the heads of the room are read again one by one until the cloud shows it.
+  Only a value read back is published; a head that never shows it keeps the list's.
+- **`bridge/rooms` follows what the heads push** (mode, active setpoint, heating), not the list alone.
+- **`bridge/cloud`**, sent after each poll and when the push link changes state:
+
+  ```json
+  {"schema": 1,
+   "read": {"state": "ok", "last_success": 1790000000, "failures": 0, "devices_kept": 0, "stale_after_s": 1800},
+   "push": {"state": "connected", "last_message": 1790000000}}
+  ```
+
+  `read.state`: `starting` (nothing read yet), `ok`, `degraded` (last read failed or incomplete), `stale`
+  (no good read for `stale_after_s`). `push.state`: `off`, `waiting` (no link yet, tried again),
+  `connecting`, `connected`, `refused` (tried again after 15 minutes, then up to an hour), `stopped`.
+
+The Companion shows `cloud_read`, `cloud_push` and `devices_kept` as attributes of the bridge's
+connectivity sensor, and the whole document in the diagnostics. An older bridge publishes no
+`bridge/cloud`: the attributes are then absent.
 
 ### 2.1 Device Descriptor (`<prefix>/bridge/devices`)
 
