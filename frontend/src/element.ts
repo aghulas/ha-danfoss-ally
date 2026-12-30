@@ -227,13 +227,19 @@ const WINDOW_LABELS: Record<string, StringKey> = {
  * Ajoute aux entités d'une tête ses mesures Zigbee2MQTT (`reading_entities`), sous les noms
  * et dans les groupes d'une tête Danfoss. Mêmes règles que `deviceEntities` : masquée ou
  * sans état = écartée, indisponible = listée comme telle. Ne modifie pas `groups`.
+ * Tête en mode « radiateur couvert » : « fermée » n'y prouve rien, sa mesure de fenêtre le dit.
  */
 export function withHeadReadings(
   hass: HassLike | undefined,
   groups: Record<EntityGroup, EntityRow[]>,
   head: HeadState | null,
 ): Record<EntityGroup, EntityRow[]> {
-  const out = { controls: [...groups.controls], config: [...groups.config], diagnostic: [...groups.diagnostic] };
+  const blind = head?.radiator_covered ? t(hass, "head_window_blind") : null;
+  const ownRow = (row: EntityRow): EntityRow => {
+    const isWindow = hass?.states?.[row.entity_id]?.attributes.device_class === "window";
+    return blind && isWindow && row.state === "off" ? { ...row, text: blind } : row;
+  };
+  const out = { controls: groups.controls.map(ownRow), config: [...groups.config], diagnostic: [...groups.diagnostic] };
   for (const { key, group, label } of READINGS) {
     const entityId = head?.reading_entities?.[key];
     const st = entityId ? hass?.states?.[entityId] : undefined;
@@ -241,14 +247,15 @@ export function withHeadReadings(
       continue;
     }
     const unit = st.attributes.unit_of_measurement;
-    const text = key === "window" ? WINDOW_LABELS[st.state] : undefined;
+    const stateLabel = key === "window" ? WINDOW_LABELS[st.state] : undefined;
+    const text = stateLabel === "reading_window_closed" && blind ? blind : stateLabel ? t(hass, stateLabel) : null;
     out[group].push({
       entity_id: entityId,
       name: t(hass, label),
       state: st.state,
       unit: typeof unit === "string" && unit ? unit : null,
       available: !UNAVAILABLE.has(st.state),
-      ...(text ? { text: t(hass, text) } : {}),
+      ...(text ? { text } : {}),
     });
   }
   for (const group of ENTITY_GROUPS) {

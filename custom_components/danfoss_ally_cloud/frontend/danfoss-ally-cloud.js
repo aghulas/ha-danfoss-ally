@@ -685,6 +685,8 @@ const STRINGS = {
     head_battery: "Battery {value}%",
     head_valve: "Valve {value}%",
     head_window_open: "Window open",
+    head_window_blind: "No open-window detection",
+    head_window_blind_why: "Covered-radiator mode (room sensor): the head does not detect an open window.",
     head_low_battery: "Low battery",
     head_child_lock: "Child lock",
     head_fault: "Fault {code}",
@@ -1186,6 +1188,7 @@ const STRINGS = {
     room_faults_n_one: "{n} fault",
     room_calling: "Calling for heat",
     room_window: "Window open",
+    room_window_blind_n: "Open window not detected by {n} of {total} heads",
     room_ok: "OK",
     room_single_head: "Single head, no group",
     room_named_after_head: "Room not found in the app: head's name",
@@ -1394,6 +1397,8 @@ const STRINGS = {
     head_battery: "Batterie {value} %",
     head_valve: "Vanne {value} %",
     head_window_open: "Fenêtre ouverte",
+    head_window_blind: "Fenêtre ouverte non détectée",
+    head_window_blind_why: "Mode « radiateur couvert » (sonde de pièce) : la tête ne détecte pas une fenêtre ouverte.",
     head_low_battery: "Batterie faible",
     head_child_lock: "Verrouillage enfant",
     head_fault: "Défaut {code}",
@@ -1895,6 +1900,7 @@ const STRINGS = {
     room_faults_n_one: "{n} défaut",
     room_calling: "Demande de chauffe",
     room_window: "Fenêtre ouverte",
+    room_window_blind_n: "Fenêtre ouverte non détectée par {n} tête(s) sur {total}",
     room_ok: "OK",
     room_single_head: "Tête seule, sans groupe",
     room_named_after_head: "Pièce de l'app non retrouvée : nom de la tête",
@@ -5517,6 +5523,7 @@ let DanfossAllyRoomCard = class extends i$1 {
       t$1(this.hass, "head_valve", { value: head.valve_opening })
     ) : A}
           ${head.window_open ? renderBadge("warn", ICON_WINDOW, t$1(this.hass, "head_window_open")) : A}
+          ${head.radiator_covered && !head.window_open ? renderBadge("muted", ICON_WINDOW, t$1(this.hass, "head_window_blind")) : A}
           ${head.child_lock ? renderBadge("muted", ICON_LOCK, t$1(this.hass, "head_child_lock")) : A}
           ${head.inconsistent ? renderBadge("warn", ICON_ALERT, t$1(this.hass, "head_inconsistent")) : A}
           ${head.mounting ? renderBadge("muted", ICON_WRENCH, t$1(this.hass, "head_mounting")) : A}
@@ -5694,7 +5701,12 @@ const WINDOW_LABELS = {
   closed: "reading_window_closed"
 };
 function withHeadReadings(hass, groups, head) {
-  const out = { controls: [...groups.controls], config: [...groups.config], diagnostic: [...groups.diagnostic] };
+  const blind = head?.radiator_covered ? t$1(hass, "head_window_blind") : null;
+  const ownRow = (row) => {
+    const isWindow = hass?.states?.[row.entity_id]?.attributes.device_class === "window";
+    return blind && isWindow && row.state === "off" ? { ...row, text: blind } : row;
+  };
+  const out = { controls: groups.controls.map(ownRow), config: [...groups.config], diagnostic: [...groups.diagnostic] };
   for (const { key, group, label } of READINGS) {
     const entityId = head?.reading_entities?.[key];
     const st = entityId ? hass?.states?.[entityId] : void 0;
@@ -5702,14 +5714,15 @@ function withHeadReadings(hass, groups, head) {
       continue;
     }
     const unit = st.attributes.unit_of_measurement;
-    const text = key === "window" ? WINDOW_LABELS[st.state] : void 0;
+    const stateLabel = key === "window" ? WINDOW_LABELS[st.state] : void 0;
+    const text = stateLabel === "reading_window_closed" && blind ? blind : stateLabel ? t$1(hass, stateLabel) : null;
     out[group].push({
       entity_id: entityId,
       name: t$1(hass, label),
       state: st.state,
       unit: typeof unit === "string" && unit ? unit : null,
       available: !UNAVAILABLE.has(st.state),
-      ...text ? { text: t$1(hass, text) } : {}
+      ...text ? { text } : {}
     });
   }
   for (const group of ENTITY_GROUPS) {
@@ -12646,6 +12659,9 @@ let DanfossAllyPanel = class extends i$1 {
               ${mode ? b`<span class="room-sub">${modeLabel(this.hass, mode)}</span>` : A}
             </div>` : A}
         ${renderRoomFlags(this.hass, room, offlineSensors(home, room))}
+        ${room.window_blind ? b`<div class="room-sub" title=${t$1(this.hass, "head_window_blind_why")}>
+              ${t$1(this.hass, "room_window_blind_n", { n: room.window_blind, total: room.head_count })}
+            </div>` : A}
         ${single ? b`<div class="room-sub wrap note">${t$1(this.hass, "nav_single_head_note")}</div>` : A}
       </section>
       ${this._renderHistory(overview, room.id)}
@@ -12700,6 +12716,9 @@ let DanfossAllyPanel = class extends i$1 {
                   ${head?.mounting ? b`<span class="flag warn">${t$1(this.hass, "head_mounting")}</span>` : A}
                   ${head?.child_lock ? b`<span class="flag">${t$1(this.hass, "head_child_lock")}</span>` : A}
                   ${head?.window_open ? b`<span class="flag warn">${t$1(this.hass, "head_window_open")}</span>` : A}
+                  ${head?.radiator_covered && !head.window_open ? b`<span class="flag" title=${t$1(this.hass, "head_window_blind_why")}
+                        >${t$1(this.hass, "head_window_blind")}</span
+                      >` : A}
                   ${(head?.faults ?? []).map(
         (f2) => b`<span class="flag bad">${t$1(this.hass, "head_fault", { code: f2.code })}</span>`
       )}
@@ -13040,9 +13059,12 @@ let DanfossAllyPanel = class extends i$1 {
       head.valve_exercise ? "valve_exercise" : head.heat_request ? "el_heat_request" : "el_no_heat_request"
     )}</span
           >`}
-      ${head.window_open === null ? A : b`<span class="flag ${head.window_open ? "warn" : ""}"
+      ${head.window_open === null || head.radiator_covered && !head.window_open ? A : b`<span class="flag ${head.window_open ? "warn" : ""}"
             >${t$1(this.hass, head.window_open ? "head_window_open" : "el_window_closed")}</span
           >`}
+      ${head.radiator_covered && !head.window_open ? b`<span class="flag" title=${t$1(this.hass, "head_window_blind_why")}
+            >${t$1(this.hass, "head_window_blind")}</span
+          >` : A}
       ${head.child_lock ? b`<span class="flag">${t$1(this.hass, "head_child_lock")}</span>` : A}
       ${head.faults.map(
       (f2) => b`<span class="flag bad" title=${f2.action ?? ""}
