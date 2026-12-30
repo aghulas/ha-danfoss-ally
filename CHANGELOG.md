@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+**Changed**
+
+- New icon, with the Danfoss logo. The project remains independent from Danfoss.
+
 ## 2.21.0 — The cloud bridge says when its reads go wrong
 
 **Added**
