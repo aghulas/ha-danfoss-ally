@@ -3,13 +3,12 @@
 What is shipped, and what comes next. Release-by-release history is in `CHANGELOG.md`; this page
 only keeps what still decides future work.
 
-## Where the project stands (2026-12-14)
+## Where the project stands (2026-12-30)
 
 - **2.x — Bridge + Companion, the only line in service.** Home Assistant reads Zigbee2MQTT (heads
   on a Zigbee coordinator) and `danfoss2mqtt` (heads, room sensors and boiler relays on Danfoss
   gateways, cloud path) through the local Mosquitto broker; the integration talks to the broker
-  only (`docs/companion-contract.md`). Current release: **2.4.1**. On `main` and not yet released:
-  the relay's "Linked rooms" sensor rename (#229).
+  only (`docs/companion-contract.md`). Current release: **2.21.1**.
 - **Shipped and proven on real hardware since the switch-over (2.1 → 2.4.1):**
   - head settings through the cloud bridge (child lock, window detection, setpoint bounds), gate
     open to every head;
@@ -17,6 +16,10 @@ only keeps what still decides future work.
   - putting a room sensor in a room and moving it to another room in one gesture (proven both
     ways, gate open to every sensor; `docs/validation/2026-12-01-cloud-bridge-sensor-move.md`);
   - a heat-required binary sensor (DP 162) for cloud-bridge heads.
+- **Shipped since (2.4.2 → 2.21.1), detail in `CHANGELOG.md`:** repairs for a head that differs from
+  the cloud; boiler relay status from the room coordinator; the panel's balancing, heating curve and
+  journal tabs, one page per room; Icon floor heating, read only (setpoint behind a closed trial, not
+  tried on real hardware); how the bridge's cloud reads are going.
 - **Add-ons:** `danfoss2mqtt` (the cloud bridge) and `danfoss-room-coordinator` (room functions for
   Zigbee2MQTT heads, §5).
 - **1.4.x — frozen.** The direct-cloud line gets no new feature. Its routing rules live on in
@@ -49,17 +52,13 @@ gateway models) to make the DP assumptions more reliable.
 
 Ordered by what blocks what. No version number is attached until the work is scoped.
 
-### 1. Now — before the school holidays
+### 1. Before the term restarts
 
 1. **Put the flat isolated head back on its weekday schedule before the term restarts**, through
    the local tunnel, and read it back the next morning (on 2026-12-21 it read 14 °C all week). Its
    cloud copy still reads Monday 08:00–18:00 (gesture 2 of the capture was not made).
 2. **Pending read-backs** of the writes of 2026-12-14 (`radiateur_couvert`, valve exercise day) and
    of the relay that the flat head kept on.
-3. **Release 2.4.2** with #229, then rename the `sensor.<relay>_rooms_calling_for_heat` entity ids
-   on the live install.
-4. **Housekeeping — done 2026-12-21:** merged remote branches deleted; the boiler relay's code
-   number is `014G2479` (Danfoss data sheet), `014G2400` being the gateway's, kept as an alias.
 
 ### 2. During the school holidays — empty buildings, a window for supervised trials
 
@@ -68,22 +67,17 @@ Ordered by what blocks what. No version number is attached until the work is sco
    0.2.2, programming mode 3. Then one supervised write with the app's shape (`gwId` = the head,
    `create` only) on an isolated head that works, read back in the head, before changing
    `_resolve_target`. Guards 3 to 5 of `docs/isolated-head-schedule-writes.md` follow from it.
-2. **Head ↔ cloud divergence, read-only — built in this repository (Unreleased).** Three Home
-   Assistant repairs: the schedule stored in a head does not match the cloud's
-   (`head_schedule_drift`), the cloud shows a holiday the head does not keep
-   (`head_holiday_not_applied`), the preheat bit differs (`head_preheat_drift`). The bridge reads
-   one head per 15 min through the tunnel (option `head_schedule_audit`, off by default) and
-   publishes `bridge/head_schedules`; the Companion compares (`docs/companion-contract.md` §3).
-   Left to do: release the bridge side (aghulas/pydanfoss-cloud#36), add the `local` extra and
-   the options to the `danfoss2mqtt` add-on, then turn it on and check the first verdicts against
-   the heads already known to differ — and use it for the holiday exit on 2027-01-03.
-3. **Boiler relay, stage B** (`docs/relay-zigbee.md`):
-   - review the default state (§5.2) and the hysteresis (§4.3) against the owner's answers below
-     (§5) and the observed rule;
-   - run a **shadow mode** in the coordinator: it computes the relay decision from the linked
-     heads' heat demand and compares it with the cloud relay, writing nothing. It also measures what
-     a hysteresis or a "more than one room" threshold would save;
-   - a real switch only after that, owner on site.
+2. **Head ↔ cloud divergence, read-only — shipped in 2.4.4.** Three Home Assistant repairs: the
+   schedule stored in a head does not match the cloud's (`head_schedule_drift`), the cloud shows a
+   holiday the head does not keep (`head_holiday_not_applied`), the preheat bit differs
+   (`head_preheat_drift`). The bridge reads one head per 15 min through the tunnel (add-on option
+   `head_schedule_audit`, off by default) and publishes `bridge/head_schedules`; the Companion
+   compares (`docs/companion-contract.md` §3). Left to do: check the verdicts against the heads known
+   to differ, and use it for the holiday exit on 2027-01-03.
+3. **Boiler relay on Zigbee2MQTT** (`docs/relay-zigbee.md`): the shadow mode is built, and the
+   coordinator has driven one real relay since 2026-12-28. Left to do: see it start a real heating
+   period, and prove the "relay offline" alert with a real power cut, owner on site. The other relay
+   stays on its Danfoss gateway.
 4. **Destructive or on-site trials** while the buildings are empty: a real `disconnect_head`
    through Home Assistant (§"Device lifecycle"), and `radiator_covered` on a radiator that is really
    covered (coordinator, `feed_external_sensor` suspended on the test head).
@@ -96,8 +90,8 @@ Ordered by what blocks what. No version number is attached until the work is sco
    |---|---|
    | 1. Write path, child lock first | Shipped, validated 2026-11-19 |
    | 2. More DPs, one supervised write each | Proven: 30, 116, 18, 27, 120, 118 + 16, 119. Candidates: 133 (trial passed, to promote), 101 (to run), 1 (see preheat) |
-   | 3. Measure inbound coverage | Tooling shipped (`cloud_mqtt_probe`, live listener); **the 24 h run on a real install is still to do** (§13) |
-   | 4. Push as a read source | Only if stage 3 shows full coverage. First step: decode DP 199 inbound, reusing the tunnel decoder (§14) |
+   | 3. Measure inbound coverage | Done over 13 h on 2026-11-24/25 (§13) |
+   | 4. Push as a read source | Shipped in `danfoss2mqtt`, over the device list and never instead of it: DP 199 frames, heating state, heat demand, valve, mode and active setpoint (`pydanfoss-cloud` 0.23.0). Still to see: the pushes of a real heating period |
    | 5. Hardening | Code and docs done (§12); behaviour across a real session renewal still to observe |
 
    Open captures that gate later moves (§10 and §14.5): the account topic (online / offline?), the
@@ -127,11 +121,10 @@ Ordered by what blocks what. No version number is attached until the work is sco
    - the "Unknown Device has just logged in" notice: fixed in the bridge (session kept, device name
      sent at login); the MCP connector and the direct-cloud line still log in without a name;
    - an install guide for the 2.x stack on a fresh install (broker, Zigbee2MQTT, the two add-ons);
-   - an issue template asking for firmware, product id and gateway model.
 3. **Firmware tracking** (`docs/firmware-tracking.md`): the gateways moved to Main Module 5.28.10
-   on 2026-12-16 unnoticed. Inventory and history in the MCP connector first, then versions in
-   `bridge/devices`, read-only `update` entities and a Repairs notice in the Companion. Never
-   trigger an update.
+   on 2026-12-16 unnoticed. The bridge now publishes the versions and dates a change
+   (`pydanfoss-cloud` 0.13.0). Left to do: read-only `update` entities and a Repairs notice in the
+   Companion. Never trigger an update.
 4. **Decommission the live install's LAN liveness bridge** (outside this repository): it has no
    consumer left, and its liveness signal reports removed heads as online.
 
@@ -152,7 +145,7 @@ The boiler relays are the last gateway devices with no local route: moving them 
 switching them from the linked rooms' heat demand in the coordinator, fail-safe first, in
 supervised stages: `docs/relay-zigbee.md`. Stage A (read-only observation of the cloud relays) is
 done: the rule is "on as soon as one linked head asks for heat" (see "What changed the priorities
-in December"). Next: stage B, the shadow mode (§2.3).
+in December"). The coordinator now drives one relay; what is left is in §2.3.
 
 Owner's answers (2026-11-29) to the installation questions of that design (§8, 1 to 4), which change its
 premises: the boiler runs on its own programme and regulation, and the relay is not a heat-demand contact but

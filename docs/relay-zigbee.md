@@ -1,6 +1,8 @@
 # Boiler relay on Zigbee2MQTT — design
 
-**Status: design only (2026-11-28, revised 2026-11-29 with the owner's answers on the installation: §5.1, §5.2, §8).** Nothing here is implemented, paired or written. No stage below
+**Status: design (2026-11-28, revised 2026-11-29 with the owner's answers on the installation: §5.1, §5.2, §8).** **Update, 2026-12-30:** the relay object, its shadow
+mode and its drive mode have since been built (`pydanfoss-cloud` 0.14.0 and later), and the room coordinator
+has driven one real relay since 2026-12-28; the text below is the design as written. No stage below
 starts without the owner's go-ahead, and each write stage follows
 [`first-write-procedure.md`](first-write-procedure.md). This note continues
 [`z2m-cloud-parity.md`](z2m-cloud-parity.md) (row 11 of its §2, and §5.7) and

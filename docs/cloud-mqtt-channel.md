@@ -5,7 +5,7 @@ Everything about the Tuya cloud MQTT channel (the Danfoss Ally app's broker) in 
 - §1–11 — the **interface map**, as the integration and the MCP connector see it: topics, message
   types, frame, the DPs actually pushed, what is read and written, what is still unknown;
 - §12 — the **write path as implemented**: credential derivations, confirmation, link lifecycle;
-- §13 — how to **measure push coverage** (the 24 h run, still to do);
+- §13 — how to **measure push coverage** (run over 13 h on 2026-11-24/25);
 - §14 — the **target routing** study: how much can move to this channel.
 
 The status of each written DP is in `docs/interface-contract.md` §4.2; the supervised-write
@@ -238,7 +238,7 @@ Three consequences.
 | **Write**: DP publish to an **isolated** head | DP 30, 116, 18, 27, 120, 118 + 16, 119 (`api.writes.MQTT_WRITE_DPS`) | Proven, each by its own supervised write |
 | Write, candidates | DP 1 (preheat: supervised write **not passed**), 101, 133 | Closed |
 | **Read**: the echo of a write | Matched on `cid` + DP + value, then a cloud re-read if it does not come | Implemented |
-| Read: coverage counters | `cloud_mqtt_probe`: counts per head and per DP, no value kept | Implemented; the 24 h run is pending |
+| Read: coverage counters | `cloud_mqtt_probe`: counts per head and per DP, no value kept | Implemented; run over 13 h on a real fleet (§13) |
 | Read: entity state from the push | — | Not implemented (roadmap stage 4) |
 
 How it fits the routing rules of `docs/architecture.md`:

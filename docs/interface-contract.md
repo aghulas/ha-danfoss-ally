@@ -312,7 +312,7 @@ cached state** — no extra cloud call (added in 0.6.0, axis D).
   "offline": []
 }
 ```
-- **Relay rooms** (`linked_room_names`, unreleased): the names of the rooms that drive the relay
+- **Relay rooms** (`linked_room_names`, 2.0.13): the names of the rooms that drive the relay
   (those counted by `linked_rooms`), sorted. They are Tuya *room* names, a different id space from
   the `rooms` of this payload: display text only, never a navigation or write target. The relay
   page of the side panel lists them.
@@ -1684,7 +1684,7 @@ sidebar entry; `require_admin` is false (read-only view). Reads `overview` (§3.
   clears by itself when the relay is back. Nothing is raised while the source does not answer (bridge
   offline, failed cloud poll), and an issue already open then stands. The delay restarts with Home
   Assistant; the issue id is stable, so a relay never has two.
-- **Navigation** (unreleased): the panel has one address per level under its URL prefix, read from
+- **Navigation** (2.0.11): the panel has one address per level under its URL prefix, read from
   the `route` Home Assistant gives a custom panel (`{ prefix, path }`): an empty path is the
   building (the overview above), `/room/<id>` is a room, `<id>` being the room's `id` in `overview`
   (the group id, or the head id for a single-head room). An unknown or malformed path falls back to
@@ -1701,7 +1701,7 @@ sidebar entry; `require_admin` is false (read-only view). Reads `overview` (§3.
   temperature, head list or "Refresh"; the setpoint appears only with its − / + buttons. The page's "Refresh"
   reads the schedule again at its source, as the card's own button does, and the history. A single-head room has no room-level setting: its page is
   read-only and says so. A room that is no longer in `overview` shows a notice and the breadcrumb.
-- **Elements** (unreleased): the panel also reads `rooms` (§3.4) for the heads of each room. A
+- **Elements** (2.0.11): the panel also reads `rooms` (§3.4) for the heads of each room. A
   room page lists its heads (a single-head room: its one head, from `overview`), each a link.
   It also lists the room sensors that measure it (`sensors` of §3.6 whose `room_id` is the
   room); a sensor with no room, or whose room is not in its home, is linked from its home on the
@@ -1727,7 +1727,7 @@ sidebar entry; `require_admin` is false (read-only view). Reads `overview` (§3.
   - A row **writes nothing**: selecting it fires `hass-more-info` for that entity, and Home
     Assistant's own dialog shows it. A setting is changed there, through the entity, under that
     entity's rules (value validation, availability, proven channel only).
-- **Tabs** (unreleased): a row of links under the title, each with its own address: "Building" (all of
+- **Tabs** (2.7.0): a row of links under the title, each with its own address: "Building" (all of
   the above), "Balancing" (§8.5), "Heating curve"
   (§8.6) and "Journal" (§8.7). A room or element page belongs to "Building". The list is `PANEL_TABS`
   (`frontend/src/nav.ts`).
@@ -1783,12 +1783,12 @@ read from the frontend registries; no WebSocket command is added.
     `open_window_detected` whose state, compared in lower case, is `open` / `external_open` /
     `external`, or a `switch` `window_open_external` / `external_window_sensor` on), heat demand
     (`heat_required`), link quality (`linkquality`).
-  - **Heads paired to ZHA** (unreleased): Home Assistant's own ZHA integration already exposes the
+  - **Heads paired to ZHA** (2.4.3): Home Assistant's own ZHA integration already exposes the
     Ally's manufacturer attributes; no custom quirk is needed. The keys above include its
     translation keys (`pi_heating_demand`, `heat_required`, `open_window_detected` with states
     `Open` / `External`, `external_window_sensor`, `external_temperature_sensor`), checked against
     the `zha` 2.5.2 library. Not seen on a real ZHA install.
-  - **External room sensor** (unreleased): a head whose device has a `number` (or `sensor`)
+  - **External room sensor** (1.3.1): a head whose device has a `number` (or `sensor`)
     `external_measured_room_sensor` (ZHA: `external_temperature_sensor`), else a climate attribute
     of that name, with a numeric value above −8000 and at most 3500 (hundredths of °C, Zigbee2MQTT's
     range; −8000 = no external sensor) regulates on that sensor. An entity whose unit is `°C` (ZHA)
@@ -1796,7 +1796,7 @@ read from the frontend registries; no WebSocket command is added.
     the reading, a "regulates on an external room sensor" badge, and the head's own
     `current_temperature` on a line labelled as the head's own reading. Without one, the row is
     unchanged.
-  - **Room sensors** (unreleased): under the title, the area's room temperature and humidity:
+  - **Room sensors** (1.3.1): under the title, the area's room temperature and humidity:
     `sensor` entities of device class `temperature` / `humidity`, numeric state, in the area
     (entity or device), not hidden, without entity category, not on a device that carries a
     `climate` (a head's own reading is not the room's), and not of this integration or of
