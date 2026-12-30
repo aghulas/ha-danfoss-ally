@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.21.0 — The cloud bridge says when its reads go wrong
+
+**Added**
+
+- MQTT Companion: the connectivity sensor of a `danfoss2mqtt` bridge shows how its reads of the Danfoss cloud
+  are going, in three attributes: `cloud_read` (`starting`, `ok`, `degraded` or `stale`), `cloud_push` (the state
+  of the live link) and `devices_kept` (devices kept as last read because the cloud's list was incomplete). The
+  diagnostics file has the details, without any device id. The sensor itself still says that the bridge runs, not
+  that the cloud answers.
+
+Needs the `danfoss2mqtt` add-on 0.1.17 (`pydanfoss-cloud` 0.23.0) on the bridge side. With an older bridge, or with
+Zigbee2MQTT, the attributes are absent and nothing else changes. From that add-on version, a device neither read nor
+heard for 30 minutes becomes unavailable in Home Assistant, whatever the version of this integration. What is
+written to the heads does not change. This version has not yet run on a live Home Assistant.
+
 ## 2.20.0 — Icon setpoint trial, closed by default
 
 **Added**
