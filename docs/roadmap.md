@@ -1,7 +1,7 @@
 # Roadmap
 
-What is shipped, and what comes next. Release-by-release history is in `CHANGELOG.md`; this page
-only keeps what still decides future work.
+What is shipped, and what comes next. Release history is in `CHANGELOG.md` (older versions
+summarised, with a link to their full notes); this page only keeps what still decides future work.
 
 ## Where the project stands (2026-12-30)
 
