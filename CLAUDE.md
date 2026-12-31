@@ -128,12 +128,19 @@ audit.
 
 ## Publishing (HACS / Marketplace)
 
-Prerequisites already in place: `manifest.json` (domain, name, semver version, codeowners,
+Prerequisites already in place: `manifest.json` (domain, name, version, codeowners,
 documentation, issue_tracker, iot_class, config_flow), `hacs.json`, CI workflows, a single component
 under `custom_components/`. Brand icons ship in the component's `brand/` folder (HA >= 2026.3;
 `home-assistant/brands` no longer accepts new custom integrations). Remaining before inclusion:
 tagged releases, then an inclusion PR (only the
 owner/major contributor can submit it). Installable as a custom repository already.
+
+**Version numbers** (decided on 2026-12-31): calendar versions from `2027.1.0`, as Home Assistant does,
+`YYYY.M.patch` without a leading zero. `.0` = the month's features grouped in one release; `.1`, `.2`… = fixes
+only. A month without features has no `.0`. A change that needs an action from the user goes first in the
+notes, under "Breaking changes". Never go back to a number such as 3.0.0: it would sort below. A fix needed
+before January stays on 2.22.x. This is for the integration only: `pydanfoss-cloud` keeps semantic versions
+(the manifest pins a range such as `>=0.20.0,<0.21`), and the add-ons keep theirs.
 
 ## Commit, push, discipline
 
