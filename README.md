@@ -40,6 +40,14 @@ sign-in screen.
 2. Install "Danfoss Ally (Cloud)", restart Home Assistant.
 3. Settings → Devices & services → Add integration.
 
+### Version numbers
+
+From January 2027, versions follow the calendar, like Home Assistant: `2027.1.0` is the release of January 2027,
+`2027.1.1` a fix of it. There is at most one release with new features a month. The number says when a version was
+published, **not** which Home Assistant it needs: Home Assistant 2024.12 or later is enough unless the notes say
+otherwise. A change that needs something from you is listed first in the release notes, under "Breaking changes".
+Earlier versions keep their numbers (up to 2.x).
+
 ## Configuration
 
 The setup wizard lets you choose between the two modes:
@@ -324,10 +332,24 @@ as its name: open the file before you attach it.
 
 ## Status
 
-**v1.2 — three-channel routing (`cloud HTTP`, `Tuya cloud MQTT`, `local Zigbee tunnel`), embedded Lovelace cards and fleet panel**:
-- **Per-room devices**: aggregated thermostat (`climate`), durable comfort & setback `number` setpoints (group publish + schedule rewrite, R3), `schedule_active` binary sensor, `inconsistent_heads` count sensor.
-- **Per-head devices**: battery, valve opening, heat request and fault sensors; connectivity, open-window and `schedule_active` binary sensors; child-lock, open-window detection and (via local tunnel) preheat switches; isolated-head thermostat, setpoint bounds and comfort/setback/pause setpoints (via Tuya cloud MQTT when `enable_cloud_mqtt` is enabled).
-- **Per-home & boiler-relay devices**: holiday active & holiday setpoint sensors; boiler relay state and linked-rooms count sensors.
-- **Actions & WebSocket API**: schedule read/validate/set/copy/restore with `WriteJob` tracking, room create/rename/delete/attach/detach, relay-room binding, gated holiday writes, gated sub-device unbind, and local-tunnel survey/override/descaling.
-- **MQTT publishing**: `discovery` and `zigbee2mqtt` modes.
-- **Embedded frontend**: `danfoss-ally-schedule-card` (read & edit), `danfoss-ally-room-card`, and `danfoss-ally-panel` (fleet overview). See [`docs/architecture.md`](docs/architecture.md) and [`docs/roadmap.md`](docs/roadmap.md).
+**In daily use on one real site**, with about 100 heads: some on Zigbee2MQTT, the others on Danfoss gateways through
+`danfoss2mqtt`. Not verified elsewhere yet. The latest version is on the
+[releases page](https://github.com/aghulas/ha-danfoss-ally/releases), the history in [`CHANGELOG.md`](CHANGELOG.md).
+
+What the **MQTT Companion** mode gives, the only one that still gets new features:
+
+- **Rooms**: one thermostat per room, comfort and setback setpoints, weekly schedule, holidays.
+- **Heads**: temperature, battery, valve opening, heat demand, open window; child lock, window detection and setpoint
+  bounds. A setting is available only while its bridge can really write it.
+- **Room sensors and boiler relays**: their readings and state, and the rooms they belong to. This
+  integration never switches a relay itself.
+- **Side panel**: the whole building, one page per room and per device, a "To check" list, and tabs to compare
+  radiators, read the heating curve and note manual adjustments. Those tabs only read and advise.
+- **Repairs**: a relay offline for more than 30 minutes, a head fault, a head whose schedule or holiday differs from
+  the cloud.
+
+Rooms made of Zigbee2MQTT heads get holidays and a shared heat demand from the `danfoss-room-coordinator`
+[add-on](https://github.com/aghulas/danfoss2mqtt) ([`docs/z2m-cloud-parity.md`](docs/z2m-cloud-parity.md)).
+
+Not tried on real hardware: Popp and Hive heads, Icon and Icon2 controllers, heads paired to ZHA. The **direct-cloud**
+mode still works but is frozen. What comes next: [`docs/roadmap.md`](docs/roadmap.md).
