@@ -102,7 +102,11 @@ The integration **ships its own Lovelace cards and sidebar panel**:
 
 - **`danfoss-ally-schedule-card`** — a room's weekly schedule (read and administrator edit).
 - **`danfoss-ally-room-card`** — a room at a glance (live temperature, mode, `±` setpoint adjustment via `climate.set_temperature`, comfort/setback chips, 7-day schedule strip, inline schedule editing, and per-head badges). Configured by a Danfoss Ally room (`room_id`) **or by a Home Assistant area** (`area_id`): then it also lists every `climate` entity of the area, whatever its integration (for example Danfoss heads paired directly to Zigbee2MQTT), with the battery, valve opening, window and heat demand of each head's device when present.
-- **`danfoss-ally-panel`** — the **"Danfoss Ally"** sidebar panel showing the building / fleet overview in read-only mode (totals banner, per-home holiday and gateway status, grouped rooms and single-head rooms, boiler relays), and below it, behind an "Other areas" toggle (on by default), the areas holding climate entities of other integrations.
+- **`danfoss-ally-panel`** — the **"Danfoss Ally"** sidebar panel, open to every user of Home Assistant:
+  - **Building**: totals, a "To check" list of what is offline, and for each home its holiday, rooms, boiler relays and gateways. Each room and device has its own page; a room's page also has its history charts. An "Other areas" toggle adds the areas holding climate entities of other integrations.
+  - **Balancing** and **Heating curve**: compare radiators or rooms, and see whether the water looks too hot or too cold. They read and advise; nothing is sent to the heating.
+  - **Journal**: note the adjustments made by hand, and compare before and after.
+  - **For administrators only**: change a room's setpoint and schedule, write in the journal, set up the analysis (temperature sensors, places), and, if the `danfoss2mqtt` bridge allows it, change the rooms linked to a relay or the room of a sensor.
 
 Nothing more to install: after installation via HACS and a restart, the cards appear directly in the
 **card picker** ("Add card") and the panel appears in the Home Assistant sidebar.
