@@ -140,7 +140,7 @@ owner/major contributor can submit it). Installable as a custom repository alrea
 only. A month without features has no `.0`. A change that needs an action from the user goes first in the
 notes, under "Breaking changes". Never go back to a number such as 3.0.0: it would sort below. A fix needed
 before January stays on 2.22.x. This is for the integration only: `pydanfoss-cloud` keeps semantic versions
-(the manifest pins a range such as `>=0.20.0,<0.21`), and the add-ons keep theirs.
+(the manifest pins a range such as `>=0.26.0,<0.27`), and the add-ons keep theirs.
 
 ## Commit, push, discipline
 

@@ -8,7 +8,7 @@ summarised, with a link to their full notes); this page only keeps what still de
 - **2.x — Bridge + Companion, the only line in service.** Home Assistant reads Zigbee2MQTT (heads
   on a Zigbee coordinator) and `danfoss2mqtt` (heads, room sensors and boiler relays on Danfoss
   gateways, cloud path) through the local Mosquitto broker; the integration talks to the broker
-  only (`docs/companion-contract.md`). Current release: **2.22.0**.
+  only (`docs/companion-contract.md`). Current release: **2027.1.0**.
 - **Shipped and proven on real hardware since the switch-over (2.1 → 2.4.1):**
   - head settings through the cloud bridge (child lock, window detection, setpoint bounds), gate
     open to every head;
@@ -16,9 +16,10 @@ summarised, with a link to their full notes); this page only keeps what still de
   - putting a room sensor in a room and moving it to another room in one gesture (proven both
     ways, gate open to every sensor; `docs/validation/2026-12-01-cloud-bridge-sensor-move.md`);
   - a heat-required binary sensor (DP 162) for cloud-bridge heads.
-- **Shipped since (2.4.2 → 2.22.0), detail in `CHANGELOG.md`:** repairs for a head that differs from
+- **Shipped since (2.4.2 → 2027.1.0), detail in `CHANGELOG.md`:** repairs for a head that differs from
   the cloud; boiler relay status from the room coordinator; the panel's balancing, heating curve and
-  journal tabs, one page per room; heads that do not detect an open window marked as such; Icon floor heating, read only (setpoint behind a closed trial, not
+  journal tabs, one page per room; heads that do not detect an open window marked as such;
+  heads that do not follow their setpoint named; Icon floor heating, read only (setpoint behind a closed trial, not
   tried on real hardware); how the bridge's cloud reads are going.
 - **Add-ons:** `danfoss2mqtt` (the cloud bridge) and `danfoss-room-coordinator` (room functions for
   Zigbee2MQTT heads, §5).

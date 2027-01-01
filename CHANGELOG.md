@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 2027.1.0 — Preheating, clear outages, and heads worth a look
+
+First release with a calendar number: it comes after `2.22.0`. The number says when it was published, not which Home
+Assistant it needs. See "Version numbers" in the README.
 
 **Breaking changes**
 
@@ -28,6 +31,8 @@
 
 **Changed**
 
+- Requires `pydanfoss-cloud` 0.26.0 (was 0.20). Home Assistant installs it at the first start after the update, which
+  needs Internet access.
 - The areas of the side panel count a preheating thermostat as heating.
 - README: installation guide from the broker to the integration, and what to check when something is missing.
 - The oldest Home Assistant declared is 2025.1.0, the oldest one the tests run on (2024.12.0 before).
@@ -38,10 +43,12 @@
   device offline, which says nothing about the relay. A notice already open stays until the cloud answers again.
   The time without an answer no longer counts towards the 30 minutes either: a relay that comes back a little after
   the cloud raises nothing.
+- Direct-cloud mode: a head in covered-radiator mode with no external temperature could be shown as heating with its
+  valve closed. In Companion mode, the same fix comes with `danfoss2mqtt` 0.1.18.
 
 Tested on synthetic data only. Not tried on real hardware: a head that preheats, a head whose detection is switched
 off, an opening commanded from outside, and a real outage of the bridge, the cloud or the login. What is written to the
-heads does not change.
+heads does not change. This version has not yet run on a live Home Assistant.
 
 ## 2.22.0 — Heads that do not detect an open window
 
