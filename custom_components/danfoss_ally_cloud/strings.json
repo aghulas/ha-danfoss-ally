@@ -1087,6 +1087,22 @@
     }
   },
   "issues": {
+    "cloud_bridge_stopped": {
+      "title": "Danfoss bridge {prefix} has stopped",
+      "description": "The `danfoss2mqtt` bridge publishing on `{prefix}` has been offline for more than five minutes. The heads, sensors and relays it serves are unavailable in Home Assistant, and nothing can be sent to them from here. Check that its add-on (or container) is running, then read its log. If you no longer use it, remove `{prefix}` from the MQTT prefixes in the options of this integration. This warning clears by itself once the bridge is back."
+    },
+    "danfoss_cloud_silent": {
+      "title": "The Danfoss cloud no longer answers ({prefix})",
+      "description": "The `danfoss2mqtt` bridge on `{prefix}` is running, but it has not managed to read the Danfoss cloud for a while. What Home Assistant shows for its devices is out of date or unavailable. Check whether the Danfoss Ally app still works: if it does not either, wait for the service to come back; if it does, read the bridge's log. This warning clears by itself once the cloud is read again."
+    },
+    "danfoss_cloud_network": {
+      "title": "The Danfoss bridge cannot reach the cloud ({prefix})",
+      "description": "The `danfoss2mqtt` bridge on `{prefix}` is running, but it has not managed to reach the Danfoss cloud for a while: the network failed. What Home Assistant shows for its devices is out of date or unavailable. Check the internet connection and the name resolution (DNS) of the machine the bridge runs on. This warning clears by itself once the cloud is read again."
+    },
+    "danfoss_cloud_login_refused": {
+      "title": "The Danfoss cloud refuses the bridge's login ({prefix})",
+      "description": "The `danfoss2mqtt` bridge on `{prefix}` is running, but the Danfoss cloud refuses its login, so nothing has been read for a while. Check that you can sign in to the Danfoss Ally app, then correct the e-mail, the password or the country in the bridge's configuration and restart it. This warning clears by itself once the cloud is read again."
+    },
     "gateway_offline": {
       "title": "Danfoss Ally gateway offline: {name}",
       "description": "Gateway **{name}** is reported offline by the Danfoss cloud. Heads paired to it cannot be reached until the gateway reconnects."

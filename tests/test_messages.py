@@ -181,15 +181,15 @@ async def test_client_reads_the_whole_list_without_body():
 
 async def test_client_relogs_in_on_session_error():
     client = CloudClient("u", "p", "33", "sk", "dev", "ch", sid="s", ecode="e")
-    once = AsyncMock(
-        side_effect=[TuyaApiError("USER_SESSION_INVALID", "session", {}), [raw_msg(1)]]
-    )
+    expired = TuyaApiError("USER_SESSION_INVALID", "session", {})
+    expired.sid = "s"
+    once = AsyncMock(side_effect=[expired, [raw_msg(1)]])
     with (
         patch.object(client, "_request_once", once),
-        patch.object(client, "async_login", AsyncMock()) as login,
+        patch("pydanfoss_cloud.client.login", return_value={"sid": "S2", "ecode": "E2"}) as login,
     ):
         msgs = await client.async_list_messages()
-    login.assert_awaited_once()
+    login.assert_called_once()
     assert len(msgs) == 1
 
 

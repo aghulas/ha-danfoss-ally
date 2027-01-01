@@ -686,7 +686,7 @@ const STRINGS = {
     head_valve: "Valve {value}%",
     head_window_open: "Window open",
     head_window_blind: "No open-window detection",
-    head_window_blind_why: "Covered-radiator mode (room sensor): the head does not detect an open window.",
+    head_window_blind_why: "Detection switched off, or covered-radiator mode (room sensor): the head does not detect an open window.",
     head_low_battery: "Low battery",
     head_child_lock: "Child lock",
     head_fault: "Fault {code}",
@@ -1398,7 +1398,7 @@ const STRINGS = {
     head_valve: "Vanne {value} %",
     head_window_open: "Fenêtre ouverte",
     head_window_blind: "Fenêtre ouverte non détectée",
-    head_window_blind_why: "Mode « radiateur couvert » (sonde de pièce) : la tête ne détecte pas une fenêtre ouverte.",
+    head_window_blind_why: "Détection coupée, ou mode « radiateur couvert » (sonde de pièce) : la tête ne détecte pas une fenêtre ouverte.",
     head_low_battery: "Batterie faible",
     head_child_lock: "Verrouillage enfant",
     head_fault: "Défaut {code}",
@@ -4254,6 +4254,7 @@ const KEYS_VALVE = ["pi_heating_demand", "valve_opening"];
 const KEYS_WINDOW_STATE = ["window_open_internal", "open_window_detected"];
 const KEYS_WINDOW_BINARY = ["window_open_external", "window_open", "window"];
 const KEYS_WINDOW_SWITCH = ["window_open_external", "external_window_sensor"];
+const KEYS_WINDOW_DETECTION = ["window_open_feature", "window_detection"];
 const KEYS_HEAT = ["heat_required"];
 const KEYS_LINK = ["linkquality"];
 const KEYS_EXTERNAL = ["external_measured_room_sensor", "external_temperature_sensor"];
@@ -4388,7 +4389,9 @@ function headExtras(hass, entityId) {
   const windowBinary = pick(list, "binary_sensor", ["window"], KEYS_WINDOW_BINARY) ?? pick(list, "switch", [], KEYS_WINDOW_SWITCH);
   const windowState = pick(list, "sensor", [], KEYS_WINDOW_STATE);
   if (windowState) {
-    window2 = WINDOW_OPEN_STATES.has(windowState.state.state.toLowerCase());
+    const said = windowState.state.state.toLowerCase();
+    const detects = pick(list, "switch", [], KEYS_WINDOW_DETECTION)?.state.state !== "off";
+    window2 = WINDOW_OPEN_STATES.has(said) && (detects || said !== "open");
   }
   if (windowBinary) {
     window2 = Boolean(window2) || windowBinary.state.state === "on";
@@ -4512,7 +4515,7 @@ function areaSummary(hass, entityIds) {
     temperature: temps.length ? Math.round(temps.reduce((s2, x2) => s2 + x2, 0) / temps.length * 10) / 10 : null,
     setpoint_min: targets.length ? Math.min(...targets) : null,
     setpoint_max: targets.length ? Math.max(...targets) : null,
-    heating: live.filter((v2) => v2.action === "heating").length,
+    heating: live.filter((v2) => v2.action === "heating" || v2.action === "preheating").length,
     offline: views.length - live.length,
     low_battery: views.filter((v2) => v2.extras.low_battery).length,
     window_open: views.filter((v2) => v2.extras.window_open).length
@@ -4685,6 +4688,157 @@ const roomCardStyles = i$4`
     color: var(--primary-text-color);
   }
 `;
+function roomHeads(room, rooms) {
+  if (room.kind === "single_head") {
+    const id = room.head_id ?? room.id;
+    return [{ id, name: room.head_name ?? room.name, online: room.online !== false, head: null }];
+  }
+  const full = rooms.find((r2) => r2.id === room.id);
+  return (full?.heads ?? []).map((head) => ({
+    id: head.device_id,
+    name: head.name,
+    online: head.online,
+    head
+  }));
+}
+function roomSensors(home, roomId) {
+  return (home.sensors ?? []).filter((s2) => s2.room_id === roomId);
+}
+function unplacedSensors(home) {
+  return (home.sensors ?? []).filter(
+    (s2) => s2.room_id === null || !home.rooms.some((r2) => r2.id === s2.room_id)
+  );
+}
+function findElement(overview, rooms, deviceId) {
+  for (const home of overview?.homes ?? []) {
+    for (const room of home.rooms) {
+      const hit = roomHeads(room, rooms).find((h2) => h2.id === deviceId);
+      if (hit) {
+        return { kind: "head", id: hit.id, name: hit.name, online: hit.online, home, room, head: hit.head };
+      }
+    }
+    const sensor = (home.sensors ?? []).find((s2) => s2.device_id === deviceId);
+    if (sensor) {
+      const room = home.rooms.find((r2) => r2.id === sensor.room_id) ?? null;
+      return { kind: "sensor", id: deviceId, name: sensor.name, online: sensor.online, home, room, sensor };
+    }
+    const relay = home.relays.find((r2) => r2.device_id === deviceId);
+    if (relay) {
+      return { kind: "relay", id: deviceId, name: relay.name, online: relay.online !== false, home, relay };
+    }
+    const gateway = home.gateways.find((g2) => g2.device_id === deviceId);
+    if (gateway) {
+      return { kind: "gateway", id: deviceId, name: gateway.name, online: gateway.online, home, gateway };
+    }
+  }
+  return null;
+}
+function roomDeviceIdent(groupId) {
+  return `group_${groupId}`;
+}
+function haDeviceId(hass, ident) {
+  for (const device of Object.values(hass?.devices ?? {})) {
+    if ((device.identifiers ?? []).some(([domain, id]) => domain === ALLY_PLATFORM && id === ident)) {
+      return device.id;
+    }
+  }
+  return null;
+}
+function roundedReading(hass, value, digits = 1) {
+  return numberText(hass, value, digits);
+}
+const ENTITY_GROUPS = ["controls", "config", "diagnostic"];
+const UNAVAILABLE = /* @__PURE__ */ new Set(["unavailable", "unknown", ""]);
+function shortName(friendly, deviceName) {
+  if (deviceName && friendly.toLowerCase().startsWith(`${deviceName.toLowerCase()} `)) {
+    const rest = friendly.slice(deviceName.length + 1).trim();
+    if (rest) {
+      return rest.charAt(0).toUpperCase() + rest.slice(1);
+    }
+  }
+  return friendly;
+}
+function deviceEntities(hass, deviceId) {
+  const out = { controls: [], config: [], diagnostic: [] };
+  const device = hass?.devices?.[deviceId];
+  const deviceName = device?.name_by_user || device?.name || null;
+  for (const entry of Object.values(hass?.entities ?? {})) {
+    if (entry.device_id !== deviceId || entry.hidden) {
+      continue;
+    }
+    const st = hass?.states?.[entry.entity_id];
+    if (!st) {
+      continue;
+    }
+    const friendly = st.attributes.friendly_name;
+    const unit = st.attributes.unit_of_measurement;
+    const group = entry.entity_category === "config" ? "config" : entry.entity_category === "diagnostic" ? "diagnostic" : "controls";
+    out[group].push({
+      entity_id: entry.entity_id,
+      name: shortName(
+        typeof friendly === "string" && friendly ? friendly : entry.name || entry.entity_id,
+        deviceName
+      ),
+      state: st.state,
+      unit: typeof unit === "string" && unit ? unit : null,
+      available: !UNAVAILABLE.has(st.state)
+    });
+  }
+  for (const group of ENTITY_GROUPS) {
+    out[group].sort((a2, b2) => a2.name.localeCompare(b2.name) || a2.entity_id.localeCompare(b2.entity_id));
+  }
+  return out;
+}
+const READINGS = [
+  { key: "temperature", group: "controls", label: "reading_temperature" },
+  { key: "valve_opening", group: "controls", label: "reading_valve_opening" },
+  { key: "window", group: "controls", label: "reading_window" },
+  { key: "battery", group: "diagnostic", label: "reading_battery" },
+  { key: "heat_required", group: "diagnostic", label: "reading_heat_required" }
+];
+const WINDOW_LABELS = {
+  open: "reading_window_open",
+  external_open: "reading_window_open",
+  closed: "reading_window_closed"
+};
+function windowBlind(head) {
+  return !!head && !head.window_open && (head.radiator_covered === true || head.window_detection === false);
+}
+function withHeadReadings(hass, groups, head) {
+  const blind = windowBlind(head) ? t$1(hass, "head_window_blind") : null;
+  const switchedOff = head?.window_detection === false;
+  const ownRow = (row) => {
+    const isWindow = hass?.states?.[row.entity_id]?.attributes.device_class === "window";
+    return blind && isWindow && (row.state === "off" || row.state === "unknown") ? { ...row, available: true, text: blind } : row;
+  };
+  const out = { controls: groups.controls.map(ownRow), config: [...groups.config], diagnostic: [...groups.diagnostic] };
+  for (const { key, group, label } of READINGS) {
+    const entityId = head?.reading_entities?.[key];
+    const st = entityId ? hass?.states?.[entityId] : void 0;
+    if (!entityId || !st || hass?.entities?.[entityId]?.hidden) {
+      continue;
+    }
+    const unit = st.attributes.unit_of_measurement;
+    const stateLabel = key === "window" ? WINDOW_LABELS[st.state] : void 0;
+    const unproven = stateLabel === "reading_window_closed" || switchedOff && st.state === "open";
+    const text = unproven && blind ? blind : stateLabel ? t$1(hass, stateLabel) : null;
+    out[group].push({
+      entity_id: entityId,
+      name: t$1(hass, label),
+      state: st.state,
+      unit: typeof unit === "string" && unit ? unit : null,
+      available: !UNAVAILABLE.has(st.state),
+      ...text ? { text } : {}
+    });
+  }
+  for (const group of ENTITY_GROUPS) {
+    out[group].sort((a2, b2) => a2.name.localeCompare(b2.name) || a2.entity_id.localeCompare(b2.entity_id));
+  }
+  return out;
+}
+function entityCount(groups) {
+  return ENTITY_GROUPS.reduce((n3, g2) => n3 + groups[g2].length, 0);
+}
 var __defProp$8 = Object.defineProperty;
 var __getOwnPropDesc$8 = Object.getOwnPropertyDescriptor;
 var __decorateClass$8 = (decorators, target, key, kind) => {
@@ -5523,7 +5677,7 @@ let DanfossAllyRoomCard = class extends i$1 {
       t$1(this.hass, "head_valve", { value: head.valve_opening })
     ) : A}
           ${head.window_open ? renderBadge("warn", ICON_WINDOW, t$1(this.hass, "head_window_open")) : A}
-          ${head.radiator_covered && !head.window_open ? renderBadge("muted", ICON_WINDOW, t$1(this.hass, "head_window_blind")) : A}
+          ${windowBlind(head) ? renderBadge("muted", ICON_WINDOW, t$1(this.hass, "head_window_blind")) : A}
           ${head.child_lock ? renderBadge("muted", ICON_LOCK, t$1(this.hass, "head_child_lock")) : A}
           ${head.inconsistent ? renderBadge("warn", ICON_ALERT, t$1(this.hass, "head_inconsistent")) : A}
           ${head.mounting ? renderBadge("muted", ICON_WRENCH, t$1(this.hass, "head_mounting")) : A}
@@ -5587,152 +5741,6 @@ __decorateClass$7([
 DanfossAllyRoomCard = __decorateClass$7([
   customElement("danfoss-ally-room-card")
 ], DanfossAllyRoomCard);
-function roomHeads(room, rooms) {
-  if (room.kind === "single_head") {
-    const id = room.head_id ?? room.id;
-    return [{ id, name: room.head_name ?? room.name, online: room.online !== false, head: null }];
-  }
-  const full = rooms.find((r2) => r2.id === room.id);
-  return (full?.heads ?? []).map((head) => ({
-    id: head.device_id,
-    name: head.name,
-    online: head.online,
-    head
-  }));
-}
-function roomSensors(home, roomId) {
-  return (home.sensors ?? []).filter((s2) => s2.room_id === roomId);
-}
-function unplacedSensors(home) {
-  return (home.sensors ?? []).filter(
-    (s2) => s2.room_id === null || !home.rooms.some((r2) => r2.id === s2.room_id)
-  );
-}
-function findElement(overview, rooms, deviceId) {
-  for (const home of overview?.homes ?? []) {
-    for (const room of home.rooms) {
-      const hit = roomHeads(room, rooms).find((h2) => h2.id === deviceId);
-      if (hit) {
-        return { kind: "head", id: hit.id, name: hit.name, online: hit.online, home, room, head: hit.head };
-      }
-    }
-    const sensor = (home.sensors ?? []).find((s2) => s2.device_id === deviceId);
-    if (sensor) {
-      const room = home.rooms.find((r2) => r2.id === sensor.room_id) ?? null;
-      return { kind: "sensor", id: deviceId, name: sensor.name, online: sensor.online, home, room, sensor };
-    }
-    const relay = home.relays.find((r2) => r2.device_id === deviceId);
-    if (relay) {
-      return { kind: "relay", id: deviceId, name: relay.name, online: relay.online !== false, home, relay };
-    }
-    const gateway = home.gateways.find((g2) => g2.device_id === deviceId);
-    if (gateway) {
-      return { kind: "gateway", id: deviceId, name: gateway.name, online: gateway.online, home, gateway };
-    }
-  }
-  return null;
-}
-function roomDeviceIdent(groupId) {
-  return `group_${groupId}`;
-}
-function haDeviceId(hass, ident) {
-  for (const device of Object.values(hass?.devices ?? {})) {
-    if ((device.identifiers ?? []).some(([domain, id]) => domain === ALLY_PLATFORM && id === ident)) {
-      return device.id;
-    }
-  }
-  return null;
-}
-function roundedReading(hass, value, digits = 1) {
-  return numberText(hass, value, digits);
-}
-const ENTITY_GROUPS = ["controls", "config", "diagnostic"];
-const UNAVAILABLE = /* @__PURE__ */ new Set(["unavailable", "unknown", ""]);
-function shortName(friendly, deviceName) {
-  if (deviceName && friendly.toLowerCase().startsWith(`${deviceName.toLowerCase()} `)) {
-    const rest = friendly.slice(deviceName.length + 1).trim();
-    if (rest) {
-      return rest.charAt(0).toUpperCase() + rest.slice(1);
-    }
-  }
-  return friendly;
-}
-function deviceEntities(hass, deviceId) {
-  const out = { controls: [], config: [], diagnostic: [] };
-  const device = hass?.devices?.[deviceId];
-  const deviceName = device?.name_by_user || device?.name || null;
-  for (const entry of Object.values(hass?.entities ?? {})) {
-    if (entry.device_id !== deviceId || entry.hidden) {
-      continue;
-    }
-    const st = hass?.states?.[entry.entity_id];
-    if (!st) {
-      continue;
-    }
-    const friendly = st.attributes.friendly_name;
-    const unit = st.attributes.unit_of_measurement;
-    const group = entry.entity_category === "config" ? "config" : entry.entity_category === "diagnostic" ? "diagnostic" : "controls";
-    out[group].push({
-      entity_id: entry.entity_id,
-      name: shortName(
-        typeof friendly === "string" && friendly ? friendly : entry.name || entry.entity_id,
-        deviceName
-      ),
-      state: st.state,
-      unit: typeof unit === "string" && unit ? unit : null,
-      available: !UNAVAILABLE.has(st.state)
-    });
-  }
-  for (const group of ENTITY_GROUPS) {
-    out[group].sort((a2, b2) => a2.name.localeCompare(b2.name) || a2.entity_id.localeCompare(b2.entity_id));
-  }
-  return out;
-}
-const READINGS = [
-  { key: "temperature", group: "controls", label: "reading_temperature" },
-  { key: "valve_opening", group: "controls", label: "reading_valve_opening" },
-  { key: "window", group: "controls", label: "reading_window" },
-  { key: "battery", group: "diagnostic", label: "reading_battery" },
-  { key: "heat_required", group: "diagnostic", label: "reading_heat_required" }
-];
-const WINDOW_LABELS = {
-  open: "reading_window_open",
-  external_open: "reading_window_open",
-  closed: "reading_window_closed"
-};
-function withHeadReadings(hass, groups, head) {
-  const blind = head?.radiator_covered ? t$1(hass, "head_window_blind") : null;
-  const ownRow = (row) => {
-    const isWindow = hass?.states?.[row.entity_id]?.attributes.device_class === "window";
-    return blind && isWindow && row.state === "off" ? { ...row, text: blind } : row;
-  };
-  const out = { controls: groups.controls.map(ownRow), config: [...groups.config], diagnostic: [...groups.diagnostic] };
-  for (const { key, group, label } of READINGS) {
-    const entityId = head?.reading_entities?.[key];
-    const st = entityId ? hass?.states?.[entityId] : void 0;
-    if (!entityId || !st || hass?.entities?.[entityId]?.hidden) {
-      continue;
-    }
-    const unit = st.attributes.unit_of_measurement;
-    const stateLabel = key === "window" ? WINDOW_LABELS[st.state] : void 0;
-    const text = stateLabel === "reading_window_closed" && blind ? blind : stateLabel ? t$1(hass, stateLabel) : null;
-    out[group].push({
-      entity_id: entityId,
-      name: t$1(hass, label),
-      state: st.state,
-      unit: typeof unit === "string" && unit ? unit : null,
-      available: !UNAVAILABLE.has(st.state),
-      ...text ? { text } : {}
-    });
-  }
-  for (const group of ENTITY_GROUPS) {
-    out[group].sort((a2, b2) => a2.name.localeCompare(b2.name) || a2.entity_id.localeCompare(b2.entity_id));
-  }
-  return out;
-}
-function entityCount(groups) {
-  return ENTITY_GROUPS.reduce((n3, g2) => n3 + groups[g2].length, 0);
-}
 function showMenuButton(hass, narrow) {
   if (!hass || hass.kioskMode || hass.auth?.external?.config?.hasSidebar) {
     return false;
@@ -12716,7 +12724,7 @@ let DanfossAllyPanel = class extends i$1 {
                   ${head?.mounting ? b`<span class="flag warn">${t$1(this.hass, "head_mounting")}</span>` : A}
                   ${head?.child_lock ? b`<span class="flag">${t$1(this.hass, "head_child_lock")}</span>` : A}
                   ${head?.window_open ? b`<span class="flag warn">${t$1(this.hass, "head_window_open")}</span>` : A}
-                  ${head?.radiator_covered && !head.window_open ? b`<span class="flag" title=${t$1(this.hass, "head_window_blind_why")}
+                  ${windowBlind(head) ? b`<span class="flag" title=${t$1(this.hass, "head_window_blind_why")}
                         >${t$1(this.hass, "head_window_blind")}</span
                       >` : A}
                   ${(head?.faults ?? []).map(
@@ -13059,10 +13067,10 @@ let DanfossAllyPanel = class extends i$1 {
       head.valve_exercise ? "valve_exercise" : head.heat_request ? "el_heat_request" : "el_no_heat_request"
     )}</span
           >`}
-      ${head.window_open === null || head.radiator_covered && !head.window_open ? A : b`<span class="flag ${head.window_open ? "warn" : ""}"
+      ${head.window_open === null || windowBlind(head) ? A : b`<span class="flag ${head.window_open ? "warn" : ""}"
             >${t$1(this.hass, head.window_open ? "head_window_open" : "el_window_closed")}</span
           >`}
-      ${head.radiator_covered && !head.window_open ? b`<span class="flag" title=${t$1(this.hass, "head_window_blind_why")}
+      ${windowBlind(head) ? b`<span class="flag" title=${t$1(this.hass, "head_window_blind_why")}
             >${t$1(this.hass, "head_window_blind")}</span
           >` : A}
       ${head.child_lock ? b`<span class="flag">${t$1(this.hass, "head_child_lock")}</span>` : A}

@@ -30,6 +30,7 @@ from .entity import (
     is_cloud_relay,
 )
 from .mqtt_companion import MqttCompanionCoordinator
+from .window import window_state
 
 
 async def async_setup_entry(
@@ -210,7 +211,7 @@ class DanfossConnectivity(DanfossEntity, BinarySensorEntity):
 
 
 class DanfossWindow(DanfossEntity, BinarySensorEntity):
-    """Open window detected by the head (DP 25)."""
+    """Open window detected by the head (DP 25); unknown when it does not detect one."""
 
     _attr_device_class = BinarySensorDeviceClass.WINDOW
     _attr_translation_key = "window"
@@ -222,7 +223,7 @@ class DanfossWindow(DanfossEntity, BinarySensorEntity):
     @property
     def is_on(self) -> bool | None:
         dev = self.device
-        return dev.window_open if dev else None
+        return window_state(dev) if dev else None
 
 
 class DanfossHeatRequired(DanfossEntity, BinarySensorEntity):

@@ -1087,6 +1087,22 @@
   }
  },
  "issues": {
+  "cloud_bridge_stopped": {
+   "title": "Le pont Danfoss {prefix} est arrêté",
+   "description": "Le pont `danfoss2mqtt` qui publie sur `{prefix}` est hors ligne depuis plus de cinq minutes. Les têtes, sondes et relais qu'il dessert sont indisponibles dans Home Assistant, et rien ne peut leur être envoyé d'ici. Vérifiez que son add-on (ou conteneur) tourne, puis lisez son journal. Si vous ne l'utilisez plus, retirez `{prefix}` des préfixes MQTT dans les options de cette intégration. Cet avertissement disparaît seul dès que le pont revient."
+  },
+  "danfoss_cloud_silent": {
+   "title": "Le cloud Danfoss ne répond plus ({prefix})",
+   "description": "Le pont `danfoss2mqtt` sur `{prefix}` tourne, mais il n'arrive plus à lire le cloud Danfoss depuis un moment. Ce que Home Assistant affiche pour ses appareils est périmé ou indisponible. Vérifiez si l'application Danfoss Ally fonctionne encore : si elle ne marche pas non plus, attendez le retour du service ; si elle marche, lisez le journal du pont. Cet avertissement disparaît seul dès que le cloud est de nouveau lu."
+  },
+  "danfoss_cloud_network": {
+   "title": "Le pont Danfoss ne joint plus le cloud ({prefix})",
+   "description": "Le pont `danfoss2mqtt` sur `{prefix}` tourne, mais il n'arrive plus à joindre le cloud Danfoss depuis un moment : le réseau est en cause. Ce que Home Assistant affiche pour ses appareils est périmé ou indisponible. Vérifiez la connexion Internet et la résolution des noms (DNS) de la machine où tourne le pont. Cet avertissement disparaît seul dès que le cloud est de nouveau lu."
+  },
+  "danfoss_cloud_login_refused": {
+   "title": "Le cloud Danfoss refuse la connexion du pont ({prefix})",
+   "description": "Le pont `danfoss2mqtt` sur `{prefix}` tourne, mais le cloud Danfoss refuse sa connexion : plus rien n'est lu depuis un moment. Vérifiez que vous pouvez vous connecter à l'application Danfoss Ally, puis corrigez l'adresse e-mail, le mot de passe ou le pays dans la configuration du pont et redémarrez-le. Cet avertissement disparaît seul dès que le cloud est de nouveau lu."
+  },
   "gateway_offline": {
    "title": "Passerelle Danfoss Ally hors ligne : {name}",
    "description": "La passerelle **{name}** est vue hors ligne par le cloud Danfoss. Ses têtes restent injoignables tant qu'elle ne s'est pas reconnectée."

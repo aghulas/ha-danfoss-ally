@@ -32,6 +32,9 @@ class OfflineTracker:
     def __init__(self) -> None:
         self._first_online: dict[str, float] = {}
         self._since: dict[str, OfflineSince] = {}
+        # Of the devices above: when their source fell silent, and for how long it did in all.
+        self._silent_at: dict[str, float] = {}
+        self._silent_s: dict[str, float] = {}
 
     def update(
         self,
@@ -49,18 +52,32 @@ class OfflineTracker:
             present.add(dev.id)
             if not is_current(dev.id):
                 self._first_online.pop(dev.id, None)
+                if dev.id in self._since:
+                    self._silent_at.setdefault(dev.id, now)
             elif dev.online is not False:
-                self._since.pop(dev.id, None)
+                for table in (self._since, self._silent_at, self._silent_s):
+                    table.pop(dev.id, None)
                 self._first_online.setdefault(dev.id, now)
             elif dev.id not in self._since:
                 first = self._first_online.get(dev.id)
                 self._since[dev.id] = OfflineSince(
                     now, first is not None and now - first >= SETTLE_S
                 )
-        for table in (self._first_online, self._since):
+            elif dev.id in self._silent_at:
+                silence = now - self._silent_at.pop(dev.id)
+                self._silent_s[dev.id] = self._silent_s.get(dev.id, 0.0) + silence
+        for table in (self._first_online, self._since, self._silent_at, self._silent_s):
             for gone in table.keys() - present:
                 table.pop(gone)
 
     def since(self, dev_id: str) -> OfflineSince | None:
         """When this device went offline, or None while it is online or unknown."""
         return self._since.get(dev_id)
+
+    def seen_offline_s(self, dev_id: str, now: float) -> float:
+        """How long it was seen offline since then, the silences of its source left out.
+
+        For a device whose source answers now.
+        """
+        since = self._since.get(dev_id)
+        return 0.0 if since is None else now - since.at - self._silent_s.get(dev_id, 0.0)

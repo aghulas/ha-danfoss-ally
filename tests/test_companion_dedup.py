@@ -278,6 +278,7 @@ async def test_cloud_health_refreshes_on_states_not_on_times(hass: HomeAssistant
     assert calls[0] == 2
     assert comp.cloud_status[PREFIX] == {
         "cloud_read": "stale",
+        "cloud_reason": None,
         "cloud_push": "refused",
         "devices_kept": 0,
     }

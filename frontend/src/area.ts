@@ -46,6 +46,8 @@ const KEYS_VALVE = ["pi_heating_demand", "valve_opening"];
 const KEYS_WINDOW_STATE = ["window_open_internal", "open_window_detected"];
 const KEYS_WINDOW_BINARY = ["window_open_external", "window_open", "window"];
 const KEYS_WINDOW_SWITCH = ["window_open_external", "external_window_sensor"];
+/** Détection d'ouverture par la tête elle-même : Zigbee2MQTT, puis cette intégration. */
+const KEYS_WINDOW_DETECTION = ["window_open_feature", "window_detection"];
 const KEYS_HEAT = ["heat_required"];
 const KEYS_LINK = ["linkquality"];
 const KEYS_EXTERNAL = ["external_measured_room_sensor", "external_temperature_sensor"];
@@ -319,7 +321,10 @@ export function headExtras(hass: HassLike, entityId: string): HeadExtras {
     pick(list, "switch", [], KEYS_WINDOW_SWITCH);
   const windowState = pick(list, "sensor", [], KEYS_WINDOW_STATE);
   if (windowState) {
-    window = WINDOW_OPEN_STATES.has(windowState.state.state.toLowerCase());
+    const said = windowState.state.state.toLowerCase();
+    // Détection coupée : « open » est un reste ; une ouverture commandée de l'extérieur compte.
+    const detects = pick(list, "switch", [], KEYS_WINDOW_DETECTION)?.state.state !== "off";
+    window = WINDOW_OPEN_STATES.has(said) && (detects || said !== "open");
   }
   if (windowBinary) {
     window = Boolean(window) || windowBinary.state.state === "on";
@@ -503,7 +508,7 @@ export function areaSummary(hass: HassLike, entityIds: readonly string[]): AreaS
       : null,
     setpoint_min: targets.length ? Math.min(...targets) : null,
     setpoint_max: targets.length ? Math.max(...targets) : null,
-    heating: live.filter((v) => v.action === "heating").length,
+    heating: live.filter((v) => v.action === "heating" || v.action === "preheating").length,
     offline: views.length - live.length,
     low_battery: views.filter((v) => v.extras.low_battery).length,
     window_open: views.filter((v) => v.extras.window_open).length,

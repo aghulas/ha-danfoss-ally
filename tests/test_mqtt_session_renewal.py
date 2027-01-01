@@ -46,13 +46,15 @@ def _creds(client):
 
 
 def _http(raise_once):
-    return FakeHttp(
+    fake = FakeHttp(
         {
             "tuya.m.location.list": [{"groupId": 1, "name": "Maison"}],
             "tuya.m.my.group.device.list": [_head_raw()],
         },
         raise_once=raise_once,
     )
+    fake.sid = "OLD"
+    return fake
 
 
 async def test_invalidated_session_is_renewed_by_the_refresh_itself(hass: HomeAssistant):

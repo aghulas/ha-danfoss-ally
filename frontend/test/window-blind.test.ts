@@ -1,4 +1,4 @@
-/** Têtes en mode « radiateur couvert », sans détection de fenêtre. Données synthétiques. */
+/** Têtes qui ne détectent pas une fenêtre ouverte. Données synthétiques. */
 import { describe, expect, it } from "vitest";
 
 import { withHeadReadings } from "../src/element";
@@ -49,6 +49,15 @@ describe("tête qui ne détecte pas une fenêtre ouverte", () => {
     expect(card({ radiator_covered: true })).toContain(BLIND);
   });
 
+  it("détection coupée : même marque", () => {
+    for (const shown of [page, card]) {
+      expect(shown({ window_detection: false, window_open: null })).toContain(BLIND);
+      expect(shown({ window_detection: false, window_open: null })).not.toContain("Fenêtre fermée");
+      expect(shown({ window_detection: false, window_open: true })).not.toContain(BLIND);
+      expect(shown({ window_detection: null, window_open: null })).not.toContain(BLIND);
+    }
+  });
+
   it("une fenêtre annoncée ouverte reste affichée, seule", () => {
     for (const shown of [page, card]) {
       const out = shown({ radiator_covered: true, window_open: true });
@@ -58,7 +67,7 @@ describe("tête qui ne détecte pas une fenêtre ouverte", () => {
   });
 
   it("la liste des entités ne dit pas « fermée » non plus", () => {
-    const rows = (covered: boolean, own: string, z2m: string) => {
+    const rows = (extra: Partial<HeadState>, own: string, z2m: string) => {
       const attributes = { device_class: "window" };
       const hass: Internals = {
         language: "fr",
@@ -67,14 +76,22 @@ describe("tête qui ne détecte pas une fenêtre ouverte", () => {
           "sensor.w": { entity_id: "sensor.w", state: z2m, attributes: {} },
         },
       };
-      const row = { entity_id: "binary_sensor.w", name: "Fenêtre", state: own, unit: null, available: true };
-      const h: Internals = head({ radiator_covered: covered, reading_entities: { window: "sensor.w" } });
+      const row = { entity_id: "binary_sensor.w", name: "Fenêtre", state: own, unit: null, available: own !== "unknown" };
+      const h: Internals = head({ ...extra, reading_entities: { window: "sensor.w" } });
       const out = withHeadReadings(hass, { controls: [row], config: [], diagnostic: [] }, h);
-      return Object.fromEntries(out.controls.map((r) => [r.entity_id, r.text]));
+      return Object.fromEntries(out.controls.map((r) => [r.entity_id, r.available ? r.text : "indisponible"]));
     };
-    expect(rows(true, "off", "closed")).toEqual({ "binary_sensor.w": BLIND, "sensor.w": BLIND });
-    expect(rows(true, "on", "open")).toEqual({ "binary_sensor.w": undefined, "sensor.w": "Ouverte" });
-    expect(rows(false, "off", "closed")).toEqual({ "binary_sensor.w": undefined, "sensor.w": "Fermée" });
+    const covered = { radiator_covered: true };
+    const switchedOff = { window_detection: false, window_open: null };
+    expect(rows(covered, "unknown", "closed")).toEqual({ "binary_sensor.w": BLIND, "sensor.w": BLIND });
+    expect(rows(switchedOff, "unknown", "open")).toEqual({ "binary_sensor.w": BLIND, "sensor.w": BLIND });
+    expect(rows({ ...switchedOff, window_open: true }, "on", "external_open")).toEqual({
+      "binary_sensor.w": undefined, "sensor.w": "Ouverte",
+    });
+    expect(rows({}, "unknown", "closed")).toEqual({ "binary_sensor.w": "indisponible", "sensor.w": "Fermée" });
+    expect(rows(covered, "off", "closed")).toEqual({ "binary_sensor.w": BLIND, "sensor.w": BLIND });
+    expect(rows(covered, "on", "open")).toEqual({ "binary_sensor.w": undefined, "sensor.w": "Ouverte" });
+    expect(rows({ radiator_covered: false }, "off", "closed")).toEqual({ "binary_sensor.w": undefined, "sensor.w": "Fermée" });
   });
 
   it("non couverte, inconnue ou backend ancien : rien ne change", () => {
