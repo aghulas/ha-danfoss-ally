@@ -140,7 +140,8 @@ export class DanfossAllyHeating extends LitElement {
         ${s.error !== null && !s.busy ? this._renderError(s.error) : nothing}
         ${s.busy ? html`<p class="note" role="status">${t(this.hass, "heat_loading")}</p>` : nothing}
         ${s.analysis
-          ? html`<div class=${s.busy ? "busy" : ""} aria-busy=${s.busy}>
+          ? // Cachée et non retirée : la comparaison choisie et les saisies en cours y restent.
+            html`<div class=${s.busy ? "busy" : ""} aria-busy=${s.busy} ?hidden=${s.outdated}>
               ${this._renderAnalysis(s.analysis)}
             </div>`
           : nothing}

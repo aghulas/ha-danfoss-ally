@@ -9661,9 +9661,12 @@ let DanfossAllyHeating = class extends i$1 {
         ${s2.circuits ? this._renderUnresolved() : A}
         ${s2.error !== null && !s2.busy ? this._renderError(s2.error) : A}
         ${s2.busy ? b`<p class="note" role="status">${t$1(this.hass, "heat_loading")}</p>` : A}
-        ${s2.analysis ? b`<div class=${s2.busy ? "busy" : ""} aria-busy=${s2.busy}>
+        ${s2.analysis ? (
+      // Cachée et non retirée : la comparaison choisie et les saisies en cours y restent.
+      b`<div class=${s2.busy ? "busy" : ""} aria-busy=${s2.busy} ?hidden=${s2.outdated}>
               ${this._renderAnalysis(s2.analysis)}
-            </div>` : A}
+            </div>`
+    ) : A}
       </section>
     `;
   }
@@ -10992,6 +10995,7 @@ class HeatingSession {
     this._doneKey = "";
     this._volumes = 0;
     this._subject = "";
+    this._answered = "";
     this._running = false;
   }
   /** L'onglet donne ce qu'il a reçu du panneau ; ne relit que si quelque chose a changé. */
@@ -11035,6 +11039,13 @@ class HeatingSession {
   /** Demande des choix courants, `null` s'il en manque. */
   request() {
     return buildRequest(this.choice, this.circuits ?? [], this._overview);
+  }
+  /**
+   * L'analyse gardée répond à une autre demande (période, jours, heures…) : la nouvelle arrive, et ses
+   * chiffres ne sont pas à montrer d'ici là. Une relecture de la même demande n'est pas concernée.
+   */
+  get outdated() {
+    return this.analysis !== null && JSON.stringify(this.request()) !== this._answered;
   }
   /** Jamais les chiffres d'un circuit sous le nom d'un autre. */
   _dropOther() {
@@ -11114,6 +11125,7 @@ class HeatingSession {
     try {
       const analysis = await fetchHeatingAnalysis(hass, request);
       this.analysis = analysis;
+      this._answered = JSON.stringify(request);
       const own = browserReady();
       if (analysis.ready_at && own) {
         forgetBrowserReady();
