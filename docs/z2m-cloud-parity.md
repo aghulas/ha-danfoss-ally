@@ -241,6 +241,8 @@ silently fought forever.
   other members, cleared when it closes or after a maximum duration. There is no proof the
   Danfoss gateway does this [H]; the lever is real [Z]. It also opens the way to door and window
   contacts later.
+  From `pydanfoss-cloud` 0.26.0, a head told that a window is open is followed until it is read back clear, restarts
+  included. The option (`propagate_window_open`) stays off by default and has never been tried on a real head.
   **Limit: covered radiators.** A head with `radiator_covered` true is reported to ignore
   `window_open_external`: it never shows `open` and keeps heating. This comes from another
   project's trial (one Popp-branded Ally head, firmware 28, Zigbee2MQTT 2.14.3:

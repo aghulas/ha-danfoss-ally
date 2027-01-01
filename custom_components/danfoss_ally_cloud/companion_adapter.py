@@ -117,6 +117,24 @@ class CompanionCoordinatorView:
                 out.setdefault(sensor_id, head_id)
         return out
 
+    def declared_sensors(self) -> dict[str, str]:
+        """Room, or isolated head -> room sensor its bridge or configuration names for it.
+
+        Same sources as ``sensor_rooms``, but a sensor absent from the fleet is kept, and so is
+        every room that names the same one: for who must know that a sensor is linked at all.
+        """
+        out: dict[str, str] = {}
+        for gid, raw in self.companion.native_rooms.items():
+            if isinstance(raw, dict) and raw.get("sensor"):
+                out[gid] = str(raw["sensor"])
+        for gid, cfg in self.room_manager.virtual_rooms.items():
+            if cfg.sensor_id:
+                out.setdefault(gid, cfg.sensor_id)
+        for head_id, sensor_id in self.companion.head_room_sensor.items():
+            if self.group_of(head_id) is None:
+                out.setdefault(head_id, sensor_id)
+        return out
+
     @property
     def grouped_ids(self) -> set[str]:
         out: set[str] = set()

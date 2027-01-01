@@ -753,7 +753,7 @@ const STRINGS = {
     heat_cmp_inside: "{room}: its radiators",
     heat_cmp_more: "Show {n} more",
     heat_cmp_none: "None of the radiators compared lacks heat over both periods: nothing to adjust.",
-    heat_cmp_none_sometimes: "No comparison to suggest, but some radiators are short of heat at times, late, or do not seem to heat: see “Radiator by radiator” below.",
+    heat_cmp_none_sometimes: "No comparison to suggest, but some radiators are short of heat at times, late, or do not seem to heat or to follow their setpoint: see “Radiator by radiator” below.",
     heat_cmp_missing: "{n} radiators could not be compared: not enough measurements.",
     heat_cmp_missing_one: "{n} radiator could not be compared: not enough measurements.",
     heat_neck_title: "Short of heat while the others have some to spare:",
@@ -871,6 +871,13 @@ const STRINGS = {
     heat_check_late: "the heat comes, but late. See first whether the heating starts early enough before the rooms are used; then compare with a room that is ready on time.",
     heat_check_dead_title: "Does not seem to heat:",
     heat_check_dead: "valve fully open for two hours, the room did not warm up while others did, on {n} days out of the {days} when it could be told. Check for air in the radiator, a stuck valve pin or a closed lockshield valve. A door or window often open looks the same.",
+    heat_check_reg_title: "Worth a look, the head does not seem to follow its setpoint:",
+    heat_check_reg_open: "valve half open or more although it was at least 1 °C too warm, on {n} days out of the {days} judged. Check first whether the head is covered or badly placed, then heat from elsewhere, a valve stuck open, and the setpoint.",
+    heat_check_reg_closed: "valve almost closed although it was at least 1 °C too cold, on {n} days out of the {days} judged. Check first for a window or door open, or wrongly detected by the head, then a stuck valve pin or a badly mounted head.",
+    heat_check_reg_both: "The opposite was seen too, at other times.",
+    heat_check_reg_sensor: "Judged with the room sensor: medium confidence.",
+    heat_check_reg_head: "Judged from what the head itself reads, beside the radiator: low confidence.",
+    heat_reg_unknown: "For {n} radiators, nothing tells whether the head follows its setpoint: too few measurements, a covered head, a room sensor without history, or hourly averages.",
     heat_check_calibration_title: "Valve calibration:",
     heat_check_calibration: "the head says it does not know the travel of its valve, so its opening is not reliable. Check that the head is firmly fitted and let it finish its adaptation with the heating on, before touching the lockshield valve.",
     heat_why_calibration: "The head says today that it does not know the travel of its valve: the opening read may be wrong.",
@@ -1466,7 +1473,7 @@ const STRINGS = {
     heat_cmp_inside: "{room} : ses radiateurs",
     heat_cmp_more: "En voir {n} de plus",
     heat_cmp_none: "Aucun des radiateurs comparés ne manque de chaleur sur les deux périodes : rien à régler.",
-    heat_cmp_none_sometimes: "Pas de comparaison à proposer, mais des radiateurs manquent de chaleur par moments, montent en retard ou ne semblent pas chauffer : voir « Radiateur par radiateur », plus bas.",
+    heat_cmp_none_sometimes: "Pas de comparaison à proposer, mais des radiateurs manquent de chaleur par moments, montent en retard ou ne semblent pas chauffer ou suivre leur consigne : voir « Radiateur par radiateur », plus bas.",
     heat_cmp_missing: "{n} radiateurs n'ont pas pu être comparés : pas assez de mesures.",
     heat_cmp_missing_one: "{n} radiateur n'a pas pu être comparé : pas assez de mesures.",
     heat_neck_title: "Manquent de chaleur pendant que les autres ont de la marge :",
@@ -1584,6 +1591,13 @@ const STRINGS = {
     heat_check_late: "la chaleur arrive, mais tard. Voyez d'abord si le chauffage démarre assez tôt avant l'occupation ; comparez ensuite avec une pièce prête à l'heure.",
     heat_check_dead_title: "Ne semble pas chauffer :",
     heat_check_dead: "vanne à fond pendant deux heures, la pièce n'a pas monté alors que d'autres montaient, {n} jours sur les {days} où l'on pouvait le voir. Cherchez de l'air dans le radiateur, un pointeau de vanne bloqué ou un té fermé. Une porte ou une fenêtre souvent ouverte donne le même signe.",
+    heat_check_reg_title: "À regarder, la tête ne semble pas suivre sa consigne :",
+    heat_check_reg_open: "vanne à moitié ouverte ou plus alors qu'il faisait au moins 1 °C de trop, {n} jours sur les {days} jugés. Voyez d'abord si la tête est couverte ou mal placée, puis une chaleur venue d'ailleurs, une vanne bloquée ouverte, et la consigne.",
+    heat_check_reg_closed: "vanne presque fermée alors qu'il manquait au moins 1 °C, {n} jours sur les {days} jugés. Voyez d'abord une fenêtre ou une porte ouverte, ou détectée à tort par la tête, puis un pointeau de vanne bloqué ou une tête mal montée.",
+    heat_check_reg_both: "L'inverse a aussi été vu, à d'autres moments.",
+    heat_check_reg_sensor: "Jugé avec la sonde de pièce : confiance moyenne.",
+    heat_check_reg_head: "Jugé sur ce que lit la tête elle-même, près du radiateur : confiance faible.",
+    heat_reg_unknown: "Pour {n} radiateurs, rien ne dit si la tête suit sa consigne : trop peu de mesures, tête couverte, sonde de pièce sans historique ou moyennes par heure.",
     heat_check_calibration_title: "Calibration de la vanne :",
     heat_check_calibration: "la tête dit ne pas connaître la course de sa vanne, son ouverture n'est donc pas fiable. Vérifiez que la tête est bien fixée et laissez-la finir son adaptation, chauffage en marche, avant de toucher au té.",
     heat_why_calibration: "La tête dit aujourd'hui ne pas connaître la course de sa vanne : l'ouverture lue est peut-être fausse.",
@@ -7130,6 +7144,26 @@ function notHeating(head) {
   const told = head.no_rise;
   return told?.not_heating ? { failed: told.failed_days.length, days: told.days } : null;
 }
+const REGULATION_TEXT = {
+  open_while_warm: "heat_check_reg_open",
+  closed_while_cold: "heat_check_reg_closed"
+};
+function notRegulating(head) {
+  const told = head.regulation;
+  const text = told?.code ? REGULATION_TEXT[told.code] : void 0;
+  return told && text ? {
+    text,
+    flagged: told.flagged_days.length,
+    days: told.days,
+    both: told.reasons.some((r2) => r2 in REGULATION_TEXT),
+    sensor: !told.reasons.includes("no_room_sensor")
+  } : null;
+}
+function regulationUnknown(heads) {
+  return heads.filter(
+    (h2) => h2.regulation !== void 0 && h2.reading !== "not_heated" && !h2.regulation?.days
+  ).length;
+}
 const CIRCUIT_TEXT = {
   water_too_hot: { title: "heat_curve_hot", text: "heat_curve_hot_text" },
   water_too_hot_by_day: { title: "heat_curve_hot_day", text: "heat_curve_hot_day_text" },
@@ -8900,7 +8934,9 @@ let DanfossAllyBalancing = class extends i$1 {
     if (judged === 0) {
       return b`<div class="reading">${t$1(this.hass, "heat_cmp_unknown")}</div>`;
     }
-    const sometimes = this.analysis.heads.some((h2) => isShort(h2) || groupOf(h2) === "late" || notHeating(h2) !== null) || (this.analysis.comparisons?.bottlenecks?.places.length ?? 0) > 0;
+    const sometimes = this.analysis.heads.some(
+      (h2) => isShort(h2) || groupOf(h2) === "late" || notHeating(h2) !== null || notRegulating(h2) !== null
+    ) || (this.analysis.comparisons?.bottlenecks?.places.length ?? 0) > 0;
     return b`<div class="reading ${sometimes || missing > 0 ? "" : "fine"}">
       ${t$1(this.hass, sometimes ? "heat_cmp_none_sometimes" : "heat_cmp_none")}
       ${missing > 0 ? t$1(this.hass, "heat_cmp_missing", { n: missing }) : A}
@@ -9071,11 +9107,13 @@ let DanfossAllyBalancing = class extends i$1 {
     const cols = ["radiator", "reading", "setpoint", "measured", "valve", "full", "rise"];
     const label = (c2) => t$1(this.hass, `heat_col_${c2}`);
     const median = medianRise(heads);
+    const unknown = regulationUnknown(heads);
     return b`
       <p class="note">${t$1(this.hass, "heat_table_order")}</p>
       ${median === null ? A : b`<p class="note">
             ${t$1(this.hass, "heat_rise_median", { value: `${numberText(this.hass, median)} °C/h` })}
           </p>`}
+      ${unknown > 1 ? b`<p class="note">${t$1(this.hass, "heat_reg_unknown", { n: unknown })}</p>` : A}
       <div class="table heads">
         <table>
           <thead>
@@ -9099,6 +9137,7 @@ let DanfossAllyBalancing = class extends i$1 {
   _renderHead(head, columns, label) {
     const check = headCheck(head);
     const dead = notHeating(head);
+    const astray = notRegulating(head);
     return b`<tr class="head">
         <th scope="row">${this._renderName(head)}</th>
         <td class="what">
@@ -9117,6 +9156,12 @@ let DanfossAllyBalancing = class extends i$1 {
           ${dead ? b`<p>
                 <b>${t$1(this.hass, "heat_check_dead_title")}</b>
                 ${t$1(this.hass, "heat_check_dead", { n: dead.failed, days: dead.days })}
+              </p>` : A}
+          ${astray ? b`<p>
+                <b>${t$1(this.hass, "heat_check_reg_title")}</b>
+                ${t$1(this.hass, astray.text, { n: astray.flagged, days: astray.days })}
+                ${astray.both ? t$1(this.hass, "heat_check_reg_both") : A}
+                ${t$1(this.hass, astray.sensor ? "heat_check_reg_sensor" : "heat_check_reg_head")}
               </p>` : A}
           ${check ? b`<p><b>${t$1(this.hass, "heat_to_check")}</b> ${t$1(this.hass, check)}</p>` : A}
           ${calibrationDoubt(head) ? b`<p>

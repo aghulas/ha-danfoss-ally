@@ -182,6 +182,43 @@ export function notHeating(head: Pick<HeatingHead, "no_rise">): { failed: number
   return told?.not_heating ? { failed: told.failed_days.length, days: told.days } : null;
 }
 
+const REGULATION_TEXT: Record<string, StringKey> = {
+  open_while_warm: "heat_check_reg_open",
+  closed_while_cold: "heat_check_reg_closed",
+};
+
+export interface RegulationNotice {
+  text: StringKey;
+  flagged: number;
+  days: number;
+  /** L'autre signe a été vu aussi. */
+  both: boolean;
+  /** Jugée sur une sonde de pièce, et non sur la mesure de la tête. */
+  sensor: boolean;
+}
+
+/** La tête ne semble pas suivre sa consigne ; `null` : rien à signaler, ou non jugée. */
+export function notRegulating(head: Pick<HeatingHead, "regulation">): RegulationNotice | null {
+  const told = head.regulation;
+  const text = told?.code ? REGULATION_TEXT[told.code] : undefined;
+  return told && text
+    ? {
+        text,
+        flagged: told.flagged_days.length,
+        days: told.days,
+        both: told.reasons.some((r) => r in REGULATION_TEXT),
+        sensor: !told.reasons.includes("no_room_sensor"),
+      }
+    : null;
+}
+
+/** Têtes chauffées dont on ne peut pas dire si elles suivent leur consigne. */
+export function regulationUnknown(heads: readonly Pick<HeatingHead, "regulation" | "reading">[]): number {
+  return heads.filter(
+    (h) => h.regulation !== undefined && h.reading !== "not_heated" && !h.regulation?.days,
+  ).length;
+}
+
 const CIRCUIT_TEXT: Record<CircuitReading, { title: StringKey; text: StringKey }> = {
   water_too_hot: { title: "heat_curve_hot", text: "heat_curve_hot_text" },
   water_too_hot_by_day: { title: "heat_curve_hot_day", text: "heat_curve_hot_day_text" },
