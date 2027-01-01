@@ -1964,7 +1964,9 @@ explains, the user decides, nothing is set. Address `/balancing`. Reads `heating
 - **When it reads**: the analysis is slow, so it runs only while one of the two tabs is open, when the
   request changes, on "Refresh", or on the next day. One request at a time; a choice made meanwhile is
   sent after it. A failure is never retried by itself: a button does it. The figures of a circuit are
-  never shown under the name of another.
+  never shown under the name of another, nor those of a period, of days or of hours under other ones:
+  they are hidden until the answer comes, with the comparison and any entry in progress kept. Reading
+  the same request again ("Refresh", volumes) leaves them on screen, dimmed.
 - **Choices**: the circuit (first one with a known radiator by default), or rooms picked by hand
   (`targets`: the group, or the head of a single-head room), offered when there is no relay or no
   radiator is known for it; the period, 7, 14 or 28 days. Linked rooms without a known radiator

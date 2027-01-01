@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+**Fixed**
+
+- "Balancing" and "Heating curve" tabs: after another period, other days or other hours were chosen, the previous figures
+  stayed on screen until the new ones were ready, which can take more than 30 seconds. They are now hidden meanwhile,
+  and the tab says that it is reading the history.
+
 ## 2027.1.0 — Preheating, clear outages, and heads worth a look
 
 First release with a calendar number: it comes after `2.22.0`. The number says when it was published, not which Home

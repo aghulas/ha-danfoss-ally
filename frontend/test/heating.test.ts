@@ -1235,6 +1235,49 @@ describe("session", () => {
     expect(session.analysis?.circuit.id).toBe("c2");
   });
 
+  it("une autre période : les anciens chiffres sont cachés jusqu'aux nouveaux, pas retirés", async () => {
+    const open: (() => void)[] = [];
+    const { hass, calls, session } = setup(() => new Promise((res) => open.push(() => res(analysis()))));
+    const shown = () => [session.busy, session.analysis !== null, session.outdated];
+    session.update(hass, overview, 0);
+    await settle();
+    expect(shown()).toEqual([true, false, false]);
+    open[0]!();
+    await settle();
+    expect(shown()).toEqual([false, true, false]);
+    session.choose({ ...session.choice, period: 28 });
+    expect(shown()).toEqual([true, true, true]);
+    // Retour aux 14 jours avant la réponse : celle des 28 jours n'est pas montrée à leur place.
+    session.choose({ ...session.choice, period: 14 });
+    expect(shown()).toEqual([true, true, false]);
+    open[1]!();
+    await settle();
+    expect(calls.map((c) => c.period_days)).toEqual([14, 28, 14]);
+    expect(shown()).toEqual([true, true, true]);
+    open[2]!();
+    await settle();
+    expect(shown()).toEqual([false, true, false]);
+  });
+
+  it("« Actualiser » et un jour décoché : seule une autre demande cache les chiffres", async () => {
+    const open: (() => void)[] = [];
+    const { hass, session } = setup(() => new Promise((res) => open.push(() => res(analysis()))));
+    session.update(hass, overview, 0);
+    await settle();
+    open[0]!();
+    await settle();
+    session.update(hass, overview, 1);
+    await settle();
+    expect([session.busy, session.outdated]).toEqual([true, false]);
+    open[1]!();
+    await settle();
+    session.choose({ ...session.choice, exclude: ["2026-01-05"] });
+    expect([session.busy, session.outdated]).toEqual([true, true]);
+    open[2]!();
+    await settle();
+    expect([session.busy, session.outdated]).toEqual([false, false]);
+  });
+
   it("onglet fermé pendant la lecture : la demande suivante attend sa réouverture", async () => {
     const open: (() => void)[] = [];
     const { hass, calls, session } = setup(() => new Promise((res) => open.push(() => res(analysis()))));

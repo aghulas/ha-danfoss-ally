@@ -51,6 +51,8 @@ export class HeatingSession {
   /** Change avec les volumes et les sondes : l'analyse affichée ne les suit plus. */
   private _volumes = 0;
   private _subject = "";
+  /** Demande à laquelle `analysis` répond. */
+  private _answered = "";
   private _running = false;
 
   /** L'onglet donne ce qu'il a reçu du panneau ; ne relit que si quelque chose a changé. */
@@ -99,6 +101,14 @@ export class HeatingSession {
   /** Demande des choix courants, `null` s'il en manque. */
   public request(): HeatingRequest | null {
     return buildRequest(this.choice, this.circuits ?? [], this._overview);
+  }
+
+  /**
+   * L'analyse gardée répond à une autre demande (période, jours, heures…) : la nouvelle arrive, et ses
+   * chiffres ne sont pas à montrer d'ici là. Une relecture de la même demande n'est pas concernée.
+   */
+  public get outdated(): boolean {
+    return this.analysis !== null && JSON.stringify(this.request()) !== this._answered;
   }
 
   /** Jamais les chiffres d'un circuit sous le nom d'un autre. */
@@ -186,6 +196,7 @@ export class HeatingSession {
     try {
       const analysis = await fetchHeatingAnalysis(hass, request);
       this.analysis = analysis;
+      this._answered = JSON.stringify(request);
       const own = browserReady();
       if (analysis.ready_at && own) {
         // Home Assistant en garde une : elle remplace celle de ce navigateur.
