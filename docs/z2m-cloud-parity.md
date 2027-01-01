@@ -239,8 +239,9 @@ silently fought forever.
 
 - **Window.** Off by default. When on, a head reporting `open` sets `window_open_external` on the
   other members, cleared when it closes or after a maximum duration. There is no proof the
-  Danfoss gateway does this [H]; the lever is real [Z]. It also opens the way to door and window
-  contacts later.
+  Danfoss gateway does this [H]; the lever is real [Z]. Door and window contacts are not read by
+  the coordinator; the blueprint `zigbee2mqtt_window_contact.yaml` sends the same command from
+  Home Assistant, never in a room where `propagate_window_open` is on (not tried on a real head).
   From `pydanfoss-cloud` 0.26.0, a head told that a window is open is followed until it is read back clear, restarts
   included. The option (`propagate_window_open`) stays off by default and has never been tried on a real head.
   **Limit: covered radiators.** A head with `radiator_covered` true is reported to ignore
@@ -298,7 +299,8 @@ Battery effect is unknown [H]: measure it on the pilot room over two weeks befor
 
 Rejected: (iii) puts project code inside the process that carries the radio, on an API with no
 stability guarantee; (iv) cannot validate, verify or coordinate, and is kept only for what it is
-today — a stop-gap for one sensor feed (`blueprints/automation/danfoss_ally_cloud/`).
+today — a stop-gap for a sensor or a window contact that the coordinator does not read
+(`blueprints/automation/danfoss_ally_cloud/`).
 
 **Shape of (ii).** A second entry point in the `pydanfoss-cloud` package (it already holds
 `rooms.py`, `schedule.py`, `writes.py` and `z2m_contract.py`), shipped as a second add-on in the
