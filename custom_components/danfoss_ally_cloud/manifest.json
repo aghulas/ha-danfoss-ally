@@ -26,5 +26,5 @@
     "pydanfoss-cloud>=0.26.0,<0.27",
     "tinytuya==1.15.1"
   ],
-  "version": "2027.1.0"
+  "version": "2027.1.1"
 }

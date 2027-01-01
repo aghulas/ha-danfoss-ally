@@ -1,18 +1,20 @@
 # Changelog
 
-## Unreleased
+## 2027.1.1 — No more old figures while the history loads
 
-**Added**
-
-- Two automation blueprints for heads paired to Zigbee2MQTT: one tells the heads of a room that a window or door contact
-  is open, the other sends them the temperature of any Home Assistant sensor. Tested in a simulated Home Assistant, not
-  on a real head yet. See "Ready-made automations" in the README.
+A fix of `2027.1.0`. No setting to change, no new requirement, nothing changes in what is written to the heads.
 
 **Fixed**
 
 - "Balancing" and "Heating curve" tabs: after another period, other days or other hours were chosen, the previous figures
   stayed on screen until the new ones were ready, which can take more than 30 seconds. They are now hidden meanwhile,
   and the tab says that it is reading the history.
+
+**To import if you want them (this update does not install them)**
+
+- Two automation blueprints for heads paired to Zigbee2MQTT: one tells the heads of a room that a window or door contact
+  is open, the other sends them the temperature of any Home Assistant sensor. Tested in a simulated Home Assistant, not
+  on a real head yet. See "Ready-made automations" in the README.
 
 ## 2027.1.0 — Preheating, clear outages, and heads worth a look
 
