@@ -518,3 +518,192 @@ async def test_morning_and_calibration_in_the_analysis(hass: HomeAssistant) -> N
     assert heads["0xA1"]["calibration"] == "none" and heads["0xA2"]["calibration"] is None
     assert "valve_not_calibrated" in heads["0xA1"]["confidence"]["reasons"]
     json.dumps(result)
+
+
+# --- Heads that seem not to regulate --------------------------------------------------------------
+
+
+def _alive(base: float) -> Any:
+    """A temperature that is never stuck: 0.1 °C up and down."""
+    return lambda h: base + (0.1 if int(h) % 2 else 0.0)
+
+
+async def _regulation(hass: HomeAssistant, **fields: Any) -> dict[str, Any]:
+    asked = fields if "targets" in fields else {"circuit": ZIGBEE_CIRCUIT, **fields}
+    connection = await _call(hass, ws.ws_heating_analysis, **asked)
+    assert connection.errors == {}
+    json.dumps(connection.results[1])
+    return {h["head_id"]: h for h in connection.results[1]["heads"]}
+
+
+async def test_regulation_in_the_analysis(hass: HomeAssistant) -> None:
+    _store(hass)
+    await _history(
+        hass,
+        {"0xA1": 60.0, "0xA2": 30.0, "0xA3": 60.0},
+        **{"0xA1": _alive(21.5), "0xA2": _alive(20.5), "0xA3": _alive(22.0)},
+    )
+    await _setpoints(hass, "room_1", "room_2")
+    heads = await _regulation(hass)
+    days = [_midnight(d).date().isoformat() for d in range(DAYS, 0, -1)]
+    assert heads["0xA1"]["regulation"] == {
+        "code": "open_while_warm",
+        "days": DAYS,
+        "flagged_days": days,
+        "reasons": ["no_room_sensor"],
+    }
+    assert heads["0xA1"]["reading"] == "normal"
+    assert heads["0xA2"]["regulation"]["code"] is None
+    assert heads["0xA2"]["regulation"]["days"] == DAYS
+    # Its room sensor has no entity: the head's own 22 °C proves nothing.
+    assert heads["0xA3"]["temperature_source"] == "head"
+    assert heads["0xA3"]["regulation"] == {
+        "code": None,
+        "days": 0,
+        "flagged_days": [],
+        "reasons": ["sensor_history_missing"],
+    }
+    heads = await _regulation(hass, step="hour")
+    assert all(h["regulation"]["reasons"] == ["hourly_means"] for h in heads.values())
+
+
+async def test_regulation_keeps_to_the_sensor_even_when_the_reading_does_not(
+    hass: HomeAssistant,
+) -> None:
+    _store(hass)
+    await _history(hass, {"0xA3": 60.0}, **{"0xA3": _alive(20.0)})
+    sensor = _register(hass, "sensor", "mqtt", "0x51_temperature_zigbee2mqtt")
+    # Four days out of six: too little for the other indicators, which read the head instead.
+    with patch(f"{__name__}.DAYS", 4):
+        _import(hass, sensor, "°C", _alive(21.5))
+    await _setpoints(hass, "room_2")
+    head = (await _regulation(hass))["0xA3"]
+    assert head["temperature_source"] == "head" and head["temperature"] < 20.2
+    assert head["regulation"]["code"] == "open_while_warm"
+    assert head["regulation"]["days"] == 4 and head["regulation"]["reasons"] == []
+
+
+async def test_a_covered_head_is_not_judged_without_a_sensor(hass: HomeAssistant) -> None:
+    comp = _store(hass)[DATA_COORDINATOR].companion
+    comp.process_mqtt_message("zigbee2mqtt/Tete 1", json.dumps({"radiator_covered": True}))
+    await _history(hass, {"0xA1": 60.0, "0xA2": 60.0}, **{"0xA1": 22.0, "0xA2": 22.0})
+    await _setpoints(hass, "room_1")
+    targets = [{"type": "room", "id": "room_1"}]
+    connection = await _call(hass, ws.ws_heating_analysis, targets=targets)
+    told = {h["head_id"]: h["regulation"] for h in connection.results[1]["heads"]}
+    assert told["0xA1"]["reasons"] == ["covered_without_sensor"]
+    assert told["0xA2"]["reasons"] == ["room_incomplete"]
+
+
+async def test_a_head_of_the_room_outside_the_circuit_is_missed(hass: HomeAssistant) -> None:
+    comp = _store(hass)[DATA_COORDINATOR].companion
+    # The second head of the group is in a Tuya room the relay does not serve.
+    comp.process_mqtt_message(
+        "danfoss2mqtt/bridge/devices",
+        json.dumps(
+            [
+                _device("devC", "Tete C", room_id="501"),
+                _device("devE", "Tete E", room_id="504"),
+                _device("devR", "Relais cloud", "014G2479", home_id="1"),
+            ]
+        ),
+    )
+    rooms = [{"group_id": "g3", "name": "Salle 3", "members": ["devC", "devE"]}]
+    comp.process_mqtt_message("danfoss2mqtt/bridge/rooms", json.dumps(rooms))
+    await _history(hass, {"devC": 60.0})
+    own = _register(hass, "sensor", DOMAIN, "devC_temperature")
+    _import(hass, own, "°C", _alive(22.0))
+    await _setpoints(hass, "g3")
+    heads = await _regulation(hass, circuit="relay:devR")
+    assert list(heads) == ["devC"]
+    assert heads["devC"]["regulation"]["reasons"] == ["room_incomplete"]
+
+
+async def test_a_linked_sensor_absent_from_the_fleet_is_still_linked(hass: HomeAssistant) -> None:
+    comp = _store(hass)[DATA_COORDINATOR].companion
+    comp.process_mqtt_message(
+        "zigbee2mqtt/bridge/devices", json.dumps([_device(h, h) for h in HEADS])
+    )
+    await _history(hass, {"0xA3": 60.0}, **{"0xA3": _alive(22.0)})
+    await _setpoints(hass, "room_2")
+    head = (await _regulation(hass))["0xA3"]
+    assert head["temperature_source"] == "head" and head["reading"] == "normal"
+    assert head["regulation"]["code"] is None and head["regulation"]["days"] == 0
+    assert head["regulation"]["reasons"] == ["sensor_history_missing"]
+
+
+async def test_a_member_absent_from_the_fleet_makes_the_room_incomplete(
+    hass: HomeAssistant,
+) -> None:
+    comp = _store(hass)[DATA_COORDINATOR].companion
+    comp.process_mqtt_message("zigbee2mqtt/bridge/devices", json.dumps([_device("0xA1", "Tete 1")]))
+    await _history(hass, {"0xA1": 60.0}, **{"0xA1": _alive(22.0)})
+    await _setpoints(hass, "room_1")
+    told = (await _regulation(hass))["0xA1"]["regulation"]
+    assert told["days"] == 0 and told["reasons"] == ["room_incomplete"]
+
+
+async def test_a_member_that_is_not_a_head_is_not_waited_for(hass: HomeAssistant) -> None:
+    comp = _store(hass)[DATA_COORDINATOR].companion
+    rooms = [{"group_id": "room_1", "name": "Salle 1", "members": ["0xA1", "0x51"]}]
+    comp.process_mqtt_message(f"{COORD}/bridge/rooms", json.dumps(rooms))
+    await _history(hass, {"0xA1": 60.0}, **{"0xA1": _alive(22.0)})
+    await _setpoints(hass, "room_1")
+    assert (await _regulation(hass))["0xA1"]["regulation"]["code"] == "open_while_warm"
+
+
+async def _ungrouped_pair(
+    hass: HomeAssistant, temperatures: dict[str, float], **danfoss: Any
+) -> None:
+    """devD and devE: no schedule group, the same Danfoss room, valves at 60 %."""
+    comp = _store(hass)[DATA_COORDINATOR].companion
+    devices = [
+        _device("devD", "Tete D", room_id=502, **danfoss),
+        _device("devE", "Tete E", room_id=502, **danfoss),
+        _device("devS", "Capteur S", "014G2480", home_id="1"),
+        _device("devR", "Relais cloud", "014G2479", home_id="1"),
+    ]
+    comp.process_mqtt_message("danfoss2mqtt/bridge/devices", json.dumps(devices))
+    await _history(hass, {"devD": 60.0, "devE": 60.0})
+    for dev_id, base in temperatures.items():
+        own = _register(hass, "sensor", DOMAIN, f"{dev_id}_temperature")
+        _import(hass, own, "°C", _alive(base))
+    await _setpoints(hass, "devD", "devE")
+
+
+async def test_ungrouped_heads_of_one_danfoss_room_are_one_room(hass: HomeAssistant) -> None:
+    await _ungrouped_pair(hass, {"devD": 21.5, "devE": 18.5})
+    told = (await _regulation(hass, circuit="relay:devR"))["devD"]["regulation"]
+    assert told["code"] is None and told["days"] == DAYS
+    # Alone in what is asked: the other head of the room was not read.
+    alone = await _regulation(hass, targets=[{"type": "device", "id": "devD"}])
+    assert alone["devD"]["regulation"]["reasons"] == ["room_incomplete"]
+
+
+async def test_ungrouped_heads_that_share_a_sensor_are_both_judged_with_it(
+    hass: HomeAssistant,
+) -> None:
+    await _ungrouped_pair(hass, {"devD": 20.0, "devE": 20.0, "devS": 21.5}, room_sensor="devS")
+    heads = await _regulation(hass, circuit="relay:devR")
+    for head_id in ("devD", "devE"):
+        told = heads[head_id]["regulation"]
+        assert told["code"] == "open_while_warm" and told["reasons"] == []
+    # The other indicators keep the sensor for the first head only, as before.
+    sources = [heads[i]["temperature_source"] for i in ("devD", "devE")]
+    assert sources == ["room_sensor", "head"]
+
+
+async def test_a_stuck_sensor_is_believed_for_no_head_of_its_room(hass: HomeAssistant) -> None:
+    comp = _store(hass)[DATA_COORDINATOR].companion
+    room = {"group_id": "room_1", "name": "Salle 1", "members": ["0xA1", "0xA2"], "sensor": "0x51"}
+    comp.process_mqtt_message(f"{COORD}/bridge/rooms", json.dumps([room]))
+    sensor = _register(hass, "sensor", "mqtt", "0x51_temperature_zigbee2mqtt")
+    _import(hass, sensor, "°C", lambda _h: 18.0)
+    valve = _register(hass, "sensor", DOMAIN, "0xA1_valve_opening")
+    _import(hass, valve, "%", lambda h: 20.0 + 80.0 * (int(h) % 2))
+    await _history(hass, {"0xA2": 5.0})
+    await _setpoints(hass, "room_1")
+    # The valve of the first head moves, that of the second does not.
+    for head in (await _regulation(hass)).values():
+        assert head["regulation"]["days"] == 0
+        assert head["regulation"]["reasons"] == ["temperature_frozen"]

@@ -36,6 +36,8 @@ import {
   isShort,
   calibrationDoubt,
   notHeating,
+  notRegulating,
+  regulationUnknown,
   headCheck,
   headText,
   medianRise,
@@ -254,7 +256,9 @@ export class DanfossAllyBalancing extends LitElement {
       return html`<div class="reading">${t(this.hass, "heat_cmp_unknown")}</div>`;
     }
     const sometimes =
-      this.analysis.heads.some((h) => isShort(h) || groupOf(h) === "late" || notHeating(h) !== null) ||
+      this.analysis.heads.some(
+        (h) => isShort(h) || groupOf(h) === "late" || notHeating(h) !== null || notRegulating(h) !== null,
+      ) ||
       (this.analysis.comparisons?.bottlenecks?.places.length ?? 0) > 0;
     return html`<div class="reading ${sometimes || missing > 0 ? "" : "fine"}">
       ${t(this.hass, sometimes ? "heat_cmp_none_sometimes" : "heat_cmp_none")}
@@ -470,6 +474,7 @@ export class DanfossAllyBalancing extends LitElement {
     const cols = ["radiator", "reading", "setpoint", "measured", "valve", "full", "rise"] as const;
     const label = (c: (typeof cols)[number]): string => t(this.hass, `heat_col_${c}`);
     const median = medianRise(heads);
+    const unknown = regulationUnknown(heads);
     return html`
       <p class="note">${t(this.hass, "heat_table_order")}</p>
       ${median === null
@@ -477,6 +482,9 @@ export class DanfossAllyBalancing extends LitElement {
         : html`<p class="note">
             ${t(this.hass, "heat_rise_median", { value: `${numberText(this.hass, median)} °C/h` })}
           </p>`}
+      ${unknown > 1
+        ? html`<p class="note">${t(this.hass, "heat_reg_unknown", { n: unknown })}</p>`
+        : nothing}
       <div class="table heads">
         <table>
           <thead>
@@ -505,6 +513,7 @@ export class DanfossAllyBalancing extends LitElement {
   ): TemplateResult {
     const check = headCheck(head);
     const dead = notHeating(head);
+    const astray = notRegulating(head);
     return html`<tr class="head">
         <th scope="row">${this._renderName(head)}</th>
         <td class="what">
@@ -524,6 +533,14 @@ export class DanfossAllyBalancing extends LitElement {
             ? html`<p>
                 <b>${t(this.hass, "heat_check_dead_title")}</b>
                 ${t(this.hass, "heat_check_dead", { n: dead.failed, days: dead.days })}
+              </p>`
+            : nothing}
+          ${astray
+            ? html`<p>
+                <b>${t(this.hass, "heat_check_reg_title")}</b>
+                ${t(this.hass, astray.text, { n: astray.flagged, days: astray.days })}
+                ${astray.both ? t(this.hass, "heat_check_reg_both") : nothing}
+                ${t(this.hass, astray.sensor ? "heat_check_reg_sensor" : "heat_check_reg_head")}
               </p>`
             : nothing}
           ${check

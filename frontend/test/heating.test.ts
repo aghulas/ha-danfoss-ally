@@ -6,6 +6,8 @@ import {
   calibrationDoubt,
   isShort,
   notHeating,
+  notRegulating,
+  regulationUnknown,
   circuitText,
   curveDays,
   excludedHeads,
@@ -549,6 +551,72 @@ describe("matin et calibration", () => {
     expect(notHeating(head("a", "short_net"))).toBeNull();
   });
 
+  describe("tête qui ne semble pas suivre sa consigne", () => {
+    const told = (code: "open_while_warm" | "closed_while_cold" | null, reasons: string[] = [], days = 8) => ({
+      regulation: { code, days, flagged_days: code ? ["2026-01-05", "2026-01-06", "2026-01-07"] : [], reasons },
+    });
+    const row = (over: Partial<HeatingHead>, language: string): string => {
+      const view = Object.assign(new DanfossAllyBalancing(), { hass: { language }, overview: null });
+      const { _renderHead } = view as unknown as { _renderHead(h: HeatingHead, n: number, l: () => string): unknown };
+      return JSON.stringify(_renderHead.call(view, head("a", "normal", over), 7, () => ""));
+    };
+    const table = (heads: HeatingHead[]): string => {
+      const view = Object.assign(new DanfossAllyBalancing(), { hass: { language: "en" }, overview: null });
+      return JSON.stringify(
+        (view as unknown as { _renderTable(r: unknown[], h: HeatingHead[]): unknown })._renderTable([], heads),
+      );
+    };
+
+    it("n'est nommée que si l'intégration la nomme", () => {
+      expect(notRegulating(head("a", "normal", told("open_while_warm", ["no_room_sensor"])))).toEqual({
+        text: "heat_check_reg_open",
+        flagged: 3,
+        days: 8,
+        both: false,
+        sensor: false,
+      });
+      expect(notRegulating(head("a", "normal", told("closed_while_cold", ["open_while_warm"])))).toMatchObject({
+        text: "heat_check_reg_closed",
+        both: true,
+        sensor: true,
+      });
+      for (const over of [{}, { regulation: null }, told(null), told("futur" as never)]) {
+        expect(notRegulating(head("a", "normal", over))).toBeNull();
+      }
+    });
+
+    it("dit ce qui a été vu, combien de jours et quoi vérifier d'abord, sans parler de panne", () => {
+      const open = row(told("open_while_warm", ["no_room_sensor"]), "en");
+      expect(open).toContain("Worth a look");
+      expect(open).toContain("on 3 days out of the 8 judged");
+      expect(open).toContain("covered or badly placed");
+      expect(open).toContain("low confidence");
+      const closed = row(told("closed_while_cold", ["open_while_warm"]), "fr");
+      expect(closed).toContain("3 jours sur les 8 jugés");
+      expect(closed).toContain("Voyez d'abord une fenêtre ou une porte ouverte, ou détectée à tort");
+      expect(closed).toContain("L'inverse a aussi été vu");
+      expect(closed).toContain("confiance moyenne");
+      for (const text of [open, closed]) {
+        expect(text).not.toMatch(/faulty|panne|défaut/i);
+      }
+      expect(row(told(null), "en")).not.toContain("follow its setpoint");
+    });
+
+    it("dit une fois combien n'ont pas pu être jugées", () => {
+      const unknown = told(null, ["covered_without_sensor"], 0);
+      const heads = [
+        head("a", "normal", unknown),
+        head("b", "normal", { regulation: null }),
+        head("c", "normal", told(null)),
+        head("d", "not_heated", { regulation: null }),
+        head("e", "normal"),
+      ];
+      expect(regulationUnknown(heads)).toBe(2);
+      expect(table(heads).split("whether the head follows its setpoint")).toHaveLength(2);
+      expect(table(heads.slice(1))).not.toContain("whether the head follows its setpoint");
+    });
+  });
+
   it("signale une vanne non calibrée, et elle seule", () => {
     const confidence = { level: "low" as const, reasons: ["valve_not_calibrated"] };
     expect(calibrationDoubt(head("a", "normal", { confidence }))).toBe(true);
@@ -619,6 +687,10 @@ describe("comparaisons", () => {
         [{ reading: "normal" }, "nothing to adjust"],
         [{ reading: "catching_up" }, "or do not seem to heat"],
         [{ reading: "normal", no_rise: dead }, "or do not seem to heat"],
+        [
+          { reading: "normal", regulation: { code: "open_while_warm", days: 5, flagged_days: ["a", "b", "c"], reasons: [] } },
+          "follow their setpoint",
+        ],
       ];
       for (const [over, text] of cases) {
         const base = compared(none1);

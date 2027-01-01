@@ -130,6 +130,11 @@ class HeadSeries:
     ``calibration``: whether the head knows its valve's travel, as it reports it **now**; None when
     it does not tell. ``sensor``: which room sensor; the radiators that share one give one reading
     of the room, not several.
+
+    For ``heating_regulation`` only: ``linked``, all the history of the room sensor linked to the
+    room, however little there is (empty: none; None: no sensor linked); ``linked_sensor``, which
+    one; ``covered``, the head is in covered-radiator mode **now**; ``room``, every head of its
+    room, itself included, even one that is not among the heads read.
     """
 
     head_id: str
@@ -140,6 +145,10 @@ class HeadSeries:
     own: Series = field(default_factory=dict)
     calibration: str | None = None
     sensor: str | None = None
+    linked: Series | None = None
+    linked_sensor: str | None = None
+    covered: bool = False
+    room: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

@@ -420,7 +420,7 @@ cached state** — no extra cloud call (added in 0.6.0, axis D).
 Figures and codes to help balance the radiators and choose the heating curve, from the heads, the
 room sensors and the boiler relays only. They say where to look; they command nothing, and give no
 sentence (the frontend translates the codes). Computation: `heating_indicators.py` (pure); circuits
-and history: `heating_history.py`.
+and history: `heating_history.py`; `regulation` of a head: `heating_regulation.py` (pure).
 
 **What the heads cannot tell**: the water temperature and the outdoor one (unless the user chose
 sensors for them, §3.11), the flow in a radiator, the cause of a lack of heat. Hence no confidence above `medium`: only a check on site
@@ -493,6 +493,7 @@ can raise it.
     "setpoint": 21.0, "temperature": 19.6, "gap": -1.4, "valve_mean": 93.0,
     "full_open_share": 0.8, "nearly_closed_share": 0.0, "short_share": 0.65, "stalled_share": 0.58,
     "no_rise": {"days": 6, "failed_days": ["2026-01-06"], "not_heating": false},
+    "regulation": {"code": null, "days": 8, "flagged_days": [], "reasons": ["no_room_sensor"]},
     "rise": {"c_per_h": 1.1, "mornings": 8, "relay_checked": true},
     "throttle_candidate": false, "calibration": "found",
     "head_temperature": 19.6,
@@ -553,6 +554,65 @@ within 0.5 °C of the setpoint at some time. `not_heating`: at least 3 failed da
 closed lockshield valve, but a door often open or a radiator far too small look the same. It does not
 change `reading`. In a room with several radiators the others can hide it, and so can people, the sun, or the rebound after airing the room. `null` when the radiator does not
 count for the circuit.
+
+**Seems not to regulate** (`regulation`, a field apart: it changes neither `reading`, the reading of the
+circuit, the comparisons of §3.9 nor the journal of §3.8). It commands nothing. Finding no head is the normal
+result.
+
+| `code` | Seen, at the same step |
+|---|---|
+| `open_while_warm` | valve ≥ 50 %, 1 °C or more above the setpoint, and the room 0.5 °C or more above it |
+| `closed_while_cold` | valve ≤ 10 %, 1 °C or more under the setpoint, and the room 0.5 °C or more under it |
+| `null` | nothing found if `days` is above 0; **not judged** if `days` is 0, and `reasons` says why |
+
+- **Steps read**: 15 minutes, occupied days and hours, setpoint at comfort (15 °C at least), known and
+  within 0.3 °C over the last 90 minutes.
+- **Temperature**: the room sensor's when one is linked, else the head's own. The link is the one the bridge
+  or the room's configuration declares, even to a sensor absent from the fleet. A step the sensor does not
+  cover is skipped: unlike for `reading` (80 % rule below), the head's own never replaces it. So
+  `temperature_source` can be `"head"` while this field kept to the sensor.
+- **The room**: with several heads and no linked sensor, the mean of what **all** its heads read; else the
+  same temperature. Its heads: those of the schedule group, and those the bridge puts in the same Danfoss
+  room (`danfoss.room_id`), grouped or not; the volumes of §3.10 are not followed. A step where one of them
+  has no usable value is skipped: none, covered, 30 °C or more, stuck, not in the circuit read, or listed
+  in the room but absent from the fleet.
+- **Days**: the steps of a day add up, in a row or not. 90 minutes flag the day. A head is named from 3
+  flagged days and one third of `days`, the days judged. `flagged_days` is filled for a head named only.
+  Both signs: the one with more flagged days is named, `closed_while_cold` when they are equal, and the
+  other code is added to `reasons`.
+- **Minimum**: 3 days and 12 hours judged.
+- **Stuck temperature**: the same value (to 0.01 °C) for 6 hours or more while the valve moves by 5 % or more.
+  The days whose occupied hours it touches are dropped. For a room sensor, the valve of any head read that
+  shares it counts, and the day is dropped for all of them.
+
+`reasons` of a head judged: `no_room_sensor` (confidence `low`; without it, `medium`), and the other code if seen
+too. Of a head not judged: `hourly_means`, `no_valve_history`, `setpoint_not_read`, `setpoint_not_steady`,
+`covered_without_sensor` (covered-radiator mode, as it is today, and no linked sensor), `sensor_history_missing`,
+`no_temperature_history`, `suspect_temperature` (the head itself reads 30 °C or more), `temperature_frozen`,
+`room_incomplete`, `not_enough_data`. Only the most frequent cause is given, after `not_enough_data` when part of
+the steps could be judged. The whole field is null when there is nothing to judge: room not heated, or occupancy
+unknown.
+
+What to check first. `open_while_warm`: head covered or badly placed, heat from elsewhere, valve stuck open,
+setpoint. `closed_while_cold`: **window or door open, or wrongly detected by the head** (open windows are not left
+out), stuck valve pin, head badly mounted.
+
+Limits:
+
+- The thresholds come from one site over eight days, with faults added by calculation: they are not proven elsewhere.
+  The 5 % of a stuck temperature is a choice.
+- A valve that leaks while it reports closed is not seen.
+- Without a room sensor the temperature is read beside the radiator.
+- Heads outside a schedule group whose bridge gives no `danfoss.room_id` are each judged as if alone.
+- A linked sensor is trusted as it is, even one that the heads do not follow. The room thermostat cannot tell: it
+  shows that very sensor, and nothing read here says which temperature a head regulates on. The link is today's too.
+- A covered-radiator mode that the bridge does not report counts as not covered, and the direct-cloud mode does not
+  know which sensor is linked: the head is then judged on its own reading.
+
+**"Heating" does not mean the same thing on the two bridges** (checked on records), which is why it is not used here.
+On a Danfoss gateway it means roughly that the room is below its setpoint: a valve may be open while it says idle,
+for example when preheating. On Zigbee2MQTT it means that the valve is open. Do not compare the two, nor add up
+heating hours across bridges.
 
 `throttle_candidate`: `well_served` in a circuit where another radiator is short of heat or late. `rise` is
 the median over the mornings (3 at least) of the warm-up speed in the 3 hours before occupancy, valve
@@ -1975,9 +2035,10 @@ explains, the user decides, nothing is set. Address `/balancing`. Reads `heating
   - Inside a room, the same order. Ties: the group, then the name (#2 before #10), then the id.
 - **Table**, folded: every radiator, with its setpoint, temperature, opening, time
   fully open and warm-up speed (with the median of the circuit from 3 radiators up, for comparison
-  only), what to check on site, a radiator that does not seem to heat (`no_rise.not_heating`, with its days), a valve the head says it has not calibrated, and its confidence with every reason in a plain sentence. A
+  only), what to check on site, a radiator that does not seem to heat (`no_rise.not_heating`, with its days), a head that does not seem to follow its setpoint (`regulation`, with its days, what to check first and the confidence), a valve the head says it has not calibrated, and its confidence with every reason in a plain sentence. A
   `throttle_candidate` is sent back to the comparisons. A radiator links to its room
-  page when the room is in `overview`.
+  page when the room is in `overview`. Above the table, one line counts the heated radiators whose `regulation` could
+  not be judged, from two up.
 - **Errors**: each code of §5.4 this command can return has its sentence, as do a refusal of rights
   and an older integration that does not know the command.
 - **Touch** (2.11.0): on a phone or a touch screen, the buttons, links and fields of this tab and

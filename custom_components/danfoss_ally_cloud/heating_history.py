@@ -29,6 +29,7 @@ from .companion_relays import relay_slug
 from .const import DATA_COORDINATOR, DOMAIN
 from .heating_bottleneck import bottlenecks
 from .heating_pairs import compare_heads, divide
+from .heating_regulation import regulation
 from .heating_weather import add_weather
 from .ops_common import OperationError
 from .ops_views import _sensor_rooms
@@ -279,6 +280,10 @@ class _Head:
     setpoint: str | None
     climate: str | None
     calibration: str | None = None
+    # For ``regulation`` only. The sensor declared for the room, even one absent from the fleet.
+    sensor_linked: bool = False
+    linked_temperature: str | None = None
+    room_heads: tuple[str, ...] = ()  # those outside the circuit or the fleet included
 
 
 def _reading_id(
@@ -300,6 +305,24 @@ def _reading_id(
     return next((entity_id for entity_id in found if entity_id is not None), None)
 
 
+def _room_heads(coordinator: DanfossCoordinator, target_id: str, head_id: str) -> tuple[str, ...]:
+    """Every head of a head's room: its schedule group and its Danfoss room, where known.
+
+    A member absent from the fleet is kept: without it the room is incomplete.
+    """
+    companion = getattr(coordinator, "companion", None)
+    cloud_room: dict[str, str] = companion.head_cloud_room if companion is not None else {}
+    own = cloud_room.get(head_id)
+    same_room = [i for i, room in cloud_room.items() if own is not None and room == own]
+    return tuple(
+        dict.fromkeys(
+            i
+            for i in (head_id, *coordinator.room_members(target_id), *same_room)
+            if (dev := coordinator.data.get(i)) is None or dev.is_head
+        )
+    )
+
+
 @callback
 def _resolve_heads(hass: HomeAssistant, store: dict, circuit: _Circuit) -> list[_Head]:
     coordinator: DanfossCoordinator = store[DATA_COORDINATOR]
@@ -307,6 +330,8 @@ def _resolve_heads(hass: HomeAssistant, store: dict, circuit: _Circuit) -> list[
     companion = getattr(coordinator, "companion", None)
     calibration = companion.valve_calibration if companion is not None else {}
     sensor_of = {room: sensor for sensor, room in _sensor_rooms(coordinator).items()}
+    # The direct-cloud coordinator knows no link.
+    declared: dict[str, str] = getattr(coordinator, "declared_sensors", dict)()
     heads = []
     for room in circuit.payload["rooms"]:
         target_id = room["target"]["id"]
@@ -318,6 +343,10 @@ def _resolve_heads(hass: HomeAssistant, store: dict, circuit: _Circuit) -> list[
         sensor_temperature = (
             _reading_id(registry, coordinator, sensor, "temperature") if sensor else None
         )
+        linked = declared.get(target_id)
+        linked_temperature = (
+            _reading_id(registry, coordinator, linked, "temperature") if linked else None
+        )
         heads += [
             _Head(
                 dev=coordinator.data[head_id],
@@ -328,6 +357,9 @@ def _resolve_heads(hass: HomeAssistant, store: dict, circuit: _Circuit) -> list[
                 setpoint=setpoint,
                 climate=climate,
                 calibration=calibration.get(head_id),
+                sensor_linked=linked is not None,
+                linked_temperature=linked_temperature,
+                room_heads=_room_heads(coordinator, target_id, head_id),
             )
             for head_id in room["head_ids"]
         ]
@@ -447,6 +479,14 @@ def _head_series(head: _Head, history: _History) -> hi.HeadSeries:
         sensor=head.sensor_temperature if use_sensor else None,
         own=own,
         calibration=head.calibration,
+        linked=(
+            history.statistics.get(head.linked_temperature or "", {})
+            if head.sensor_linked
+            else None
+        ),
+        linked_sensor=head.linked_temperature,
+        covered=head.dev.radiator_covered is True,
+        room=head.room_heads,
     )
 
 
@@ -504,7 +544,10 @@ async def analysis(
     registry = er.async_get(hass)
     heads = _resolve_heads(hass, store, circuit)
     statistic_ids = {
-        i for h in heads for i in (h.valve, h.temperature, h.sensor_temperature, h.setpoint) if i
+        i
+        for h in heads
+        for i in (h.valve, h.temperature, h.sensor_temperature, h.linked_temperature, h.setpoint)
+        if i
     }
     probe_ids = {kind: (own or {}).get("entity_id") for kind, own in (probes or {}).items()}
     statistic_ids.update(i for i in probe_ids.values() if i)
@@ -580,6 +623,7 @@ async def analysis(
             step_s=step_s,
             relay_on=history.relay_on,
         )
+        regulates = regulation(series, result["occupancy"], tz, step_s=step_s)
         if volumes is not None:
             compared["lost_volumes"] = [
                 {"volume": v["id"], "name": v["name"], "heads": [h["name"] for h in v["heads"]]}
@@ -604,6 +648,7 @@ async def analysis(
                     "target": head.room["target"],
                     "temperature_source": "room_sensor" if own.room_sensor else "head",
                     **result["heads"][head.dev.id],
+                    "regulation": regulates[head.dev.id],
                     "parts": head_parts[head.dev.id],
                 }
                 for head, own in zip(heads, series, strict=True)

@@ -496,6 +496,16 @@ export interface HeatingHead {
   stalled_share?: number | null;
   /** La pièce monte-t-elle quand les autres montent (contrat §3.7) ; `null` : non jugé. */
   no_rise?: { days: number; failed_days: string[]; not_heating: boolean } | null;
+  /**
+   * La tête suit-elle sa consigne (contrat §3.7). `days` nul : non jugée, `reasons` dit pourquoi ;
+   * `null` : rien à juger ; absent d'une intégration plus ancienne.
+   */
+  regulation?: {
+    code: "open_while_warm" | "closed_while_cold" | null;
+    days: number;
+    flagged_days: string[];
+    reasons: string[];
+  } | null;
   rise: { c_per_h: number | null; mornings: number; relay_checked: boolean };
   throttle_candidate: boolean;
   /** La tête connaît-elle la course de sa vanne, aujourd'hui ; `null` : elle ne le dit pas. */

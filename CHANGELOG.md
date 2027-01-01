@@ -6,7 +6,7 @@
 
 - **New value `preheating`** of a thermostat's `hvac_action` (head and room, MQTT Companion mode): the head heats ahead
   of its next setpoint. It used to be `heating`. An automation or a template that tests `heating` must now accept both.
-  Only for heads on `danfoss2mqtt`, once the integration and the bridge both use the next `pydanfoss-cloud`.
+  Only for heads on `danfoss2mqtt`, once the integration and the bridge both use `pydanfoss-cloud` 0.26.0.
 - **Window sensors may read `unknown`** where they said "closed": when the head's open-window detection is switched off,
   or in covered-radiator mode while no open window is reported. Such a head proves nothing. With detection switched
   off, an "open" left over is unknown too, unless the bridge reports an opening commanded from outside. A head that
@@ -16,11 +16,15 @@
 
 - Repairs, in English and French, which clear by themselves:
   - the `danfoss2mqtt` bridge has stopped (offline for 5 minutes, counted from when Home Assistant first sees it so);
-  - the Danfoss cloud no longer answers the bridge (add-on 0.1.17 or later). With the next bridge version, the text
-    tells a refused login and a network failure from a failure of the cloud itself.
-- The connectivity sensor of the bridge has a `cloud_reason` attribute while its reads fail (next bridge version).
+  - the Danfoss cloud no longer answers the bridge (add-on 0.1.17 or later). With a bridge on `pydanfoss-cloud` 0.26.0, the
+    text tells a refused login and a network failure from a failure of the cloud itself.
+- The connectivity sensor of the bridge has a `cloud_reason` attribute while its reads fail (bridge on `pydanfoss-cloud` 0.26.0).
 - Side panel and room card: "No open-window detection" also marks the heads whose detection is switched off. A zone no
   longer counts the "open" such a Zigbee2MQTT head may have kept.
+- "Balancing" tab, "Radiator by radiator": names the heads that do not seem to follow their setpoint, valve open in a room
+  that is too warm or closed in one that is too cold, on at least 3 days. It says on how many days and what to check first.
+  Read only, and worth a look, not a diagnosis: the thresholds come from one site over eight days. A head that could not
+  be judged is counted apart. New field `regulation` in the answer of `heating/analysis`.
 
 **Changed**
 

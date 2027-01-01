@@ -56,14 +56,16 @@ MARGIN = "margin"
 BETWEEN = "between"
 
 
-def _settled(setpoint: Series, ts: float, step_s: float) -> bool:
+def _settled(
+    setpoint: Series, ts: float, step_s: float, tolerance: float = SAME_SETPOINT_C
+) -> bool:
     """Whether the setpoint is known and has not moved for ``SETTLED_S``."""
     now = setpoint.get(ts)
     if now is None:
         return False
     for i in range(1, max(1, round(SETTLED_S / step_s)) + 1):
         before = setpoint.get(ts - i * step_s)
-        if before is None or abs(before - now) > SAME_SETPOINT_C:
+        if before is None or abs(before - now) > tolerance:
             return False
     return True
 
