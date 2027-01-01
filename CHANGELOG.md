@@ -1,5 +1,44 @@
 # Changelog
 
+## Unreleased
+
+**Breaking changes**
+
+- **New value `preheating`** of a thermostat's `hvac_action` (head and room, MQTT Companion mode): the head heats ahead
+  of its next setpoint. It used to be `heating`. An automation or a template that tests `heating` must now accept both.
+  Only for heads on `danfoss2mqtt`, once the integration and the bridge both use the next `pydanfoss-cloud`.
+- **Window sensors may read `unknown`** where they said "closed": when the head's open-window detection is switched off,
+  or in covered-radiator mode while no open window is reported. Such a head proves nothing. With detection switched
+  off, an "open" left over is unknown too, unless the bridge reports an opening commanded from outside. A head that
+  does not say whether its detection is on keeps its sensor as before. The direct-cloud mode follows the same rule.
+
+**Added**
+
+- Repairs, in English and French, which clear by themselves:
+  - the `danfoss2mqtt` bridge has stopped (offline for 5 minutes, counted from when Home Assistant first sees it so);
+  - the Danfoss cloud no longer answers the bridge (add-on 0.1.17 or later). With the next bridge version, the text
+    tells a refused login and a network failure from a failure of the cloud itself.
+- The connectivity sensor of the bridge has a `cloud_reason` attribute while its reads fail (next bridge version).
+- Side panel and room card: "No open-window detection" also marks the heads whose detection is switched off. A zone no
+  longer counts the "open" such a Zigbee2MQTT head may have kept.
+
+**Changed**
+
+- The areas of the side panel count a preheating thermostat as heating.
+- README: installation guide from the broker to the integration, and what to check when something is missing.
+- The oldest Home Assistant declared is 2025.1.0, the oldest one the tests run on (2024.12.0 before).
+
+**Fixed**
+
+- No "boiler relay offline" notice while the Danfoss cloud does not answer the bridge: the bridge then shows every
+  device offline, which says nothing about the relay. A notice already open stays until the cloud answers again.
+  The time without an answer no longer counts towards the 30 minutes either: a relay that comes back a little after
+  the cloud raises nothing.
+
+Tested on synthetic data only. Not tried on real hardware: a head that preheats, a head whose detection is switched
+off, an opening commanded from outside, and a real outage of the bridge, the cloud or the login. What is written to the
+heads does not change.
+
 ## 2.22.0 — Heads that do not detect an open window
 
 **Added**

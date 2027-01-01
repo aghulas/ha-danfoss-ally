@@ -1,5 +1,6 @@
 """Home Assistant Repairs issues: offline gateways and boiler relays, head faults, head <-> cloud
-divergence, alarms of a boiler relay driven by a room coordinator.
+divergence, alarms of a boiler relay driven by a room coordinator, ``danfoss2mqtt`` bridge
+stopped or without the cloud.
 
 Issues are non-fixable warnings that are created automatically when a problem is observed in the
 coordinator fleet state and deleted automatically as soon as the device recovers (or the entry is
@@ -65,6 +66,21 @@ RELAY_STATUS_LOST_GRACE_S = 120.0
 _ACTIVE_RELAY_OFFLINE: dict[str, set[str]] = {}
 # A relay that drops out for a few minutes and comes back raises nothing.
 RELAY_OFFLINE_GRACE_S = 1800.0
+# ``danfoss2mqtt`` bridges, tracked apart: stopped, or no longer answered by the Danfoss cloud.
+_ACTIVE_BRIDGE_ISSUES: dict[str, set[str]] = {}
+# Per entry, per issue id above: since when its cause lasts.
+_BRIDGE_SINCE: dict[str, dict[str, float]] = {}
+# Long enough for an add-on update, or for the bridge to start along with Home Assistant.
+BRIDGE_STOPPED_GRACE_S = 300.0
+# A bridge that starts again says ``online`` just before it replaces the ``stale`` of its last run.
+CLOUD_STALE_GRACE_S = 60.0
+# A bridge waiting for its first read sends ``bridge/cloud`` at every poll. It is still running for
+# this long after the last one, or for its own ``stale_after_s`` (three polls at least) if longer.
+CLOUD_HEARD_S = 1200.0
+_CLOUD_ISSUE_KEYS = {
+    "login_refused": "danfoss_cloud_login_refused",
+    "network": "danfoss_cloud_network",
+}
 
 
 def _opaque(entry_id: str, dev_id: str) -> str:
@@ -460,8 +476,10 @@ def sync_relay_offline(
 
     ``tracker`` is brought up to date here. ``is_current(device id)``: does its source answer
     right now (bridge online, last cloud poll succeeded): when it does not, the relay's state is
-    unknown, so nothing is raised and an issue already open stands. The issue goes away as soon as
-    the relay is back or leaves the fleet. Its id is stable: never two for one relay.
+    unknown, so nothing is raised and an issue already open stands. That time does not count towards
+    the grace: a bridge without the cloud shows its relays offline, and they may come back a little
+    after it. The issue goes away as soon as the relay is back or leaves the fleet. Its id is
+    stable: never two for one relay.
     """
     clock = companion_relays._wall_now() if now is None else now
     tracker.update(devices.values(), clock, is_current)
@@ -476,7 +494,7 @@ def sync_relay_offline(
             if issue_id in previous:
                 current.add(issue_id)
             continue
-        if clock - since.at < RELAY_OFFLINE_GRACE_S:
+        if tracker.seen_offline_s(dev.id, clock) < RELAY_OFFLINE_GRACE_S:
             continue
         current.add(issue_id)
         ir.async_create_issue(
@@ -501,6 +519,76 @@ def sync_relay_offline(
         _ACTIVE_RELAY_OFFLINE.pop(entry_id, None)
 
 
+def _waits_for_first_read(companion: Any, prefix: str, clock: float) -> bool:
+    """True for a bridge that runs but stays ``offline``, having read nothing since it started."""
+    read = companion.cloud_documents.get(prefix, {}).get("read", {})
+    limit = read.get("stale_after_s")
+    limit = max(CLOUD_HEARD_S, limit) if isinstance(limit, (int, float)) else CLOUD_HEARD_S
+    return bool(
+        read.get("last_success") is None
+        and read.get("failures")
+        and clock - companion.cloud_heard_at[prefix] < limit
+    )
+
+
+@callback
+def sync_cloud_bridges(
+    hass: HomeAssistant, entry_id: str, companion: Any, now: float | None = None
+) -> None:
+    """Raise / clear the two notices of a ``danfoss2mqtt`` bridge, never both at once.
+
+    - ``cloud_bridge_stopped``: it has been offline for ``BRIDGE_STOPPED_GRACE_S``, counted from
+      when Home Assistant first saw it so. Only a bridge known by its devices or its
+      ``bridge/cloud``: a prefix nothing ever used raises nothing.
+    - ``danfoss_cloud_*``: it runs, but its reads of the cloud are ``stale``. The text follows the
+      bridge's ``reason``; without one (older bridge) it is the general one. An open notice stands
+      while the bridge starts again, until a read works.
+    """
+    clock = companion_relays._wall_now() if now is None else now
+    previous = _ACTIVE_BRIDGE_ISSUES.get(entry_id, set())
+    started = _BRIDGE_SINCE.get(entry_id, {})
+    since: dict[str, float] = {}
+    current: set[str] = set()
+
+    def _lasts(issue_id: str, grace: float) -> bool:
+        since[issue_id] = started.get(issue_id, clock)
+        return clock - since[issue_id] >= grace
+
+    def _raise(issue_id: str, key: str, prefix: str) -> None:
+        current.add(issue_id)
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=key,
+            translation_placeholders={"prefix": prefix},
+        )
+
+    for prefix in companion.cloud_bridges():
+        stopped_id = f"cloud_bridge_stopped_{entry_id}_{prefix}"
+        cloud_id = f"danfoss_cloud_{entry_id}_{prefix}"
+        status = companion.cloud_status.get(prefix, {})
+        if companion.bridge_online.get(prefix, False) or _waits_for_first_read(
+            companion, prefix, clock
+        ):
+            if status.get("cloud_read") == "stale":
+                if _lasts(cloud_id, CLOUD_STALE_GRACE_S) or cloud_id in previous:
+                    key = _CLOUD_ISSUE_KEYS.get(status.get("cloud_reason"), "danfoss_cloud_silent")
+                    _raise(cloud_id, key, prefix)
+            elif status.get("cloud_read") == "starting" and cloud_id in previous:
+                current.add(cloud_id)
+        elif _lasts(stopped_id, BRIDGE_STOPPED_GRACE_S):
+            _raise(stopped_id, "cloud_bridge_stopped", prefix)
+        elif cloud_id in previous:
+            current.add(cloud_id)
+    for stale_id in previous - current:
+        ir.async_delete_issue(hass, DOMAIN, stale_id)
+    _ACTIVE_BRIDGE_ISSUES[entry_id] = current
+    _BRIDGE_SINCE[entry_id] = since
+
+
 @callback
 def clear_repairs(hass: HomeAssistant, entry_id: str) -> None:
     """Remove all Repairs issues owned by ``entry_id`` (called on unload)."""
@@ -514,5 +602,8 @@ def clear_repairs(hass: HomeAssistant, entry_id: str) -> None:
         ir.async_delete_issue(hass, DOMAIN, issue_id)
     for issue_id in _ACTIVE_RELAY_OFFLINE.pop(entry_id, ()):
         ir.async_delete_issue(hass, DOMAIN, issue_id)
+    for issue_id in _ACTIVE_BRIDGE_ISSUES.pop(entry_id, ()):
+        ir.async_delete_issue(hass, DOMAIN, issue_id)
+    _BRIDGE_SINCE.pop(entry_id, None)
     _RELAY_STALE_SINCE.pop(entry_id, None)
     _HOLIDAY_SEEN.pop(entry_id, None)

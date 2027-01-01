@@ -146,7 +146,11 @@ All times are `HH:MM` strings over 24 h, from `00:00` to `23:59`. Days are named
 - `radiator_covered`: covered-radiator mode (attribute `0x4016`), used with a room sensor; `null` when
   not reported (with `danfoss2mqtt`, always known from `pydanfoss-cloud` 0.24.0). Danfoss turns the head's own
   open-window detection off in that mode ([D] of `z2m-cloud-parity.md` §5.7), so a `window_open` of `false`
-  proves nothing there: the UI says "No open-window detection" instead of "Window closed".
+  proves nothing there: the UI says "No open-window detection" instead of "Window closed". It says the same of a
+  head whose detection is switched off.
+- `window_open` is `null` when the head cannot tell: detection switched off (`window_detection` `false`; an opening
+  commanded from outside, `window_open_internal` `external_open`, still counts as open), or covered-radiator mode
+  while it does not say "open". The `window` binary sensor is then unknown.
 - `mode_displayed` is the head's own mode: `null` for a Zigbee2MQTT head, which has none. The UI then
   shows the mode of its room.
 - `valve_exercise` (2.11.0): this head's `heat_request` is proven to be a valve exercise, not a
@@ -188,6 +192,8 @@ All times are `HH:MM` strings over 24 h, from `00:00` to `23:59`. Days are named
   `heating` is then `false`, while the thermostat's `hvac_action` still follows the valves. The
   thermostat of a room coordinator's room has the same `valve_exercise` attribute, which the
   recorder keeps for §8.4.
+- The thermostat's `hvac_action` is `preheating` instead of `heating` when one online head both heats and preheats
+  (Companion mode, heads on `danfoss2mqtt` only); `heating` is `true` all the same.
 - `writable`: the room's product is in `WRITE_VERIFIED_PRODUCTS` (setpoint write allowed on the
   room `climate`). `climate_entity_id`: the room thermostat's entity id (resolved from the entity
   registry, `unique_id = group_id`), or `null` if not registered yet. The room card uses it to call
@@ -320,7 +326,7 @@ cached state** — no extra cloud call (added in 0.6.0, axis D).
 }
 ```
 - **Heads that do not detect an open window** (`window_blind`): how many heads of the room are in
-  covered-radiator mode (`radiator_covered` of §3.3). The room page says it; it is a property of the
+  covered-radiator mode or have their detection switched off (`radiator_covered`, `window_detection` of §3.3). The room page says it; it is a property of the
   setup, not a fault, so the room stays "OK". 0 when not reported.
 - **Relay rooms** (`linked_room_names`, 2.0.13): the names of the rooms that drive the relay
   (those counted by `linked_rooms`), sorted. They are Tuya *room* names, a different id space from
@@ -1692,8 +1698,10 @@ sidebar entry; `require_admin` is false (read-only view). Reads `overview` (§3.
 - **Boiler relay offline** (both modes, 2.10.0): a relay offline without a break for 30 minutes
   raises the Repairs issue `relay_offline`, which says that the call for heat *may* not reach the boiler. It
   clears by itself when the relay is back. Nothing is raised while the source does not answer (bridge
-  offline, failed cloud poll), and an issue already open then stands. The delay restarts with Home
-  Assistant; the issue id is stable, so a relay never has two.
+  offline or its cloud reads `stale`, failed cloud poll), and an issue already open then stands. That time does
+  not count towards the 30 minutes, so a relay that comes back a little after its bridge raises nothing. The delay
+  restarts with Home Assistant; the issue id is stable, so a relay never has two. The bridge's own trouble has its
+  own issues: stopped, or without the Danfoss cloud (`docs/companion-contract.md` §2.0).
 - **Navigation** (2.0.11): the panel has one address per level under its URL prefix, read from
   the `route` Home Assistant gives a custom panel (`{ prefix, path }`): an empty path is the
   building (the overview above), `/room/<id>` is a room, `<id>` being the room's `id` in `overview`

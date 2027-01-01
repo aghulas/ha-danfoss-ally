@@ -83,6 +83,7 @@ import type {
 } from "./types";
 // The visual editor returned by `getConfigElement`: it must be in the bundle, or Lovelace shows
 // an empty editor for this card (the schedule card imports its own the same way).
+import { windowBlind } from "./element";
 import "./room-card-editor";
 import { CARD_VERSION, needsReload } from "./version";
 import {
@@ -953,7 +954,7 @@ export class DanfossAllyRoomCard extends LitElement {
           ${head.window_open
             ? renderBadge("warn", ICON_WINDOW, t(this.hass, "head_window_open"))
             : nothing}
-          ${head.radiator_covered && !head.window_open
+          ${windowBlind(head)
             ? renderBadge("muted", ICON_WINDOW, t(this.hass, "head_window_blind"))
             : nothing}
           ${head.child_lock

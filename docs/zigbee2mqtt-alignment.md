@@ -28,7 +28,7 @@ Access: `R` = published and readable, `RW` = also settable.
 | Measured temperature | `local_temperature` | R | `current_temperature` of the climate, plus a `temperature` sensor per head | None in the climate; ours has an extra per-head sensor |
 | Target temperature | `occupied_heating_setpoint` | RW, 5–35, step 0.5 | `temperature`, 5–35 (or the head's bounds), step `SETPOINT_STEP` | Same range. Ours is only writable in comfort / setback mode, and read-only on an isolated head without `enable_cloud_mqtt` |
 | Mode | `system_mode` = `heat` only | RW | `hvac_modes` = `heat` only | None |
-| Action | `running_state` (`idle` / `heat`) | R | `hvac_action` (`idle` / `heating`), from DP 3 with valve opening as fallback | None |
+| Action | `running_state` (`idle` / `heat`) | R | `hvac_action` (`idle` / `heating`, or `preheating` on `danfoss2mqtt`), from DP 3 with valve opening as fallback | None |
 | Valve opening | `pi_heating_demand`, 0–100 % | R | `valve_opening` sensor (DP 170) | Name; Zigbee2MQTT's has no `state_class`, so no long-term statistics: under the Companion this integration also creates its own for a Zigbee2MQTT head |
 | Scheduled setpoint | `occupied_heating_setpoint_scheduled` | RW | no single equivalent: comfort / setback / pause `number` entities and the weekly schedule | Different model, see §5 |
 
@@ -64,10 +64,10 @@ Access: `R` = published and readable, `RW` = also settable.
 |---|---|---|---|---|---|
 | Battery | `battery`, diagnostic | R | `sensor`, diagnostic | `sensor` `battery`, diagnostic | None (batch A) |
 | Fault | `system_status_code`, diagnostic | R | `sensor` | `sensor` `fault`, diagnostic (decoded bit list) | Name only |
-| Window | `window_open_internal` (`quarantine`, `closed`, `hold`, `open`, `external_open`), diagnostic | R | `sensor` (enum) | `binary_sensor` `window` (DP 25) | Ours is two-state and a primary entity. The five states are readable through the tunnel (`0x4000`) only |
+| Window | `window_open_internal` (`quarantine`, `closed`, `hold`, `open`, `external_open`), diagnostic | R | `sensor` (enum) | `binary_sensor` `window` (DP 25) | Ours is open, closed, or unknown when the head does not detect, and a primary entity. The five states are readable through the tunnel (`0x4000`) only |
 | Heat request | `heat_required`, diagnostic | R | `binary_sensor` | `binary_sensor` `heat_required`, diagnostic (DP 162) | None (batch A) |
 | Mounting mode | `mounted_mode_active`, diagnostic | R | `binary_sensor` | `binary_sensor` `mounting_mode`, diagnostic (DP 149) | Name only (batch A) |
-| Preheat running | `preheat_status` | R | `binary_sensor` | decoded (`preheat`, DP 172 bit 1), carried by the `preheat` switch | Different meaning to check: Z2M's is "preheating now", ours is "preheat enabled" |
+| Preheat running | `preheat_status` | R | `binary_sensor` | `hvac_action` `preheating` of the thermostat (DP 123, heads on `danfoss2mqtt` only) | No entity of its own. The `preheat` switch is something else: "preheat enabled" (DP 172 bit 1) |
 | Preheat time | `preheat_time` | R | `sensor` | not read | Missing |
 | Setpoint change source | `setpoint_change_source` (`manual`, `schedule`, `externally`), diagnostic | R | `sensor` (enum) | `sensor` `setpoint_source` (enum, diagnostic), same three value names | None (batch B) |
 | Adaptation status | `adaptation_run_status` | R | `sensor` (enum) | tunnel `adaptation_state` → `adaptation_done` | Missing entity |

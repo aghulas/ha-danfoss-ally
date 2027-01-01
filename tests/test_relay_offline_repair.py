@@ -108,6 +108,39 @@ async def test_unknown_state_neither_raises_nor_clears(hass: HomeAssistant) -> N
     assert len(_issues(hass)) == 1
 
 
+async def test_short_silences_of_the_source_do_not_restart_the_grace(hass: HomeAssistant) -> None:
+    """One failed poll now and then must not hide a relay that is really offline."""
+    fleet = {"r1": relay("r1", online=False)}
+    tracker = OfflineTracker()
+    for i in range(3):  # 800 s offline, then 200 s without an answer
+        _sync(hass, fleet, tracker, T0 + i * 1000)
+        _sync(hass, fleet, tracker, T0 + i * 1000 + 800, current=False)
+        _sync(hass, fleet, tracker, T0 + i * 1000 + 900, current=False)
+        assert _issues(hass) == []
+    _sync(hass, fleet, tracker, T0 + 3000)
+    (issue,) = _issues(hass)
+    assert issue.translation_placeholders is not None
+    assert issue.translation_placeholders["since"] == dt_util.as_local(
+        dt_util.utc_from_timestamp(T0)
+    ).strftime("%Y-%m-%d %H:%M")
+
+
+async def test_a_silence_is_forgotten_once_the_relay_is_back(hass: HomeAssistant) -> None:
+    dev = relay("r1", online=False)
+    tracker = OfflineTracker()
+    _sync(hass, {"r1": dev}, tracker, T0)
+    _sync(hass, {"r1": dev}, tracker, T0 + 10, current=False)
+    _sync(hass, {"r1": dev}, tracker, T0 + 5000)
+    dev.online = True
+    _sync(hass, {"r1": dev}, tracker, T0 + 5100)
+    dev.online = False
+    _sync(hass, {"r1": dev}, tracker, T0 + 6000)
+    _sync(hass, {"r1": dev}, tracker, T0 + 6000 + RELAY_OFFLINE_GRACE_S - 1)
+    assert _issues(hass) == []
+    _sync(hass, {"r1": dev}, tracker, T0 + 6000 + RELAY_OFFLINE_GRACE_S)
+    assert len(_issues(hass)) == 1
+
+
 async def test_restart_leaves_a_single_issue(hass: HomeAssistant) -> None:
     fleet = {"r1": relay("r1", online=False)}
     for start in (T0, T0 + 10_000):  # a fresh tracker each time, like after a restart

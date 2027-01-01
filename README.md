@@ -33,19 +33,52 @@ network protocol. It can change or be cut off at any time, which would break clo
 Use at your own risk. Passwords are never requested by Home Assistant outside the integration's
 sign-in screen.
 
-## Installation (custom repository)
+## Installation
 
-1. HACS → ⋮ → Custom repositories → add `https://github.com/aghulas/ha-danfoss-ally` (Integration
-   category).
-2. Install "Danfoss Ally (Cloud)", restart Home Assistant.
-3. Settings → Devices & services → Add integration.
+Needs Home Assistant 2025.1 or later. This is the recommended mode, **MQTT Companion**; for the other one, skip
+steps 1 and 2 and see [Mode 2](#mode-2-direct-cloud-v14x-frozen).
+
+1. **MQTT broker.** Install one (for example the Mosquitto broker add-on) and set up Home Assistant's MQTT
+   integration.
+2. **The bridge your heads need**, or both:
+   - heads on a **Danfoss gateway**: the `danfoss2mqtt` add-on, from
+     [its own repository](https://github.com/aghulas/danfoss2mqtt) (installation steps there). It asks for the
+     e-mail, password and country of your Danfoss Ally account. It also requires `sign_key` and `ch_key`
+     ([what they are](docs/install-material.md)) up to add-on 0.1.19; **from the next bridge version** they become
+     optional and can stay empty.
+   - heads paired to **your own Zigbee coordinator**: [Zigbee2MQTT](https://www.zigbee2mqtt.io/), connected to the
+     same broker.
+3. **This integration.** It is not in the default catalogue yet, so add it by its address,
+   `https://github.com/aghulas/ha-danfoss-ally`, category Integration:
+   - Home Assistant 2026.11 or later: in the built-in **Marketplace**, with "Add from link";
+   - older Home Assistant: HACS → ⋮ → Custom repositories.
+
+   Install "Danfoss Ally (Cloud)", then restart Home Assistant.
+4. **Add it**: Settings → Devices & services → Add integration → "Danfoss Ally (Cloud)", then "MQTT Companion".
+   Keep the proposed prefixes unless you changed the base topic of a bridge.
+
+### If something is missing
+
+- **No device at all**: open the connectivity sensor of the bridge ("danfoss2mqtt bridge" or "zigbee2mqtt bridge").
+  Off means that the bridge is stopped, uses another broker, or publishes on a prefix that is not in the
+  integration's options. `danfoss2mqtt` also stays off until it has read the Danfoss cloud once.
+- **The bridge runs, its devices are unavailable**: look at the Repairs notices in Settings, and at the sensor's
+  `cloud_read` attribute. `stale` means that the Danfoss cloud has not answered for 30 minutes or more;
+  `cloud_reason`, when the bridge gives it, says why.
+- **`danfoss2mqtt` cannot sign in**: check the same e-mail and password in the Danfoss Ally app, and the country, then
+  read the add-on's log.
+- **Every head appears twice**: a direct-cloud entry still runs beside the Companion
+  ([`docs/v2-cutover.md`](docs/v2-cutover.md)).
+- **A window sensor is unknown**: that head does not detect an open window (detection switched off, or
+  covered-radiator mode).
+- Anything else: [report it](#reporting-a-problem-or-another-installation).
 
 ### Version numbers
 
 From January 2027, versions follow the calendar, like Home Assistant: `2027.1.0` is the release of January 2027,
 `2027.1.1` a fix of it. There is at most one release with new features a month. The number says when a version was
-published, **not** which Home Assistant it needs: Home Assistant 2024.12 or later is enough unless the notes say
-otherwise. A change that needs something from you is listed first in the release notes, under "Breaking changes".
+published, **not** which Home Assistant it needs: Home Assistant 2025.1 or later is enough (the oldest
+one the tests run on) unless the notes say otherwise. A change that needs something from you is listed first in the release notes, under "Breaking changes".
 Earlier versions keep their numbers (up to 2.x).
 
 ## Configuration
@@ -108,7 +141,7 @@ The integration **ships its own Lovelace cards and sidebar panel**:
   - **Journal**: note the adjustments made by hand, and compare before and after.
   - **For administrators only**: change a room's setpoint and schedule, write in the journal, set up the analysis (temperature sensors, places), and, if the `danfoss2mqtt` bridge allows it, change the rooms linked to a relay or the room of a sensor.
 
-Nothing more to install: after installation via HACS and a restart, the cards appear directly in the
+Nothing more to install: after the installation and a restart, the cards appear directly in the
 **card picker** ("Add card") and the panel appears in the Home Assistant sidebar.
 
 ![Danfoss Ally Schedule card](docs/images/schedule-card.png)
@@ -350,7 +383,7 @@ What the **MQTT Companion** mode gives, the only one that still gets new feature
 - **Side panel**: the whole building, one page per room and per device, a "To check" list, and tabs to compare
   radiators, read the heating curve and note manual adjustments. Those tabs only read and advise.
 - **Repairs**: a relay offline for more than 30 minutes, a head fault, a head whose schedule or holiday differs from
-  the cloud.
+  the cloud, a `danfoss2mqtt` bridge that has stopped or that the Danfoss cloud no longer answers.
 
 Rooms made of Zigbee2MQTT heads get holidays and a shared heat demand from the `danfoss-room-coordinator`
 [add-on](https://github.com/aghulas/danfoss2mqtt) ([`docs/z2m-cloud-parity.md`](docs/z2m-cloud-parity.md)).

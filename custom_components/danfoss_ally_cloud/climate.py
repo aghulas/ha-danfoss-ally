@@ -39,6 +39,8 @@ necessarily the value just written.
 
 from __future__ import annotations
 
+from typing import Any
+
 from homeassistant.components.climate import (
     ClimateEntity,
     ClimateEntityFeature,
@@ -113,6 +115,19 @@ def _setpoint_attributes(active: float | None, setpoints: dict[str, float]) -> d
             out[_DEPRECATED_SETPOINT_ALIAS] = out["temp_set"]
         attrs["setpoints"] = out
     return attrs
+
+
+def _heating_action(coordinator: Any, heating: bool, source: Any) -> HVACAction:
+    """The action of a head or a room. Preheating is a kind of heating, told in Companion mode only
+    (the direct-cloud mode is frozen); an older library has no such field on a room."""
+    if not heating:
+        return HVACAction.IDLE
+    if (
+        getattr(coordinator, "companion", None) is not None
+        and getattr(source, "preheating", None) is True
+    ):
+        return HVACAction.PREHEATING
+    return HVACAction.HEATING
 
 
 async def async_setup_entry(
@@ -228,7 +243,7 @@ class DanfossRoomClimate(DanfossRoomEntity, ClimateEntity):
         room = self.room
         if room is None or room.heating is None:
             return None
-        return HVACAction.HEATING if room.heating else HVACAction.IDLE
+        return _heating_action(self.coordinator, room.heating, room)
 
     @property
     def extra_state_attributes(self) -> dict:
@@ -367,7 +382,7 @@ class DanfossHeadClimate(DanfossEntity, ClimateEntity):
         heating = dev.heating  # work_state (DP 3), valve opening as fallback
         if heating is None:
             return None
-        return HVACAction.HEATING if heating else HVACAction.IDLE
+        return _heating_action(self.coordinator, heating, dev)
 
     def _mqtt_ready(self, dev: DanfossDevice | None) -> bool:
         """True if this isolated head can be written over the Tuya cloud-MQTT link right now."""

@@ -87,7 +87,7 @@ Every bridge prefix `<prefix>` (e.g. `zigbee2mqtt` or `danfoss2mqtt`) exposes:
 - **`bridge/cloud`**, sent after each poll and when the push link changes state:
 
   ```json
-  {"schema": 1,
+  {"schema": 1, "reason": null,
    "read": {"state": "ok", "last_success": 1790000000, "failures": 0, "devices_kept": 0, "stale_after_s": 1800},
    "push": {"state": "connected", "last_message": 1790000000}}
   ```
@@ -96,9 +96,21 @@ Every bridge prefix `<prefix>` (e.g. `zigbee2mqtt` or `danfoss2mqtt`) exposes:
   (no good read for `stale_after_s`). `push.state`: `off`, `waiting` (no link yet, tried again),
   `connecting`, `connected`, `refused` (tried again after 15 minutes, then up to an hour), `stopped`.
 
-The Companion shows `cloud_read`, `cloud_push` and `devices_kept` as attributes of the bridge's
-connectivity sensor, and the whole document in the diagnostics. An older bridge publishes no
-`bridge/cloud`: the attributes are then absent.
+  `reason` (bridge versions after `pydanfoss-cloud` 0.25.0; absent before): `null` when the reads work, else `cloud`
+  (server error, flood limit, bad answer), `network` or `login_refused`. Any other word is ignored.
+
+The Companion shows `cloud_read`, `cloud_reason`, `cloud_push` and `devices_kept` as attributes of the bridge's
+connectivity sensor, and the whole document in the diagnostics. It raises two Repairs issues, never both at once for a
+bridge, and both clear by themselves:
+
+- **`cloud_bridge_stopped`**: the bridge has been `offline` for 5 minutes since Home Assistant first saw it so. Only for
+  a prefix known by its `danfoss2mqtt` devices or its `bridge/cloud`. A bridge that runs but has read nothing since it
+  started (`last_success` null, failures counted, heard within `stale_after_s`) is `offline` too, and is not "stopped".
+- **`danfoss_cloud_silent` / `danfoss_cloud_network` / `danfoss_cloud_login_refused`** (one issue, the text follows
+  `reason`): `read.state` has been `stale` for a minute while the bridge runs. It stands until a read works.
+
+While `read.state` is `stale`, the state of a relay is unknown: no `relay_offline` issue is raised or cleared.
+An older bridge publishes no `bridge/cloud`: the attributes and the cloud issue are then absent.
 
 ### 2.1 Device Descriptor (`<prefix>/bridge/devices`)
 
@@ -169,9 +181,10 @@ Both bridges use the canonical Zigbee2MQTT property names established in
 | `occupied_heating_setpoint` | `float` (°C, 5.0–35.0) | `setpoint` |
 | `pi_heating_demand` | `float` (0–100 %) | `valve_opening` |
 | `running_state` | `"heat"` \| `"idle"` | `heating` (`True` → `"heat"`, `False` → `"idle"`) |
+| `preheat_status` | `bool` | `preheating`, from `danfoss2mqtt` only (after `pydanfoss-cloud` 0.25.0). Ignored on a Zigbee2MQTT head: no report is configured for it there, so an old `true` could stay |
 | `system_mode` | `"heat"` | always `"heat"` |
 | `battery` | `float` (0–100 %) | `battery` |
-| `window_open_internal` / `window_open` | `bool` or Z2M 5-state enum | `window_open` |
+| `window_open_internal` / `window_open` | `bool` or Z2M 5-state enum | `window_open`; the text of `window_open_internal` is kept too: with detection off, only `external_open` still counts as open (`danfoss2mqtt` publishes it once the head has pushed it) |
 | `window_open_feature` | `bool` | `window_detection` |
 | `radiator_covered` | `bool` | `radiator_covered` (`danfoss2mqtt`: always from `pydanfoss-cloud` 0.24.0; before, only once the head had reported it) |
 | `keypad_lockout` | `"lock"` \| `"unlock"` (or `bool`) | `child_lock` |
@@ -324,7 +337,7 @@ While `zigbee2mqtt` manages individual Zigbee devices, a Danfoss heating system 
 1. **Native Danfoss rooms** published by `danfoss2mqtt` on:
    - `danfoss2mqtt/bridge/rooms` (`retain`): list of room objects (`group_id`, `name`, `home_id`,
      `members`, `temperature`, `humidity`, `setpoint`, `setpoints`, `mode`, `heating`, `schedule`,
-     `sensor`).
+     `sensor`, and `preheating` after `pydanfoss-cloud` 0.25.0: `true` when one online head both heats and preheats).
      A room coordinator also publishes `home_name` (or `null`): the name of the room's home, used when
      the account does not name it.
      `sensor` is the device id of the room sensor (`014G2480`) in that room, or `null`. The bridge

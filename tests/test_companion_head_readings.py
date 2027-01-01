@@ -5,10 +5,14 @@ from __future__ import annotations
 import json
 from typing import Any
 
+import pytest
+from homeassistant.components.climate import HVACAction
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
+from pydanfoss_cloud import DanfossDevice
 
 from custom_components.danfoss_ally_cloud import operations as ops
+from custom_components.danfoss_ally_cloud.climate import DanfossHeadClimate, DanfossRoomClimate
 from custom_components.danfoss_ally_cloud.companion_adapter import build_companion_store
 from custom_components.danfoss_ally_cloud.companion_rooms import CompanionRoomManager
 from custom_components.danfoss_ally_cloud.const import DOMAIN
@@ -79,3 +83,37 @@ async def test_own_valve_sensor_replaces_the_zigbee2mqtt_one(hass: HomeAssistant
 
 async def test_no_field_without_registered_reading(hass: HomeAssistant) -> None:
     assert "reading_entities" not in _heads(hass)["0xAA"]
+
+
+@pytest.mark.skipif(
+    not hasattr(DanfossDevice, "from_cloud_bridge"), reason="pydanfoss-cloud without preheat_status"
+)
+@pytest.mark.parametrize(
+    ("prefix", "expected"),
+    [("danfoss2mqtt", HVACAction.PREHEATING), ("zigbee2mqtt", HVACAction.HEATING)],
+)
+async def test_preheating_comes_from_the_danfoss_bridge_only(
+    hass: HomeAssistant, prefix: str, expected: HVACAction
+) -> None:
+    comp = MqttCompanionCoordinator(hass, (prefix,))
+
+    def push(topic: str, payload: Any) -> None:
+        comp.process_mqtt_message(f"{prefix}/{topic}", json.dumps(payload))
+
+    device: dict[str, Any] = {
+        "ieee_address": "h1",
+        "friendly_name": "h1",
+        "definition": {"vendor": "Danfoss", "model": "014G2461"},
+    }
+    if prefix == "danfoss2mqtt":
+        device["danfoss"] = {"dev_id": "h1", "category": "head"}
+    push("bridge/devices", [device])
+    push("bridge/rooms", [{"group_id": "g1", "name": "Room 1", "members": ["h1"]}])
+    push("h1", {"running_state": "heat", "preheat_status": True})
+    view = build_companion_store(comp, CompanionRoomManager(comp))["coordinator"]
+    thermostats = DanfossHeadClimate(view, "h1"), DanfossRoomClimate(view, "g1")
+    assert [t.hvac_action for t in thermostats] == [expected, expected]
+    push("h1", {"running_state": "heat"})
+    assert [t.hvac_action for t in thermostats] == [HVACAction.HEATING, HVACAction.HEATING]
+    push("h1", {"running_state": "idle", "preheat_status": True})
+    assert [t.hvac_action for t in thermostats] == [HVACAction.IDLE, HVACAction.IDLE]

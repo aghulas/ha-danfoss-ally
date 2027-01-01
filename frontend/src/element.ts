@@ -223,21 +223,31 @@ const WINDOW_LABELS: Record<string, StringKey> = {
   closed: "reading_window_closed",
 };
 
+/** Tête qui ne détecte pas une fenêtre ouverte (détection coupée ou mode « radiateur couvert »). */
+export function windowBlind(head: HeadState | null | undefined): boolean {
+  return !!head && !head.window_open && (head.radiator_covered === true || head.window_detection === false);
+}
+
 /**
  * Ajoute aux entités d'une tête ses mesures Zigbee2MQTT (`reading_entities`), sous les noms
  * et dans les groupes d'une tête Danfoss. Mêmes règles que `deviceEntities` : masquée ou
  * sans état = écartée, indisponible = listée comme telle. Ne modifie pas `groups`.
- * Tête en mode « radiateur couvert » : « fermée » n'y prouve rien, sa mesure de fenêtre le dit.
+ * Tête qui ne détecte pas (`windowBlind`) : « fermée » n'y prouve rien, sa mesure de fenêtre le
+ * dit. Détection coupée : un « ouverte » de Zigbee2MQTT est un reste, sauf commande externe.
  */
 export function withHeadReadings(
   hass: HassLike | undefined,
   groups: Record<EntityGroup, EntityRow[]>,
   head: HeadState | null,
 ): Record<EntityGroup, EntityRow[]> {
-  const blind = head?.radiator_covered ? t(hass, "head_window_blind") : null;
+  const blind = windowBlind(head) ? t(hass, "head_window_blind") : null;
+  const switchedOff = head?.window_detection === false;
   const ownRow = (row: EntityRow): EntityRow => {
     const isWindow = hass?.states?.[row.entity_id]?.attributes.device_class === "window";
-    return blind && isWindow && row.state === "off" ? { ...row, text: blind } : row;
+    // `unknown` depuis que le capteur ne dit plus « fermée » sans preuve ; `off` avant.
+    return blind && isWindow && (row.state === "off" || row.state === "unknown")
+      ? { ...row, available: true, text: blind }
+      : row;
   };
   const out = { controls: groups.controls.map(ownRow), config: [...groups.config], diagnostic: [...groups.diagnostic] };
   for (const { key, group, label } of READINGS) {
@@ -248,7 +258,8 @@ export function withHeadReadings(
     }
     const unit = st.attributes.unit_of_measurement;
     const stateLabel = key === "window" ? WINDOW_LABELS[st.state] : undefined;
-    const text = stateLabel === "reading_window_closed" && blind ? blind : stateLabel ? t(hass, stateLabel) : null;
+    const unproven = stateLabel === "reading_window_closed" || (switchedOff && st.state === "open");
+    const text = unproven && blind ? blind : stateLabel ? t(hass, stateLabel) : null;
     out[group].push({
       entity_id: entityId,
       name: t(hass, label),

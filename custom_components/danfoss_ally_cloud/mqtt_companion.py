@@ -39,6 +39,7 @@ from pydanfoss_cloud import (
     encode_z2m_set_command,
 )
 
+from . import companion_relays
 from .companion_icon import IconFleet
 from .companion_relays import (
     RELAY_STATUS_TS_REFRESH_S,
@@ -92,6 +93,8 @@ class ReadOnlyHeadError(CompanionBridgeError):
 # Keys of ``bridge/cloud`` kept for the diagnostics (states, counts and times: no identifier).
 _CLOUD_READ_KEYS = ("state", "last_success", "failures", "devices_kept", "stale_after_s")
 _CLOUD_PUSH_KEYS = ("state", "last_message")
+# Why its last read failed, at the top of the document; any other word is dropped.
+_CLOUD_REASONS = ("cloud", "network", "login_refused")
 
 
 def _parse_online_payload(raw: str | bytes) -> bool | None:
@@ -162,6 +165,8 @@ class MqttCompanionCoordinator:
         # in ``cloud_status`` (refreshed on change), the whole document for the diagnostics.
         self.cloud_status: dict[str, dict[str, Any]] = {}
         self.cloud_documents: dict[str, dict[str, Any]] = {}
+        # When the last document arrived (wall clock): a bridge sends one at every poll.
+        self.cloud_heard_at: dict[str, float] = {}
         # Rooms/holidays are indexed BY PREFIX: each bridge (danfoss2mqtt, the standalone room
         # coordinator, …) publishes its own ``bridge/rooms`` / ``bridge/holidays`` and must not
         # overwrite another's. The flat ``native_rooms`` / ``holidays`` properties merge them for
@@ -306,6 +311,13 @@ class MqttCompanionCoordinator:
         raw = self._rooms_by_prefix.get(prefix, {}).get(group_id) or {}
         members = raw.get("members") or ()
         return not any(self.is_cloud_bridge_device(str(m)) for m in members)
+
+    def cloud_bridges(self) -> set[str]:
+        """Prefixes a ``danfoss2mqtt`` bridge was seen on, whatever its base topic."""
+        routes = self.device_route
+        return set(self.cloud_documents) | {
+            routes[dev_id][0] for dev_id in self._cloud_bridge_devices if dev_id in routes
+        }
 
     def is_cloud_bridge_device(self, dev_id: str) -> bool:
         """Return True if ``dev_id`` is served by a cloud-only bridge (e.g. ``danfoss2mqtt``)."""
@@ -661,7 +673,13 @@ class MqttCompanionCoordinator:
         except (ValueError, UnicodeDecodeError):
             return False
 
-        decode_z2m_state(self.data[dev_id], payload)
+        dev = self.data[dev_id]
+        decode_z2m_state(dev, payload)
+        window = payload.get("window_open_internal")
+        if isinstance(window, str):
+            # The library drops it when ``window_open`` is there too (``danfoss2mqtt``), and only
+            # this word tells an opening commanded from outside from one the head detected.
+            dev.window_open_internal = window.strip().lower()
         calibration = _calibration(payload.get("adaptation_run_status"))
         if calibration is not None:
             self.valve_calibration[dev_id] = calibration
@@ -709,7 +727,11 @@ class MqttCompanionCoordinator:
         read, push = document.get("read"), document.get("push")
         read = read if isinstance(read, dict) else {}
         push = push if isinstance(push, dict) else {}
+        reason = document.get("reason")
+        reason = reason if reason in _CLOUD_REASONS else None
+        self.cloud_heard_at[prefix] = companion_relays._wall_now()
         self.cloud_documents[prefix] = {
+            "reason": reason,
             "read": {k: read.get(k) for k in _CLOUD_READ_KEYS},
             "push": {k: push.get(k) for k in _CLOUD_PUSH_KEYS},
         }
@@ -718,6 +740,7 @@ class MqttCompanionCoordinator:
             prefix,
             {
                 "cloud_read": read.get("state"),
+                "cloud_reason": reason,
                 "cloud_push": push.get("state"),
                 "devices_kept": read.get("devices_kept"),
             },

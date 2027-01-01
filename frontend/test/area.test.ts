@@ -142,6 +142,16 @@ describe("entités d'une tête, appariées par appareil", () => {
     addEntity(reg, "sensor.t_window_open_internal", "closed", {}, { device_id: "dev" });
     addEntity(reg, "switch.t_window_open_external", "on", {}, { device_id: "dev" });
     expect(headExtras(hassWith(reg), "climate.t").window_open).toBe(true);
+
+    // Détection coupée : « open » est un reste, sauf ouverture commandée de l'extérieur.
+    reg.states["switch.t_window_open_external"].state = "off";
+    const internal = reg.states["sensor.t_window_open_internal"];
+    internal.state = "open";
+    expect(headExtras(hassWith(reg), "climate.t").window_open).toBe(true);
+    addEntity(reg, "switch.t_window_open_feature", "off", {}, { device_id: "dev" });
+    expect(headExtras(hassWith(reg), "climate.t").window_open).toBe(false);
+    internal.state = "external_open";
+    expect(headExtras(hassWith(reg), "climate.t").window_open).toBe(true);
   });
 
   it("batterie faible signalée par un binary_sensor battery", () => {
@@ -248,6 +258,13 @@ describe("résumé d'une zone (panneau)", () => {
       low_battery: 1,
       window_open: 1,
     });
+    const preheating = hassWith(building());
+    for (const st of Object.values(preheating.states ?? {})) {
+      if (st.attributes.hvac_action === "heating") {
+        st.attributes.hvac_action = "preheating";
+      }
+    }
+    expect(areaSummary(preheating, ["climate.salon_fenetre", "climate.salon_porte"]).heating).toBe(1);
     expect(areaClimateLine(undefined, sum)).toBe("19.5 °C → 20 °C");
     expect(areaClimateLine({ language: "fr" } as never, sum)).toBe("19,5 °C → 20 °C");
     expect(

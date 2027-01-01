@@ -108,6 +108,7 @@ from .mqtt_publisher import MqttPublisher
 from .offline_tracker import OfflineTracker
 from .repairs import (
     clear_repairs,
+    sync_cloud_bridges,
     sync_coordinator_relays,
     sync_head_schedule_drift,
     sync_provider_conflict,
@@ -250,7 +251,10 @@ async def _async_setup_companion_entry(hass: HomeAssistant, entry: ConfigEntry) 
 
     def _source_answers(dev_id: str) -> bool:
         route = companion.device_route.get(dev_id)
-        return route is not None and companion.bridge_online.get(route[0], False)
+        if route is None or not companion.bridge_online.get(route[0], False):
+            return False
+        # The bridge runs but the cloud does not answer it: it then publishes its devices offline.
+        return companion.cloud_status.get(route[0], {}).get("cloud_read") != "stale"
 
     @callback
     def _sync_offline() -> None:
@@ -271,13 +275,15 @@ async def _async_setup_companion_entry(hass: HomeAssistant, entry: ConfigEntry) 
             companion.device_home,
         )
         sync_coordinator_relays(hass, entry.entry_id, companion)
+        sync_cloud_bridges(hass, entry.entry_id, companion)
         _sync_offline()
 
     @callback
     def _recheck_relays(_now: object = None) -> None:
         # A coordinator that falls silent sends nothing: its relay status ages on the clock.
-        # So does a relay that stays offline.
+        # So do a relay that stays offline and a bridge that has stopped.
         sync_coordinator_relays(hass, entry.entry_id, companion)
+        sync_cloud_bridges(hass, entry.entry_id, companion)
         _sync_offline()
 
     async def _periodic_telemetry(_now: object = None) -> None:

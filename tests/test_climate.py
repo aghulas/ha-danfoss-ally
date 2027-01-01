@@ -91,6 +91,27 @@ def test_room_unavailable_if_offline():
     assert cl.available is False
 
 
+def test_preheating_is_shown_while_heating_and_in_companion_mode_only():
+    def _actions(heating, preheating, companion):
+        room = _room(heating=heating)
+        dev = head(state="Heat" if heating else "NoHeat")
+        for source in (room, dev):
+            source.preheating = preheating  # set after: an older library has no such room field
+        coord = _FakeCoord(data={dev.id: dev}, rooms={room.group_id: room})
+        if companion:
+            coord.companion = object()
+        return {
+            DanfossRoomClimate(coord, room.group_id).hvac_action,
+            DanfossHeadClimate(coord, dev.id).hvac_action,
+        }
+
+    assert _actions(True, True, True) == {HVACAction.PREHEATING}
+    assert _actions(True, False, True) == {HVACAction.HEATING}
+    assert _actions(True, None, True) == {HVACAction.HEATING}
+    assert _actions(False, True, True) == {HVACAction.IDLE}
+    assert _actions(True, True, False) == {HVACAction.HEATING}
+
+
 def test_room_hvac_action_idle_and_none():
     cl_idle, _ = _room_climate(_room(heating=False))
     cl_none, _ = _room_climate(_room(heating=None))

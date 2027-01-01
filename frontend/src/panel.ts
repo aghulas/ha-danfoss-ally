@@ -73,6 +73,7 @@ import {
   roomHeads,
   roundedReading,
   roomSensors,
+  windowBlind,
 } from "./element";
 import { ALLY_PLATFORM } from "./area";
 import { confirmLeave, withoutAsking } from "./leave-guard";
@@ -835,7 +836,7 @@ export class DanfossAllyPanel extends LitElement {
                   ${head?.window_open
                     ? html`<span class="flag warn">${t(this.hass, "head_window_open")}</span>`
                     : nothing}
-                  ${head?.radiator_covered && !head.window_open
+                  ${windowBlind(head)
                     ? html`<span class="flag" title=${t(this.hass, "head_window_blind_why")}
                         >${t(this.hass, "head_window_blind")}</span
                       >`
@@ -1243,12 +1244,12 @@ export class DanfossAllyPanel extends LitElement {
                   : "el_no_heat_request",
             )}</span
           >`}
-      ${head.window_open === null || (head.radiator_covered && !head.window_open)
+      ${head.window_open === null || windowBlind(head)
         ? nothing
         : html`<span class="flag ${head.window_open ? "warn" : ""}"
             >${t(this.hass, head.window_open ? "head_window_open" : "el_window_closed")}</span
           >`}
-      ${head.radiator_covered && !head.window_open
+      ${windowBlind(head)
         ? html`<span class="flag" title=${t(this.hass, "head_window_blind_why")}
             >${t(this.hass, "head_window_blind")}</span
           >`

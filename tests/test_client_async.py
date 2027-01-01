@@ -17,6 +17,8 @@ _LOGIN = "pydanfoss_cloud.client.login"
 
 
 class FakeHttp:
+    sid = "s"  # the session ``_client()`` starts with
+
     def __init__(self, responses=None, raise_once=None):
         self.responses = responses or {}
         self.raise_once = raise_once
@@ -270,7 +272,8 @@ async def test_async_set_group_setpoint_direct_without_resolution():
 
 
 async def test_async_set_group_setpoint_without_pid_does_not_rewrite():
-    fake = FakeHttp(_groupe_responses())
+    # The library (from 0.25.0) first checks that such a room holds no floor heating device.
+    fake = FakeHttp({**_groupe_responses(), "tuya.m.my.group.device.list": [_head_raw()]})
     with patch(_HTTP, return_value=fake):
         await _client().async_set_group_setpoint("90000001", None, {"118": 60})
     apis = [a for a, *_ in fake.calls]
