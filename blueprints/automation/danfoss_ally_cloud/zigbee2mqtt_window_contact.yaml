@@ -1,0 +1,239 @@
+blueprint:
+  name: Danfoss Ally (Zigbee2MQTT) — window contact
+  description: >-
+    Tells the Danfoss Ally heads of a room that a window or a door is open, from
+    your own contact sensors, and tells them when it is closed again
+    (Zigbee2MQTT `window_open_external`).
+
+
+    **For heads paired to Zigbee2MQTT only.** Heads on a Danfoss gateway
+    (`danfoss2mqtt`) refuse this command.
+
+
+    **Not tried on a real head by this project.** Start with one room: open the
+    window, check in Zigbee2MQTT that the heads show `external_open` and close
+    their valve, then close it and check that they heat again.
+
+
+    - A head in covered-radiator mode (`radiator_covered` on) is reported to
+    ignore this command and to keep heating.
+
+    - Contacts that are unavailable count as closed: a dead battery must not leave
+    a room without heat.
+
+    - After the maximum time the heads are told "closed" even if the window is
+    still open, so that the room does not freeze. They are not told "open" again
+    until every contact has closed. A restart of Home Assistant, or a change of
+    this automation, starts the maximum time again.
+
+    - Nobody knows yet whether a head forgets "open" by itself. **Close the
+    windows, and wait for the closing delay plus seven minutes, before you**
+    disable or delete this automation, change its entity ID, or remove or rename
+    a head in it.
+
+    - Creating or changing this automation sends the current state to the heads.
+
+    - Do not use it in a room where the room coordinator spreads open windows
+    (`propagate_window_open`): only one of them may write to a head.
+  domain: automation
+  author: ha-danfoss-ally
+  source_url: https://github.com/aghulas/ha-danfoss-ally/blob/main/blueprints/automation/danfoss_ally_cloud/zigbee2mqtt_window_contact.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    contacts:
+      name: Window or door contacts
+      description: The room counts as open while at least one of them is open.
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: binary_sensor
+              device_class:
+                - window
+                - door
+                - opening
+                - garage_door
+    heads:
+      name: Heads of the room
+      description: >-
+        Their names in Zigbee2MQTT, exactly as written there (capitals and spaces
+        count). One line per head.
+      selector:
+        text:
+          multiple: true
+    base_topic:
+      name: Zigbee2MQTT base topic
+      description: Change it only if you changed it in Zigbee2MQTT.
+      default: zigbee2mqtt
+      selector:
+        text:
+    open_delay:
+      name: Open for
+      description: How long a window must stay open before the heads are told.
+      default: 2
+      selector:
+        number:
+          min: 0
+          max: 60
+          unit_of_measurement: minutes
+          mode: box
+    close_delay:
+      name: Closed for
+      description: How long everything must stay closed before the heads heat again.
+      default: 1
+      selector:
+        number:
+          min: 0
+          max: 60
+          unit_of_measurement: minutes
+          mode: box
+    max_open:
+      name: Maximum time
+      description: >-
+        After this time the heads are told "closed" even if a window is still open.
+      default: 30
+      selector:
+        number:
+          min: 10
+          max: 720
+          unit_of_measurement: minutes
+          mode: box
+
+# One run follows an opening from beginning to end, and ends only once everything is closed. What
+# happens meanwhile (another window, a contact lost for a moment) starts nothing else.
+mode: single
+max_exceeded: silent
+
+trigger_variables:
+  contacts: !input contacts
+
+variables:
+  contacts: !input contacts
+  heads: !input heads
+  base_topic: !input base_topic
+  open_delay: !input open_delay
+  close_delay: !input close_delay
+
+triggers:
+  - trigger: template
+    id: opened
+    value_template: "{{ contacts | select('is_state', 'on') | list | count > 0 }}"
+    for:
+      minutes: !input open_delay
+  # A window may have been closed or opened while Home Assistant was down.
+  - trigger: homeassistant
+    id: started
+    event: start
+  # Saving a change stops the run in progress: the heads may have been left "open".
+  - trigger: event
+    id: reloaded
+    event_type: automation_reloaded
+
+conditions:
+  # Any automation being saved fires that event: only a change of this one counts.
+  - condition: template
+    value_template: >-
+      {{ trigger.id != 'reloaded'
+         or (now() - states[this.entity_id].last_changed).total_seconds() < 60 }}
+
+actions:
+  - if:
+      - condition: trigger
+        id: started
+    then:
+      # Time for the contacts to come back.
+      - delay:
+          minutes: 2
+  - repeat:
+      sequence:
+        # A short opening is not one.
+        - wait_template: >-
+            {% set ns = namespace(open=false, long=false) %}
+            {% for c in contacts if is_state(c, 'on') %}
+              {% set ns.open = true %}
+              {% if (now() - states[c].last_changed).total_seconds() >= open_delay * 60 %}
+                {% set ns.long = true %}
+              {% endif %}
+            {% endfor %}
+            {{ ns.long or not ns.open }}
+        - if:
+            # Closed on the first pass: after a start or a change, the heads are told so.
+            - condition: template
+              value_template: >-
+                {{ repeat.index == 1 or contacts | select('is_state', 'on') | list | count > 0 }}
+          then:
+            - if:
+                - condition: template
+                  value_template: "{{ contacts | select('is_state', 'on') | list | count > 0 }}"
+              then:
+                - repeat:
+                    for_each: "{{ heads }}"
+                    sequence:
+                      - action: mqtt.publish
+                        continue_on_error: true
+                        data:
+                          topic: "{{ base_topic }}/{{ repeat.item }}/set"
+                          payload: '{"window_open_external": true}'
+                      - delay:
+                          seconds: 5
+            # Everything closed for long enough, or the maximum time.
+            - wait_template: &closed >-
+                {% set ns = namespace(closed=true) %}
+                {% for c in contacts if states[c] %}
+                  {% if is_state(c, 'on')
+                        or (now() - states[c].last_changed).total_seconds() < close_delay * 60 %}
+                    {% set ns.closed = false %}
+                  {% endif %}
+                {% endfor %}
+                {{ ns.closed }}
+              timeout:
+                minutes: !input max_open
+              continue_on_timeout: true
+            - variables:
+                too_long: >-
+                  {{ not wait.completed
+                     and contacts | select('is_state', 'on') | list | count > 0 }}
+            - repeat: &tell_closed
+                for_each: "{{ heads }}"
+                sequence:
+                  - action: mqtt.publish
+                    continue_on_error: true
+                    data:
+                      topic: "{{ base_topic }}/{{ repeat.item }}/set"
+                      payload: '{"window_open_external": false}'
+                  - delay:
+                      seconds: 5
+            # Sent twice, as a head that misses it would stay cold; not if a window opens again. After
+            # the maximum time, a real closing ends this wait: the next opening is a new one.
+            - wait_template: >-
+                {% set ns = namespace(long=false, closed=true) %}
+                {% for c in contacts if states[c] %}
+                  {% set age = (now() - states[c].last_changed).total_seconds() %}
+                  {% if is_state(c, 'on') %}
+                    {% set ns.closed = false %}
+                    {% if age >= open_delay * 60 %}
+                      {% set ns.long = true %}
+                    {% endif %}
+                  {% elif age < close_delay * 60 %}
+                    {% set ns.closed = false %}
+                  {% endif %}
+                {% endfor %}
+                {{ ns.closed if too_long else ns.long }}
+              timeout:
+                minutes: 5
+              continue_on_timeout: true
+            - if:
+                - condition: template
+                  value_template: "{{ too_long or not wait.completed }}"
+              then:
+                - repeat: *tell_closed
+            # Open for too long: nothing more until everything has really closed.
+            - if:
+                - condition: template
+                  value_template: "{{ too_long and not wait.completed }}"
+              then:
+                - wait_template: *closed
+      until:
+        - condition: template
+          value_template: "{{ contacts | select('is_state', 'on') | list | count == 0 }}"

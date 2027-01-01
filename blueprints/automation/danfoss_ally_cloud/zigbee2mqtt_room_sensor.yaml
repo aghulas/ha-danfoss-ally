@@ -1,0 +1,208 @@
+blueprint:
+  name: Danfoss Ally (Zigbee2MQTT) — any room temperature sensor
+  description: >-
+    Sends the temperature of any Home Assistant sensor to the Danfoss Ally heads
+    of a room (Zigbee2MQTT `external_measured_room_sensor`), and keeps sending it,
+    since a head forgets it after a while.
+
+
+    **For heads paired to Zigbee2MQTT only.** Heads on a Danfoss gateway
+    (`danfoss2mqtt`) refuse this command.
+
+
+    Heads have taken a temperature sent this way, but **this automation itself has
+    not been tried on a real head**. Start with one room, and check in Zigbee2MQTT
+    that `external_measured_room_sensor` follows your sensor (2050 = 20.5 °C).
+
+
+    - **One sender per head.** Do not use it in a room that already has a room
+    sensor in the room coordinator or in the integration.
+
+    - When the sensor is unavailable, or has said nothing for too long, the heads
+    are told once to use their own sensor again (-8000). If Home Assistant
+    restarts meanwhile, they are not told: they do it by themselves, as below.
+
+    - Home Assistant does not notice a Zigbee2MQTT sensor that repeats the same
+    temperature. Give its "last seen" entity below if you can: a dead sensor is
+    then found much sooner.
+
+    - To stop: disable the automation. The heads go back to their own sensor by
+    themselves, after about 35 minutes (covered radiator) or 3 hours.
+  domain: automation
+  author: ha-danfoss-ally
+  source_url: https://github.com/aghulas/ha-danfoss-ally/blob/main/blueprints/automation/danfoss_ally_cloud/zigbee2mqtt_room_sensor.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    sensor:
+      name: Room temperature sensor
+      description: >-
+        In °C or °F. Place it away from the radiator, the sun and draughts.
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+              device_class: temperature
+    heads:
+      name: Heads of the room
+      description: >-
+        Their names in Zigbee2MQTT, exactly as written there (capitals and spaces
+        count). One line per head.
+      selector:
+        text:
+          multiple: true
+    covered:
+      name: Covered-radiator mode
+      description: >-
+        The `radiator_covered` setting of these heads, the same for all of them.
+        On: the head regulates on this sensor alone, and it is sent at least every
+        15 minutes. Off: the head corrects its own sensor with it, slowly, and it
+        is sent at least every hour. This automation does not change the setting.
+      default: true
+      selector:
+        boolean:
+    base_topic:
+      name: Zigbee2MQTT base topic
+      description: Change it only if you changed it in Zigbee2MQTT.
+      default: zigbee2mqtt
+      selector:
+        text:
+    last_seen:
+      name: Last seen (recommended)
+      description: >-
+        The entity that gives the time of the last message of this sensor. In
+        Zigbee2MQTT, set `last_seen` to ISO_8601 in the advanced settings, then
+        enable the "Last seen" entity of the sensor in Home Assistant.
+      default: []
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+              device_class: timestamp
+    max_silence:
+      name: Longest silence
+      description: >-
+        With "last seen": without any message for this long, the temperature is no
+        longer trusted. Many battery sensors report only once an hour.
+      default: 90
+      selector:
+        number:
+          min: 15
+          max: 360
+          unit_of_measurement: minutes
+          mode: box
+    max_unchanged:
+      name: Longest time without a change
+      description: >-
+        Without "last seen": when Home Assistant has noted nothing new from the
+        sensor for this long, the temperature is no longer trusted.
+      default: 12
+      selector:
+        number:
+          min: 2
+          max: 48
+          unit_of_measurement: hours
+          mode: box
+
+mode: single
+max_exceeded: silent
+
+trigger_variables:
+  sensor: !input sensor
+  last_seen: !input last_seen
+  max_silence: !input max_silence
+  max_unchanged: !input max_unchanged
+
+variables:
+  sensor: !input sensor
+  heads: !input heads
+  base_topic: !input base_topic
+  covered: !input covered
+  last_seen: !input last_seen
+  max_silence: !input max_silence
+  max_unchanged: !input max_unchanged
+  lost: "{{ trigger is defined and trigger.id == 'lost' }}"
+  # Hundredths of °C, or "none" when there is nothing to trust.
+  value: >-
+    {% set s = states[sensor] %}
+    {% set t = s.state | float(none) if s else none %}
+    {% if t is not none and s.attributes.get('unit_of_measurement') == '°F' %}
+      {% set t = (t - 32) / 1.8 %}
+    {% endif %}
+    {% if last_seen is string %}
+      {% set seen = as_datetime(states(last_seen), none) %}
+      {% set limit = max_silence * 60 %}
+    {% else %}
+      {% set seen = s.last_reported if s else none %}
+      {% set limit = max_unchanged * 3600 %}
+    {% endif %}
+    {% if t is none or not 0 <= t <= 35 or seen is none
+          or (now() - seen).total_seconds() | abs > limit %}
+      none
+    {% else %}
+      {{ (t * 100) | round | int }}
+    {% endif %}
+  # Seconds since the last time something was sent.
+  since: >-
+    {% set last = this.attributes.last_triggered %}
+    {{ (now() - last).total_seconds() if last else 999999 }}
+  least: "{{ 300 if covered else 1800 }}"
+  # One turn of the timer less than the promise (15 minutes, 1 hour): it passes every 5 minutes.
+  refresh: "{{ 630 if covered else 3330 }}"
+
+triggers:
+  - trigger: time_pattern
+    id: timer
+    minutes: "/5"
+  - trigger: state
+    id: reading
+    entity_id: !input sensor
+  # Fires once when the sensor goes silent or unavailable, not at each check.
+  - trigger: template
+    id: lost
+    value_template: >-
+      {% set s = states[sensor] %}
+      {% if last_seen is string %}
+        {% set seen = as_datetime(states(last_seen), none) %}
+        {% set limit = max_silence * 60 %}
+      {% else %}
+        {% set seen = s.last_reported if s else none %}
+        {% set limit = max_unchanged * 3600 %}
+      {% endif %}
+      {{ s is none or not is_number(s.state) or seen is none
+         or (now() - seen).total_seconds() | abs > limit }}
+    for:
+      minutes: 10
+
+conditions:
+  - condition: template
+    value_template: >-
+      {% if lost %}
+        true
+      {% elif not is_number(value) %}
+        false
+      {% elif trigger.id == 'timer' and since >= refresh %}
+        true
+      {% elif trigger.id == 'reading' and since >= least
+              and trigger.from_state and is_number(trigger.from_state.state) %}
+        {# A jump is sent at once; a flicker or a slow drift waits for the next turn. #}
+        {{ (trigger.to_state.state | float - trigger.from_state.state | float)
+           | abs | round(2) >= 0.2 }}
+      {% else %}
+        false
+      {% endif %}
+
+actions:
+  # "Run" in the menu skips the conditions above: still never send something that is not a number.
+  - condition: template
+    value_template: "{{ lost or is_number(value) }}"
+  - repeat:
+      for_each: "{{ heads }}"
+      sequence:
+        - action: mqtt.publish
+          continue_on_error: true
+          data:
+            topic: "{{ base_topic }}/{{ repeat.item }}/set"
+            payload: '{"external_measured_room_sensor": {{ -8000 if lost else value }}}'
+        - delay:
+            seconds: 5

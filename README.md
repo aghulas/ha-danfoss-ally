@@ -129,6 +129,21 @@ is no need to delete and re-add it.
 > [`docs/architecture.md`](docs/architecture.md) ("Tuya session and coexistence with the MCP
 > connector").
 
+## Ready-made automations (blueprints)
+
+Nothing runs until you create an automation from one of them. Import: Settings > Automations & scenes > Blueprints >
+Import blueprint, then paste the address of the file on GitHub. One automation per room.
+
+| Blueprint | What it does | For |
+|---|---|---|
+| [`zigbee2mqtt_window_contact`](blueprints/automation/danfoss_ally_cloud/zigbee2mqtt_window_contact.yaml) | Tells the heads that a window or door contact is open, then closed | Heads on Zigbee2MQTT |
+| [`zigbee2mqtt_room_sensor`](blueprints/automation/danfoss_ally_cloud/zigbee2mqtt_room_sensor.yaml) | Sends the heads the temperature of any Home Assistant sensor | Heads on Zigbee2MQTT |
+| [`external_room_sensor_feed`](blueprints/automation/danfoss_ally_cloud/external_room_sensor_feed.yaml) | The same, through the local tunnel's trial setting ([procedure](docs/first-write-procedure.md)) | Heads on a Danfoss gateway, direct-cloud mode |
+
+The two Zigbee2MQTT ones are tested in a simulated Home Assistant, **not on a real head yet**: start with one room and
+watch the heads. Use only one sender per head: not in a room where the room coordinator already feeds a sensor or
+spreads open windows. A head in covered-radiator mode is reported to ignore an open window.
+
 ## Embedded frontend (dashboard cards and side panel)
 
 The integration **ships its own Lovelace cards and sidebar panel**:

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**Added**
+
+- Two automation blueprints for heads paired to Zigbee2MQTT: one tells the heads of a room that a window or door contact
+  is open, the other sends them the temperature of any Home Assistant sensor. Tested in a simulated Home Assistant, not
+  on a real head yet. See "Ready-made automations" in the README.
+
 **Fixed**
 
 - "Balancing" and "Heating curve" tabs: after another period, other days or other hours were chosen, the previous figures
