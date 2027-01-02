@@ -25,12 +25,12 @@ Zigbee Coordinator   ──► Zigbee2MQTT ──┬─────────�
 
 1. **MQTT Companion (v2.x, recommended)** — connects solely to Home Assistant's Mosquitto broker and
    unifies devices from **Zigbee2MQTT** and/or **`danfoss2mqtt`**. Both bridges speak the same
-   Zigbee2MQTT dialect ([`docs/companion-contract.md`](docs/companion-contract.md)), so heads can
+   Zigbee2MQTT dialect ([`docs/architecture/companion-contract.md`](docs/architecture/companion-contract.md)), so heads can
    move between a Danfoss gateway and Zigbee2MQTT without reworking dashboards or automations.
 2. **Direct Cloud (v1.4.x, frozen)** — connects directly from Home Assistant to the mobile app's
    cloud API (path 1a), with optional local Zigbee tunnel, Tuya cloud MQTT, and MQTT publishing.
    Kept for standalone installs; all new work goes into Bridge + Companion
-   ([`docs/v2-cutover.md`](docs/v2-cutover.md)).
+   ([`docs/archive/v2-cutover.md`](docs/archive/v2-cutover.md)).
 
 ## Prerequisites & Installation
 
@@ -56,12 +56,12 @@ Requires **Home Assistant 2025.1 or later**.
 ## Configuration
 
 - **MQTT Companion**: configure comma-separated bridge prefixes (`zigbee2mqtt, danfoss2mqtt`) and
-  opt-in virtual rooms / feeds ([`docs/z2m-cloud-parity.md`](docs/z2m-cloud-parity.md)). Do not
-  keep a Direct Cloud entry enabled for the same fleet ([`docs/v2-cutover.md`](docs/v2-cutover.md)).
+  opt-in virtual rooms / feeds ([`z2m-parity.md`](https://github.com/aghulas/pydanfoss-cloud/blob/main/docs/z2m-parity.md)). Do not
+  keep a Direct Cloud entry enabled for the same fleet ([`docs/archive/v2-cutover.md`](docs/archive/v2-cutover.md)).
 - **Direct Cloud (frozen)**: requires Danfoss Ally email, password, and country. Signing material
-  is built in ([`docs/install-material.md`](docs/install-material.md)) and a dedicated `deviceId`
+  is built in ([`cloud-protocol.md`](https://github.com/aghulas/pydanfoss-cloud/blob/main/docs/cloud-protocol.md)) and a dedicated `deviceId`
   is generated per entry so it coexists with the mobile app and `danfoss-ally-mcp`
-  ([`docs/architecture.md`](docs/architecture.md)).
+  ([`docs/architecture/overview.md`](docs/architecture/overview.md)).
 
 ## Entities
 
@@ -148,7 +148,7 @@ room; do not combine with `danfoss-room-coordinator` feeds in the same room):
 |---|---|---|
 | [`zigbee2mqtt_window_contact`](blueprints/automation/danfoss_ally_cloud/zigbee2mqtt_window_contact.yaml) | Propagates window/door contact open & close to heads | Zigbee2MQTT heads |
 | [`zigbee2mqtt_room_sensor`](blueprints/automation/danfoss_ally_cloud/zigbee2mqtt_room_sensor.yaml) | Feeds an external HA temperature sensor to heads | Zigbee2MQTT heads |
-| [`external_room_sensor_feed`](blueprints/automation/danfoss_ally_cloud/external_room_sensor_feed.yaml) | Same via local tunnel trial ([procedure](docs/first-write-procedure.md)) | Direct Cloud gateway heads |
+| [`external_room_sensor_feed`](blueprints/automation/danfoss_ally_cloud/external_room_sensor_feed.yaml) | Same via local tunnel trial ([procedure](docs/guides/first-write.md)) | Direct Cloud gateway heads |
 
 ## Diagnostics, Repairs & Troubleshooting
 
