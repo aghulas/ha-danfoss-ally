@@ -1,5 +1,22 @@
 # Changelog
 
+## 2027.1.3 — Documentation rewritten
+
+A documentation release after `2027.1.2`. No setting to change, no new requirement, nothing changes in what is written to
+the heads.
+
+**Documentation**
+
+- The README is shorter, with new screenshots. It now says which entities and actions exist in Companion mode and which
+  ones are for Direct Cloud only, and it warns about what cannot be undone (`disconnect_head`) and about what has not been
+  tried on a real head yet.
+- `docs/` is sorted into architecture, guides and archive. The pages about the Danfoss protocol are now in
+  [`pydanfoss-cloud`](https://github.com/aghulas/pydanfoss-cloud/tree/main/docs).
+
+**Fixed**
+
+- The options and the "duplicate heads" repair named guides by their old path. They now give the new one.
+
 ## 2027.1.2 — Tidier code, same behaviour
 
 A small maintenance release after `2027.1.1`. No setting to change, no new requirement, nothing changes in what is shown
