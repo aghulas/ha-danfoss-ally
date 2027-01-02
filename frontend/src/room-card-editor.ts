@@ -12,6 +12,7 @@ import { property, state } from "lit/decorators.js";
 import { customElement } from "./define";
 
 import { type AreaClimates, areasWithClimates } from "./area";
+import { editorBaseStyles, emitConfigChanged, renderRoomPicker } from "./editor-shared";
 import { t } from "./localize";
 import type { HassLike, Room, RoomCardConfig } from "./types";
 import { fetchRooms } from "./ws";
@@ -47,13 +48,7 @@ export class DanfossAllyRoomCardEditor extends LitElement {
 
   private _emit(config: RoomCardConfig): void {
     this._config = config;
-    this.dispatchEvent(
-      new CustomEvent("config-changed", {
-        detail: { config },
-        bubbles: true,
-        composed: true,
-      }),
-    );
+    emitConfigChanged(this, config);
   }
 
   /** Une pièce choisie retire la zone (et inversement) : une seule source par carte. */
@@ -84,18 +79,7 @@ export class DanfossAllyRoomCardEditor extends LitElement {
     return html`
       <div class="editor">
         <div class="hint">${t(this.hass, "pick_hint")}</div>
-        <label for="room">${t(this.hass, "pick_room")}</label>
-        <select id="room" @change=${this._roomChanged}>
-          <option value="" ?selected=${!roomId}>—</option>
-          ${this._rooms.map(
-            (room) => html`
-              <option value=${room.id} ?selected=${room.id === roomId}>${room.name}</option>
-            `,
-          )}
-        </select>
-        ${this._rooms.length === 0
-          ? html`<div class="hint">${t(this.hass, "rooms_unavailable")}</div>`
-          : nothing}
+        ${renderRoomPicker(this.hass, this._rooms, roomId, this._roomChanged)}
         <label for="area">${t(this.hass, "pick_area")}</label>
         <select id="area" @change=${this._areaChanged}>
           <option value="" ?selected=${!this._config.area_id}>—</option>
@@ -128,40 +112,20 @@ export class DanfossAllyRoomCardEditor extends LitElement {
     `;
   }
 
-  static styles = css`
-    :host {
-      display: block;
-    }
-    .editor {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      padding: 8px 0;
-    }
-    label {
-      font-weight: 500;
-      color: var(--primary-text-color);
-      margin-top: 6px;
-    }
-    select {
-      padding: 8px;
-      border-radius: 6px;
-      border: 1px solid var(--divider-color, #ccc);
-      background: var(--card-background-color, #fff);
-      color: var(--primary-text-color, #000);
-      font: inherit;
-    }
-    .hint {
-      color: var(--secondary-text-color);
-      font-size: 0.9rem;
-    }
-    label.check {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-weight: 400;
-    }
-  `;
+  static styles = [
+    editorBaseStyles,
+    css`
+      label {
+        margin-top: 6px;
+      }
+      label.check {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 400;
+      }
+    `,
+  ];
 }
 
 declare global {

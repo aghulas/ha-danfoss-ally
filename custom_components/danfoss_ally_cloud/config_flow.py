@@ -87,6 +87,7 @@ from .const import (
     DOMAIN,
     REGION_AUTO,
     REGIONS,
+    parse_mqtt_prefixes,
     resolve_region,
 )
 from .install_material import app_install_material
@@ -171,13 +172,7 @@ def _candidate_dp_choices() -> dict[str, str]:
     return {str(dp): _CANDIDATE_DP_LABELS.get(dp, str(dp)) for dp in sorted(MQTT_CANDIDATE_DPS)}
 
 
-def _parse_mqtt_prefixes(raw: Any) -> list[str]:
-    """Normalize a companion prefixes input (list or comma string) to a de-duplicated list."""
-    if isinstance(raw, list):
-        prefixes = [str(p).strip().rstrip("/") for p in raw if str(p).strip().rstrip("/")]
-    else:
-        prefixes = [p.strip().rstrip("/") for p in str(raw).split(",") if p.strip().rstrip("/")]
-    return list(dict.fromkeys(prefixes))
+_parse_mqtt_prefixes = parse_mqtt_prefixes
 
 
 class DanfossAllyCloudConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -240,7 +235,12 @@ class DanfossAllyCloudConfigFlow(ConfigFlow, domain=DOMAIN):
         )
         return self.async_show_form(step_id="cloud", data_schema=_schema(schema), errors=errors)
 
-    async def _async_validate_cloud(self, data: dict[str, Any]) -> dict[str, str]:
+    async def _async_validate_cloud(
+        self,
+        data: dict[str, Any],
+        *,
+        distinct_device_id: bool = DEFAULT_DISTINCT_DEVICE_ID,
+    ) -> dict[str, str]:
         """Validate account + installation material by a real login; return the form errors."""
         client = CloudClient(
             username=data[CONF_USERNAME],
@@ -252,7 +252,7 @@ class DanfossAllyCloudConfigFlow(ConfigFlow, domain=DOMAIN):
             region=data[CONF_REGION],
             # Validate with the distinct deviceId (the runtime default), so even setup keeps
             # its own Tuya session rather than briefly stealing the app's / MCP's.
-            distinct_device_id=DEFAULT_DISTINCT_DEVICE_ID,
+            distinct_device_id=distinct_device_id,
         )
         try:
             await client.async_validate()
@@ -263,7 +263,8 @@ class DanfossAllyCloudConfigFlow(ConfigFlow, domain=DOMAIN):
         except Exception:  # noqa: BLE001 - config_flow robustness
             _LOGGER.exception("Unexpected error while validating the Danfoss Ally account")
             return {"base": "unknown"}
-        await client.async_close()
+        finally:
+            await client.async_close()
         return {}
 
     async def async_step_cloud_secrets(self, user_input: dict[str, Any] | None = None) -> Any:
@@ -337,27 +338,7 @@ class DanfossAllyCloudConfigFlow(ConfigFlow, domain=DOMAIN):
                 if value:
                     updates[key] = value
             data = {**entry.data, **updates}
-            client = CloudClient(
-                username=data[CONF_USERNAME],
-                password=data[CONF_PASSWORD],
-                country_code=data[CONF_COUNTRY_CODE],
-                sign_key=data[CONF_SIGN_KEY],
-                device_id=data[CONF_DEVICE_ID],
-                ch_key=data[CONF_CH_KEY],
-                region=data[CONF_REGION],
-                distinct_device_id=DEFAULT_DISTINCT_DEVICE_ID,
-            )
-            try:
-                await client.async_validate()
-            except CloudAuthError:
-                errors["base"] = "invalid_auth"
-            except CloudError:
-                errors["base"] = "cannot_connect"
-            except Exception:  # noqa: BLE001 - config_flow robustness
-                _LOGGER.exception("Unexpected error while re-validating the Danfoss Ally account")
-                errors["base"] = "unknown"
-            finally:
-                await client.async_close()
+            errors = await self._async_validate_cloud(data)
             if not errors:
                 return self.async_update_reload_and_abort(entry, data_updates=updates)
 
@@ -394,29 +375,12 @@ class DanfossAllyCloudConfigFlow(ConfigFlow, domain=DOMAIN):
                 if value:
                     updates[key] = value
             data = {**entry.data, **updates}
-            client = CloudClient(
-                username=data[CONF_USERNAME],
-                password=data[CONF_PASSWORD],
-                country_code=data[CONF_COUNTRY_CODE],
-                sign_key=data[CONF_SIGN_KEY],
-                device_id=data[CONF_DEVICE_ID],
-                ch_key=data[CONF_CH_KEY],
-                region=data[CONF_REGION],
+            errors = await self._async_validate_cloud(
+                data,
                 distinct_device_id=entry.options.get(
                     CONF_DISTINCT_DEVICE_ID, DEFAULT_DISTINCT_DEVICE_ID
                 ),
             )
-            try:
-                await client.async_validate()
-            except CloudAuthError:
-                errors["base"] = "invalid_auth"
-            except CloudError:
-                errors["base"] = "cannot_connect"
-            except Exception:  # noqa: BLE001 - config_flow robustness
-                _LOGGER.exception("Unexpected error while reconfiguring the Danfoss Ally account")
-                errors["base"] = "unknown"
-            finally:
-                await client.async_close()
             if not errors:
                 return self.async_update_reload_and_abort(entry, data_updates=updates)
 

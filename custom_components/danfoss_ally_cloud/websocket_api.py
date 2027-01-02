@@ -227,7 +227,7 @@ async def _ws_read(
         connection.send_error(msg["id"], "unknown_target", "no account configured")
         return
     try:
-        result = await func(*args) if not args or args[0] is not store else await func(*args)
+        result = await func(*args)
     except ops.OperationError as err:
         _send_op_error(connection, msg["id"], err)
         return
