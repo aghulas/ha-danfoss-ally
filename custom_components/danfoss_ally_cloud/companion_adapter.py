@@ -1,12 +1,9 @@
-"""v2.x Companion Store & Coordinator View Adapter (Batch 2.5,
-``docs/architecture/companion-contract.md`` §4).
+"""What the entities, the panel and the actions read and write through (contract §4).
 
-Adapts ``MqttCompanionCoordinator`` + ``CompanionRoomManager`` to the ``DanfossCoordinator`` store
-interface consumed by ``ops_views.py`` (``rooms_payload``, ``overview_payload``,
-``holidays_payload``, ``relays_payload``), ``websocket_api.py``, ``services.py``, and the Home
-Assistant entity platforms — so the existing Lovelace panel (``<danfoss-ally-panel>``) and cards
-render a mixed ``zigbee2mqtt`` + ``danfoss2mqtt`` fleet without a single line changed in the
-TypeScript frontend bundle.
+``CompanionCoordinatorView`` puts one face on ``MqttCompanionCoordinator`` (the devices the bridges
+publish) and ``CompanionRoomManager`` (their rooms), for ``ops_views.py``, ``websocket_api.py``,
+``services.py`` and the entity platforms: a mixed ``zigbee2mqtt`` + ``danfoss2mqtt`` fleet reads as
+one.
 """
 
 from __future__ import annotations
@@ -25,7 +22,7 @@ from .writejob import JobManager
 
 
 class CompanionCoordinatorView:
-    """Drop-in ``DanfossCoordinator``-compatible view backed by ``MqttCompanionCoordinator``."""
+    """The fleet, its rooms and its homes, backed by ``MqttCompanionCoordinator``."""
 
     def __init__(
         self,
@@ -35,9 +32,6 @@ class CompanionCoordinatorView:
         self.companion = companion
         self.room_manager = room_manager
         self.hass: HomeAssistant = companion.hass
-        self.home_rooms: dict[str, list[dict[str, Any]]] = {}
-        self.device_home: dict[str, str] = {}
-        self.messages: list[Any] = []
         self.last_update_success: bool = True
 
     @property
@@ -68,7 +62,7 @@ class CompanionCoordinatorView:
         return None
 
     def room_members(self, group_id: str) -> tuple[str, ...]:
-        """Member head ids of a room (group), matching ``DanfossCoordinator.room_members``."""
+        """Member head ids of a room (group)."""
         return self.room_manager.room_members().get(group_id, ())
 
     def home_of(self, group_id: str) -> str | None:
@@ -83,8 +77,6 @@ class CompanionCoordinatorView:
 
     def head_home(self, head_id: str) -> str | None:
         """Return the home gid of ``head_id``."""
-        if head_id in self.device_home:
-            return self.device_home[head_id]
         if head_id in self.companion.device_home:
             return self.companion.device_home[head_id]
         gid = self.group_of(head_id)
@@ -146,24 +138,22 @@ class CompanionCoordinatorView:
         return out
 
     def room_retired(self, group_id: str) -> bool:
-        return group_id not in self.rooms
+        """True once no bridge lists the room any more, or lists it without any head.
+
+        Never on a mere absence from ``rooms``: an empty or partial device list (a bridge that
+        restarts) takes a room out of it, and retiring deletes the registry entries, hence the
+        names and entity ids the user chose.
+        """
+        raw = self.companion.native_rooms.get(group_id)
+        if raw is not None and raw.get("members"):
+            return False
+        cfg = self.room_manager.virtual_rooms.get(group_id)
+        return cfg is None or not cfg.head_ids
 
     def async_add_listener(
         self, update_callback: Callable[[], None], context: Any = None
     ) -> CALLBACK_TYPE:
         return self.companion.async_add_listener(update_callback, context)
-
-    def note_commanded(self, head_ids: Any) -> None:
-        """No-op: the R-3 "freshen on next poll" hint has no meaning for a push-based coordinator.
-
-        The cloud ``DanfossCoordinator`` uses this to shorten the next poll of just-commanded heads;
-        the Companion state is pushed over MQTT, so there is nothing to schedule. Provided so the
-        shared write path (``operations.set_schedule`` / ``restore_schedule``, entity platforms)
-        runs unchanged against this view.
-        """
-
-    async def async_request_refresh(self) -> None:
-        """No-op: Companion device/room state is already current from MQTT (no poll to trigger)."""
 
 
 def build_companion_store(

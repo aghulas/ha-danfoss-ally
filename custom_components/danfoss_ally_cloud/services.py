@@ -18,6 +18,30 @@ from homeassistant.helpers import config_validation as cv
 from . import operations as ops
 from .const import DATA_COORDINATOR, DATA_JOBS, DOMAIN
 
+# Codes with a text of their own (``exceptions`` in strings.json).
+TRANSLATED_ERRORS = frozenset(
+    {
+        "bridge_offline",
+        "bridge_stopped",
+        "bridge_timeout",
+        "cloud_refused",
+        "empty_or_reversed",
+        "grouped_device",
+        "invalid_day",
+        "invalid_request",
+        "invalid_time",
+        "isolated_restore_unproven",
+        "no_schedule_recorded",
+        "not_admin",
+        "overlap",
+        "schedule_companion_unsupported",
+        "too_many_transitions",
+        "unknown_relay",
+        "unknown_room",
+        "unknown_target",
+    }
+)
+
 _RANGE = vol.Schema({vol.Required("start"): cv.string, vol.Required("end"): cv.string})
 _DAYS = vol.Schema({cv.string: [_RANGE]})
 _TARGET = vol.Schema(
@@ -25,28 +49,6 @@ _TARGET = vol.Schema(
 )
 
 _GET_ROOMS = vol.Schema({vol.Optional("config_entry_id"): cv.string})
-_SET_DESCALING = vol.Schema(
-    {
-        vol.Required("target"): _TARGET,
-        vol.Required("day"): cv.string,
-        vol.Required("time"): cv.string,
-        vol.Optional("config_entry_id"): cv.string,
-    }
-)
-_SET_OVERRIDE = vol.Schema(
-    {
-        vol.Required("target"): _TARGET,
-        vol.Required("temperature"): vol.Coerce(float),
-        vol.Optional("config_entry_id"): cv.string,
-    }
-)
-_SET_WINDOW = vol.Schema(
-    {
-        vol.Required("target"): _TARGET,
-        vol.Required("enabled"): cv.boolean,
-        vol.Optional("config_entry_id"): cv.string,
-    }
-)
 _GET_SCHEDULE = vol.Schema(
     {
         vol.Required("target"): _TARGET,
@@ -72,89 +74,6 @@ _COPY_SCHEDULE = vol.Schema(
 _RESTORE = vol.Schema({vol.Required("target"): _TARGET, vol.Optional("config_entry_id"): cv.string})
 _GET_JOB = vol.Schema(
     {vol.Required("job_id"): cv.string, vol.Optional("config_entry_id"): cv.string}
-)
-_CREATE_ROOM = vol.Schema(
-    {
-        vol.Required("name"): cv.string,
-        vol.Required("devices"): [cv.string],
-        vol.Optional("home"): cv.string,
-        vol.Optional("config_entry_id"): cv.string,
-    }
-)
-_RENAME_ROOM = vol.Schema(
-    {
-        vol.Required("target"): _TARGET,
-        vol.Required("name"): cv.string,
-        vol.Optional("config_entry_id"): cv.string,
-    }
-)
-_SET_RELAY_ROOM = vol.Schema(
-    {
-        vol.Required("relay"): cv.string,
-        vol.Required("target"): _TARGET,
-        vol.Required("linked"): cv.boolean,
-        vol.Optional("config_entry_id"): cv.string,
-    }
-)
-_ATTACH = vol.Schema(
-    {
-        vol.Required("target"): _TARGET,
-        vol.Required("devices"): [cv.string],
-        vol.Optional("config_entry_id"): cv.string,
-    }
-)
-# Head unbind ("disconnect"): DESTRUCTIVE. Triple-gated (opt-in option + verified product +
-# explicit confirm, admin by the handler). ``wipe_data`` = resetFactory (True loses the identity).
-_DISCONNECT_HEAD = vol.Schema(
-    {
-        vol.Required("target"): _TARGET,
-        vol.Optional("wipe_data", default=False): cv.boolean,
-        # Required (no default): a destructive action must carry confirm explicitly, aligned with
-        # services.yaml. The `confirmation_required` op guard stays as a net for confirm=false.
-        vol.Required("confirm"): cv.boolean,
-        vol.Optional("config_entry_id"): cv.string,
-    }
-)
-# Vacation (holiday) writes (GATED). A vacation is set per HOME (gid), optionally scoped to a list
-# of room targets (default: every room of the home).
-_SET_VACATION = vol.Schema(
-    {
-        vol.Required("home"): cv.string,
-        vol.Required("start_date"): cv.string,
-        vol.Required("start_time"): cv.string,
-        vol.Required("end_date"): cv.string,
-        vol.Required("end_time"): cv.string,
-        vol.Required("temperature"): vol.Coerce(float),
-        vol.Optional("rooms"): [_TARGET],
-        vol.Optional("time_zone", default="Europe/Paris"): cv.string,
-        vol.Optional("config_entry_id"): cv.string,
-    }
-)
-_SET_VACATION_ATHOME = vol.Schema(
-    {
-        vol.Required("home"): cv.string,
-        vol.Required("start_date"): cv.string,
-        vol.Required("end_date"): cv.string,
-        vol.Optional("rooms"): [_TARGET],
-        vol.Optional("time_zone", default="Europe/Paris"): cv.string,
-        vol.Optional("config_entry_id"): cv.string,
-    }
-)
-_CANCEL_VACATION = vol.Schema(
-    {
-        vol.Required("home"): cv.string,
-        vol.Optional("time_zone", default="Europe/Paris"): cv.string,
-        vol.Optional("config_entry_id"): cv.string,
-    }
-)
-_END_VACATION = vol.Schema(
-    {
-        vol.Required("home"): cv.string,
-        vol.Required("temperature"): vol.Coerce(float),
-        vol.Optional("rooms"): [_TARGET],
-        vol.Optional("time_zone", default="Europe/Paris"): cv.string,
-        vol.Optional("config_entry_id"): cv.string,
-    }
 )
 _COMPANION_SET_ROOM = vol.Schema(
     {
@@ -270,6 +189,8 @@ def _store(hass: HomeAssistant, call: ServiceCall) -> dict:
 
 
 def _raise(err: ops.OperationError) -> NoReturn:
+    if err.code not in TRANSLATED_ERRORS:  # a bridge's own code: its message says more
+        raise ServiceValidationError(str(err)) from err
     raise ServiceValidationError(
         str(err), translation_domain=DOMAIN, translation_key=err.code
     ) from err
@@ -280,7 +201,6 @@ def _wrap_op(
     fn: Callable[[dict[str, Any], ServiceCall], Awaitable[dict[str, Any]]],
     *,
     admin: bool = False,
-    allow_internal: bool = True,
 ) -> Callable[[ServiceCall], Awaitable[dict[str, Any]]]:
     """Wrap an operation service with store lookup, optional admin check and error translation."""
 
@@ -288,7 +208,7 @@ def _wrap_op(
         store = _store(hass, call)
         try:
             if admin:
-                await ops.ensure_admin(hass, call.context.user_id, allow_internal=allow_internal)
+                await ops.ensure_admin(hass, call.context.user_id)
             return await fn(store, call)
         except ops.OperationError as err:
             _raise(err)
@@ -302,22 +222,20 @@ def _simple_op(
     keys: tuple[str, ...] = (),
     *,
     admin: bool = False,
-    allow_internal: bool = True,
     pass_hass: bool = True,
-    optional_keys: tuple[str, ...] = (),
     is_async: bool = True,
 ) -> Callable[[ServiceCall], Awaitable[dict[str, Any]]]:
     """Build a service handler forwarding ``call.data`` fields to ``ops.<op_name>``."""
 
     async def _call(store: dict[str, Any], call: ServiceCall) -> dict[str, Any]:
         fn = getattr(ops, op_name)
-        args = [call.data[k] for k in keys] + [call.data.get(k) for k in optional_keys]
+        args = [call.data[k] for k in keys]
         full_args = (hass, store, *args) if pass_hass else (store, *args)
         if is_async:
             return await fn(*full_args)
         return fn(*full_args)
 
-    return _wrap_op(hass, _call, admin=admin, allow_internal=allow_internal)
+    return _wrap_op(hass, _call, admin=admin)
 
 
 def _wrap_companion(
@@ -342,20 +260,10 @@ def async_register_services(hass: HomeAssistant) -> None:
     if hass.services.has_service(DOMAIN, "get_rooms"):
         return
 
-    async def copy_schedule(call: ServiceCall) -> dict[str, Any]:
-        store = _store(hass, call)
-        try:
-            await ops.ensure_admin(hass, call.context.user_id)
-            src = await ops.get_schedule(store, call.data["source"])
-            only = call.data.get("days")
-            days = {d: r for d, r in src["days"].items() if only is None or d in only}
-            targets = call.data["targets"]
-            for t in targets:  # every target is checked before the first one is written
-                await ops.check_schedule_target(hass, store, t)
-            jobs = [await ops.set_schedule(hass, store, t, days, checked=True) for t in targets]
-            return {"jobs": jobs}
-        except ops.OperationError as err:
-            _raise(err)
+    async def copy_schedule(store: dict[str, Any], call: ServiceCall) -> dict[str, Any]:
+        return await ops.copy_schedule(
+            hass, store, call.data["source"], call.data["targets"], call.data.get("days")
+        )
 
     async def get_write_job(call: ServiceCall) -> dict[str, Any]:
         job = _store(hass, call)[DATA_JOBS].get(call.data["job_id"])
@@ -382,6 +290,7 @@ def async_register_services(hass: HomeAssistant) -> None:
             home_id=call.data.get("home_id") or None,
             comfort_setpoint=float(call.data.get("comfort_setpoint", 21.0)),
             setback_setpoint=float(call.data.get("setback_setpoint", 17.0)),
+            schedule=mgr.get_room_schedule(call.data["room_id"]),  # a room that is only edited
         )
         mgr.add_virtual_room(cfg)
         await mgr.async_save(hass, entry_id)
@@ -549,31 +458,6 @@ def async_register_services(hass: HomeAssistant) -> None:
             _GET_ROOMS,
             SupportsResponse.ONLY,
         ),
-        ("get_local_survey", _simple_op(hass, "local_survey"), _GET_ROOMS, SupportsResponse.ONLY),
-        (
-            "set_descaling",
-            _simple_op(hass, "set_descaling", ("target", "day", "time"), admin=True),
-            _SET_DESCALING,
-            SupportsResponse.OPTIONAL,
-        ),
-        (
-            "set_override",
-            _simple_op(hass, "set_override", ("target", "temperature"), admin=True),
-            _SET_OVERRIDE,
-            SupportsResponse.OPTIONAL,
-        ),
-        (
-            "clear_override",
-            _simple_op(hass, "clear_override", ("target",), admin=True),
-            _RESTORE,
-            SupportsResponse.OPTIONAL,
-        ),
-        (
-            "set_window_detection",
-            _simple_op(hass, "set_window_detection", ("target", "enabled"), admin=True),
-            _SET_WINDOW,
-            SupportsResponse.OPTIONAL,
-        ),
         (
             "get_schedule",
             _simple_op(hass, "get_schedule", ("target", "refresh"), pass_hass=False),
@@ -586,7 +470,12 @@ def async_register_services(hass: HomeAssistant) -> None:
             _SET_SCHEDULE,
             SupportsResponse.OPTIONAL,
         ),
-        ("copy_schedule", copy_schedule, _COPY_SCHEDULE, SupportsResponse.OPTIONAL),
+        (
+            "copy_schedule",
+            _wrap_op(hass, copy_schedule, admin=True),
+            _COPY_SCHEDULE,
+            SupportsResponse.OPTIONAL,
+        ),
         (
             "restore_schedule",
             _simple_op(hass, "restore_schedule", ("target",), admin=True),
@@ -594,100 +483,6 @@ def async_register_services(hass: HomeAssistant) -> None:
             SupportsResponse.OPTIONAL,
         ),
         ("get_write_job", get_write_job, _GET_JOB, SupportsResponse.ONLY),
-        (
-            "create_room",
-            _simple_op(
-                hass, "create_room", ("name", "devices"), optional_keys=("home",), admin=True
-            ),
-            _CREATE_ROOM,
-            SupportsResponse.OPTIONAL,
-        ),
-        (
-            "rename_room",
-            _simple_op(hass, "rename_room", ("target", "name"), admin=True),
-            _RENAME_ROOM,
-            SupportsResponse.OPTIONAL,
-        ),
-        (
-            "delete_room",
-            _simple_op(hass, "delete_room", ("target",), admin=True),
-            _RESTORE,
-            SupportsResponse.OPTIONAL,
-        ),
-        (
-            "set_relay_room",
-            _simple_op(hass, "set_relay_room", ("relay", "target", "linked"), admin=True),
-            _SET_RELAY_ROOM,
-            SupportsResponse.OPTIONAL,
-        ),
-        (
-            "attach_heads",
-            _simple_op(hass, "attach_heads", ("target", "devices"), admin=True),
-            _ATTACH,
-            SupportsResponse.OPTIONAL,
-        ),
-        (
-            "detach_heads",
-            _simple_op(hass, "detach_heads", ("target", "devices"), admin=True),
-            _ATTACH,
-            SupportsResponse.OPTIONAL,
-        ),
-        # Most destructive write: require a real administrator in context, refusing even a
-        # user-less internal/automation call (allow_internal=False).
-        (
-            "disconnect_head",
-            _simple_op(
-                hass,
-                "disconnect_head",
-                ("target", "wipe_data", "confirm"),
-                admin=True,
-                allow_internal=False,
-            ),
-            _DISCONNECT_HEAD,
-            SupportsResponse.OPTIONAL,
-        ),
-        (
-            "set_vacation",
-            _simple_op(
-                hass,
-                "set_vacation",
-                ("home", "start_date", "start_time", "end_date", "end_time", "temperature"),
-                optional_keys=("rooms", "time_zone"),
-                admin=True,
-            ),
-            _SET_VACATION,
-            SupportsResponse.OPTIONAL,
-        ),
-        (
-            "set_vacation_at_home",
-            _simple_op(
-                hass,
-                "set_vacation_at_home",
-                ("home", "start_date", "end_date"),
-                optional_keys=("rooms", "time_zone"),
-                admin=True,
-            ),
-            _SET_VACATION_ATHOME,
-            SupportsResponse.OPTIONAL,
-        ),
-        (
-            "cancel_vacation",
-            _simple_op(hass, "cancel_vacation", ("home", "time_zone"), admin=True),
-            _CANCEL_VACATION,
-            SupportsResponse.OPTIONAL,
-        ),
-        (
-            "end_vacation",
-            _simple_op(
-                hass,
-                "end_vacation",
-                ("home", "temperature"),
-                optional_keys=("rooms", "time_zone"),
-                admin=True,
-            ),
-            _END_VACATION,
-            SupportsResponse.OPTIONAL,
-        ),
         (
             "companion_set_room",
             _wrap_companion(hass, _companion_set_room),

@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from types import SimpleNamespace
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import pycares
 import pytest
@@ -18,18 +17,17 @@ from custom_components.danfoss_ally_cloud import async_remove_entry
 from custom_components.danfoss_ally_cloud import heating_volumes as hv
 from custom_components.danfoss_ally_cloud import websocket_api as ws
 from custom_components.danfoss_ally_cloud.const import (
-    CONF_CONNECTION_MODE,
-    CONNECTION_MODE_MQTT_COMPANION,
     DATA_COORDINATOR,
     DATA_HEATING_VOLUMES,
     DOMAIN,
 )
 from custom_components.danfoss_ally_cloud.ops_common import OperationError
 
-from .common import ENTRY_DATA, FakeCloudClient, head
+from .common import CLOUD, Bridges, announced
 from .test_heating_history import (
     ENTRY,
     ZIGBEE_CIRCUIT,
+    _empty_store,
     _store,
     auto_enable_custom_integrations,  # noqa: F401 - the recorder before ``hass``
 )
@@ -174,24 +172,15 @@ def dns_thread() -> None:
 
 
 @pytest.mark.usefixtures("dns_thread")
-@pytest.mark.parametrize("companion", [False, True])
 async def test_a_real_entry_answers_the_websocket_client(
-    hass: HomeAssistant, hass_storage: dict[str, Any], hass_ws_client: Any, companion: bool
+    hass: HomeAssistant, hass_storage: dict[str, Any], hass_ws_client: Any, mqtt_broker: AsyncMock
 ) -> None:
-    """Through the set-up of the entry and the registered commands, in both modes."""
-    data = {CONF_CONNECTION_MODE: CONNECTION_MODE_MQTT_COMPANION} if companion else ENTRY_DATA
-    entry = MockConfigEntry(domain=DOMAIN, data=data, unique_id="test", entry_id=ENTRY)
-    entry.add_to_hass(hass)
+    """Through the set-up of the entry and the registered commands."""
+    bridges = Bridges(hass, mqtt_broker)
+    key = f"{DOMAIN}.{bridges.entry.entry_id}.heating_volumes"
     old = {"id": "v1", "name": "Old", "heads": [{"head_id": "gone", "name": "G", "room": "r"}]}
-    hass_storage[KEY] = {"version": 1, "minor_version": 1, "key": KEY, "data": {"volumes": [old]}}
-    cloud = FakeCloudClient(devices=[head("dev-1", "Head 1")])
-    start = "custom_components.danfoss_ally_cloud.mqtt_companion.MqttCompanionCoordinator"
-    with (
-        patch("custom_components.danfoss_ally_cloud.CloudClient", return_value=cloud),
-        patch(f"{start}.async_start"),
-    ):
-        assert await hass.config_entries.async_setup(ENTRY)
-        await hass.async_block_till_done()
+    hass_storage[key] = {"version": 1, "minor_version": 1, "key": key, "data": {"volumes": [old]}}
+    await bridges.setup()
     client = await hass_ws_client(hass)
 
     async def ask(command: str, **fields: Any) -> dict[str, Any]:
@@ -200,15 +189,15 @@ async def test_a_real_entry_answers_the_websocket_client(
         return reply
 
     assert (await ask("volumes"))["result"] == {"volumes": [old]}
-    targets = [{"type": "device", "id": "dev-1"}]
-    saved = await ask("volumes/save", name="New", heads=["dev-1"], targets=targets)
-    if companion:  # no head there: refused by the command itself
-        assert saved["error"]["code"] == "unknown_target"
-    else:
-        assert [h["name"] for h in saved["result"]["volume"]["heads"]] == ["Head 1"]
-        assert len((await ask("volumes"))["result"]["volumes"]) == 2
+    new = {"name": "New", "heads": ["Head 1"], "targets": [{"type": "device", "id": "Head 1"}]}
+    # Not announced by any bridge yet: refused by the command itself.
+    assert (await ask("volumes/save", **new))["error"]["code"] == "unknown_target"
+    await bridges.push(f"{CLOUD}/bridge/devices", [announced("Head 1")])
+    saved = await ask("volumes/save", **new)
+    assert [h["name"] for h in saved["result"]["volume"]["heads"]] == ["Head 1"]
+    assert len((await ask("volumes"))["result"]["volumes"]) == 2
     assert (await ask("volumes/delete", volumes=["v1"]))["result"] == {"volumes": ["v1"]}
-    assert await hass.config_entries.async_unload(ENTRY)
+    assert await hass.config_entries.async_unload(bridges.entry.entry_id)
     await hass.async_block_till_done()
 
 
@@ -274,11 +263,10 @@ async def test_a_radiator_gone_is_told_and_its_volume_kept(hass: HomeAssistant) 
     assert out["rooms"][-1]["head_ids"] == ["0xA1", "0xA3"] and out["lost_volumes"] == []
 
 
-async def test_the_account_is_the_one_that_holds_the_volume(hass: HomeAssistant) -> None:
+async def test_the_entry_is_the_one_that_holds_the_volume(hass: HomeAssistant) -> None:
     store = await _setup(hass)
     volume = await _saved(hass, "Far", "0xA1")
-    empty = SimpleNamespace(data={}, rooms={}, relay_rooms={}, holidays={})
-    entries = {"other": {DATA_COORDINATOR: empty}, ENTRY: store}
+    entries = {"other": _empty_store(hass), ENTRY: store}
     assert ws._owners(entries, {"volumes": [volume]}) == [store]
     assert ws._owners(entries, {"volumes": ["none"]}) == []
     assert ws._owners(entries, {"volumes": True}) == []

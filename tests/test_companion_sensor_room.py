@@ -19,14 +19,14 @@ from custom_components.danfoss_ally_cloud import operations as ops
 from custom_components.danfoss_ally_cloud import websocket_api
 from custom_components.danfoss_ally_cloud.companion_adapter import build_companion_store
 from custom_components.danfoss_ally_cloud.companion_rooms import CompanionRoomManager
-from custom_components.danfoss_ally_cloud.const import DATA_COORDINATOR, DOMAIN
+from custom_components.danfoss_ally_cloud.const import DOMAIN
 from custom_components.danfoss_ally_cloud.mqtt_companion import MqttCompanionCoordinator
 from custom_components.danfoss_ally_cloud.ops_common import OperationError
 
 SENSOR = "bf_sensor_test"
 OTHER = "bf_sensor_other"
 HOME = "h1"
-ROOMS = [{"room_id": "71", "name": "Salle B"}, {"room_id": "70", "name": "Salle A"}]
+ROOMS = [{"room_id": "71", "name": "Room B"}, {"room_id": "70", "name": "Room A"}]
 
 
 def _sensor_descriptor(dev_id: str, name: str, set_keys: list[str] | None) -> dict:
@@ -63,13 +63,13 @@ def _store(
         "danfoss2mqtt/bridge/devices",
         json.dumps(
             [
-                _sensor_descriptor(SENSOR, "Sonde Test", keys),
-                _sensor_descriptor(OTHER, "Sonde Autre", []),
+                _sensor_descriptor(SENSOR, "Sensor Test", keys),
+                _sensor_descriptor(OTHER, "Sensor Other", []),
             ]
         ),
     )
     comp.process_mqtt_message(
-        "danfoss2mqtt/bridge/holidays", json.dumps({HOME: {"name": "Maison", "active": False}})
+        "danfoss2mqtt/bridge/holidays", json.dumps({HOME: {"name": "Home", "active": False}})
     )
     comp.process_mqtt_message(
         "danfoss2mqtt/bridge/sensor_rooms",
@@ -91,12 +91,12 @@ async def test_put_in_room_publishes_and_waits_for_the_bridge(
     assert res == {"sensor": SENSOR, "room_id": "71", "status": "sent"}
     pub.assert_awaited_once()
     topic, payload = pub.await_args.args[1], pub.await_args.args[2]
-    assert topic == "danfoss2mqtt/Sonde Test/set"
+    assert topic == "danfoss2mqtt/Sensor Test/set"
     assert json.loads(payload) == {"sensor_room": {"room_id": "71"}}
     # Nothing optimistic: still in no room until the bridge republishes bridge/sensor_rooms.
     assert _overview_sensor(store)["cloud_room"] is None
     comp.process_mqtt_message("danfoss2mqtt/bridge/sensor_rooms", json.dumps(_entries("71")))
-    assert _overview_sensor(store)["cloud_room"] == {"room_id": "71", "name": "Salle B"}
+    assert _overview_sensor(store)["cloud_room"] == {"room_id": "71", "name": "Room B"}
 
 
 async def test_move_to_another_room_is_one_published_request(
@@ -108,9 +108,9 @@ async def test_move_to_another_room_is_one_published_request(
     pub.assert_awaited_once()  # the bridge does the take-out and the put-in
     assert json.loads(pub.await_args.args[2]) == {"sensor_room": {"room_id": "71"}}
     # Nothing optimistic: still in the old room until the bridge republishes.
-    assert _overview_sensor(store)["cloud_room"] == {"room_id": "70", "name": "Salle A"}
+    assert _overview_sensor(store)["cloud_room"] == {"room_id": "70", "name": "Room A"}
     comp.process_mqtt_message("danfoss2mqtt/bridge/sensor_rooms", json.dumps(_entries("71")))
-    assert _overview_sensor(store)["cloud_room"] == {"room_id": "71", "name": "Salle B"}
+    assert _overview_sensor(store)["cloud_room"] == {"room_id": "71", "name": "Room B"}
 
 
 async def test_move_into_a_room_that_holds_another_sensor_is_refused(
@@ -170,13 +170,6 @@ async def test_publish_failure_is_reported(
     assert err.value.code == "publish_failed"
 
 
-async def test_direct_cloud_store_is_refused() -> None:
-    coord = SimpleNamespace(data={})
-    with pytest.raises(OperationError) as err:
-        await ops.set_sensor_room(None, {DATA_COORDINATOR: coord}, SENSOR, "71")  # type: ignore[arg-type]
-    assert err.value.code == "sensor_room_unsupported"
-
-
 async def test_overview_carries_rooms_holders_and_the_writable_flag(
     hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -185,14 +178,14 @@ async def test_overview_carries_rooms_holders_and_the_writable_flag(
     assert sensor["room_writable"] is True
     assert sensor["cloud_room"] is None
     assert sensor["cloud_rooms"] == [
-        {"room_id": "70", "name": "Salle A", "sensor_id": OTHER},
-        {"room_id": "71", "name": "Salle B", "sensor_id": None},
+        {"room_id": "70", "name": "Room A", "sensor_id": OTHER},
+        {"room_id": "71", "name": "Room B", "sensor_id": None},
     ]
     assert _overview_sensor(store, OTHER)["room_writable"] is False
     # The bridge closes its gate: read-only again.
     comp.process_mqtt_message(
         "danfoss2mqtt/bridge/devices",
-        json.dumps([_sensor_descriptor(SENSOR, "Sonde Test", [])]),
+        json.dumps([_sensor_descriptor(SENSOR, "Sensor Test", [])]),
     )
     assert _overview_sensor(store)["room_writable"] is False
 

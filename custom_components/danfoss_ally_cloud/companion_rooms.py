@@ -82,6 +82,22 @@ def normalize_day(name: str) -> str | None:
     return _DAY_ALIASES.get(name.strip().lower())
 
 
+def _canonical_days(
+    days: dict[str, list[dict[str, str]]],
+) -> dict[str, list[dict[str, str]]]:
+    """``days`` under the 3-letter keys (rooms stored by earlier versions may hold full names)."""
+    return {canon: list(windows) for day, windows in days.items() if (canon := normalize_day(day))}
+
+
+def _rooms_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
+    return Store(hass, _ROOMS_STORE_VERSION, f"{DOMAIN}_companion_rooms_{entry_id}")
+
+
+async def async_remove(hass: HomeAssistant, entry_id: str) -> None:
+    """Delete the rooms of an entry that is removed."""
+    await _rooms_store(hass, entry_id).async_remove()
+
+
 class UnsupportedCompanionWriteError(RuntimeError):
     """Raised when a Companion write targets a bridge that does not support that /set field."""
 
@@ -126,11 +142,13 @@ class CompanionRoomManager:
     ) -> None:
         self._companion = companion
         self.virtual_rooms: dict[str, CompanionRoomConfig] = {}
-        # Last weekly schedule fanned out per room_id (raw day keys as passed). The Companion has no
+        # Weekly schedule fanned out per room_id, day by day (``mon``…``sun``). The Companion has no
         # read-back channel from the heads, so this is the authoritative source for ``get_schedule``
         # / ``restore_schedule`` — for native (danfoss2mqtt) rooms as well as virtual ones, which
-        # also persist it on their ``CompanionRoomConfig``. In-memory only (lost on restart).
+        # also persist it on their ``CompanionRoomConfig``. This one is lost on restart.
         self._room_schedules: dict[str, dict[str, list[dict[str, str]]]] = {}
+        # Where the virtual rooms are stored, once loaded: a schedule write saves them.
+        self._storage: tuple[HomeAssistant, str] | None = None
         self._telemetry: dict[str, _TelemetryCache] = {}
         self._sensor_feed: dict[str, _HeadSensorFeed] = {}
         # The two periodic feeds, closed unless opened (Companion options, read at every sync).
@@ -143,16 +161,15 @@ class CompanionRoomManager:
 
     def remove_virtual_room(self, room_id: str) -> None:
         cfg = self.virtual_rooms.pop(room_id, None)
+        self._room_schedules.pop(room_id, None)
         self._telemetry.pop(room_id, None)
         for head_id in cfg.head_ids if cfg else ():
             self._sensor_feed.pop(head_id, None)
 
     async def async_load(self, hass: HomeAssistant, entry_id: str) -> None:
         """Load persisted virtual room configs from HA storage."""
-        store: Store[dict[str, Any]] = Store(
-            hass, _ROOMS_STORE_VERSION, f"{DOMAIN}_companion_rooms_{entry_id}"
-        )
-        raw = await store.async_load()
+        self._storage = (hass, entry_id)
+        raw = await _rooms_store(hass, entry_id).async_load()
         if not isinstance(raw, dict):
             return
         for item in raw.get("rooms", []):
@@ -173,10 +190,8 @@ class CompanionRoomManager:
 
     async def async_save(self, hass: HomeAssistant, entry_id: str) -> None:
         """Persist virtual room configs to HA storage."""
-        store: Store[dict[str, Any]] = Store(
-            hass, _ROOMS_STORE_VERSION, f"{DOMAIN}_companion_rooms_{entry_id}"
-        )
-        await store.async_save({"rooms": [asdict(cfg) for cfg in self.virtual_rooms.values()]})
+        rooms = [asdict(cfg) for cfg in self.virtual_rooms.values()]
+        await _rooms_store(hass, entry_id).async_save({"rooms": rooms})
 
     def room_members(self) -> dict[str, tuple[str, ...]]:
         """Map ``room_id -> tuple of member head_ids`` for all native and virtual rooms."""
@@ -351,7 +366,7 @@ class CompanionRoomManager:
             z2m_day = _Z2M_DAY_NAMES.get(canon) if canon else None
             if z2m_day is None:
                 raise ValueError(f"Invalid day name: {day_name}")
-            transitions = _build_z2m_day_transitions(windows, comfort, setback)
+            transitions = build_z2m_day_transitions(windows, comfort, setback)
             if len(transitions) > MAX_TRANSITIONS_PER_DAY:
                 raise ValueError(
                     f"Too many transitions on {day_name}: {len(transitions)} > "
@@ -366,23 +381,27 @@ class CompanionRoomManager:
                 }
             )
 
-        # Record the schedule as the source for get_schedule / restore_schedule (all validated).
-        self._room_schedules[room_id] = {day: list(windows) for day, windows in days.items()}
-        if cfg is not None:
-            cfg.schedule.update(days)
-            cfg.comfort_setpoint = comfort
-            cfg.setback_setpoint = setback
-
         sent = 0
         for payload in payloads:
             for head_id in member_ids:
                 if head_id in self._companion.device_route:
                     await self._companion.async_send_raw_device_set(head_id, payload)
                     sent += 1
+
+        # Record what was sent, as the source for get_schedule / restore_schedule. The days not
+        # written this time keep what was recorded before.
+        week = {**self.get_room_schedule(room_id), **_canonical_days(days)}
+        self._room_schedules[room_id] = week
+        if cfg is not None:
+            cfg.schedule = {day: list(windows) for day, windows in week.items()}
+            cfg.comfort_setpoint = comfort
+            cfg.setback_setpoint = setback
+            if self._storage is not None:
+                await self.async_save(*self._storage)
         return sent
 
     def get_room_schedule(self, room_id: str) -> dict[str, list[dict[str, str]]]:
-        """Last weekly schedule fanned out to ``room_id`` (raw day keys), or ``{}`` if none.
+        """Days fanned out to ``room_id`` so far (``mon``…``sun``), or ``{}`` if none.
 
         The Companion has no schedule read-back from the heads: this returns what the integration
         last wrote (via ``async_set_room_schedule``), preferring the in-memory record and falling
@@ -390,10 +409,10 @@ class CompanionRoomManager:
         """
         recorded = self._room_schedules.get(room_id)
         if recorded:
-            return {day: list(windows) for day, windows in recorded.items()}
+            return _canonical_days(recorded)
         cfg = self.virtual_rooms.get(room_id)
         if cfg is not None and cfg.schedule:
-            return {day: list(windows) for day, windows in cfg.schedule.items()}
+            return _canonical_days(cfg.schedule)
         return {}
 
     def _load_balancing_on(self, cfg: CompanionRoomConfig) -> bool:
@@ -505,7 +524,7 @@ def _hhmm_to_minutes(hhmm: str) -> int:
     return hh * 60 + mm
 
 
-def _build_z2m_day_transitions(
+def build_z2m_day_transitions(
     windows: list[dict[str, str]], comfort_c: float, setback_c: float
 ) -> list[dict[str, float | int]]:
     """Convert comfort windows ``[{"start": "07:00", "end": "17:00"}]`` into ZCL/Z2M transitions."""

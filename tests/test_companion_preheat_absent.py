@@ -1,114 +1,35 @@
-"""Preheat is deliberately not exposed on MQTT-companion heads (zigbee2mqtt / danfoss2mqtt).
+"""Preheat is a setting of a room, never of one head.
 
-The only proven preheat lever is the local tunnel (attribute 0x0025), which a Companion entry does
-not own; the cloud DP 1 route is a closed candidate and danfoss2mqtt heads carry no ``mesh_id``.
-These tests pin that behaviour (no ``DanfossPreheat`` entity) and the explicit diagnostics signal
-that makes the absence non-silent. Synthetic data only. See pydanfoss-cloud docs/preheat.md,
-docs/architecture/companion-contract.md §2.4.
+The cloud only holds a copy of a head's preheat and no bridge writes it for one head, so a head gets
+no preheat switch. A room of the room coordinator does. Synthetic data only.
 """
 
 from __future__ import annotations
 
-import json
-from unittest.mock import AsyncMock
-
-import pytest
-from homeassistant.components import mqtt as mqtt_mod
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from homeassistant.helpers import entity_registry as er
 
-from custom_components.danfoss_ally_cloud import switch as switch_mod
-from custom_components.danfoss_ally_cloud.companion_adapter import build_companion_store
-from custom_components.danfoss_ally_cloud.companion_rooms import CompanionRoomManager
-from custom_components.danfoss_ally_cloud.const import (
-    DATA_COORDINATOR,
-    DOMAIN,
-)
-from custom_components.danfoss_ally_cloud.diagnostics import (
-    async_get_config_entry_diagnostics,
-)
-from custom_components.danfoss_ally_cloud.mqtt_companion import MqttCompanionCoordinator
-from custom_components.danfoss_ally_cloud.switch import DanfossPreheat
+from .common import CLOUD, ROOMS, Z2M, Bridges, announced
 
 
-async def _companion_store_with_two_heads(
-    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
-) -> dict:
-    """A Companion store holding a zigbee2mqtt head and a danfoss2mqtt head (no mesh_id)."""
-    monkeypatch.setattr(mqtt_mod, "async_wait_for_mqtt_client", AsyncMock(return_value=True))
-    monkeypatch.setattr(mqtt_mod, "async_subscribe", AsyncMock(return_value=lambda: None))
-    monkeypatch.setattr(mqtt_mod, "async_publish", AsyncMock())
-
-    comp = MqttCompanionCoordinator(hass, prefixes=("zigbee2mqtt", "danfoss2mqtt"))
-    await comp.async_start()
-    # A native zigbee2mqtt head (dev_id falls back to the IEEE address).
-    comp.process_mqtt_message(
-        "zigbee2mqtt/bridge/devices",
-        json.dumps(
-            [
-                {
-                    "ieee_address": "0x00000000000a0001",
-                    "friendly_name": "Z-1",
-                    "definition": {"vendor": "Danfoss", "model": "014G2461"},
-                }
-            ]
-        ),
-    )
-    # A danfoss2mqtt (cloud path 1a) head: has a Tuya dev_id but NO mesh_id.
-    comp.process_mqtt_message(
-        "danfoss2mqtt/bridge/devices",
-        json.dumps(
-            [
-                {
-                    "ieee_address": "0xc1c1c1c1c1c1c1c1",
-                    "friendly_name": "C-1",
-                    "definition": {"vendor": "Danfoss", "model": "014G2461"},
-                    "danfoss": {
-                        "dev_id": "tuya-c1",
-                        "product_id": "03wvrwpv",
-                        "category": "head",
-                    },
-                }
-            ]
-        ),
-    )
-    mgr = CompanionRoomManager(comp)
-    return build_companion_store(comp, mgr)
-
-
-async def test_no_preheat_switch_on_any_companion_head(
-    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+async def test_preheat_switch_on_a_coordinator_room_only(
+    hass: HomeAssistant, bridges: Bridges
 ) -> None:
-    store = await _companion_store_with_two_heads(hass, monkeypatch)
-    # The danfoss2mqtt head must indeed have no mesh_id (the symptom's root cause).
-    c1 = store[DATA_COORDINATOR].data["tuya-c1"]
-    assert c1.mesh_id is None
+    await bridges.online()
+    await bridges.push(f"{Z2M}/bridge/devices", [announced("0xA1", prefix=Z2M)])
+    await bridges.push(f"{CLOUD}/bridge/devices", [announced("dev-1")])
+    await bridges.push(
+        f"{CLOUD}/bridge/rooms", [{"group_id": "g1", "name": "Salle 1", "members": ["dev-1"]}]
+    )
+    await bridges.push(
+        f"{ROOMS}/bridge/rooms", [{"group_id": "r1", "name": "Salle 2", "members": ["0xA1"]}]
+    )
+    for topic in (f"{Z2M}/0xA1", f"{CLOUD}/dev-1"):  # both heads report one
+        await bridges.push(topic, {"programming_operation_mode": "schedule_with_preheat"})
+    assert {dev.preheat for dev in bridges.view.data.values()} == {True}
 
-    entry = MockConfigEntry(domain=DOMAIN, data={}, unique_id="companion-preheat")
-    entry.add_to_hass(hass)
-    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = store
-
-    added: list = []
-    await switch_mod.async_setup_entry(hass, entry, lambda ents: added.extend(ents))
-
-    # No preheat entity for any head: the Companion owns no local tunnel.
-    assert not any(isinstance(e, DanfossPreheat) for e in added)
-    # The companion setting switches (child lock, window detection) ARE created, both heads.
-    unique_ids = {getattr(e, "unique_id", None) for e in added}
-    assert "tuya-c1_child_lock" in unique_ids
-    assert "tuya-c1_window_detection" in unique_ids
-    assert "0x00000000000a0001_child_lock" in unique_ids
-
-
-async def test_diagnostics_preheat_block_is_explicit_in_companion_mode(
-    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    store = await _companion_store_with_two_heads(hass, monkeypatch)
-    entry = MockConfigEntry(domain=DOMAIN, data={}, unique_id="companion-diag")
-    entry.add_to_hass(hass)
-    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = store
-
-    diag = await async_get_config_entry_diagnostics(hass, entry)
-    assert diag["preheat"]["companion_mode"] is True
-    assert diag["preheat"]["switch_exposed"] is False
-    assert "companion" in diag["preheat"]["reason"].lower()
+    entries = er.async_entries_for_config_entry(er.async_get(hass), bridges.entry.entry_id)
+    switches = {e.unique_id for e in entries if e.domain == "switch"}
+    assert {u for u in switches if "preheat" in u} == {"r1_room_preheat"}
+    for head in ("0xA1", "dev-1"):  # the settings a head does have
+        assert {f"{head}_child_lock", f"{head}_window_detection"} <= switches

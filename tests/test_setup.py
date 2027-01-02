@@ -1,239 +1,124 @@
-"""Runtime integration tests: setup / unload and coordinator (hass harness)."""
+"""Life of a Companion entry: setup, unload, removal, and the rooms it builds."""
 
-from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import AsyncMock
 
 import pytest
+from homeassistant.components import mqtt as mqtt_mod
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryAuthFailed
-from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.update_coordinator import UpdateFailed
-from pydanfoss_cloud.client import CloudAuthError, CloudError
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.danfoss_ally_cloud import (
-    _cleanup_orphaned_head_climates,
-    _migrate_unique_id,
+from custom_components.danfoss_ally_cloud import DanfossRuntimeData, async_remove_entry
+from custom_components.danfoss_ally_cloud.const import (
+    CONF_MQTT_PREFIXES,
+    DATA_COORDINATOR,
+    DATA_JOBS,
+    DATA_SCHEDULES,
+    DOMAIN,
 )
-from custom_components.danfoss_ally_cloud.const import DATA_COORDINATOR, DOMAIN
-from custom_components.danfoss_ally_cloud.coordinator import DanfossCoordinator
 
-from .common import ENTRY_DATA, FakeCloudClient, head
+from .common import CLOUD, COMPANION_DATA, Z2M, Bridges, announced
 
-_PIECE = [{"group_id": 77, "name": "Salle", "pid": "03wvrwpv", "head_count": 2}]
+_INIT = "custom_components.danfoss_ally_cloud"
+_ROOM = {"group_id": "77", "name": "Room", "pid": "03wvrwpv", "members": ["a", "b"]}
 
 
-async def test_setup_and_unload(hass: HomeAssistant):
-    entry = MockConfigEntry(domain=DOMAIN, data=ENTRY_DATA, unique_id="compte@exemple.fr")
-    entry.add_to_hass(hass)
-    fake = FakeCloudClient(devices=[head()])
-    with patch("custom_components.danfoss_ally_cloud.CloudClient", return_value=fake):
+async def _heads(bridges: Bridges, **temperatures: float) -> None:
+    await bridges.online(CLOUD)
+    await bridges.push(f"{CLOUD}/bridge/devices", [announced(h) for h in temperatures])
+    for head_id, temperature in temperatures.items():
+        await bridges.push(f"{CLOUD}/{head_id}/availability", "online")
+        await bridges.push(f"{CLOUD}/{head_id}", {"local_temperature": temperature, "battery": 90})
+
+
+async def test_setup_and_unload(hass: HomeAssistant, bridges: Bridges, monkeypatch):
+    await _heads(bridges, a=20.5)
+    assert float(hass.states.get("sensor.a_battery").state) == 90
+    assert hass.states.get("climate.a").attributes["current_temperature"] == 20.5
+
+    stop = AsyncMock(wraps=bridges.companion.async_stop)
+    monkeypatch.setattr(bridges.companion, "async_stop", stop)
+    assert await hass.config_entries.async_unload(bridges.entry.entry_id)
+    await hass.async_block_till_done()
+    stop.assert_awaited_once()
+    assert bridges.entry.entry_id not in hass.data[DOMAIN]
+    assert hass.states.get("climate.a").state == "unavailable"
+
+
+async def test_runtime_data_is_the_store(hass: HomeAssistant, bridges: Bridges):
+    runtime = bridges.entry.runtime_data
+    assert isinstance(runtime, DanfossRuntimeData)
+    assert runtime.coordinator is bridges.store[DATA_COORDINATOR]
+    assert runtime.jobs is bridges.store[DATA_JOBS]
+    assert runtime.schedules is bridges.store[DATA_SCHEDULES]
+
+
+async def test_prefixes_come_from_the_options_then_the_entry_then_the_default(
+    hass: HomeAssistant, mqtt_broker: AsyncMock
+):
+    cases = [
+        ({CONF_MQTT_PREFIXES: ["edited"]}, {CONF_MQTT_PREFIXES: "first,second"}, ("edited",)),
+        ({}, {CONF_MQTT_PREFIXES: "first, second"}, ("first", "second")),
+        ({}, {CONF_MQTT_PREFIXES: []}, (Z2M, CLOUD)),
+    ]
+    for options, data, expected in cases:
+        mqtt_mod.async_subscribe.reset_mock()
+        entry = MockConfigEntry(domain=DOMAIN, data={**COMPANION_DATA, **data}, options=options)
+        entry.add_to_hass(hass)
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
+        assert hass.data[DOMAIN][entry.entry_id]["companion"].prefixes == expected
+        topics = [call.args[1] for call in mqtt_mod.async_subscribe.await_args_list]
+        assert {t.split("/", 1)[0] for t in topics} == set(expected)
+        assert await hass.config_entries.async_unload(entry.entry_id)
 
-    data = hass.data[DOMAIN][entry.entry_id]
-    coordinator: DanfossCoordinator = data[DATA_COORDINATOR]
-    assert "dev-1" in coordinator.data
-    # The platforms created entities (main climate + sensors/binary sensors).
-    assert hass.states.get("climate.salon") is not None
-    assert hass.states.get("sensor.salon_battery") is not None
-    assert hass.states.get("binary_sensor.salon_online") is not None
 
-    assert await hass.config_entries.async_unload(entry.entry_id)
+async def test_room_is_built_from_its_heads(hass: HomeAssistant, bridges: Bridges):
+    await _heads(bridges, a=18.0, b=20.0, c=25.0)
+    await bridges.push(f"{CLOUD}/bridge/rooms", [_ROOM])
+    view = bridges.view
+    assert set(view.data) == {"a", "b", "c"}
+    assert view.rooms["77"].temperature == 19.0  # mean
+    assert view.grouped_ids == {"a", "b"}
+    assert (view.group_of("a"), view.group_of("c")) == ("77", None)
+
+
+async def test_heads_are_isolated_without_a_room_list(hass: HomeAssistant, bridges: Bridges):
+    await _heads(bridges, a=18.0)
+    await bridges.push(f"{CLOUD}/bridge/rooms", "{not json")
+    assert bridges.view.rooms == {} and bridges.view.grouped_ids == set()
+    assert hass.states.get("climate.a") is not None
+
+
+async def test_removal_drops_every_stored_file(hass: HomeAssistant, bridges: Bridges, hass_storage):
+    """A reload keeps them; the files left by earlier versions go too."""
+    entry_id = bridges.entry.entry_id
+    left = [f"{DOMAIN}.{entry_id}.{name}" for name in ("homes", "messages")]
+    for key in left:
+        hass_storage[key] = {"version": 1, "minor_version": 1, "key": key, "data": {}}
+
+    assert await hass.config_entries.async_reload(entry_id)
+    assert bridges.entry.state is ConfigEntryState.LOADED
+    assert all(key in hass_storage for key in left)
+
+    await hass.config_entries.async_remove(entry_id)
     await hass.async_block_till_done()
-    assert fake.closed is True
-    assert entry.entry_id not in hass.data[DOMAIN]
+    assert [key for key in hass_storage if entry_id in key] == []
 
 
-async def test_coordinator_maps_the_devices(hass: HomeAssistant):
-    fake = FakeCloudClient(devices=[head("a", "A"), head("b", "B")])
-    coordinator = DanfossCoordinator(hass, fake, 90)
-    data = await coordinator._async_update_data()
-    assert set(data) == {"a", "b"}
-    assert data["a"].name == "A"
+async def test_frontend_goes_with_the_last_entry_only(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+):
+    unregister = AsyncMock()
+    monkeypatch.setattr(f"{_INIT}.async_unregister_frontend", unregister)
+    removed = MockConfigEntry(domain=DOMAIN, data=dict(COMPANION_DATA))
+    other = MockConfigEntry(domain=DOMAIN, data=dict(COMPANION_DATA))
+    # Called as Home Assistant does: the removed entry is no longer in its list.
+    other.add_to_hass(hass)
+    await async_remove_entry(hass, removed)
+    unregister.assert_not_awaited()
 
-
-async def test_coordinator_auth_error(hass: HomeAssistant):
-    fake = FakeCloudClient(list_exc=CloudAuthError("refus"))
-    coordinator = DanfossCoordinator(hass, fake, 90)
-    with pytest.raises(ConfigEntryAuthFailed):
-        await coordinator._async_update_data()
-
-
-async def test_coordinator_cloud_error(hass: HomeAssistant):
-    fake = FakeCloudClient(list_exc=CloudError("cloud ko"))
-    coordinator = DanfossCoordinator(hass, fake, 90)
-    with pytest.raises(UpdateFailed):
-        await coordinator._async_update_data()
-
-
-async def test_coordinator_builds_the_rooms(hass: HomeAssistant):
-    fake = FakeCloudClient(
-        devices=[head("a", "A", temperature=18.0), head("b", "B", temperature=20.0)],
-        groups=_PIECE,
-        members={"77": ["a", "b"]},
-    )
-    coordinator = DanfossCoordinator(hass, fake, 90)
-    data = await coordinator._async_update_data()
-    assert set(data) == {"a", "b"}
-    assert "77" in coordinator.rooms
-    assert coordinator.rooms["77"].temperature == 19.0  # moyenne
-    assert coordinator.grouped_ids == {"a", "b"}
-    assert coordinator.group_of("a") == "77"
-
-
-async def test_coordinator_topologie_degrade_en_isole(hass: HomeAssistant):
-    # Topology read failed and no cache: heads treated as isolated (no room).
-    fake = FakeCloudClient(devices=[head("a", "A")], topology_exc=CloudError("topo ko"))
-    coordinator = DanfossCoordinator(hass, fake, 90)
-    data = await coordinator._async_update_data()
-    assert set(data) == {"a"}
-    assert coordinator.rooms == {}
-    assert coordinator.grouped_ids == set()
-    assert coordinator.group_of("a") is None
-
-
-async def test_cleanup_removes_old_per_head_climate(hass: HomeAssistant):
-    entry = MockConfigEntry(domain=DOMAIN, data=ENTRY_DATA, unique_id="compte@exemple.fr")
-    entry.add_to_hass(hass)
-    registry = er.async_get(hass)
-    # Old model: one climate per head. "a" is now grouped, "c" stays isolated.
-    groupee = registry.async_get_or_create("climate", DOMAIN, "a", config_entry=entry)
-    isolee = registry.async_get_or_create("climate", DOMAIN, "c", config_entry=entry)
-    coord = SimpleNamespace(grouped_ids={"a"})
-
-    _cleanup_orphaned_head_climates(hass, entry, coord)
-
-    assert registry.async_get(groupee.entity_id) is None  # grouped head: old climate removed
-    assert registry.async_get(isolee.entity_id) is not None  # isolated head: climate kept
-
-
-def test_migrate_unique_id_renames_french_slugs():
-    """The unique_id migration maps every old French slug to its English equivalent."""
-    cases = {
-        "dev-1_en_ligne": "dev-1_online",
-        "dev-1_fenetre": "dev-1_window",
-        "dev-1_batterie": "dev-1_battery",
-        "dev-1_ouverture_vanne": "dev-1_valve_opening",
-        "dev-1_defaut": "dev-1_fault",
-        "dev-1_verrou_enfant": "dev-1_child_lock",
-        "dev-1_detection_fenetre": "dev-1_window_detection",
-        "dev-1_pre_chauffage": "dev-1_preheat",
-        "77_consigne_confort": "77_comfort_setpoint",
-        "77_consigne_reduit": "77_setback_setpoint",
-    }
-    for old, new in cases.items():
-        assert _migrate_unique_id(SimpleNamespace(unique_id=old)) == {"new_unique_id": new}
-
-
-def test_migrate_unique_id_leaves_others_untouched():
-    """Already-English or unrelated unique_ids are not migrated (idempotent)."""
-    for uid in ("dev-1_temperature", "dev-1_window_detection", "13000000", "dev-1_online"):
-        assert _migrate_unique_id(SimpleNamespace(unique_id=uid)) is None
-
-
-async def test_setup_links_grouped_heads_to_their_room_device(hass: HomeAssistant):
-    # End to end: after setup, a grouped head's device is a sub-device of its room device
-    # (via_device_id on the registry), with no deprecated DeviceInfo.via_device involved.
-    from homeassistant.helpers import device_registry as dr
-
-    entry = MockConfigEntry(domain=DOMAIN, data=ENTRY_DATA, unique_id="compte@exemple.fr")
-    entry.add_to_hass(hass)
-    fake = FakeCloudClient(
-        devices=[head("a", "A"), head("b", "B"), head("c", "C")],
-        groups=_PIECE,
-        members={"77": ["a", "b"]},
-    )
-    with patch("custom_components.danfoss_ally_cloud.CloudClient", return_value=fake):
-        assert await hass.config_entries.async_setup(entry.entry_id)
-        await hass.async_block_till_done()
-
-    from custom_components.danfoss_ally_cloud.device_links import find_device
-
-    reg = dr.async_get(hass)
-    room = find_device(reg, entry.entry_id, "group_77")
-    assert room is not None
-    for head_id in ("a", "b"):
-        dev = find_device(reg, entry.entry_id, head_id)
-        assert dev is not None and dev.via_device_id == room.id
-    isolated = find_device(reg, entry.entry_id, "c")
-    assert isolated is not None and isolated.via_device_id is None
-
-    assert await hass.config_entries.async_unload(entry.entry_id)
-
-
-async def _setup_with_room(hass: HomeAssistant):
-    entry = MockConfigEntry(domain=DOMAIN, data=ENTRY_DATA, unique_id="compte@exemple.fr")
-    entry.add_to_hass(hass)
-    fake = FakeCloudClient(
-        devices=[head("a", "A"), head("b", "B")], groups=_PIECE, members={"77": ["a", "b"]}
-    )
-    with patch("custom_components.danfoss_ally_cloud.CloudClient", return_value=fake):
-        assert await hass.config_entries.async_setup(entry.entry_id)
-        await hass.async_block_till_done()
-    coordinator: DanfossCoordinator = hass.data[DOMAIN][entry.entry_id][DATA_COORDINATOR]
-    registry = er.async_get(hass)
-    room_climate = registry.async_get_entity_id("climate", DOMAIN, "77")
-    room_number = registry.async_get_entity_id("number", DOMAIN, "77_comfort_setpoint")
-    assert room_climate is not None and room_number is not None
-    return entry, fake, coordinator, registry, room_climate, room_number
-
-
-async def test_partial_device_list_never_removes_room_entities(hass: HomeAssistant):
-    """One home not answering leaves the device list a SUBSET without an error: the room drops
-    out of ``coordinator.rooms``, and its entities must stay in the registry (ids, names and areas
-    are the user's). They come back by themselves at the next complete read."""
-    entry, fake, coordinator, registry, room_climate, room_number = await _setup_with_room(hass)
-
-    fake._devices = []  # the home's list did not come: no head of the room this poll
-    fake.device_list_complete = False
-    await coordinator.async_refresh()
-    await hass.async_block_till_done()
-
-    assert "77" not in coordinator.rooms
-    assert coordinator.room_retired("77") is False
-    assert registry.async_get(room_climate) is not None
-    assert registry.async_get(room_number) is not None
-
-    assert await hass.config_entries.async_unload(entry.entry_id)
-    await hass.async_block_till_done()
-
-
-async def test_degraded_topology_never_removes_room_entities(hass: HomeAssistant):
-    """A topology read where a home lists rooms but gives no membership is degraded, not a home
-    whose rooms were deleted: nothing is retired on it, even with a complete device list."""
-    entry, fake, coordinator, registry, room_climate, room_number = await _setup_with_room(hass)
-
-    fake._members = {}  # rooms still listed, memberships missing
-    coordinator.invalidate_topology()
-    await coordinator.async_refresh()
-    await hass.async_block_till_done()
-
-    assert "77" not in coordinator.rooms
-    assert coordinator.room_retired("77") is False
-    assert registry.async_get(room_climate) is not None
-    assert registry.async_get(room_number) is not None
-
-    assert await hass.config_entries.async_unload(entry.entry_id)
-    await hass.async_block_till_done()
-
-
-async def test_room_deleted_in_the_cloud_is_retired_on_complete_reads(hass: HomeAssistant):
-    """Positive evidence only: complete device list, complete topology, room no longer listed."""
-    entry, fake, coordinator, registry, room_climate, room_number = await _setup_with_room(hass)
-
-    fake._groups = []  # the room was deleted: the heads are isolated again
-    fake._members = {}
-    coordinator.invalidate_topology()
-    await coordinator.async_refresh()
-    await hass.async_block_till_done()
-
-    assert coordinator.room_retired("77") is True
-    assert registry.async_get(room_climate) is None
-    assert registry.async_get(room_number) is None
-    # The two heads are isolated now and get their own climate.
-    assert registry.async_get_entity_id("climate", DOMAIN, "a") is not None
-    assert registry.async_get_entity_id("climate", DOMAIN, "b") is not None
-
-    assert await hass.config_entries.async_unload(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.config_entries.async_remove(other.entry_id)
+    unregister.reset_mock()
+    await async_remove_entry(hass, removed)
+    unregister.assert_awaited_once()

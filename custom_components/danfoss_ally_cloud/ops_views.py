@@ -18,7 +18,7 @@ from .window import window_blind, window_state
 if TYPE_CHECKING:
     from pydanfoss_cloud import DanfossDevice
 
-    from .coordinator import DanfossCoordinator
+    from .companion_adapter import CompanionCoordinatorView
 
 
 # Readings of a Zigbee2MQTT head, by contract key (§3.3 ``reading_entities``): entity domain and the
@@ -32,7 +32,7 @@ _Z2M_READINGS: dict[str, tuple[str, str]] = {
 }
 
 
-def _z2m_reading_entities(coordinator: DanfossCoordinator, dev_id: str) -> dict[str, str]:
+def _z2m_reading_entities(coordinator: CompanionCoordinatorView, dev_id: str) -> dict[str, str]:
     """Zigbee2MQTT's own reading entities of a head, empty for a head of another source.
 
     This integration creates no reading for such a head (Zigbee2MQTT already does), except the valve
@@ -40,8 +40,8 @@ def _z2m_reading_entities(coordinator: DanfossCoordinator, dev_id: str) -> dict[
     so the panel does not list it twice. They are found by unique id
     (``<ieee>_<property>_<base topic>``), never by entity id: those get renamed.
     """
-    companion = getattr(coordinator, "companion", None)
-    if companion is None or companion.is_cloud_bridge_device(dev_id):
+    companion = coordinator.companion
+    if companion.is_cloud_bridge_device(dev_id):
         return {}
     route = companion.device_route.get(dev_id)
     if route is None:
@@ -61,7 +61,7 @@ def _z2m_reading_entities(coordinator: DanfossCoordinator, dev_id: str) -> dict[
     return {key: entity_id for key, entity_id in found.items() if entity_id is not None}
 
 
-def _head_entry(coordinator: DanfossCoordinator, dev: DanfossDevice, group_id: str) -> dict:
+def _head_entry(coordinator: CompanionCoordinatorView, dev: DanfossDevice, group_id: str) -> dict:
     head = head_state(dev, group_id)
     head["radiator_covered"] = dev.radiator_covered
     head["window_open"] = window_state(dev)
@@ -70,7 +70,7 @@ def _head_entry(coordinator: DanfossCoordinator, dev: DanfossDevice, group_id: s
     return head
 
 
-def _heads_of_room(coordinator: DanfossCoordinator, group_id: str) -> list[dict]:
+def _heads_of_room(coordinator: CompanionCoordinatorView, group_id: str) -> list[dict]:
     exercising = exercising_heads(coordinator, group_id)
     return [
         # ``heat_request`` stays what the head reports; ``valve_exercise`` says what it is worth.
@@ -80,7 +80,7 @@ def _heads_of_room(coordinator: DanfossCoordinator, group_id: str) -> list[dict]
     ]
 
 
-def _room_climate_entity_id(coordinator: DanfossCoordinator, group_id: str) -> str | None:
+def _room_climate_entity_id(coordinator: CompanionCoordinatorView, group_id: str) -> str | None:
     """Entity id of the room thermostat (unique_id = group_id), or None if not registered.
 
     Lets the room card reuse the existing, already-validated ``climate.set_temperature`` instead of
@@ -93,15 +93,13 @@ def _room_climate_entity_id(coordinator: DanfossCoordinator, group_id: str) -> s
     return registry.async_get_entity_id("climate", DOMAIN, group_id)
 
 
-def _room_entry(coordinator: DanfossCoordinator, group_id: str) -> dict:
+def _room_entry(coordinator: CompanionCoordinatorView, group_id: str) -> dict:
     """One room payload (contract §3.4) from the aggregated RoomState + member head states."""
     rs = coordinator.rooms[group_id]
     heads = _heads_of_room(coordinator, group_id)
     exercise = any(h["valve_exercise"] for h in heads)
-    companion = getattr(coordinator, "companion", None)
-    writable = rs.pid in WRITE_VERIFIED_PRODUCTS or (
-        companion is not None and companion.is_coordinator_room(group_id)
-    )
+    companion = coordinator.companion
+    writable = rs.pid in WRITE_VERIFIED_PRODUCTS or companion.is_coordinator_room(group_id)
     return {
         "id": group_id,
         "name": rs.name,
@@ -124,7 +122,7 @@ def _room_entry(coordinator: DanfossCoordinator, group_id: str) -> dict:
 
 def rooms_payload(store: dict) -> dict:
     """Rooms (contract §3.4): RoomState from #12 + member head states (HeadState §3.3)."""
-    coordinator: DanfossCoordinator = store[DATA_COORDINATOR]
+    coordinator: CompanionCoordinatorView = store[DATA_COORDINATOR]
     return {"rooms": [_room_entry(coordinator, gid) for gid in coordinator.rooms]}
 
 
@@ -137,7 +135,7 @@ def _low_battery_head(head: dict) -> bool:
     return battery is not None and battery <= 10
 
 
-def _room_overview(coordinator: DanfossCoordinator, group_id: str) -> dict[str, Any]:
+def _room_overview(coordinator: CompanionCoordinatorView, group_id: str) -> dict[str, Any]:
     """Per-room health counts for the fleet overview (contract §3.6)."""
     rs = coordinator.rooms[group_id]
     heads = _heads_of_room(coordinator, group_id)
@@ -171,20 +169,20 @@ def _app_room_names(companion: Any) -> dict[str, str]:
     return {str(r["room_id"]): str(r["name"]) for r in listed if r.get("room_id") and r.get("name")}
 
 
-def _single_head_overview(dev: DanfossDevice, room: dict | None) -> dict[str, Any]:
+def _single_head_overview(dev: DanfossDevice, app_room_name: str | None) -> dict[str, Any]:
     """A single-head room (a head with no schedule-group) for the fleet overview (contract §3.6).
 
-    Same health fields as a grouped room, over its one head. ``room`` is the app room (type 4)
-    matched by name, or None: the name then falls back to the head's own name
-    (``name_source: "head"``).
+    Same health fields as a grouped room, over its one head, under the head's own name.
+    ``app_room_name`` is the name of its room in the Danfoss app, None when no bridge gives it.
     """
     h = head_state(dev)
     return {
         "id": dev.id,
-        "name": room["name"] if room else dev.name,
+        "name": dev.name,
         "kind": "single_head",
-        "name_source": "room" if room else "head",
-        "room_id": room["room_id"] if room else None,
+        "name_source": "head",
+        "room_id": None,
+        "app_room_name": app_room_name,
         "head_id": dev.id,
         "head_name": dev.name,
         "head_count": 1,
@@ -204,17 +202,13 @@ def _single_head_overview(dev: DanfossDevice, room: dict | None) -> dict[str, An
 
 
 def _single_head_rooms(
-    coordinator: DanfossCoordinator, home_gids: list[str]
+    coordinator: CompanionCoordinatorView, home_gids: list[str]
 ) -> dict[str, list[dict[str, Any]]]:
     """Single-head rooms per home gid: every head that belongs to no schedule-group.
 
     A room of the app with one head has no schedule-group (type 5), so it is absent from
-    ``coordinator.rooms``. Its home is exact (the per-home device list). Its app room cannot be read
-    from the cloud (the room membership is empty, contract §3.6), so it is matched **by name**: a
-    room of the same home whose normalised name equals the head's, not already claimed by a
-    schedule-group nor by another single head. Otherwise the head's name is used, flagged.
-    The v2 Companion has no such room list, but ``danfoss2mqtt`` gives the room id of each head: the
-    name of that room comes along (``app_room_name``), so the panel can tell a real mismatch.
+    ``coordinator.rooms``. ``danfoss2mqtt`` gives the room id of each head: the name of that room
+    comes along (``app_room_name``), so the panel can tell a real mismatch.
     A head of unknown home goes to the first home (kept visible and counted rather than dropped).
     """
     singles = [
@@ -222,53 +216,20 @@ def _single_head_rooms(
         for dev in coordinator.data.values()
         if dev.is_head and coordinator.group_of(dev.id) is None
     ]
-    by_home: dict[str, list[DanfossDevice]] = {}
+    companion = coordinator.companion
+    app_names = _app_room_names(companion)
+    out: dict[str, list[dict[str, Any]]] = {}
     for dev in singles:
         home = coordinator.head_home(dev.id)
         if home not in home_gids:
             home = home_gids[0] if home_gids else None
         if home is not None:
-            by_home.setdefault(home, []).append(dev)
-
-    companion = getattr(coordinator, "companion", None)
-    app_names = _app_room_names(companion) if companion is not None else {}
-    out: dict[str, list[dict[str, Any]]] = {}
-    for home, devs in by_home.items():
-        # A room already named by a schedule-group of this home (with or without the " Group"
-        # label Tuya adds to an API-created room, §4.7) is not a single head's room.
-        claimed = {
-            key
-            for group_id, rs in coordinator.rooms.items()
-            if coordinator.home_of(group_id) == home
-            for key in (_norm_name(rs.name), _norm_name(rs.name.removesuffix(" Group")))
-        }
-        candidates: dict[str, list[dict]] = {}
-        for app_room in coordinator.home_rooms.get(home, []):
-            key = _norm_name(app_room.get("name"))
-            if key and key not in claimed:
-                candidates.setdefault(key, []).append(app_room)
-        wanted: dict[str, int] = {}
-        for dev in devs:
-            key = _norm_name(dev.name)
-            wanted[key] = wanted.get(key, 0) + 1
-        entries: list[dict[str, Any]] = []
-        for dev in devs:
-            key = _norm_name(dev.name)
-            match = candidates.get(key, [])
-            # Unambiguous only: one room of that name, wanted by this head alone.
-            room: dict | None = None
-            if len(match) == 1 and wanted[key] == 1:
-                room = {"room_id": str(match[0]["room_id"]), "name": match[0]["name"]}
-            entry = _single_head_overview(dev, room)
-            if companion is not None:
-                # The bridge gives the app room by id: its name, or None when it is not known.
-                entry["app_room_name"] = app_names.get(companion.head_cloud_room.get(dev.id, ""))
-            entries.append(entry)
-        out[home] = entries
+            app_room = app_names.get(companion.head_cloud_room.get(dev.id, ""))
+            out.setdefault(home, []).append(_single_head_overview(dev, app_room))
     return out
 
 
-def _home_gids(coordinator: DanfossCoordinator) -> list[str]:
+def _home_gids(coordinator: CompanionCoordinatorView) -> list[str]:
     """Home gids present, from the room topology, the holiday reads, then the heads' homes."""
     gids: list[str] = []
     for gid in coordinator.rooms:
@@ -300,7 +261,7 @@ def _holiday_end(record: dict[str, Any]) -> datetime | None:
     return end
 
 
-def _home_holiday(coordinator: DanfossCoordinator, gid: str) -> dict[str, Any]:
+def _home_holiday(coordinator: CompanionCoordinatorView, gid: str) -> dict[str, Any]:
     """Holiday in progress in a home: the account's, else the one its rooms are on.
 
     A room coordinator puts rooms on holiday, not homes: ``holiday_rooms`` counts them (``None``
@@ -337,7 +298,7 @@ def _home_holiday(coordinator: DanfossCoordinator, gid: str) -> dict[str, Any]:
     }
 
 
-def _home_names(coordinator: DanfossCoordinator) -> dict[str, str]:
+def _home_names(coordinator: CompanionCoordinatorView) -> dict[str, str]:
     """Name of each home that has one: the account's, else the one its rooms carry.
 
     A room coordinator records it with its rooms (``home_name`` of ``bridge/rooms``): the account
@@ -348,8 +309,8 @@ def _home_names(coordinator: DanfossCoordinator) -> dict[str, str]:
         for gid, record in home_holidays(coordinator).items()
         if record.get("name")
     }
-    companion = getattr(coordinator, "companion", None)
-    for room in companion.native_rooms.values() if companion is not None else ():
+    companion = coordinator.companion
+    for room in companion.native_rooms.values():
         if room.get("home_id") and room.get("home_name"):
             names.setdefault(str(room["home_id"]), str(room["home_name"]))
     return names
@@ -360,7 +321,7 @@ def _norm_name(name: Any) -> str:
     return "".join(ch for ch in str(name or "").casefold() if ch.isalnum())
 
 
-def _home_by_room_name(coordinator: DanfossCoordinator) -> dict[str, str | None]:
+def _home_by_room_name(coordinator: CompanionCoordinatorView) -> dict[str, str | None]:
     """Normalised room name -> home gid, from the schedule-group topology.
 
     A name found in several homes maps to None (ambiguous: it must not vote).
@@ -375,14 +336,12 @@ def _home_by_room_name(coordinator: DanfossCoordinator) -> dict[str, str | None]
     return out
 
 
-def _coordinator_relay_rooms(coordinator: DanfossCoordinator, relay) -> list[dict[str, Any]]:
+def _coordinator_relay_rooms(coordinator: CompanionCoordinatorView, relay) -> list[dict[str, Any]]:
     """Rooms a room coordinator attaches to a relay on Zigbee2MQTT (its own ``bridge/relays``).
 
-    Keyed there by the relay's Zigbee2MQTT name or address. Empty without the v2 Companion.
+    Keyed there by the relay's Zigbee2MQTT name or address.
     """
-    companion = getattr(coordinator, "companion", None)
-    if companion is None:
-        return []
+    companion = coordinator.companion
     for status in companion.relay_status_by_prefix.values():
         for key, entry in (status.get("relays") or {}).items():
             if key in (relay.id, relay.name):
@@ -391,17 +350,16 @@ def _coordinator_relay_rooms(coordinator: DanfossCoordinator, relay) -> list[dic
 
 
 def _relay_home_gid(
-    coordinator: DanfossCoordinator,
+    coordinator: CompanionCoordinatorView,
     relay,
     home_gids: list[str],
     home_by_name: dict[str, str | None],
 ) -> str | None:
     """Home of a boiler relay: its own home when known, else a vote of the rooms that drive it.
 
-    The per-home device list (``head_home``) is exact and wins: the direct-cloud coordinator reads
-    it from the account, and ``danfoss2mqtt`` publishes it per device (``danfoss.home_id``). It is
-    the only source under the v2 Companion while no bridge has published ``bridge/relays`` (its
-    ``relay_rooms`` is then empty): without it every relay fell back to the first home. The vote
+    Its own home (``head_home``) is exact and wins: ``danfoss2mqtt`` publishes it per device
+    (``danfoss.home_id``). It is the only source while no bridge has published ``bridge/relays``
+    (``relay_rooms`` is then empty): without it every relay fell back to the first home. The vote
     below is the fallback when that home is unknown.
 
     The relay -> room link (``relay_rooms``) carries Tuya *room* ids (type 4), a different id space
@@ -433,7 +391,7 @@ def _relay_home_gid(
     return home_gids[0] if home_gids else None
 
 
-def _gateway_carried(coordinator: DanfossCoordinator, gateway) -> list[DanfossDevice]:
+def _gateway_carried(coordinator: CompanionCoordinatorView, gateway) -> list[DanfossDevice]:
     """Sub-devices a gateway carries (``mesh_id`` = the gateway): heads, relays, sensors."""
     return [
         dev
@@ -442,7 +400,9 @@ def _gateway_carried(coordinator: DanfossCoordinator, gateway) -> list[DanfossDe
     ]
 
 
-def _gateway_home_gid(coordinator: DanfossCoordinator, gateway, home_gids: list[str]) -> str | None:
+def _gateway_home_gid(
+    coordinator: CompanionCoordinatorView, gateway, home_gids: list[str]
+) -> str | None:
     """Home of a gateway: the home of the sub-devices it carries (``mesh_id`` = the gateway).
 
     Each sub-device's home is exact (per-home device list); they all vote (heads, relays, sensors:
@@ -464,7 +424,7 @@ def _gateway_home_gid(coordinator: DanfossCoordinator, gateway, home_gids: list[
     return home_gids[0] if home_gids else None
 
 
-def _gateway_overview(coordinator: DanfossCoordinator, gateway) -> dict[str, Any]:
+def _gateway_overview(coordinator: CompanionCoordinatorView, gateway) -> dict[str, Any]:
     carried = _gateway_carried(coordinator, gateway)
     return {
         "device_id": gateway.id,
@@ -476,18 +436,13 @@ def _gateway_overview(coordinator: DanfossCoordinator, gateway) -> dict[str, Any
     }
 
 
-def _sensor_rooms(coordinator: DanfossCoordinator) -> dict[str, str]:
-    """Room sensor id -> group id of its room, where the coordinator knows the link.
-
-    Only the v2 Companion view does (``sensor_rooms``): the direct-cloud coordinator reads no
-    sensor -> room link, so its sensors are listed with ``room_id`` None rather than guessed.
-    """
-    lookup = getattr(coordinator, "sensor_rooms", None)
-    return dict(lookup()) if callable(lookup) else {}
+def _sensor_rooms(coordinator: CompanionCoordinatorView) -> dict[str, str]:
+    """Room sensor id -> group id of its room, where the link is known."""
+    return dict(coordinator.sensor_rooms())
 
 
 def _sensor_home_gid(
-    coordinator: DanfossCoordinator, sensor, room_id: str | None, home_gids: list[str]
+    coordinator: CompanionCoordinatorView, sensor, room_id: str | None, home_gids: list[str]
 ) -> str | None:
     """Home of a room sensor: its own home, else its room's, else the first (kept visible)."""
     own = coordinator.head_home(sensor.id)
@@ -500,7 +455,7 @@ def _sensor_home_gid(
     return home_gids[0] if home_gids else None
 
 
-def _sensor_overview(sensor, room_id: str | None, store: dict | None = None) -> dict[str, Any]:
+def _sensor_overview(sensor, room_id: str | None, store: dict) -> dict[str, Any]:
     """A room sensor for the fleet overview (contract §3.6). Read only.
 
     Offline, the cloud keeps the last readings: temperature and humidity are then None (stale, not
@@ -520,8 +475,7 @@ def _sensor_overview(sensor, room_id: str | None, store: dict | None = None) -> 
         "humidity": sensor.humidity if sensor.online else None,
         "battery": sensor.battery,
     }
-    companion = (store or {}).get("companion")
-    cloud = companion.sensor_cloud_rooms if companion is not None else {}
+    cloud = store["companion"].sensor_cloud_rooms
     entry = cloud.get(sensor.id)
     if entry is None:
         return out
@@ -547,7 +501,7 @@ def _sensor_overview(sensor, room_id: str | None, store: dict | None = None) -> 
         }
     )
     out["cloud_rooms"] = rooms
-    out["room_writable"] = sensor_room_writable(store or {}, sensor.id)
+    out["room_writable"] = sensor_room_writable(store, sensor.id)
     return out
 
 
@@ -557,9 +511,8 @@ SENSOR_ROOM_KEY = "sensor_room"
 
 
 def sensor_room_writable(store: dict, sensor: str) -> bool:
-    """True when the sensor's bridge advertises ``sensor_room`` for it now (Companion only)."""
-    companion = store.get("companion")
-    return companion is not None and companion.supports_device_set(sensor, SENSOR_ROOM_KEY)
+    """True when the sensor's bridge advertises ``sensor_room`` for it now."""
+    return bool(store["companion"].supports_device_set(sensor, SENSOR_ROOM_KEY))
 
 
 # Key a bridge advertises on a boiler relay (``danfoss.set_keys``) while it can link / unlink its
@@ -568,13 +521,8 @@ RELAY_ROOM_LINK_KEY = "room_link"
 
 
 def relay_room_link_writable(store: dict, relay: str) -> bool:
-    """True when the relay's bridge advertises ``room_link`` for it right now (Companion only).
-
-    The direct-cloud (1.4.x) entry never opens it here: its ``set_relay_room`` path is frozen and
-    unvalidated, and the panel's controls follow the Companion contract only.
-    """
-    companion = store.get("companion")
-    return companion is not None and companion.supports_device_set(relay, RELAY_ROOM_LINK_KEY)
+    """True when the relay's bridge advertises ``room_link`` for it right now."""
+    return bool(store["companion"].supports_device_set(relay, RELAY_ROOM_LINK_KEY))
 
 
 def _offline_devices(homes: list[dict[str, Any]], store: dict) -> list[dict[str, Any]]:
@@ -583,7 +531,7 @@ def _offline_devices(homes: list[dict[str, Any]], store: dict) -> list[dict[str,
     ``since`` comes from what Home Assistant saw (``offline_tracker``), None when it saw nothing;
     ``since_exact`` is False when the device was already offline at the first reading.
     """
-    coordinator: DanfossCoordinator = store[DATA_COORDINATOR]
+    coordinator: CompanionCoordinatorView = store[DATA_COORDINATOR]
     tracker: OfflineTracker | None = store.get(DATA_OFFLINE)
     out: list[dict[str, Any]] = []
 
@@ -622,11 +570,8 @@ def _offline_devices(homes: list[dict[str, Any]], store: dict) -> list[dict[str,
 
 
 def overview_payload(store: dict) -> dict:
-    """Building / fleet overview (contract §3.6). Read-only, from the coordinator cache only.
-
-    No extra cloud call: homes, gateways, rooms and relays all come from the already-polled state.
-    """
-    coordinator: DanfossCoordinator = store[DATA_COORDINATOR]
+    """Building / fleet overview (contract §3.6). Read-only, from what the bridges published."""
+    coordinator: CompanionCoordinatorView = store[DATA_COORDINATOR]
     home_gids = _home_gids(coordinator)
     names = _home_names(coordinator)
     gateways = [d for d in coordinator.data.values() if d.category == "gateway"]
@@ -658,7 +603,7 @@ def overview_payload(store: dict) -> dict:
                 "linked_rooms": sum(
                     1 for r in coordinator.relay_rooms.get(d.id, []) if r.get("linked")
                 )
-                if is_cloud_relay(d, store.get("companion"))
+                if is_cloud_relay(d, coordinator.companion)
                 else None,
                 # Names of the rooms that drive the relay, for its page (contract §3.6). These are
                 # Tuya *room* names, not schedule-group ids: shown as text, never used as targets.
@@ -726,7 +671,7 @@ def overview_payload(store: dict) -> dict:
 
 def holidays_payload(store: dict) -> dict:
     """Per-home holiday state (contract §3.4b/§5.2 ``get_holiday``). Read-only."""
-    coordinator: DanfossCoordinator = store[DATA_COORDINATOR]
+    coordinator: CompanionCoordinatorView = store[DATA_COORDINATOR]
     return {
         "holidays": [
             {
@@ -743,7 +688,7 @@ def holidays_payload(store: dict) -> dict:
 
 def relays_payload(store: dict) -> dict:
     """Boiler relays + their room linkage (contract §3.4c/§5.2 ``get_relays``). Read-only."""
-    coordinator: DanfossCoordinator = store[DATA_COORDINATOR]
+    coordinator: CompanionCoordinatorView = store[DATA_COORDINATOR]
     return {
         "relays": [
             {

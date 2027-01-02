@@ -1,6 +1,12 @@
 """Fixtures de test (pytest-homeassistant-custom-component)."""
 
+from unittest.mock import AsyncMock
+
 import pytest
+from homeassistant.components import mqtt as mqtt_mod
+from homeassistant.core import HomeAssistant
+
+from .common import Bridges
 
 
 @pytest.fixture(autouse=True)
@@ -10,19 +16,19 @@ def auto_enable_custom_integrations(enable_custom_integrations):
 
 
 @pytest.fixture
-def setpoints_as_candidates(monkeypatch):
-    """Put the isolated-head comfort (118 + 16) and setback (119) DPs back among the cloud-MQTT
-    candidates. They are proven since 2026-11-19/20, and the one candidate left (DP 1, preheat) has
-    rules of its own, so the generic supervised-trial mechanics (closed by default, opened on the
-    designated head only, trial marker) are exercised by making these candidates again for the
-    duration of a test."""
-    from pydanfoss_cloud import writes
+def mqtt_broker(monkeypatch: pytest.MonkeyPatch) -> AsyncMock:
+    """Home Assistant's MQTT integration without a broker; returns the mock of ``async_publish``."""
+    published = AsyncMock()
+    monkeypatch.setattr(mqtt_mod, "async_wait_for_mqtt_client", AsyncMock(return_value=True))
+    monkeypatch.setattr(mqtt_mod, "async_subscribe", AsyncMock(return_value=lambda: None))
+    monkeypatch.setattr(mqtt_mod, "async_publish", published)
+    monkeypatch.setattr("custom_components.danfoss_ally_cloud.async_register_frontend", AsyncMock())
+    return published
 
-    import custom_components.danfoss_ally_cloud as integration
-    from custom_components.danfoss_ally_cloud import config_flow, number, switch
 
-    demoted = frozenset({118, 16, 119})
-    monkeypatch.setattr(writes, "MQTT_WRITE_DPS", writes.MQTT_WRITE_DPS - demoted)
-    candidates = writes.MQTT_CANDIDATE_DPS | demoted
-    for module in (writes, integration, config_flow, number, switch):
-        monkeypatch.setattr(module, "MQTT_CANDIDATE_DPS", candidates)
+@pytest.fixture
+async def bridges(hass: HomeAssistant, mqtt_broker: AsyncMock) -> Bridges:
+    """A running Companion entry with nothing announced yet."""
+    played = Bridges(hass, mqtt_broker)
+    await played.setup()
+    return played

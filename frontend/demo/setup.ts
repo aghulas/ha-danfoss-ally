@@ -420,7 +420,7 @@ const SCHEDULES: Record<string, Schedule> = {
 
 // is_admin true → la démo montre l'édition (lot 5). Mettre false pour voir la
 // carte en lecture seule.
-const INFO: Info = { version: "0.1.0", local_enabled: false, is_admin: true };
+const INFO: Info = { version: "0.1.0", is_admin: true };
 
 // Abonnés à `jobs/subscribe` (simulation locale, pas de vrai WebSocket).
 const jobListeners: ((job: WriteJob) => void)[] = [];

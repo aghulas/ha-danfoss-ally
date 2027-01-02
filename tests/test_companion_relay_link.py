@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import AsyncMock
 
 import pytest
@@ -19,7 +20,7 @@ from custom_components.danfoss_ally_cloud import operations as ops
 from custom_components.danfoss_ally_cloud import websocket_api
 from custom_components.danfoss_ally_cloud.companion_adapter import build_companion_store
 from custom_components.danfoss_ally_cloud.companion_rooms import CompanionRoomManager
-from custom_components.danfoss_ally_cloud.const import DATA_COORDINATOR, DOMAIN
+from custom_components.danfoss_ally_cloud.const import DOMAIN
 from custom_components.danfoss_ally_cloud.mqtt_companion import MqttCompanionCoordinator
 from custom_components.danfoss_ally_cloud.ops_common import OperationError
 from custom_components.danfoss_ally_cloud.ops_views import _app_room_names
@@ -33,7 +34,7 @@ def _relay_descriptor(set_keys: list[str] | None) -> dict:
         ext["set_keys"] = set_keys
     return {
         "ieee_address": f"0x{RELAY}",
-        "friendly_name": "Relais Test",
+        "friendly_name": "Relay Test",
         "definition": {"vendor": "Danfoss", "model": "014G2400"},
         "danfoss": ext,
     }
@@ -41,7 +42,7 @@ def _relay_descriptor(set_keys: list[str] | None) -> dict:
 
 def _rooms(*linked: bool) -> list[dict]:
     return [
-        {"room_id": str(70 + i), "name": f"Salle {i}", "linked": flag}
+        {"room_id": str(70 + i), "name": f"Room {i}", "linked": flag}
         for i, flag in enumerate(linked)
     ]
 
@@ -59,7 +60,7 @@ def _store(
     keys = list(set_keys) if set_keys is not None else None
     comp.process_mqtt_message("danfoss2mqtt/bridge/devices", json.dumps([_relay_descriptor(keys)]))
     comp.process_mqtt_message(
-        "danfoss2mqtt/bridge/holidays", json.dumps({"h1": {"name": "Maison", "active": False}})
+        "danfoss2mqtt/bridge/holidays", json.dumps({"h1": {"name": "Home", "active": False}})
     )
     comp.process_mqtt_message(
         "danfoss2mqtt/bridge/relays",
@@ -81,7 +82,7 @@ async def test_link_publishes_room_link_and_state_waits_for_the_bridge(
     assert res == {"relay": RELAY, "room_id": "71", "linked": True, "status": "sent"}
     pub.assert_awaited_once()
     topic, payload = pub.await_args.args[1], pub.await_args.args[2]
-    assert topic == "danfoss2mqtt/Relais Test/set"
+    assert topic == "danfoss2mqtt/Relay Test/set"
     assert json.loads(payload) == {"room_link": {"room_id": "71", "linked": True}}
     # Nothing optimistic: the room stays unlinked until the bridge republishes bridge/relays.
     room = next(r for r in _overview_relay(store)["rooms"] if r["room_id"] == "71")
@@ -107,6 +108,7 @@ async def test_unlink_publishes(hass: HomeAssistant, monkeypatch: pytest.MonkeyP
         ({}, "ghost", "71", True, "unknown_relay"),
         ({}, RELAY, "99", True, "unknown_room"),
         ({}, RELAY, "70", True, "no_change"),
+        ({}, RELAY, "71", "yes", "invalid_request"),
         ({"rooms": _rooms(True, False)}, RELAY, "70", False, "last_linked_room"),
     ],
 )
@@ -116,7 +118,7 @@ async def test_refused_before_anything_is_published(
     kwargs: dict,
     relay: str,
     room_id: str,
-    linked: bool,
+    linked: Any,
     code: str,
 ) -> None:
     store, _comp, pub = _store(hass, monkeypatch, **kwargs)
@@ -134,13 +136,6 @@ async def test_publish_failure_is_reported(
     with pytest.raises(OperationError) as err:
         await ops.link_relay_room(hass, store, RELAY, "71", True)
     assert err.value.code == "publish_failed"
-
-
-async def test_direct_cloud_store_is_refused() -> None:
-    coord = SimpleNamespace(data={}, relay_rooms={})
-    with pytest.raises(OperationError) as err:
-        await ops.link_relay_room(None, {DATA_COORDINATOR: coord}, RELAY, "71", True)  # type: ignore[arg-type]
-    assert err.value.code == "relay_link_unsupported"
 
 
 async def test_overview_lists_every_room_and_the_writable_flag(
@@ -206,20 +201,20 @@ async def test_single_head_carries_the_name_of_its_app_room(
         json.dumps(
             [
                 _relay_descriptor(["room_link"]),
-                _head("bf_same", "Salle 1", room_id="71"),
-                _head("bf_other", "Salle 9", room_id="72"),
-                _head("bf_unlisted", "Salle 5", room_id="999"),
-                _head("bf_no_room", "Salle 6"),
+                _head("bf_same", "Room 1", room_id="71"),
+                _head("bf_other", "Room 9", room_id="72"),
+                _head("bf_unlisted", "Room 5", room_id="999"),
+                _head("bf_no_room", "Room 6"),
             ]
         ),
     )
     rooms = {r["id"]: r for h in ops.overview_payload(store)["homes"] for r in h["rooms"]}
     names = {rid: (r["name"], r["app_room_name"]) for rid, r in rooms.items()}
     assert names == {
-        "bf_same": ("Salle 1", "Salle 1"),
-        "bf_other": ("Salle 9", "Salle 2"),
-        "bf_unlisted": ("Salle 5", None),
-        "bf_no_room": ("Salle 6", None),
+        "bf_same": ("Room 1", "Room 1"),
+        "bf_other": ("Room 9", "Room 2"),
+        "bf_unlisted": ("Room 5", None),
+        "bf_no_room": ("Room 6", None),
     }
 
 
@@ -240,8 +235,8 @@ async def test_app_room_name_also_comes_from_the_sensor_rooms(
         ),
     )
     assert _app_room_names(comp) == {
-        "70": "Salle 0",
-        "71": "Salle 1",
-        "72": "Salle 2",
+        "70": "Room 0",
+        "71": "Room 1",
+        "72": "Room 2",
         "80": "Hall",
     }

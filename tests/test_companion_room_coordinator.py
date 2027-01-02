@@ -202,6 +202,7 @@ async def test_coordinator_room_schedules_route_via_bridge_rpc(
     await ops.restore_schedule(hass, store, target)
     assert [t for t, _ in sent] == [
         f"{COORD}/bridge/request/get_schedule",
+        f"{COORD}/bridge/request/get_schedule",  # the days not given, before writing the week
         f"{COORD}/bridge/request/set_schedule",
         f"{COORD}/bridge/request/restore_schedule",
     ]

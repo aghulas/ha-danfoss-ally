@@ -3,12 +3,12 @@
 What is shipped, and what comes next. Release history is in `CHANGELOG.md` (older versions
 summarised, with a link to their full notes); this page only keeps what still decides future work.
 
-## Where the project stands (2026-12-30)
+## Where the project stands (2027-01-02)
 
 - **2.x — Bridge + Companion, the only line in service.** Home Assistant reads Zigbee2MQTT (heads
   on a Zigbee coordinator) and `danfoss2mqtt` (heads, room sensors and boiler relays on Danfoss
   gateways, cloud path) through the local Mosquitto broker; the integration talks to the broker
-  only (`docs/architecture/companion-contract.md`). Current release: **2027.1.3**.
+  only (`docs/architecture/companion-contract.md`). Current release: **2027.1.4**.
 - **Shipped and proven on real hardware since the switch-over (2.1 → 2.4.1):**
   - head settings through the cloud bridge (child lock, window detection, setpoint bounds), gate
     open to every head;
@@ -16,15 +16,16 @@ summarised, with a link to their full notes); this page only keeps what still de
   - putting a room sensor in a room and moving it to another room in one gesture (proven both
     ways, gate open to every sensor; `docs/archive/validation/2026-12-01-cloud-bridge-sensor-move.md`);
   - a heat-required binary sensor (DP 162) for cloud-bridge heads.
-- **Shipped since (2.4.2 → 2027.1.3), detail in `CHANGELOG.md`:** repairs for a head that differs from
+- **Shipped since (2.4.2 → 2027.1.4), detail in `CHANGELOG.md`:** repairs for a head that differs from
   the cloud; boiler relay status from the room coordinator; the panel's balancing, heating curve and
   journal tabs, one page per room; heads that do not detect an open window marked as such;
   heads that do not follow their setpoint named; Icon floor heating, read only (setpoint behind a closed trial, not
   tried on real hardware); how the bridge's cloud reads are going.
 - **Add-ons:** `danfoss2mqtt` (the cloud bridge) and `danfoss-room-coordinator` (room functions for
   Zigbee2MQTT heads, §5).
-- **1.4.x — frozen.** The direct-cloud line gets no new feature. Its routing rules live on in
-  `danfoss2mqtt` (`docs/architecture/overview.md`).
+- **Direct Cloud — removed in 2027.1.4.** The integration no longer signs in to the Danfoss account itself
+  (`docs/guides/from-direct-cloud.md`). Its routing rules live on in `danfoss2mqtt`
+  (`docs/architecture/overview.md`); `2027.1.3` is the last version with it.
 - **`pydanfoss-cloud`** — the `api/` layer as a library, released from its own repository
   (`docs/guides/publishing-pydanfoss.md`).
 - **Not done yet: public HACS inclusion** (§6).
@@ -79,8 +80,7 @@ Ordered by what blocks what. No version number is attached until the work is sco
    coordinator has driven one real relay since 2026-12-28. Left to do: see it start a real heating
    period, and prove the "relay offline" alert with a real power cut, owner on site. The other relay
    stays on its Danfoss gateway.
-4. **Destructive or on-site trials** while the buildings are empty: a real `disconnect_head`
-   through Home Assistant (§"Device lifecycle"), and `radiator_covered` on a radiator that is really
+4. **Destructive or on-site trials** while the buildings are empty: `radiator_covered` on a radiator that is really
    covered (coordinator, `feed_external_sensor` suspended on the test head).
 
 ### 3. January
@@ -102,8 +102,8 @@ Ordered by what blocks what. No version number is attached until the work is sco
    publish + settings block" against a tunnel-only control), then A2 to A5; only then make the
    switch's write a pair, and decide what an install without cloud MQTT gets. DP 1 over cloud MQTT
    stays a closed candidate until then.
-3. **Other supervised trials** (`docs/guides/first-write.md`, one setting at a time, owner on
-   site):
+3. **Other supervised trials** (`docs/archive/first-write-direct-cloud.md`, one setting at a time, owner on
+   site). The integration no longer offers them: each needs a gate in `danfoss2mqtt` first:
    - promote DP 133 (orientation, passed both ways on 2026-11-20); run DP 101 (viewing direction);
    - tunnel settings: decide the promotion of radiator covered, regulation speed and valve
      exercise; redo the setpoint offset scale on a weekday in a comfort slot; external room
@@ -120,7 +120,7 @@ Ordered by what blocks what. No version number is attached until the work is sco
 1. **HACS inclusion pull request** (§6). Nothing blocks it; only the owner can submit it.
 2. **Ready for other installs:**
    - the "Unknown Device has just logged in" notice: fixed in the bridge (session kept, device name
-     sent at login); the MCP connector and the direct-cloud line still log in without a name;
+     sent at login); the MCP connector still logs in without a name;
    - an install guide for the 2.x stack on a fresh install (broker, Zigbee2MQTT, the two add-ons);
 3. **Firmware tracking** (`pydanfoss-cloud/docs/cloud-protocol.md`): the gateways moved to Main Module 5.28.10
    on 2026-12-16 unnoticed. The bridge now publishes the versions and dates a change
@@ -180,31 +180,20 @@ pause setpoint when the lower bound goes down (a write the app does not make).
 
 These are settled; they are listed so they are not reopened by accident.
 
-### Device lifecycle: unbind shipped (gated), pairing out of scope
+### Device lifecycle: unbind and pairing out of scope
 
-- **Unbind ("disconnect") — shipped, gated.** Any sub-device (head, sensor, relay) can be unbound
-  with the `disconnect_head` service (`smartlife.m.device.reset` v3.0 `{devId, resetFactory}`). A
-  gateway is refused. Triple gate: admin with no user-less call, the `enable_head_unbind` option
-  (off by default), an explicit `confirm`. `resetFactory=false` keeps the device's identity;
-  `true` is a factory reset (new devId, irreversible). **A real disconnect through Home Assistant
-  is still to validate** (`docs/archive/validation/real-validation-plan.md`, §2b); the option stays off
-  until then.
+- **Unbind ("disconnect") — out of scope** since Direct Cloud was removed (2027.1.4): done in the Danfoss app. The
+  route is known (`smartlife.m.device.reset` v3.0 `{devId, resetFactory}`, `pydanfoss-cloud`) and was never validated
+  from Home Assistant.
 - **Pairing — out of scope.** Opening the gateway's permit-join travels over Tuya cloud MQTT, not
   an HTTP call, and completing a pairing needs a physical action on the head. It would need the
   gateway MQTT channel and is a separate track.
 
-### Post-command freshness (R-3): per-device refresh after a write (gated)
+### Post-command freshness (R-3)
 
-The bulk device list lags for minutes after a command. With `enable_post_command_refresh` (off by
-default, it adds reads on the user's account) a commanded head is read through the per-device
-route for 5 minutes and its fresh DPs are overlaid on the bulk state, after a 15 s settle delay
-(the cloud takes a command into account in about 15 s; an earlier read returns the pre-command
-state). Never optimistic: what is shown is what the cloud returns.
-
-Still to observe on real hardware: the overlay's own effect. The per-device route is fresh (its
-DPs are under `dataPointInfo.dps`, stamped at the second of the write), but the first validation
-of this mechanism was in fact the settle-delay refresh of the bulk list, the overlay having been
-inactive at the time.
+The bulk device list lags for minutes after a command, so `danfoss2mqtt` reads the heads of the room again through the
+per-device route after a setpoint command (`docs/architecture/companion-contract.md` §2.0). Never optimistic: what is
+shown is what the cloud returns. The integration's own option for this went with Direct Cloud.
 
 ### Not planned
 

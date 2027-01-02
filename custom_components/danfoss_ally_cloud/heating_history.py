@@ -39,7 +39,7 @@ if TYPE_CHECKING:
     from homeassistant.components.recorder import Recorder
     from pydanfoss_cloud import DanfossDevice
 
-    from .coordinator import DanfossCoordinator
+    from .companion_adapter import CompanionCoordinatorView
 
 # step -> (seconds, recorder period, values needed to make a step)
 STEPS: dict[str, tuple[float, str, int]] = {
@@ -57,7 +57,7 @@ _SENSOR_MIN_SHARE = 0.8
 # --- Circuits -----------------------------------------------------------------------------------
 
 
-def _heads_of(coordinator: DanfossCoordinator, group_id: str) -> list[str]:
+def _heads_of(coordinator: CompanionCoordinatorView, group_id: str) -> list[str]:
     return [
         head_id
         for head_id in coordinator.room_members(group_id)
@@ -65,7 +65,9 @@ def _heads_of(coordinator: DanfossCoordinator, group_id: str) -> list[str]:
     ]
 
 
-def _room(coordinator: DanfossCoordinator, target_id: str, head_ids: list[str]) -> dict[str, Any]:
+def _room(
+    coordinator: CompanionCoordinatorView, target_id: str, head_ids: list[str]
+) -> dict[str, Any]:
     """A room of a circuit: a schedule group, or an isolated head standing for its room."""
     if target_id in coordinator.rooms:
         return {
@@ -81,17 +83,17 @@ def _room(coordinator: DanfossCoordinator, target_id: str, head_ids: list[str]) 
 
 
 def _cloud_rooms(
-    coordinator: DanfossCoordinator, listed: Iterable[dict[str, Any]]
+    coordinator: CompanionCoordinatorView, listed: Iterable[dict[str, Any]]
 ) -> tuple[list[dict], list[dict]]:
     """Rooms linked to a relay in the Danfoss account -> (resolved rooms, unresolved ones).
 
     The link carries Tuya *room* ids, not schedule groups. The exact way from one to the other is
     the room id ``danfoss2mqtt`` publishes for each head (``danfoss.room_id``). Names are not used:
     they differ too often, and a wrong room would distort the whole circuit. Without that id
-    (direct cloud, older bridge) the room is returned as unresolved.
+    (older bridge) the room is returned as unresolved.
     """
-    companion = getattr(coordinator, "companion", None)
-    head_room: dict[str, str] = companion.head_cloud_room if companion is not None else {}
+    companion = coordinator.companion
+    head_room: dict[str, str] = companion.head_cloud_room
     by_target: dict[str, list[str]] = {}
     unresolved = []
     for room in listed:
@@ -111,7 +113,7 @@ def _cloud_rooms(
 
 
 def _coordinator_rooms(
-    coordinator: DanfossCoordinator, listed: Iterable[dict[str, Any]]
+    coordinator: CompanionCoordinatorView, listed: Iterable[dict[str, Any]]
 ) -> tuple[list[dict], list[dict]]:
     """Rooms a room coordinator attaches to a relay: already schedule-group ids."""
     resolved, unresolved = [], []
@@ -133,9 +135,9 @@ class _Circuit:
 
 
 def _circuits(store: dict, entry_id: str | None = None) -> list[_Circuit]:
-    coordinator: DanfossCoordinator = store[DATA_COORDINATOR]
-    companion = getattr(coordinator, "companion", None)
-    statuses = companion.relay_status_by_prefix if companion is not None else {}
+    coordinator: CompanionCoordinatorView = store[DATA_COORDINATOR]
+    companion = coordinator.companion
+    statuses = companion.relay_status_by_prefix
     attached: dict[str, tuple[str, dict[str, Any]]] = {
         key: (prefix, entry)
         for prefix, status in statuses.items()
@@ -193,7 +195,7 @@ def circuits_payload(store: dict) -> dict[str, Any]:
 
 def _chosen_circuit(store: dict, targets: Iterable[dict[str, Any]]) -> _Circuit:
     """A circuit made of the rooms the user picked: no relay needed."""
-    coordinator: DanfossCoordinator = store[DATA_COORDINATOR]
+    coordinator: CompanionCoordinatorView = store[DATA_COORDINATOR]
     rooms: dict[str, dict[str, Any]] = {}
     for target in targets:
         target_id = str(target.get("id") or "")
@@ -287,14 +289,14 @@ class _Head:
 
 
 def _reading_id(
-    registry: er.EntityRegistry, coordinator: DanfossCoordinator, dev_id: str, *props: str
+    registry: er.EntityRegistry, coordinator: CompanionCoordinatorView, dev_id: str, *props: str
 ) -> str | None:
     """Temperature entity of a device: this integration's, else Zigbee2MQTT's.
 
     By unique id, never by entity id: those get renamed.
     """
     own = registry.async_get_entity_id("sensor", DOMAIN, f"{dev_id}_temperature")
-    companion = getattr(coordinator, "companion", None)
+    companion = coordinator.companion
     route = companion.device_route.get(dev_id) if companion is not None else None
     if own is not None or route is None:
         return own
@@ -305,13 +307,15 @@ def _reading_id(
     return next((entity_id for entity_id in found if entity_id is not None), None)
 
 
-def _room_heads(coordinator: DanfossCoordinator, target_id: str, head_id: str) -> tuple[str, ...]:
+def _room_heads(
+    coordinator: CompanionCoordinatorView, target_id: str, head_id: str
+) -> tuple[str, ...]:
     """Every head of a head's room: its schedule group and its Danfoss room, where known.
 
     A member absent from the fleet is kept: without it the room is incomplete.
     """
-    companion = getattr(coordinator, "companion", None)
-    cloud_room: dict[str, str] = companion.head_cloud_room if companion is not None else {}
+    companion = coordinator.companion
+    cloud_room: dict[str, str] = companion.head_cloud_room
     own = cloud_room.get(head_id)
     same_room = [i for i, room in cloud_room.items() if own is not None and room == own]
     return tuple(
@@ -325,13 +329,12 @@ def _room_heads(coordinator: DanfossCoordinator, target_id: str, head_id: str) -
 
 @callback
 def _resolve_heads(hass: HomeAssistant, store: dict, circuit: _Circuit) -> list[_Head]:
-    coordinator: DanfossCoordinator = store[DATA_COORDINATOR]
+    coordinator: CompanionCoordinatorView = store[DATA_COORDINATOR]
     registry = er.async_get(hass)
-    companion = getattr(coordinator, "companion", None)
-    calibration = companion.valve_calibration if companion is not None else {}
+    companion = coordinator.companion
+    calibration = companion.valve_calibration
     sensor_of = {room: sensor for sensor, room in _sensor_rooms(coordinator).items()}
-    # The direct-cloud coordinator knows no link.
-    declared: dict[str, str] = getattr(coordinator, "declared_sensors", dict)()
+    declared: dict[str, str] = coordinator.declared_sensors()
     heads = []
     for room in circuit.payload["rooms"]:
         target_id = room["target"]["id"]

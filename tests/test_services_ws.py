@@ -1,757 +1,573 @@
-"""Integration tests of the actions and WebSocket commands (hass harness).
+"""Actions and WebSocket commands of a running entry: routing, refusals, error translation."""
 
-The WebSocket server does not start in this environment (HTTP stack import fails, outside
-de ce code) : on appelle les handlers WebSocket en direct avec une fausse connexion.
-"""
+from __future__ import annotations
 
+import json
+from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from typing import Any
+from unittest.mock import AsyncMock
 
+import pycares
 import pytest
+import voluptuous as vol
+import yaml
 from homeassistant.core import Context, HomeAssistant
-from homeassistant.exceptions import ServiceValidationError, Unauthorized
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.danfoss_ally_cloud import operations as ops
+from custom_components.danfoss_ally_cloud import services
 from custom_components.danfoss_ally_cloud import websocket_api as ws
-from custom_components.danfoss_ally_cloud.const import DOMAIN
+from custom_components.danfoss_ally_cloud.companion_rooms import CompanionRoomConfig
+from custom_components.danfoss_ally_cloud.const import DATA_COORDINATOR, DATA_JOBS, DOMAIN
 
-from .common import ENTRY_DATA, FakeCloudClient, head
+from .common import CLOUD, DIRECT_CLOUD_DATA, ROOMS, Z2M, Bridges, announced
 
-_GROUPS = [{"group_id": "13000000", "name": "Salle 1", "pid": "03wvrwpv", "head_count": 2}]
-_MEMBERS = {"13000000": ["a", "b"]}
-_ROOM_TARGET = {"type": "room", "id": "13000000"}
-_VALID_DAYS = {"mon": [{"start": "08:30", "end": "17:30"}]}
-_INVALID_DAYS = {"mon": [{"start": "17:30", "end": "08:30"}]}
+_COMPONENT = Path(services.__file__).parent
+_ROOM = {"type": "room", "id": "room-1"}
+_ROOM_2 = {"type": "room", "id": "room-2"}
+_NOWHERE = {"type": "room", "id": "nowhere"}
+_DAYS = {"mon": [{"start": "08:30", "end": "17:30"}]}
+_REVERSED = {"mon": [{"start": "17:30", "end": "08:30"}]}
+_HOLIDAY = {"start": "2027-02-20", "end": "2027-03-01", "temperature": 14.0}
 
 
 @pytest.fixture(autouse=True)
-def _no_timer(monkeypatch):
-    monkeypatch.setattr(ops, "_defer_verification", lambda *a, **k: None)
+def _no_timer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Leave out the deferred verification (a five-minute timer)."""
+    monkeypatch.setattr(ops, "_defer_verification", lambda *_a: None)
+
+
+@pytest.fixture(scope="module")
+def dns_thread() -> None:
+    """The DNS library keeps one thread for good: started before the check of leaked threads."""
+    pycares.Channel().close()
+
+
+async def _rooms_held_here(bridges: Bridges, *rooms: tuple[str, str]) -> None:
+    """Zigbee2MQTT heads, each in its own room held by the integration: (room id, head id)."""
+    await bridges.online(Z2M)
+    await bridges.push(
+        f"{Z2M}/bridge/devices", [announced(head_id, prefix=Z2M) for _, head_id in rooms]
+    )
+    for room_id, head_id in rooms:
+        bridges.store["room_manager"].add_virtual_room(
+            CompanionRoomConfig(room_id=room_id, name=f"Name of {room_id}", head_ids=[head_id])
+        )
 
 
 @pytest.fixture
-async def setup(hass: HomeAssistant):
-    entry = MockConfigEntry(domain=DOMAIN, data=ENTRY_DATA, unique_id="compte@exemple.fr")
-    entry.add_to_hass(hass)
-    fake = FakeCloudClient(
-        devices=[head("a", "Salle 1 #2"), head("b", "Salle 1 #3")],
-        groups=_GROUPS,
-        members=_MEMBERS,
+async def house(bridges: Bridges) -> Bridges:
+    await _rooms_held_here(bridges, ("room-1", "a"), ("room-2", "b"))
+    return bridges
+
+
+@pytest.fixture
+async def coordinated(house: Bridges) -> Bridges:
+    """``house`` and a room of the room coordinator, whose requests are answered ``ok``."""
+    await house.online(ROOMS)
+    await house.push(
+        f"{ROOMS}/bridge/rooms", [{"group_id": "held", "name": "Held", "members": ["a"]}]
     )
-    with patch("custom_components.danfoss_ally_cloud.CloudClient", return_value=fake):
-        assert await hass.config_entries.async_setup(entry.entry_id)
-        await hass.async_block_till_done()
-    yield hass, entry, fake
-    await hass.config_entries.async_unload(entry.entry_id)
-    await hass.async_block_till_done()
+    _answer(house, {"status": "ok", "data": {"done": True}})
+    return house
 
 
-# --- Actions (services) ------------------------------------------------------------------------
+def _answer(bridges: Bridges, reply: dict[str, Any]) -> None:
+    """Have the bridges answer every request with ``reply``."""
+
+    async def _publish(_hass: Any, topic: str, payload: str, **_kw: Any) -> None:
+        prefix, asked, action = topic.partition("/bridge/request/")
+        if asked:
+            body = {"transaction": json.loads(payload)["transaction"], **reply}
+            bridges.companion.process_mqtt_message(
+                f"{prefix}/bridge/response/{action}", json.dumps(body)
+            )
+
+    bridges.published.side_effect = _publish
 
 
-async def test_service_get_rooms(setup):
-    hass, _, _ = setup
-    res = await hass.services.async_call(
-        DOMAIN, "get_rooms", {}, blocking=True, return_response=True
-    )
-    assert res["rooms"][0]["id"] == "13000000"
-    assert {h["device_id"] for h in res["rooms"][0]["heads"]} == {"a", "b"}
+def _requests(bridges: Bridges) -> list[tuple[str, dict[str, Any]]]:
+    """Messages sent, without the transaction id of the requests."""
+    return [
+        (topic, {k: v for k, v in body.items() if k != "transaction"})
+        for topic, body in bridges.sent()
+    ]
 
 
-async def test_service_get_schedule(setup):
-    hass, _, _ = setup
-    res = await hass.services.async_call(
-        DOMAIN, "get_schedule", {"target": _ROOM_TARGET}, blocking=True, return_response=True
-    )
-    assert res["target"] == _ROOM_TARGET and "mon" in res["days"]
-
-
-async def test_service_get_local_survey_disabled(setup):
-    """Without the local tunnel, the service raises the translated local_disabled error."""
-    hass, _, _ = setup
-    with pytest.raises(ServiceValidationError):
-        await hass.services.async_call(
-            DOMAIN, "get_local_survey", {}, blocking=True, return_response=True
-        )
-
-
-async def test_service_set_descaling_disabled(setup):
-    """With the local tunnel off, set_descaling raises the translated local_disabled error."""
-    hass, _, _ = setup
-    with pytest.raises(ServiceValidationError):
-        await hass.services.async_call(
-            DOMAIN,
-            "set_descaling",
-            {"target": {"type": "device", "id": "a"}, "day": "wed", "time": "13:00"},
-            blocking=True,
-            return_response=True,
-        )
-
-
-async def test_service_overrides_disabled(setup):
-    """set_override and clear_override raise local_disabled when the tunnel is off."""
-    hass, _, _ = setup
-    with pytest.raises(ServiceValidationError):
-        await hass.services.async_call(
-            DOMAIN,
-            "set_override",
-            {"target": {"type": "device", "id": "a"}, "temperature": 20},
-            blocking=True,
-            return_response=True,
-        )
-    with pytest.raises(ServiceValidationError):
-        await hass.services.async_call(
-            DOMAIN,
-            "clear_override",
-            {"target": {"type": "device", "id": "a"}},
-            blocking=True,
-            return_response=True,
-        )
-
-
-async def test_service_set_window_detection_disabled(setup):
-    hass, _, _ = setup
-    with pytest.raises(ServiceValidationError):
-        await hass.services.async_call(
-            DOMAIN,
-            "set_window_detection",
-            {"target": {"type": "device", "id": "a"}, "enabled": True},
-            blocking=True,
-            return_response=True,
-        )
-
-
-async def test_service_set_schedule_invalide(setup):
-    hass, _, fake = setup
-    with pytest.raises(ServiceValidationError):
-        await hass.services.async_call(
-            DOMAIN,
-            "set_schedule",
-            {"target": _ROOM_TARGET, "days": _INVALID_DAYS},
-            blocking=True,
-            return_response=True,
-        )
-    assert fake.writes == []
-
-
-async def test_service_set_schedule_valide_et_non_admin(setup, hass_read_only_user):
-    hass, _, fake = setup
-    res = await hass.services.async_call(
+async def _call(hass: HomeAssistant, action: str, user: Any = None, **data: Any) -> Any:
+    return await hass.services.async_call(
         DOMAIN,
-        "set_schedule",
-        {"target": _ROOM_TARGET, "days": _VALID_DAYS},
+        action,
+        data,
         blocking=True,
         return_response=True,
+        context=Context(user_id=user.id) if user else None,
     )
-    assert res["kind"] == "set_schedule" and any(w[0] == "set" for w in fake.writes)
-    fake.writes.clear()
-    with pytest.raises(ServiceValidationError):
-        await hass.services.async_call(
-            DOMAIN,
-            "set_schedule",
-            {"target": _ROOM_TARGET, "days": _VALID_DAYS},
-            blocking=True,
-            return_response=True,
-            context=Context(user_id=hass_read_only_user.id),
+
+
+# --- Descriptions -------------------------------------------------------------------------------
+
+
+def _load(name: str) -> dict[str, Any]:
+    text = (_COMPONENT / name).read_text(encoding="utf-8")
+    loaded: dict[str, Any] = yaml.safe_load(text) if name.endswith("yaml") else json.loads(text)
+    return loaded
+
+
+async def test_registered_actions_and_their_descriptions_agree(hass: HomeAssistant) -> None:
+    """Every registered action, and no other, is described, translated field by field and given
+    an icon."""
+    services.async_register_services(hass)
+    registered = {
+        action: {str(field) for field in service.schema.schema}
+        for action, service in hass.services.async_services_for_domain(DOMAIN).items()
+    }
+    described = {
+        "services.yaml": _load("services.yaml"),
+        **{
+            name: _load(name)["services"]
+            for name in ("strings.json", "translations/en.json", "translations/fr.json")
+        },
+    }
+    differences = {
+        (name, action): "action" if action not in texts or action not in registered else "fields"
+        for name, texts in described.items()
+        for action in registered.keys() | texts.keys()
+        if set(texts.get(action, {}).get("fields", {})) != registered.get(action)
+    }
+    assert differences == {}
+    assert set(_load("icons.json")["services"]) == registered.keys()
+
+
+async def test_fields_are_as_required_as_they_are_said_to_be(hass: HomeAssistant) -> None:
+    services.async_register_services(hass)
+    described = _load("services.yaml")
+    for action, service in hass.services.async_services_for_domain(DOMAIN).items():
+        schema = {str(k): isinstance(k, vol.Required) for k in service.schema.schema}
+        fields = described[action]["fields"]
+        assert {k: bool(f.get("required")) for k, f in fields.items()} == schema, action
+
+
+# --- Actions ------------------------------------------------------------------------------------
+
+
+async def test_reading_actions(house: Bridges) -> None:
+    hass = house.hass
+    await house.online(CLOUD)
+    await house.push(
+        f"{CLOUD}/bridge/devices",
+        [announced("relay-1", model="014G2479", category="relay", product_id="ypieax1h")],
+    )
+    linked = [{"room_id": "71", "name": "Room 1", "linked": True}]
+    await house.push(f"{CLOUD}/bridge/relays", {"relay-1": linked})
+    await house.push(f"{CLOUD}/relay-1", {"state": "ON"})
+    await house.push(
+        f"{CLOUD}/bridge/holidays",
+        {"h1": {"name": "Home", "active": True, "scheduled": False, "detail": {"temp": 150}}},
+    )
+
+    rooms = (await _call(hass, "get_rooms"))["rooms"]
+    assert {r["id"]: [h["device_id"] for h in r["heads"]] for r in rooms} == {
+        "room-1": ["a"],
+        "room-2": ["b"],
+    }
+    room = await _call(hass, "get_room", target=_ROOM)
+    assert room["room"]["id"] == "room-1" and room["schedule"]["target"] == _ROOM
+    assert (await _call(hass, "get_schedule", target=_ROOM))["target"] == _ROOM
+    assert (await _call(hass, "get_holiday"))["holidays"] == [
+        {
+            "home": "Home",
+            "gid": "h1",
+            "active": True,
+            "scheduled": False,
+            "detail": {"temp": 150},
+        }
+    ]
+    (relay,) = (await _call(hass, "get_relays"))["relays"]
+    assert (relay["device_id"], relay["on"], relay["rooms"]) == ("relay-1", True, linked)
+    totals = (await _call(hass, "get_overview"))["totals"]
+    assert (totals["rooms"], totals["heads"], totals["relays_on"]) == (2, 2, 1)
+
+
+async def test_schedule_actions_give_a_job_that_can_be_followed(house: Bridges) -> None:
+    hass = house.hass
+    job = await _call(hass, "set_schedule", target=_ROOM, days=_DAYS)
+    assert job["kind"] == "set_schedule"
+    assert await _call(hass, "get_write_job", job_id=job["job_id"]) == job
+    assert (await _call(hass, "restore_schedule", target=_ROOM))["kind"] == "restore"
+    assert [topic for topic, _ in house.sent()] == [f"{Z2M}/a/set"] * 2
+    with pytest.raises(ServiceValidationError, match="unknown job"):
+        await _call(hass, "get_write_job", job_id="nope")
+
+
+async def test_refused_operation_carries_its_contract_code(house: Bridges) -> None:
+    with pytest.raises(ServiceValidationError) as err:
+        await _call(house.hass, "set_schedule", target=_ROOM, days=_REVERSED)
+    assert err.value.translation_domain == DOMAIN
+    assert err.value.translation_key == "empty_or_reversed"
+    with pytest.raises(ServiceValidationError) as err:
+        await _call(house.hass, "get_room", target=_NOWHERE)
+    assert err.value.translation_key == "unknown_room"
+    assert house.sent() == []
+
+
+@pytest.mark.parametrize(
+    ("action", "data"),
+    [
+        ("set_schedule", {"target": _ROOM, "days": _DAYS}),
+        ("copy_schedule", {"source": _ROOM, "targets": [_ROOM_2]}),
+        ("restore_schedule", {"target": _ROOM}),
+        ("companion_set_room", {"room_id": "x", "name": "X", "head_ids": ["a"]}),
+        ("companion_delete_room", {"room_id": "room-1"}),
+        ("companion_sync_rooms", {}),
+        ("companion_set_room_comfort_setback", {"room_id": "held", "comfort": 20}),
+        ("companion_set_room_settings", {"room_id": "held", "preheat": True}),
+        ("companion_set_room_mode", {"room_id": "held", "mode": "pause"}),
+        ("companion_set_holiday", {**_HOLIDAY, "room_ids": ["held"]}),
+        ("companion_cancel_holiday", {"holiday_id": "hol-1"}),
+    ],
+)
+async def test_writing_actions_are_for_administrators(
+    coordinated: Bridges, hass_read_only_user: Any, action: str, data: dict[str, Any]
+) -> None:
+    rooms = dict(coordinated.store["room_manager"].virtual_rooms)
+    with pytest.raises(ServiceValidationError) as err:
+        await _call(coordinated.hass, action, hass_read_only_user, **data)
+    assert err.value.translation_key == "not_admin"
+    assert coordinated.sent() == []
+    assert coordinated.store["room_manager"].virtual_rooms == rooms
+
+
+async def test_copy_schedule_writes_the_days_asked_to_each_target(house: Bridges) -> None:
+    week = {**_DAYS, "sat": [{"start": "10:00", "end": "12:00"}]}
+    await _call(house.hass, "set_schedule", target=_ROOM, days=week)
+    house.published.reset_mock()
+    res = await _call(
+        house.hass, "copy_schedule", source=_ROOM, targets=[_ROOM_2, _ROOM], days=["sat"]
+    )
+    assert [(j["kind"], j["target"]) for j in res["jobs"]] == [
+        ("set_schedule", _ROOM_2),
+        ("set_schedule", _ROOM),
+    ]
+    assert [(t, p["weekly_schedule"]["dayofweek"]) for t, p in house.sent()] == [
+        (f"{Z2M}/b/set", ["saturday"]),
+        (f"{Z2M}/a/set", ["saturday"]),
+    ]
+
+
+async def test_copy_schedule_checks_every_target_before_writing(house: Bridges) -> None:
+    """A refused target (a grouped head) stops the copy before the first target is written."""
+    await _call(house.hass, "set_schedule", target=_ROOM, days=_DAYS)
+    house.published.reset_mock()
+    with pytest.raises(ServiceValidationError) as err:
+        await _call(
+            house.hass,
+            "copy_schedule",
+            source=_ROOM,
+            targets=[_ROOM_2, {"type": "device", "id": "a"}],
         )
-    assert fake.writes == []
+    assert err.value.translation_key == "grouped_device"
+    assert house.sent() == []
 
 
-async def test_service_restore_puis_get_write_job(setup):
-    hass, _, _ = setup
-    job = await hass.services.async_call(
-        DOMAIN, "restore_schedule", {"target": _ROOM_TARGET}, blocking=True, return_response=True
+# --- Actions on the rooms held here and on a room coordinator -----------------------------------
+
+
+async def test_room_held_here_is_made_kept_and_removed(
+    house: Bridges, hass_storage: dict[str, Any]
+) -> None:
+    made = await _call(
+        house.hass,
+        "companion_set_room",
+        room_id="new",
+        name="New",
+        head_ids=["a", "b"],
+        home_id="h1",
+        comfort_setpoint=20,
     )
-    got = await hass.services.async_call(
-        DOMAIN, "get_write_job", {"job_id": job["job_id"]}, blocking=True, return_response=True
-    )
-    assert got["job_id"] == job["job_id"] and job["kind"] == "restore"
+    assert made == {"room_id": "new", "name": "New", "head_ids": ["a", "b"], "sensor_id": None}
+    (kept,) = [v for k, v in hass_storage.items() if "companion_rooms" in k]
+    room = next(r for r in kept["data"]["rooms"] if r["room_id"] == "new")
+    assert (room["home_id"], room["comfort_setpoint"], room["setback_setpoint"]) == ("h1", 20, 17)
+    assert await _call(house.hass, "companion_sync_rooms") == {"synced": 3}
+    for removed in (True, False):  # the second time there is nothing left to remove
+        assert await _call(house.hass, "companion_delete_room", room_id="new") == {
+            "room_id": "new",
+            "removed": removed,
+        }
 
 
-# --- Commandes WebSocket (handlers en direct) --------------------------------------------------
+async def test_coordinator_actions_ask_its_bridge(coordinated: Bridges) -> None:
+    hass = coordinated.hass
+    calls = [
+        (
+            "companion_set_room_comfort_setback",
+            "room/set-comfort-setback",
+            {"room_id": "held", "comfort": 20.5, "setback": 14.0, "pause": 12.0},
+        ),
+        (
+            "companion_set_room_settings",
+            "room/set-settings",
+            {"room_id": "held", "preheat": False, "child_lock": True, "min_setpoint": 6.0},
+        ),
+        (
+            "companion_set_room_mode",
+            "room/set-mode",
+            {"room_id": "held", "mode": "manual", "setpoint": 18.0},
+        ),
+        (
+            "companion_set_holiday",
+            "holiday/set",
+            {**_HOLIDAY, "room_ids": ["held"], "name": "Winter", "holiday_id": "hol-1"},
+        ),
+        ("companion_cancel_holiday", "holiday/cancel", {"holiday_id": "hol-1"}),
+    ]
+    for action, _request, data in calls:
+        assert await _call(hass, action, **data) == {"done": True}
+    # Only the fields given are sent: the coordinator keeps the others as they are.
+    assert _requests(coordinated) == [
+        (f"{ROOMS}/bridge/request/{request}", data) for _action, request, data in calls
+    ]
 
 
-class _FakeConn:
-    def __init__(self, is_admin=True):
-        self.user = SimpleNamespace(is_admin=is_admin)
-        self.results: dict = {}
-        self.errors: list = []
-        self.messages: list = []
-        self.subscriptions: dict = {}
+async def test_coordinator_actions_refused(coordinated: Bridges) -> None:
+    hass = coordinated.hass
+    with pytest.raises(HomeAssistantError, match="not managed by a room coordinator"):
+        await _call(hass, "companion_set_room_mode", room_id="room-1", mode="pause")
+    assert coordinated.sent() == []
 
-    def send_result(self, msg_id, result=None):
+    _answer(coordinated, {"status": "closed", "error": "room is not armed"})
+    with pytest.raises(HomeAssistantError, match="not armed"):
+        await _call(hass, "companion_set_room_mode", room_id="held", mode="pause")
+
+    await coordinated.push(f"{ROOMS}/bridge/state", "offline")
+    with pytest.raises(HomeAssistantError, match="offline"):
+        await _call(hass, "companion_cancel_holiday", holiday_id="hol-1", prefix=ROOMS)
+
+
+async def test_holiday_needs_one_coordinator_or_its_prefix(house: Bridges) -> None:
+    """No coordinator to be found: the prefix must be given, nothing is sent at random."""
+    _answer(house, {"status": "ok"})
+    for action, data in (
+        ("companion_set_holiday", {**_HOLIDAY, "room_ids": ["nowhere"]}),
+        ("companion_cancel_holiday", {"holiday_id": "hol-1"}),
+    ):
+        with pytest.raises(HomeAssistantError, match="specify prefix"):
+            await _call(house.hass, action, **data)
+    assert house.sent() == []
+
+    await house.online(ROOMS)
+    await _call(house.hass, "companion_cancel_holiday", holiday_id="hol-1", prefix=ROOMS)
+    assert _requests(house) == [(f"{ROOMS}/bridge/request/holiday/cancel", {"holiday_id": "hol-1"})]
+
+
+# --- Which entry an action goes to --------------------------------------------------------------
+
+
+@pytest.fixture
+async def other(house: Bridges, mqtt_broker: AsyncMock) -> Bridges:
+    """A second entry, with its own room and devices."""
+    second = Bridges(house.hass, mqtt_broker)
+    await second.setup()
+    await _rooms_held_here(second, ("room-9", "z"))
+    return second
+
+
+async def test_action_on_several_entries_needs_one_named(house: Bridges, other: Bridges) -> None:
+    hass = house.hass
+    with pytest.raises(ServiceValidationError, match="several config entries"):
+        await _call(hass, "get_rooms")
+    with pytest.raises(ServiceValidationError, match="unknown entry"):
+        await _call(hass, "get_rooms", config_entry_id="missing")
+    rooms = await _call(hass, "get_rooms", config_entry_id=other.entry.entry_id)
+    assert [r["id"] for r in rooms["rooms"]] == ["room-9"]
+
+    with pytest.raises(ServiceValidationError) as err:
+        await _call(hass, "companion_sync_rooms")
+    assert err.value.translation_key == "ambiguous_entry"
+    with pytest.raises(ServiceValidationError) as err:
+        await _call(hass, "companion_sync_rooms", config_entry_id="missing")
+    assert err.value.translation_key == "entry_not_found"
+    synced = await _call(hass, "companion_sync_rooms", config_entry_id=house.entry.entry_id)
+    assert synced == {"synced": 2}
+
+
+async def test_entry_of_the_removed_mode_answers_nothing(
+    hass: HomeAssistant, mqtt_broker: AsyncMock
+) -> None:
+    """Such an entry has no data: actions and commands answer as if nothing was configured."""
+    entry = MockConfigEntry(domain=DOMAIN, data=DIRECT_CLOUD_DATA, unique_id="account")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    with pytest.raises(ServiceValidationError, match="no danfoss_ally_cloud account"):
+        await _call(hass, "get_rooms")
+    with pytest.raises(ServiceValidationError) as err:
+        await _call(hass, "companion_sync_rooms")
+    assert err.value.translation_key == "entry_not_found"
+
+    conn = _Connection()
+    for handler in (ws.ws_rooms, ws.ws_holiday, ws.ws_relays, ws.ws_overview):
+        handler(hass, conn, {"id": 1})
+    for handler, body in (
+        (ws.ws_room_get, {"target": _ROOM}),
+        (ws.ws_schedule_get, {"target": _ROOM, "refresh": False}),
+        (ws.ws_schedule_restore, {"target": _ROOM}),
+    ):
+        handler(hass, conn, {"id": 1, **body})
+    ws.ws_jobs_subscribe(hass, conn, {"id": 1})
+    await hass.async_block_till_done()
+    assert conn.errors == ["unknown_target"] * 8 and conn.results == {}
+
+
+# --- WebSocket commands -------------------------------------------------------------------------
+
+
+class _Connection:
+    """A connection of an administrator that keeps what it is sent."""
+
+    def __init__(self) -> None:
+        self.user = SimpleNamespace(is_admin=True)
+        self.results: dict[int, Any] = {}
+        self.errors: list[str] = []
+        self.subscriptions: dict[int, Any] = {}
+
+    def send_result(self, msg_id: int, result: Any = None) -> None:
         self.results[msg_id] = result
 
-    def send_error(self, msg_id, code, message):
-        self.errors.append((code, message))
-
-    def send_message(self, message):
-        self.messages.append(message)
+    def send_error(self, _msg_id: int, code: str, _message: str) -> None:
+        self.errors.append(code)
 
 
-async def test_ws_rooms_validate_info(setup):
-    hass, _, _ = setup
-    conn = _FakeConn()
-    ws.ws_rooms(hass, conn, {"id": 1, "type": "danfoss_ally_cloud/rooms"})
-    assert conn.results[1]["rooms"][0]["id"] == "13000000"
-    ws.ws_schedule_validate(hass, conn, {"id": 2, "days": _INVALID_DAYS})
-    assert conn.results[2]["valid"] is False
-    ws.ws_info(hass, conn, {"id": 3})
-    await hass.async_block_till_done()
-    assert conn.results[3]["is_admin"] is True and conn.results[3]["version"]
+async def _ask(client: Any, command: str, **fields: Any) -> dict[str, Any]:
+    await client.send_json_auto_id({"type": f"{DOMAIN}/{command}", **fields})
+    reply: dict[str, Any] = await client.receive_json()
+    return reply
 
 
-async def test_ws_schedule_get_set_restore_and_refusal(setup):
-    hass, _, fake = setup
-    conn = _FakeConn(is_admin=True)
-    ws.ws_schedule_get(hass, conn, {"id": 4, "target": _ROOM_TARGET, "refresh": False})
-    await hass.async_block_till_done()
-    assert conn.results[4]["target"] == _ROOM_TARGET
+@pytest.mark.usefixtures("dns_thread")
+async def test_websocket_reading(house: Bridges, hass_ws_client: Any) -> None:
+    client = await hass_ws_client(house.hass)
+    info = (await _ask(client, "info"))["result"]
+    assert info == {"version": _load("manifest.json")["version"], "is_admin": True}
+    rooms = (await _ask(client, "rooms"))["result"]["rooms"]
+    assert [r["id"] for r in rooms] == ["room-1", "room-2"]
+    assert (await _ask(client, "holiday"))["result"] == {"holidays": []}
+    assert (await _ask(client, "relays"))["result"] == {"relays": []}
+    assert (await _ask(client, "overview"))["result"]["totals"]["heads"] == 2
+    assert (await _ask(client, "room/get", target=_ROOM))["result"]["room"]["id"] == "room-1"
+    assert (await _ask(client, "schedule/get", target=_ROOM))["result"]["target"] == _ROOM
+    assert (await _ask(client, "schedule/validate", days=_REVERSED))["result"]["valid"] is False
 
-    ws.ws_schedule_set(hass, conn, {"id": 5, "target": _ROOM_TARGET, "days": _VALID_DAYS})
-    await hass.async_block_till_done()
-    assert conn.results[5]["kind"] == "set_schedule"
-
-    ws.ws_schedule_restore(hass, conn, {"id": 6, "target": _ROOM_TARGET})
-    await hass.async_block_till_done()
-    assert conn.results[6]["kind"] == "restore"
-
-    with pytest.raises(Unauthorized):
-        ws.ws_schedule_set(
-            hass, _FakeConn(is_admin=False), {"id": 7, "target": _ROOM_TARGET, "days": _VALID_DAYS}
-        )
+    for command in ("room/get", "schedule/get"):
+        refused = await _ask(client, command, target={"type": "device", "id": "a"})
+        assert refused["error"]["code"] == "unknown_room"
 
 
-async def test_ws_local_survey_disabled(setup):
-    hass, _, _ = setup
-    conn = _FakeConn()
-    ws.ws_local_survey(hass, conn, {"id": 9, "type": "danfoss_ally_cloud/local_survey"})
-    await hass.async_block_till_done()
-    assert conn.errors and conn.errors[-1][0] == "local_disabled"
+@pytest.mark.usefixtures("dns_thread")
+async def test_websocket_writes_and_follows_the_jobs(house: Bridges, hass_ws_client: Any) -> None:
+    client = await hass_ws_client(house.hass)
+    follower = await hass_ws_client(house.hass)
+    assert (await _ask(follower, "jobs/subscribe"))["success"] is True
+
+    job = (await _ask(client, "schedule/set", target=_ROOM, days=_DAYS))["result"]
+    assert job["kind"] == "set_schedule"
+    assert (await follower.receive_json())["event"] == job
+    jobs = house.store[DATA_JOBS]
+    await ops.verify_job(house.store, jobs.get(job["job_id"]))
+    assert (await follower.receive_json())["event"]["status"] == "unverified"
+
+    assert (await _ask(client, "schedule/restore", target=_ROOM))["result"]["kind"] == "restore"
+    count = len(house.sent())
+    refused = await _ask(client, "schedule/set", target=_ROOM, days=_REVERSED)
+    assert refused["error"]["code"] == "empty_or_reversed"
+    refused = await _ask(client, "schedule/restore", target=_ROOM_2)
+    assert refused["error"]["code"] == "no_schedule_recorded"
+    assert len(house.sent()) == count
 
 
-async def test_ws_set_descaling_disabled(setup):
-    hass, _, _ = setup
-    conn = _FakeConn(is_admin=True)
-    ws.ws_set_descaling(
-        hass,
-        conn,
-        {"id": 10, "target": {"type": "device", "id": "a"}, "day": "wed", "time": "13:00"},
-    )
-    await hass.async_block_till_done()
-    assert conn.errors and conn.errors[-1][0] == "local_disabled"
-
-
-async def test_ws_overrides_disabled(setup):
-    hass, _, _ = setup
-    conn = _FakeConn(is_admin=True)
-    ws.ws_set_override(
-        hass, conn, {"id": 11, "target": {"type": "device", "id": "a"}, "temperature": 20.0}
-    )
-    await hass.async_block_till_done()
-    ws.ws_clear_override(hass, conn, {"id": 12, "target": {"type": "device", "id": "a"}})
-    await hass.async_block_till_done()
-    assert [c for c, _ in conn.errors].count("local_disabled") == 2
-
-
-async def test_ws_set_window_detection_disabled(setup):
-    hass, _, _ = setup
-    conn = _FakeConn(is_admin=True)
-    ws.ws_set_window_detection(
-        hass, conn, {"id": 13, "target": {"type": "device", "id": "a"}, "enabled": True}
-    )
-    await hass.async_block_till_done()
-    assert conn.errors and conn.errors[-1][0] == "local_disabled"
-
-
-async def test_ws_jobs_subscribe(setup):
-    hass, _, _ = setup
-    conn = _FakeConn()
-    ws.ws_jobs_subscribe(hass, conn, {"id": 8, "type": "danfoss_ally_cloud/jobs/subscribe"})
-    assert 8 in conn.subscriptions and 8 in conn.results
-
-
-# --- B4: get_room (read) -----------------------------------------------------------------------
-
-
-async def test_service_get_room(setup):
-    hass, _, _ = setup
-    res = await hass.services.async_call(
-        DOMAIN, "get_room", {"target": _ROOM_TARGET}, blocking=True, return_response=True
-    )
-    assert res["room"]["id"] == "13000000"
-    assert {h["device_id"] for h in res["room"]["heads"]} == {"a", "b"}
-    assert "mon" in res["schedule"]["days"]
-
-
-async def test_service_get_room_unknown(setup):
-    hass, _, _ = setup
-    with pytest.raises(ServiceValidationError):
-        await hass.services.async_call(
-            DOMAIN,
-            "get_room",
-            {"target": {"type": "room", "id": "nope"}},
-            blocking=True,
-            return_response=True,
-        )
-
-
-async def test_ws_room_get(setup):
-    hass, _, _ = setup
-    conn = _FakeConn()
-    ws.ws_room_get(hass, conn, {"id": 20, "target": _ROOM_TARGET})
-    await hass.async_block_till_done()
-    assert conn.results[20]["room"]["id"] == "13000000"
-
-
-async def test_ws_room_get_device_refused(setup):
-    hass, _, _ = setup
-    conn = _FakeConn()
-    ws.ws_room_get(hass, conn, {"id": 21, "target": {"type": "device", "id": "a"}})
-    await hass.async_block_till_done()
-    assert conn.errors and conn.errors[-1][0] == "unknown_room"
-
-
-# --- B5: room management writes ----------------------------------------------------------------
-
-
-async def test_service_create_room(setup):
-    hass, _, fake = setup
-    res = await hass.services.async_call(
-        DOMAIN,
-        "create_room",
-        {"name": "Classroom", "devices": ["a", "b"]},
-        blocking=True,
-        return_response=True,
-    )
-    assert res["room_id"] == "new-7"
-    assert ("room_add", "1", "Classroom") in fake.writes  # home inferred from the devices
-    assert ("room_set", "new-7", ["a", "b"]) in fake.writes
-
-
-async def test_service_create_room_not_admin(setup):
-    hass, _, _ = setup
-    ctx = Context(user_id="non-admin")
-    with (
-        patch.object(hass.auth, "async_get_user", return_value=SimpleNamespace(is_admin=False)),
-        pytest.raises((Unauthorized, ServiceValidationError)),
+@pytest.mark.usefixtures("dns_thread")
+async def test_websocket_writing_is_for_administrators(
+    house: Bridges, hass_ws_client: Any, hass_read_only_access_token: str
+) -> None:
+    client = await hass_ws_client(house.hass, hass_read_only_access_token)
+    assert (await _ask(client, "info"))["result"]["is_admin"] is False
+    for command, fields in (
+        ("schedule/set", {"target": _ROOM, "days": _DAYS}),
+        ("schedule/restore", {"target": _ROOM}),
+        ("relay/link_room", {"relay": "relay-1", "room_id": "71", "linked": True}),
+        ("sensor/set_room", {"sensor": "sensor-1", "room_id": None}),
     ):
-        await hass.services.async_call(
-            DOMAIN,
-            "create_room",
-            {"name": "X", "devices": ["a"]},
-            blocking=True,
-            context=ctx,
-            return_response=True,
-        )
+        assert (await _ask(client, command, **fields))["error"]["code"] == "unauthorized", command
+    assert house.sent() == []
 
 
-async def test_service_disconnect_head_not_admin(setup):
-    # The most destructive write must refuse a non-admin at the service layer, and send nothing.
-    hass, _, fake = setup
-    ctx = Context(user_id="non-admin")
-    with (
-        patch.object(hass.auth, "async_get_user", return_value=SimpleNamespace(is_admin=False)),
-        pytest.raises((Unauthorized, ServiceValidationError)),
+@pytest.mark.usefixtures("dns_thread")
+async def test_websocket_finds_the_entry_that_owns_the_target(
+    house: Bridges, other: Bridges, hass_ws_client: Any
+) -> None:
+    """Two entries, no ``entry_id``: a write reaches the owner or is refused, never a guess."""
+    client = await hass_ws_client(house.hass)
+    room_9 = {"type": "room", "id": "room-9"}
+    assert (await _ask(client, "schedule/set", target=room_9, days=_DAYS))["success"] is True
+    assert [topic for topic, _ in house.sent()] == [f"{Z2M}/z/set"]
+
+    for command, fields in (
+        ("schedule/set", {"target": _NOWHERE, "days": _DAYS}),
+        ("schedule/restore", {"target": _NOWHERE}),
+        ("relay/link_room", {"relay": "nowhere", "room_id": "71", "linked": True}),
     ):
-        await hass.services.async_call(
-            DOMAIN,
-            "disconnect_head",
-            {"target": {"type": "device", "id": "a"}, "confirm": True},
-            blocking=True,
-            context=ctx,
-            return_response=True,
-        )
-    assert not any(w[0] == "device_reset" for w in fake.writes)  # nothing sent
+        refused = (await _ask(client, command, **fields))["error"]
+        assert refused["code"] == "ambiguous_entry" and "entry_id" in refused["message"], command
+    assert len(house.sent()) == 1
+
+    # A read without an owner is answered from the first entry; ``entry_id`` always decides.
+    assert (await _ask(client, "rooms"))["result"]["rooms"][0]["id"] == "room-1"
+    named = await _ask(client, "rooms", entry_id=other.entry.entry_id)
+    assert [r["id"] for r in named["result"]["rooms"]] == ["room-9"]
+    unknown = await _ask(client, "schedule/restore", target=_ROOM, entry_id="missing")
+    assert unknown["error"]["code"] == "unknown_target"
 
 
-async def test_ws_room_rename_and_delete(setup):
-    hass, _, fake = setup
-    conn = _FakeConn(is_admin=True)
-    ws.ws_room_rename(hass, conn, {"id": 30, "target": _ROOM_TARGET, "name": "New"})
-    await hass.async_block_till_done()
-    assert conn.results[30]["room_id"] == "room-5"
-    assert ("room_update", "room-5", "New") in fake.writes
-    ws.ws_room_delete(hass, conn, {"id": 31, "target": _ROOM_TARGET})
-    await hass.async_block_till_done()
-    assert ("room_dismiss", "room-5") in fake.writes
-
-
-async def test_ws_room_attach_detach(setup):
-    hass, _, fake = setup
-    conn = _FakeConn(is_admin=True)
-    ws.ws_room_attach(hass, conn, {"id": 32, "target": _ROOM_TARGET, "devices": ["a"]})
-    await hass.async_block_till_done()
-    # a (already a member) + b (member): the member list stays {a, b}
-    assert conn.results[32]["heads"] == ["a", "b"]
-    ws.ws_room_detach(hass, conn, {"id": 33, "target": _ROOM_TARGET, "devices": ["b"]})
-    await hass.async_block_till_done()
-    assert conn.results[33]["heads"] == ["a"]
-    assert ("room_set", "room-5", ["a"]) in fake.writes
-
-
-async def test_ws_room_create(setup):
-    hass, _, fake = setup
-    conn = _FakeConn(is_admin=True)
-    ws.ws_room_create(hass, conn, {"id": 34, "name": "C", "devices": ["a", "b"]})
-    await hass.async_block_till_done()
-    assert conn.results[34]["room_id"] == "new-7"
-
-
-# --- B7: read services for holiday / relays ----------------------------------------------------
-
-
-def test_holidays_payload_shape():
-    from types import SimpleNamespace
-
-    from custom_components.danfoss_ally_cloud.const import DATA_COORDINATOR
-
-    coord = SimpleNamespace(
-        holidays={"1": {"name": "H", "active": True, "scheduled": False, "detail": {"temp": 150}}},
+def _two_entries(hass: HomeAssistant) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Two entries reduced to what tells whose a room or a device is."""
+    first, second = (
+        {DATA_COORDINATOR: SimpleNamespace(rooms=dict.fromkeys(r), data=dict.fromkeys(d))}
+        for r, d in ((["r1"], ["d1", "relay1"]), (["r2"], ["d2", "relay2"]))
     )
-    out = ops.holidays_payload({DATA_COORDINATOR: coord})
-    assert out == {
-        "holidays": [
-            {
-                "home": "H",
-                "gid": "1",
-                "active": True,
-                "scheduled": False,
-                "detail": {"temp": 150},
-            }
-        ]
-    }
+    hass.data[DOMAIN] = {"e1": first, "e2": second}
+    return first, second
 
 
-async def test_service_get_holiday_and_relays(setup):
-    hass, _, _ = setup
-    hol = await hass.services.async_call(
-        DOMAIN, "get_holiday", {}, blocking=True, return_response=True
-    )
-    assert "holidays" in hol
-    rel = await hass.services.async_call(
-        DOMAIN, "get_relays", {}, blocking=True, return_response=True
-    )
-    assert "relays" in rel
+def test_entry_resolved_by_what_the_command_addresses(hass: HomeAssistant) -> None:
+    first, second = _two_entries(hass)
+    room_1, room_2 = ({"type": "room", "id": r} for r in ("r1", "r2"))
+    device_1, device_2 = ({"type": "device", "id": d} for d in ("d1", "d2"))
+    for write in (False, True):
+        assert ws._store(hass, {"target": room_2}, write=write) is second
+        assert ws._store(hass, {"target": device_1}, write=write) is first
+        assert ws._store(hass, {"relay": "relay2"}, write=write) is second
+        assert ws._store(hass, {"targets": [room_2, device_2]}, write=write) is second
+        assert ws._store(hass, {"entry_id": "e1", "target": room_2}, write=write) is first
+        assert ws._store(hass, {"entry_id": "unknown"}, write=write) is None
+
+    # Owned by nobody, spread over both, or malformed: a read takes the first, a write none.
+    for msg in (
+        {},
+        {"target": _NOWHERE},
+        {"target": "r2"},
+        {"targets": [room_1, room_2]},
+        {"target": room_1, "relay": "relay2"},
+    ):
+        assert ws._store(hass, msg) is first
+        assert ws._store(hass, msg, write=True) is None
 
 
-async def test_ws_holiday_and_relays(setup):
-    hass, _, _ = setup
-    conn = _FakeConn()
-    ws.ws_holiday(hass, conn, {"id": 40})
-    ws.ws_relays(hass, conn, {"id": 41})
-    assert "holidays" in conn.results[40]
-    assert "relays" in conn.results[41]
-
-
-# --- D1: fleet overview + enriched room payload (axis D) ---------------------------------------
-
-
-async def test_service_get_overview(setup):
-    hass, _, _ = setup
-    res = await hass.services.async_call(
-        DOMAIN, "get_overview", {}, blocking=True, return_response=True
-    )
-    assert "homes" in res and "totals" in res
-    assert res["totals"]["rooms"] == 1 and res["totals"]["heads"] == 2
-    room = res["homes"][0]["rooms"][0]
-    assert room["id"] == "13000000" and room["head_count"] == 2
-
-
-async def test_ws_overview_and_room_climate_entity(setup):
-    hass, _, _ = setup
-    conn = _FakeConn()
-    ws.ws_overview(hass, conn, {"id": 50})
-    assert "homes" in conn.results[50]
-    # The enriched room payload resolves the real room climate entity id (registry path).
-    ws.ws_rooms(hass, conn, {"id": 51, "type": "danfoss_ally_cloud/rooms"})
-    room = conn.results[51]["rooms"][0]
-    assert room["climate_entity_id"] and room["climate_entity_id"].startswith("climate.")
-    assert room["writable"] is True
-
-
-# --- Service-path coverage of the remaining write wrappers (parity with the WS tests above) -----
-
-
-async def test_service_copy_schedule(setup):
-    hass, _, fake = setup
-    res = await hass.services.async_call(
-        DOMAIN,
-        "copy_schedule",
-        {"source": _ROOM_TARGET, "targets": [_ROOM_TARGET]},
-        blocking=True,
-        return_response=True,
-    )
-    assert len(res["jobs"]) == 1 and res["jobs"][0]["kind"] == "set_schedule"
-    assert any(w[0] == "set" for w in fake.writes)
-
-
-async def test_service_rename_and_delete_room(setup):
-    hass, _, fake = setup
-    res = await hass.services.async_call(
-        DOMAIN,
-        "rename_room",
-        {"target": _ROOM_TARGET, "name": "New"},
-        blocking=True,
-        return_response=True,
-    )
-    assert res["room_id"] == "room-5"
-    assert ("room_update", "room-5", "New") in fake.writes
-    await hass.services.async_call(
-        DOMAIN, "delete_room", {"target": _ROOM_TARGET}, blocking=True, return_response=True
-    )
-    assert ("room_dismiss", "room-5") in fake.writes
-
-
-async def test_service_attach_and_detach_heads(setup):
-    hass, _, fake = setup
-    res = await hass.services.async_call(
-        DOMAIN,
-        "attach_heads",
-        {"target": _ROOM_TARGET, "devices": ["a"]},
-        blocking=True,
-        return_response=True,
-    )
-    assert res["heads"] == ["a", "b"]
-    res2 = await hass.services.async_call(
-        DOMAIN,
-        "detach_heads",
-        {"target": _ROOM_TARGET, "devices": ["b"]},
-        blocking=True,
-        return_response=True,
-    )
-    assert res2["heads"] == ["a"]
-    assert ("room_set", "room-5", ["a"]) in fake.writes
-
-
-async def test_service_set_relay_room(hass: HomeAssistant):
-    """set_relay_room via the service path: matches the room by name, calls reference.edit."""
-    from .common import relay
-
-    entry = MockConfigEntry(domain=DOMAIN, data=ENTRY_DATA, unique_id="compte@exemple.fr")
-    entry.add_to_hass(hass)
-    fake = FakeCloudClient(
-        devices=[head("a", "Salle 1 #2"), head("b", "Salle 1 #3"), relay("relay-1")],
-        groups=_GROUPS,
-        members=_MEMBERS,
-        relay_rooms={"relay-1": [{"room_id": "r9", "name": "Salle 1", "linked": False}]},
-    )
-    with patch("custom_components.danfoss_ally_cloud.CloudClient", return_value=fake):
-        assert await hass.config_entries.async_setup(entry.entry_id)
-        await hass.async_block_till_done()
-    res = await hass.services.async_call(
-        DOMAIN,
-        "set_relay_room",
-        {"relay": "relay-1", "target": _ROOM_TARGET, "linked": True},
-        blocking=True,
-        return_response=True,
-    )
-    assert res == {"relay": "relay-1", "room_id": "r9", "linked": True}
-    assert ("relay_bind", "relay-1", "r9", True) in fake.writes
-    await hass.config_entries.async_unload(entry.entry_id)
-    await hass.async_block_till_done()
-
-
-async def test_dynamic_topology_sync_adds_and_removes_room_and_head_entities(setup):
-    """When a room is created or dissolved at runtime, the climate and number platforms add and
-    remove the room and isolated-head entities dynamically without an entry reload."""
-    from homeassistant.helpers import entity_registry as er
-
-    hass, entry, fake = setup
-    reg = er.async_get(hass)
-    # Initial state: room 13000000 exists with heads a & b (no per-head climate for a or b).
-    assert reg.async_get_entity_id("climate", DOMAIN, "13000000") is not None
-    assert reg.async_get_entity_id("number", DOMAIN, "13000000_comfort_setpoint") is not None
-    assert reg.async_get_entity_id("climate", DOMAIN, "a") is None
-    assert reg.async_get_entity_id("sensor", DOMAIN, "13000000_active_setpoint") is not None
-    assert reg.async_get_entity_id("sensor", DOMAIN, "a_active_setpoint") is None
-
-    # Dissolve the room in the cloud topology and refresh: room entities are retired, and
-    # isolated-head climates are created for a & b.
-    fake._groups = []
-    fake._members = {}
-    coordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
-    coordinator.invalidate_topology()
-    await coordinator.async_refresh()
-    await hass.async_block_till_done()
-
-    assert reg.async_get_entity_id("climate", DOMAIN, "13000000") is None
-    assert reg.async_get_entity_id("number", DOMAIN, "13000000_comfort_setpoint") is None
-    assert reg.async_get_entity_id("climate", DOMAIN, "a") is not None
-    assert reg.async_get_entity_id("climate", DOMAIN, "b") is not None
-    assert reg.async_get_entity_id("sensor", DOMAIN, "13000000_active_setpoint") is None
-    assert reg.async_get_entity_id("sensor", DOMAIN, "a_active_setpoint") is not None
-    assert reg.async_get_entity_id("sensor", DOMAIN, "b_active_setpoint") is not None
-
-    # Recreate a room grouping a & b: the isolated-head climates are retired and the new room
-    # climate + setpoints appear.
-    fake._groups = [{"group_id": "24000000", "name": "Salle 2", "pid": "03wvrwpv", "head_count": 2}]
-    fake._members = {"24000000": ["a", "b"]}
-    coordinator.invalidate_topology()
-    await coordinator.async_refresh()
-    await hass.async_block_till_done()
-
-    assert reg.async_get_entity_id("climate", DOMAIN, "24000000") is not None
-    assert reg.async_get_entity_id("number", DOMAIN, "24000000_comfort_setpoint") is not None
-    assert reg.async_get_entity_id("climate", DOMAIN, "a") is None
-    assert reg.async_get_entity_id("climate", DOMAIN, "b") is None
-    assert reg.async_get_entity_id("sensor", DOMAIN, "24000000_active_setpoint") is not None
-    assert reg.async_get_entity_id("sensor", DOMAIN, "a_active_setpoint") is None
-    assert reg.async_get_entity_id("sensor", DOMAIN, "b_active_setpoint") is None
-
-
-def _two_accounts(hass: HomeAssistant):
-    """Two synthetic accounts in ``hass.data`` (no entry_id in the messages)."""
-    from custom_components.danfoss_ally_cloud.const import DATA_COORDINATOR
-
-    c1 = SimpleNamespace(
-        rooms={"r1": object()},
-        data={"d1": object(), "relay1": object()},
-        holidays={"h1": {}},
-        home_of=lambda g: "h1" if g == "r1" else None,
-    )
-    c2 = SimpleNamespace(
-        rooms={"r2": object()},
-        data={"d2": object(), "d3": object(), "relay2": object()},
-        holidays={"h2": {}},
-        home_of=lambda g: "h2" if g == "r2" else None,
-    )
-    s1 = {DATA_COORDINATOR: c1}
-    s2 = {DATA_COORDINATOR: c2}
-    hass.data[DOMAIN] = {"e1": s1, "e2": s2}
-    return s1, s2
-
-
-def test_ws_store_resolves_target_and_home_across_multiple_entries(hass: HomeAssistant):
-    """With multiple config entries and no explicit entry_id, _store resolves by room target,
-    device target, or home gid, and falls back to the first entry for fleet queries."""
-    s1, s2 = _two_accounts(hass)
-
-    assert ws._store(hass, {"entry_id": "e2"}) is s2
-    assert ws._store(hass, {"target": {"type": "room", "id": "r2"}}) is s2
-    assert ws._store(hass, {"target": {"type": "device", "id": "d2"}}) is s2
-    assert ws._store(hass, {"home": "h2"}) is s2
-    assert ws._store(hass, {}) is s1
-    # A read whose target nobody owns still falls back to the first entry.
-    assert ws._store(hass, {"target": {"type": "room", "id": "nowhere"}}) is s1
-    assert ws._store(hass, {"entry_id": "unknown"}) is None
-
-
-def test_ws_store_write_never_falls_back_to_an_arbitrary_account(hass: HomeAssistant):
-    """A write resolves to the owning entry or to nothing: never to the first entry."""
-    s1, s2 = _two_accounts(hass)
-
-    # Resolved by what the command addresses.
-    assert ws._store(hass, {"target": {"type": "room", "id": "r2"}}, write=True) is s2
-    assert ws._store(hass, {"target": {"type": "device", "id": "d1"}}, write=True) is s1
-    assert ws._store(hass, {"home": "h2"}, write=True) is s2
-    assert (
-        ws._store(hass, {"relay": "relay2", "target": {"type": "room", "id": "x"}}, write=True)
-        is s2
-    )
-    assert ws._store(hass, {"devices": ["d2", "d3"]}, write=True) is s2  # room/create
-    assert ws._store(hass, {"entry_id": "e1", "target": {"type": "room", "id": "r2"}}) is s1
-
-    # Not resolvable: refused, where a read would have taken the first entry.
-    assert ws._store(hass, {}, write=True) is None
-    assert ws._store(hass, {"target": {"type": "room", "id": "nowhere"}}, write=True) is None
-    assert ws._store(hass, {"home": "nowhere"}, write=True) is None
-    # Devices spread over two accounts belong to neither.
-    assert ws._store(hass, {"devices": ["d1", "d2"]}, write=True) is None
-    # Two entries claiming the command (room of one, home of the other): ambiguous, refused.
-    assert (
-        ws._store(hass, {"target": {"type": "room", "id": "r1"}, "home": "h2"}, write=True) is None
-    )
-
-
-def test_ws_store_single_account_needs_no_resolution(hass: HomeAssistant):
-    """One account: reads and writes go to it, whatever the target (the operation validates it)."""
-    s1, _ = _two_accounts(hass)
-    hass.data[DOMAIN] = {"e1": s1}
-    assert ws._store(hass, {}, write=True) is s1
-    assert ws._store(hass, {"target": {"type": "room", "id": "nowhere"}}, write=True) is s1
-    hass.data[DOMAIN] = {}
-    assert ws._store(hass, {}) is None and ws._store(hass, {}, write=True) is None
-
-
-async def test_ws_write_on_multi_account_resolves_or_is_refused(setup):
-    """Handlers, two accounts, no entry_id: a write on a known room reaches its account; a write
-    whose owner cannot be determined is refused with ``ambiguous_entry`` and sends nothing; the
-    same unresolvable target on a read is answered from the first entry."""
-    from custom_components.danfoss_ally_cloud.const import DATA_COORDINATOR
-
-    hass, entry, fake = setup
-    other = SimpleNamespace(rooms={"r2": object()}, data={}, holidays={}, home_of=lambda g: None)
-    hass.data[DOMAIN]["other"] = {DATA_COORDINATOR: other}
-    try:
-        conn = _FakeConn(is_admin=True)
-        ws.ws_schedule_set(hass, conn, {"id": 40, "target": _ROOM_TARGET, "days": _VALID_DAYS})
-        await hass.async_block_till_done()
-        assert conn.results[40]["kind"] == "set_schedule"
-        assert [w for w in fake.writes if w[0] == "set"]
-        sent = list(fake.writes)
-
-        nowhere = {"type": "room", "id": "nowhere"}
-        calls = (
-            (ws.ws_schedule_set, {"target": nowhere, "days": _VALID_DAYS}),
-            (ws.ws_schedule_restore, {"target": nowhere}),
-            (ws.ws_set_override, {"target": {"type": "device", "id": "zz"}, "temperature": 20.0}),
-            (ws.ws_clear_override, {"target": {"type": "device", "id": "zz"}}),
-            (ws.ws_set_window_detection, {"target": {"type": "device", "id": "zz"}, "enabled": 1}),
-            (
-                ws.ws_set_descaling,
-                {"target": {"type": "device", "id": "zz"}, "day": "mon", "time": "10:00"},
-            ),
-            (ws.ws_room_rename, {"target": nowhere, "name": "X"}),
-            (ws.ws_room_create, {"name": "X", "devices": ["zz"]}),
-            (ws.ws_relay_set_room, {"relay": "zz", "target": nowhere, "linked": True}),
-            (ws.ws_vacation_cancel, {"home": "nowhere", "time_zone": "Europe/Paris"}),
-        )
-        for msg_id, (handler, body) in enumerate(calls, start=50):
-            refused = _FakeConn(is_admin=True)
-            handler(hass, refused, {"id": msg_id, **body})
-            await hass.async_block_till_done()
-            assert refused.results == {}, handler.__name__
-            assert [code for code, _ in refused.errors] == ["ambiguous_entry"], handler.__name__
-            assert "entry_id" in refused.errors[0][1]
-        assert fake.writes == sent  # nothing reached any account
-
-        # Same unresolvable target on a READ: first entry answers (here: it does not know the room).
-        read = _FakeConn()
-        ws.ws_schedule_get(hass, read, {"id": 70, "target": nowhere, "refresh": False})
-        await hass.async_block_till_done()
-        assert "ambiguous_entry" not in [code for code, _ in read.errors]
-        ws.ws_rooms(hass, read, {"id": 71})
-        assert read.results[71]["rooms"][0]["id"] == "13000000"
-
-        # An explicit entry_id always decides.
-        explicit = _FakeConn(is_admin=True)
-        ws.ws_schedule_restore(
-            hass, explicit, {"id": 72, "target": _ROOM_TARGET, "entry_id": entry.entry_id}
-        )
-        await hass.async_block_till_done()
-        assert explicit.results[72]["kind"] == "restore"
-    finally:
-        hass.data[DOMAIN].pop("other", None)
-
-
-async def test_ws_write_without_any_account_keeps_its_error(hass: HomeAssistant):
-    conn = _FakeConn(is_admin=True)
-    ws.ws_schedule_restore(hass, conn, {"id": 80, "target": _ROOM_TARGET})
-    await hass.async_block_till_done()
-    assert [code for code, _ in conn.errors] == ["unknown_target"]
-
-
-async def test_service_copy_schedule_checks_every_target_before_writing(setup):
-    """A refused target (here a grouped head) stops the copy before the first target is written."""
-    hass, _, fake = setup
-    with pytest.raises(ServiceValidationError):
-        await hass.services.async_call(
-            DOMAIN,
-            "copy_schedule",
-            {"source": _ROOM_TARGET, "targets": [_ROOM_TARGET, {"type": "device", "id": "a"}]},
-            blocking=True,
-            return_response=True,
-        )
-    assert not any(w[0] == "set" for w in fake.writes)
+def test_single_entry_needs_no_resolution(hass: HomeAssistant) -> None:
+    """Reads and writes go to it, whatever the target: the operation checks it."""
+    first, _ = _two_entries(hass)
+    hass.data[DOMAIN] = {"e1": first}
+    assert ws._store(hass, {}, write=True) is first
+    assert ws._store(hass, {"target": _NOWHERE}, write=True) is first

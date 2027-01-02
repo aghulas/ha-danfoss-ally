@@ -30,13 +30,13 @@ STORAGE_VERSION = 1
 _UNITS = frozenset(unit.value for unit in UnitOfTemperature)
 
 
-def _storage(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
+def storage(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
     return Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}.heating_probes", atomic_writes=True)
 
 
 async def async_remove(hass: HomeAssistant, entry_id: str) -> None:
     """Delete the choice of a removed config entry."""
-    await _storage(hass, entry_id).async_remove()
+    await storage(hass, entry_id).async_remove()
 
 
 async def async_setup(hass: HomeAssistant, store: dict, entry_id: str) -> None:
@@ -99,7 +99,7 @@ class HeatingProbes:
         self.ready_at: time | None = None
 
     async def async_load(self) -> None:
-        data = await _storage(self._hass, self._entry_id).async_load() or {}
+        data = await storage(self._hass, self._entry_id).async_load() or {}
         outdoor, water = data.get("outdoor"), dict(data.get("water") or {})
         if not all(isinstance(v, str) for v in (outdoor or "", *water, *water.values())):
             raise ValueError("unexpected content")
@@ -152,7 +152,7 @@ class HeatingProbes:
                     water[circuit_id] = _checked(self._hass, entity_id)
             ready_at = fields.get("ready_at", self.ready_at)
             data = {"outdoor": outdoor, "water": water, "ready_at": _text(ready_at)}
-            if not await async_save(self._hass, lambda: _storage(self._hass, self._entry_id), data):
+            if not await async_save(self._hass, lambda: storage(self._hass, self._entry_id), data):
                 raise OperationError("probes_not_saved", "the heating sensors were not written")
             self.outdoor, self.water, self.ready_at = outdoor, water, ready_at
             return {**self.payload(circuit_id), "ready_at": self.ready_text}

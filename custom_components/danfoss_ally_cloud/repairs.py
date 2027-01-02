@@ -1,6 +1,6 @@
 """Home Assistant Repairs issues: offline gateways and boiler relays, head faults, head <-> cloud
 divergence, alarms of a boiler relay driven by a room coordinator, ``danfoss2mqtt`` bridge
-stopped or without the cloud.
+stopped or without the cloud, entry of the removed Direct Cloud mode.
 
 Issues are non-fixable warnings that are created automatically when a problem is observed in the
 coordinator fleet state and deleted automatically as soon as the device recovers (or the entry is
@@ -14,7 +14,6 @@ from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from typing import Any
 
-from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
@@ -36,17 +35,15 @@ from .companion_relays import (
     relay_slug,
     status_is_fresh,
 )
-from .const import CONF_CONNECTION_MODE, CONNECTION_MODE_MQTT_COMPANION, DOMAIN
+from .const import DOMAIN
 from .offline_tracker import OfflineTracker
+
+DIRECT_CLOUD_GUIDE_URL = (
+    "https://github.com/aghulas/ha-danfoss-ally/blob/main/docs/guides/from-direct-cloud.md"
+)
 
 # Tracks issue_ids currently raised per config entry so cleared/removed devices are deleted cleanly.
 _ACTIVE_ISSUES: dict[str, set[str]] = {}
-
-# Provider-conflict issues are tracked apart from the fleet issues above: they are keyed on the
-# Companion entry, not on a device, and are recomputed from the set of loaded config entries rather
-# than from the coordinator fleet, so ``sync_repairs`` (fleet) and ``sync_provider_conflict`` never
-# clobber each other's ``_ACTIVE_*`` accounting.
-_ACTIVE_PROVIDER_ISSUES: dict[str, set[str]] = {}
 
 # Head <-> cloud divergence issues (``bridge/head_schedules``), tracked apart again: they are
 # recomputed from the audit entries, not from the fleet.
@@ -114,6 +111,7 @@ def sync_repairs(
 ) -> None:
     """Create/update Repairs issues for current anomalies and delete resolved ones."""
     current: set[str] = set()
+    previous = _ACTIVE_ISSUES.get(entry_id, set())
 
     for dev in devices.values():
         label = dev.name or dev.id
@@ -153,8 +151,9 @@ def sync_repairs(
             # absent issue is a no-op. A head that is offline (fault unknown) is left untouched so a
             # genuine fault is not falsely resolved while we cannot read it.
             ir.async_delete_issue(hass, DOMAIN, _fault_issue_id(entry_id, dev.id))
+        elif dev.is_head:
+            current |= previous & {_fault_issue_id(entry_id, dev.id)}
 
-    previous = _ACTIVE_ISSUES.get(entry_id, set())
     for stale_id in previous - current:
         ir.async_delete_issue(hass, DOMAIN, stale_id)
 
@@ -164,52 +163,31 @@ def sync_repairs(
         _ACTIVE_ISSUES.pop(entry_id, None)
 
 
-def _duplicate_provider_issue_id(entry_id: str) -> str:
-    return f"duplicate_cloud_provider_{entry_id}"
+def _direct_cloud_issue_id(entry_id: str) -> str:
+    return f"direct_cloud_removed_{entry_id}"
 
 
 @callback
-def sync_provider_conflict(hass: HomeAssistant, companion_entry: ConfigEntry) -> None:
-    """Raise a Repairs issue while a v1.x direct-cloud entry runs alongside this Companion entry.
+def raise_direct_cloud_removed(hass: HomeAssistant, entry_id: str) -> None:
+    """Say that an entry of the former Direct Cloud mode does nothing any more, and what to do.
 
-    In v2 the Companion (``zigbee2mqtt`` + ``danfoss2mqtt``) is meant to be the SOLE provider of the
-    Danfoss head entities. A left-over v1.x direct-cloud ``danfoss_ally_cloud`` entry provides every
-    head a second time, so each head ends up with duplicate entities (the ``_2`` / ``_3`` entity-id
-    suffixes). This raises a non-fixable warning pointing at ``docs/archive/v2-cutover.md`` so the
-    user disables or removes the old entry; it clears automatically once the old entry is gone.
-
-    The old entry's title is the account e-mail, so it is NEVER put in a placeholder (contract:
-    no personal data in issues/diagnostics/logs); only a count is shown. Called both at Companion
-    setup and on every Companion update, so removing the old entry clears the issue within seconds.
+    The entry's title is the account e-mail, so it is never put in the notice.
     """
-    others = [
-        entry
-        for entry in hass.config_entries.async_entries(DOMAIN)
-        if entry.entry_id != companion_entry.entry_id
-        and entry.data.get(CONF_CONNECTION_MODE) != CONNECTION_MODE_MQTT_COMPANION
-        and entry.state is ConfigEntryState.LOADED
-    ]
-    issue_id = _duplicate_provider_issue_id(companion_entry.entry_id)
-    current: set[str] = set()
-    if others:
-        current.add(issue_id)
-        ir.async_create_issue(
-            hass,
-            DOMAIN,
-            issue_id,
-            is_fixable=False,
-            severity=ir.IssueSeverity.WARNING,
-            translation_key="duplicate_cloud_provider",
-            translation_placeholders={"count": str(len(others))},
-        )
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        _direct_cloud_issue_id(entry_id),
+        is_fixable=False,
+        severity=ir.IssueSeverity.ERROR,
+        learn_more_url=DIRECT_CLOUD_GUIDE_URL,
+        translation_key="direct_cloud_removed",
+    )
 
-    previous = _ACTIVE_PROVIDER_ISSUES.get(companion_entry.entry_id, set())
-    for stale_id in previous - current:
-        ir.async_delete_issue(hass, DOMAIN, stale_id)
-    if current:
-        _ACTIVE_PROVIDER_ISSUES[companion_entry.entry_id] = current
-    else:
-        _ACTIVE_PROVIDER_ISSUES.pop(companion_entry.entry_id, None)
+
+@callback
+def clear_direct_cloud_removed(hass: HomeAssistant, entry_id: str) -> None:
+    """The former entry was disabled, reloaded or deleted."""
+    ir.async_delete_issue(hass, DOMAIN, _direct_cloud_issue_id(entry_id))
 
 
 def _drift_issue_ids(entry_id: str, dev_id: str) -> dict[str, str]:
@@ -593,8 +571,6 @@ def sync_cloud_bridges(
 def clear_repairs(hass: HomeAssistant, entry_id: str) -> None:
     """Remove all Repairs issues owned by ``entry_id`` (called on unload)."""
     for issue_id in _ACTIVE_ISSUES.pop(entry_id, ()):
-        ir.async_delete_issue(hass, DOMAIN, issue_id)
-    for issue_id in _ACTIVE_PROVIDER_ISSUES.pop(entry_id, ()):
         ir.async_delete_issue(hass, DOMAIN, issue_id)
     for issue_id in _ACTIVE_DRIFT_ISSUES.pop(entry_id, ()):
         ir.async_delete_issue(hass, DOMAIN, issue_id)

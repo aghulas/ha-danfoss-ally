@@ -25,12 +25,10 @@ describe("fetchInfo", () => {
   it("renvoie l'info quand la commande existe", async () => {
     const hass = hassWith(async () => ({
       version: "0.1.0",
-      local_enabled: false,
       is_admin: true,
     }));
     expect(await fetchInfo(hass)).toEqual({
       version: "0.1.0",
-      local_enabled: false,
       is_admin: true,
     });
   });

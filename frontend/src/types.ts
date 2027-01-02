@@ -99,7 +99,6 @@ export interface Schedule {
 /** Réponse de `danfoss_ally_cloud/info` (contrat §5.3). */
 export interface Info {
   version: string;
-  local_enabled: boolean;
   is_admin: boolean;
 }
 
@@ -271,7 +270,7 @@ export interface FleetRoom {
   room_id?: string | null;
   /**
    * Nom de la pièce de l'app où se trouve la tête, retrouvée par son identifiant (Companion).
-   * `null` : inconnu. Absent : cloud direct (la pièce est cherchée par son nom) ou backend ancien.
+   * `null` : inconnu. Absent : backend ancien.
    */
   app_room_name?: string | null;
   head_id?: string;

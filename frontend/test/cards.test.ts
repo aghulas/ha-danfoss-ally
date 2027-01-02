@@ -66,7 +66,7 @@ function fakeHass(
       calls.push(msg);
       const type = String(msg.type).replace("danfoss_ally_cloud/", "");
       if (type === "info") {
-        return { version: "0.0.0", local_enabled: false, is_admin: isAdmin };
+        return { version: "0.0.0", is_admin: isAdmin };
       }
       const handler = handlers[type];
       if (!handler) {

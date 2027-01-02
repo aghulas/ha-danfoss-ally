@@ -1,124 +1,92 @@
-"""Axis B — boiler relay read: decode, entities, coordinator link cache. Synthetic data only."""
+"""Boiler relay read through the cloud bridge, its linked rooms, and a coordinator's heat demand."""
 
-from types import SimpleNamespace
+from __future__ import annotations
 
-from homeassistant.core import HomeAssistant
-from pydanfoss_cloud.client import CloudError
+from typing import Any
+
+import pytest
+from homeassistant.helpers import entity_registry as er
 from pydanfoss_cloud.decode import decode_device
 
-from custom_components.danfoss_ally_cloud import binary_sensor, sensor
-from custom_components.danfoss_ally_cloud.binary_sensor import DanfossRelay
-from custom_components.danfoss_ally_cloud.const import DATA_COORDINATOR, DOMAIN
-from custom_components.danfoss_ally_cloud.coordinator import DanfossCoordinator
-from custom_components.danfoss_ally_cloud.sensor import DanfossRelayRooms
+from custom_components.danfoss_ally_cloud.const import DOMAIN
 
-from .common import FakeCloudClient, head, relay
+from .common import CLOUD, ROOMS, Bridges, announced
 
-
-def test_decode_relay_on_off():
-    dev = decode_device({"devId": "r1", "category": "kg", "dps": {"1": True}})
-    assert dev.is_relay and dev.relay_on is True
-    off = decode_device({"devId": "r2", "category": "kg", "dps": {"1": False}})
-    assert off.relay_on is False
-    # a head's DP 1 is preheat, not a relay state
-    h = decode_device({"devId": "h1", "category": "wk", "dps": {"1": True}})
-    assert h.is_relay is False and h.relay_on is None
+RELAY = "relay-1"
+ON_OFF = ("binary_sensor", f"{RELAY}_boiler_relay")
+LINKED = ("sensor", f"{RELAY}_relay_rooms")
 
 
-class _FakeCoord:
-    def __init__(self, data, relay_rooms=None):
-        self.data = data
-        self.relay_rooms = relay_rooms or {}
-        self.holidays: dict = {}
-        self.rooms: dict = {}
-        self.grouped_ids: set[str] = set()
-        self.last_update_success = True
-
-    def async_add_listener(self, *_a, **_k):
-        return lambda: None
-
-    def group_of(self, _):
-        return None
+def _state(bridges: Bridges, entity: tuple[str, str]) -> Any:
+    entity_id = er.async_get(bridges.hass).async_get_entity_id(entity[0], DOMAIN, entity[1])
+    assert entity_id is not None, entity
+    return bridges.hass.states.get(entity_id)
 
 
-def _hass(coord):
-    return SimpleNamespace(data={DOMAIN: {"e1": {DATA_COORDINATOR: coord}}})
-
-
-async def test_binary_sensor_adds_relay_and_reads_state():
-    coord = _FakeCoord({"relay-1": relay(on=True), "dev-1": head()})
-    added: list = []
-    await binary_sensor.async_setup_entry(
-        _hass(coord), SimpleNamespace(entry_id="e1"), added.extend
+@pytest.fixture
+async def relay(bridges: Bridges) -> Bridges:
+    await bridges.online()
+    await bridges.push(
+        f"{CLOUD}/bridge/devices",
+        [announced(RELAY, model="014G2479", category="relay", product_id="ypieax1h")],
     )
-    relays = [e for e in added if isinstance(e, DanfossRelay)]
-    assert len(relays) == 1
-    assert relays[0].is_on is True
-    assert relays[0].unique_id == "relay-1_boiler_relay"
+    return bridges
 
 
-def test_offline_relay_is_unavailable_not_off():
-    """Regression (real install, 2026-11-19): an offline relay showed ``off`` (the cloud keeps its
-    last DP 1) while its availability said offline. Unavailable rather than a stale state."""
-    coord = _FakeCoord({"relay-1": relay(on=False, online=False)})
-    ent = DanfossRelay(coord, "relay-1")
-    assert ent.available is False
-    coord.data = {"relay-1": relay(on=True, online=True)}  # back online: state served again
-    assert ent.available is True and ent.is_on is True
-    coord.data = {}  # relay gone from the account
-    assert ent.available is False
+def test_dp_1_is_the_state_of_a_relay_only() -> None:
+    for value in (True, False):
+        relay = decode_device({"devId": "r1", "category": "kg", "dps": {"1": value}})
+        assert relay.is_relay and relay.relay_on is value
+    head = decode_device({"devId": "h1", "category": "wk", "dps": {"1": True}})
+    assert not head.is_relay and head.relay_on is None
 
 
-def test_relay_rooms_stay_available_while_the_relay_is_offline():
-    """The linkage is an account configuration, not a reading of the relay: still true offline."""
-    rooms = [{"room_id": 1, "name": "A", "linked": True}]
-    coord = _FakeCoord({"relay-1": relay(online=False)}, relay_rooms={"relay-1": rooms})
-    ent = DanfossRelayRooms(coord, "relay-1")
-    assert ent.available is True
-    assert ent.native_value == 1
+async def test_state_follows_the_relay(relay: Bridges) -> None:
+    assert _state(relay, ON_OFF).state == "unknown"  # nothing read yet: never "off"
+    await relay.push(f"{CLOUD}/{RELAY}", {"state": "ON"})
+    assert _state(relay, ON_OFF).state == "on"
+    await relay.push(f"{CLOUD}/{RELAY}", {"state": "OFF"})
+    assert _state(relay, ON_OFF).state == "off"
 
 
-async def test_sensor_relay_rooms_counts_linked():
+async def test_offline_relay_is_unavailable_not_off(relay: Bridges) -> None:
+    """Regression (real install, 2026-11-19): the cloud keeps the last state of an unreachable
+    relay, which then read ``off``."""
+    await relay.push(f"{CLOUD}/{RELAY}", {"state": "OFF"})
+    await relay.push(f"{CLOUD}/{RELAY}/availability", "offline")
+    assert _state(relay, ON_OFF).state == "unavailable"
+    await relay.push(f"{CLOUD}/{RELAY}/availability", "online")
+    assert _state(relay, ON_OFF).state == "off"
+    await relay.push(f"{CLOUD}/bridge/devices", [])  # gone from the account
+    assert _state(relay, ON_OFF).state == "unavailable"
+
+
+async def test_only_linked_rooms_are_counted_even_while_the_relay_is_offline(
+    relay: Bridges,
+) -> None:
+    """The linkage is a setting of the account, not a reading of the relay."""
+    empty = _state(relay, LINKED)
+    assert empty.state == "0" and empty.attributes["rooms"] == []
     rooms = [
         {"room_id": 1, "name": "A", "linked": True},
         {"room_id": 2, "name": "B", "linked": False},
         {"room_id": 3, "name": "C", "linked": True},
     ]
-    coord = _FakeCoord({"relay-1": relay()}, relay_rooms={"relay-1": rooms})
-    added: list = []
-    entry = SimpleNamespace(entry_id="e1", async_on_unload=lambda _unsub: None)
-    await sensor.async_setup_entry(_hass(coord), entry, added.extend)
-    rr = [e for e in added if isinstance(e, DanfossRelayRooms)]
-    assert len(rr) == 1
-    assert rr[0].native_value == 2
-    assert rr[0].extra_state_attributes == {"rooms": ["A", "C"]}
+    await relay.push(f"{CLOUD}/bridge/relays", {RELAY: rooms})
+    await relay.push(f"{CLOUD}/{RELAY}/availability", "offline")
+    state = _state(relay, LINKED)
+    assert state.state == "2" and state.attributes["rooms"] == ["A", "C"]
 
 
-def test_relay_rooms_empty_when_unknown():
-    ent = DanfossRelayRooms(_FakeCoord({"relay-1": relay()}), "relay-1")
-    assert ent.native_value == 0
-    assert ent.extra_state_attributes == {"rooms": []}
-
-
-async def test_coordinator_refreshes_relay_rooms(hass: HomeAssistant):
-    raw_relay = {"devId": "relay-1", "name": "R", "category": "kg", "dps": {"1": True}}
-    fake = FakeCloudClient(
-        devices=[head("h1"), decode_device(raw_relay)],
-        relay_rooms={"relay-1": [{"room_id": 1, "name": "A", "linked": True}]},
-    )
-    coord = DanfossCoordinator(hass, fake, 90)
-    await coord._async_update_data()
-    assert coord.relay_rooms["relay-1"][0]["name"] == "A"
-
-
-async def test_coordinator_keeps_relay_rooms_on_failure(hass: HomeAssistant):
-    class _Boom(FakeCloudClient):
-        async def async_relay_rooms(self, dev_id):
-            raise CloudError("boom")
-
-    raw = {"devId": "relay-1", "category": "kg", "dps": {"1": True}}
-    fake = _Boom(devices=[decode_device(raw)])
-    coord = DanfossCoordinator(hass, fake, 90)
-    coord.relay_rooms = {"relay-1": [{"room_id": 9, "name": "old", "linked": True}]}
-    await coord._async_update_data()
-    assert coord.relay_rooms["relay-1"][0]["name"] == "old"
+async def test_heat_demand_follows_the_coordinator(bridges: Bridges) -> None:
+    demand = ("sensor", f"{bridges.entry.entry_id}_heat_demand_{ROOMS}")
+    topic = f"{ROOMS}/bridge/heat_demand"
+    await bridges.online()
+    await bridges.push(topic, {"calling": True, "rooms_calling": ["salle-1"], "max_valve": 65})
+    state = _state(bridges, demand)
+    assert state.state == "65.0"
+    assert state.attributes["calling"] is True and state.attributes["rooms_calling"] == ["salle-1"]
+    await bridges.push(topic, {"calling": False, "rooms_calling": [], "max_valve": 0})
+    assert _state(bridges, demand).state == "0.0"
+    await bridges.push(f"{ROOMS}/bridge/state", "offline")
+    assert _state(bridges, demand).state == "unavailable"

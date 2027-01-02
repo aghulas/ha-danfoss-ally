@@ -1,173 +1,147 @@
-"""Axis B — holiday read: decode helper + home-level entities. Synthetic data only."""
+"""Holiday of a home: in progress or planned, and its setpoint (read only)."""
 
+from __future__ import annotations
+
+import json
 from types import SimpleNamespace
-from unittest.mock import patch
+from typing import Any
+from unittest.mock import AsyncMock
 
-from homeassistant.core import HomeAssistant
-from pydanfoss_cloud.client import CloudError
-from pydanfoss_cloud.decode import holiday_running, holiday_temperature
+import pytest
+from homeassistant.components import mqtt as mqtt_mod
+from homeassistant.helpers import entity_registry as er
+from pydanfoss_cloud.decode import holiday_running
 
-from custom_components.danfoss_ally_cloud import binary_sensor, sensor
 from custom_components.danfoss_ally_cloud.binary_sensor import DanfossHoliday
-from custom_components.danfoss_ally_cloud.const import DATA_COORDINATOR, DOMAIN
-from custom_components.danfoss_ally_cloud.coordinator import DanfossCoordinator
+from custom_components.danfoss_ally_cloud.const import DOMAIN
 from custom_components.danfoss_ally_cloud.sensor import DanfossHolidaySetpoint
 
-from .common import FakeCloudClient, head
+from .common import CLOUD, ROOMS, Bridges, device_of
+
+TOPIC = f"{CLOUD}/bridge/holidays"
+HOLIDAY = ("binary_sensor", "home_77_holiday")
+SETPOINT = ("sensor", "home_77_holiday_setpoint")
+RUNNING = {"startDate": "20261205", "isRunning": True, "temperature": 145}
+PLANNED = {**RUNNING, "isRunning": False}
 
 
-def test_holiday_temperature_scales_and_misses():
-    assert holiday_temperature({"temp": 150}) == 15.0  # tenths of °C
-    assert holiday_temperature({"temperature": 7.0}) == 7.0  # already °C (< 50)
-    assert holiday_temperature({"holidayTemp": 205}) == 20.5
-    assert holiday_temperature({"other": 1}) is None  # no recognised field
-    assert holiday_temperature(None) is None
-    assert holiday_temperature({"temp": "abc"}) is None
+def _home(active: bool | None, detail: dict[str, Any] | None = None, **kw: Any) -> dict[str, Any]:
+    scheduled = None if active is None else bool(detail) and not active
+    return {
+        "77": {
+            "gid": "77",
+            "name": "Maison",
+            "active": active,
+            "scheduled": scheduled,
+            "detail": detail,
+            **kw,
+        }
+    }
 
 
-class _FakeCoord:
-    def __init__(self, holidays):
-        self.holidays = holidays
-        self.data = {}
-        self.rooms: dict = {}
-        self.grouped_ids: set[str] = set()
-        self.last_update_success = True
+def _entity_id(bridges: Bridges, entity: tuple[str, str]) -> str | None:
+    return er.async_get(bridges.hass).async_get_entity_id(entity[0], DOMAIN, entity[1])
 
-    def async_add_listener(self, *_a, **_k):
+
+def _state(bridges: Bridges, entity: tuple[str, str]) -> Any:
+    entity_id = _entity_id(bridges, entity)
+    assert entity_id is not None, entity
+    return bridges.hass.states.get(entity_id)
+
+
+@pytest.fixture
+async def home(hass: Any, mqtt_broker: AsyncMock, monkeypatch: pytest.MonkeyPatch) -> Bridges:
+    """An entry whose broker replays a retained holiday record as soon as it is subscribed to."""
+    retained = {
+        TOPIC: _home(True, RUNNING),
+        f"{ROOMS}/bridge/holidays": {"closing": {"active": True, "applied_rooms": ["salle-1"]}},
+    }
+
+    async def subscribe(_hass: Any, topic: str, callback: Any) -> Any:
+        if topic in retained:
+            callback(SimpleNamespace(topic=topic, payload=json.dumps(retained[topic])))
         return lambda: None
 
-
-def _coord(active=True, detail=None, name="Maison", scheduled=None):
-    if scheduled is None and active is not None:
-        scheduled = bool(detail) and not active
-    return _FakeCoord(
-        {
-            "77": {
-                "gid": "77",
-                "name": name,
-                "active": active,
-                "scheduled": scheduled,
-                "detail": detail,
-            }
-        }
-    )
+    monkeypatch.setattr(mqtt_mod, "async_subscribe", subscribe)
+    played = Bridges(hass, mqtt_broker)
+    await played.setup()
+    return played
 
 
-def test_holiday_running_reads_is_running():
-    assert holiday_running({"isRunning": True}) is True
-    assert holiday_running({"isRunning": False, "startDate": "20261205"}) is False
-    assert holiday_running({"isRunning": "false"}) is False
-    assert holiday_running({}) is False  # no holiday on record
-    assert holiday_running(None) is False
-    assert holiday_running({"startDate": "20261205"}) is None  # flag missing: unknown
+@pytest.mark.parametrize(
+    ("detail", "running"),
+    [
+        ({"isRunning": True}, True),
+        ({"isRunning": False, "startDate": "20261205"}, False),
+        ({"isRunning": "false"}, False),
+        ({}, False),  # no holiday on record
+        (None, False),
+        ({"startDate": "20261205"}, None),  # flag missing
+    ],
+)
+def test_a_record_says_whether_it_is_running(
+    detail: dict[str, Any] | None, running: bool | None
+) -> None:
+    assert holiday_running(detail) is running
 
 
-async def test_binary_sensor_setup_adds_one_holiday_per_home():
-    coord = _coord()
-    hass = SimpleNamespace(data={DOMAIN: {"e1": {DATA_COORDINATOR: coord}}})
-    added: list = []
-    await binary_sensor.async_setup_entry(
-        hass, SimpleNamespace(entry_id="e1"), lambda ents: added.extend(ents)
-    )
-    holidays = [e for e in added if isinstance(e, DanfossHoliday)]
-    assert len(holidays) == 1
-    assert holidays[0].unique_id == "home_77_holiday"
+async def test_running_holiday(home: Bridges) -> None:
+    state = _state(home, HOLIDAY)
+    assert state.state == "on"
+    assert state.attributes["scheduled"] is False and state.attributes["detail"] == RUNNING
+    assert _state(home, SETPOINT).state == "14.5"
+    # Both hang off a device of the home.
+    device = device_of(home.hass, home.entry.entry_id, "home_77")
+    assert device is not None and device.name == "Maison"
 
 
-def test_holiday_is_on_and_attributes():
-    detail = {"end": "2026-12-31", "isRunning": True}
-    ent = DanfossHoliday(_coord(active=True, detail=detail), "77", "Maison")
-    assert ent.is_on is True
-    assert ent.extra_state_attributes == {"scheduled": False, "detail": detail}
-    # device groups under a per-home device
-    assert (DOMAIN, "home_77") in ent.device_info["identifiers"]
+async def test_holiday_of_a_room_coordinator_is_not_a_home(home: Bridges) -> None:
+    assert "closing" in home.view.holidays
+    assert _entity_id(home, ("binary_sensor", "home_closing_holiday")) is None
+    assert _entity_id(home, ("sensor", "home_closing_holiday_setpoint")) is None
 
 
-def test_holiday_off_no_detail():
-    ent = DanfossHoliday(_coord(active=False), "77", "Maison")
-    assert ent.is_on is False
-    assert ent.extra_state_attributes == {"scheduled": False}
+async def test_planned_holiday_is_off_and_scheduled(home: Bridges) -> None:
+    """Regression (real hardware, 2026-11-19): a holiday planned two weeks ahead read ``on``."""
+    await home.push(TOPIC, _home(False, PLANNED))
+    state = _state(home, HOLIDAY)
+    assert state.state == "off"
+    assert state.attributes["scheduled"] is True and state.attributes["detail"] == PLANNED
+    assert _state(home, SETPOINT).state == "14.5"  # the setpoint to come
 
 
-def test_planned_holiday_is_off_and_scheduled():
-    # Regression (real hardware 2026-11-19): a holiday planned two weeks ahead came back in
-    # vacation.detail with isRunning false and the sensor read "on".
-    detail = {"startDate": "20261205", "isRunning": False, "vacationType": 3, "temperature": 145}
-    ent = DanfossHoliday(_coord(active=False, detail=detail), "77", "Maison")
-    assert ent.is_on is False
-    assert ent.extra_state_attributes == {"scheduled": True, "detail": detail}
+async def test_no_holiday_on_record(home: Bridges) -> None:
+    await home.push(TOPIC, _home(False))
+    state = _state(home, HOLIDAY)
+    assert state.state == "off"
+    assert state.attributes["scheduled"] is False and "detail" not in state.attributes
+    assert _state(home, SETPOINT).state == "unknown"
 
 
-def test_holiday_unknown_running_flag_is_unknown():
-    ent = DanfossHoliday(_coord(active=None, detail={"startDate": "x"}), "77", "Maison")
-    assert ent.is_on is None
+async def test_record_that_does_not_say_is_unknown(home: Bridges) -> None:
+    await home.push(TOPIC, _home(None, {"startDate": "20261205"}))
+    assert _state(home, HOLIDAY).state == "unknown"
+    assert _state(home, SETPOINT).state == "unknown"
 
 
-def test_holiday_unknown_home_is_none():
-    ent = DanfossHoliday(_FakeCoord({}), "99", "Maison")
-    assert ent.is_on is None
+async def test_home_gone_from_the_account_is_unknown(home: Bridges) -> None:
+    await home.push(TOPIC, {})
+    assert _state(home, HOLIDAY).state == "unknown"
+    assert DanfossHoliday(home.view, "77", "Maison").extra_state_attributes is None
+    assert DanfossHolidaySetpoint(home.view, "77", "Maison").native_value is None
 
 
-async def test_sensor_setup_adds_holiday_setpoint():
-    coord = _coord(active=True, detail={"temp": 160})
-    hass = SimpleNamespace(data={DOMAIN: {"e1": {DATA_COORDINATOR: coord}}})
-    added: list = []
-    entry = SimpleNamespace(entry_id="e1", async_on_unload=lambda _unsub: None)
-    await sensor.async_setup_entry(hass, entry, lambda ents: added.extend(ents))
-    sp = [e for e in added if isinstance(e, DanfossHolidaySetpoint)]
-    assert len(sp) == 1 and sp[0].native_value == 16.0
-
-
-def test_holiday_setpoint_follows_record_running_or_planned():
-    # a planned holiday's setpoint is shown (the binary_sensor says it is not running yet)
-    ent = DanfossHolidaySetpoint(_coord(active=False, detail={"temp": 160}), "77", "Maison")
-    assert ent.native_value == 16.0
-
-
-def test_holiday_setpoint_none_without_record():
-    ent = DanfossHolidaySetpoint(_coord(active=False, detail=None), "77", "Maison")
-    assert ent.native_value is None
-
-
-async def test_coordinator_populates_holidays(hass: HomeAssistant):
-    hol = [{"gid": "1", "name": "Maison", "active": True, "detail": {"temp": 150}}]
-    coord = DanfossCoordinator(hass, FakeCloudClient(holidays=hol), 90)
-    await coord._async_update_data()
-    assert coord.holidays["1"]["active"] is True
-
-
-async def test_coordinator_keeps_holidays_on_read_failure(hass: HomeAssistant):
-    coord = DanfossCoordinator(hass, FakeCloudClient(holidays_exc=CloudError("boom")), 90)
-    coord.holidays = {"1": {"gid": "1", "active": True}}  # a previous value
-    await coord._async_update_data()
-    # a holiday read failure must not wipe the previous value nor break the poll
-    assert coord.holidays == {"1": {"gid": "1", "active": True}}
-
-
-async def test_invalidate_topology_forces_room_refetch(hass: HomeAssistant):
-    # A structural write cache-busts the topology; without it the hourly cache hides the change.
-    # monotonic() is pinned to a small value < TTL to model a freshly booted host (as on CI): then
-    # invalidate_topology must STILL force the refetch, which it only does if it doesn't rely on
-    # `now - 0 >= TTL` (it uses -inf). Without that fix this test fails here (and did, in CI).
-    fake = FakeCloudClient(
-        devices=[head("a", "A")],
-        groups=[{"group_id": "g1", "name": "R1", "pid": "03wvrwpv", "head_count": 1}],
-        members={"g1": ["a"]},
-    )
-    with patch("custom_components.danfoss_ally_cloud.coordinator.time.monotonic", return_value=5.0):
-        coord = DanfossCoordinator(hass, fake, 90)
-        await coord._async_update_data()
-        assert "g1" in coord.rooms
-
-        # the cloud topology changes (room g1 -> g2)
-        fake._groups = [{"group_id": "g2", "name": "R2", "pid": "03wvrwpv", "head_count": 1}]
-        fake._members = {"g2": ["a"]}
-
-        # a plain refresh keeps the cached topology (the bug behind create_room invisibility)
-        await coord._async_update_data()
-        assert "g1" in coord.rooms and "g2" not in coord.rooms
-
-        # invalidating the topology makes the next refresh re-read it, even on a low-uptime host
-        coord.invalidate_topology()
-        await coord._async_update_data()
-        assert "g2" in coord.rooms and "g1" not in coord.rooms
+@pytest.mark.parametrize(
+    ("detail", "shown"),
+    [
+        ({"temp": 160}, "16.0"),  # tenths of a degree
+        ({"temperature": 7.0}, "7.0"),  # already degrees
+        ({"temp": "abc"}, "unknown"),
+        ({"other": 1}, "unknown"),
+    ],
+)
+async def test_setpoint_is_read_from_the_record(
+    home: Bridges, detail: dict[str, Any], shown: str
+) -> None:
+    await home.push(TOPIC, _home(True, detail))
+    assert _state(home, SETPOINT).state == shown

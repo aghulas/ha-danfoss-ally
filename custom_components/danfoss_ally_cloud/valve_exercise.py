@@ -68,7 +68,7 @@ def exercising_heads(coordinator: Any, group_id: str) -> frozenset[str]:
     that becomes real, or changes heads, without changing that count shows once the coordinator has
     published again (its tick, 15 s by default).
     """
-    companion: MqttCompanionCoordinator | None = getattr(coordinator, "companion", None)
+    companion: MqttCompanionCoordinator | None = coordinator.companion
     if companion is None:
         return frozenset()
     count = _discounted_heads(companion, group_id)

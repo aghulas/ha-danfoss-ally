@@ -1,8 +1,8 @@
 """Write tracking (`WriteJob`): in-memory queue, events for `jobs/subscribe`.
 
-A job is born "sent" (the cloud accepted); the (deferred, never blocking) verification moves each
+A job is born "sent" (the bridge took it); the (deferred, never blocking) verification moves each
 head from `pending` to `applied` / `mismatch` / `unreachable` / `unverified`, then the job to
-`applied` / `partial` / `unverified` (contract §3.5). `failed` = the cloud refused the call.
+`applied` / `partial` / `unverified` (contract §3.5). `failed` = the bridge refused the call.
 
 Jobs are not persisted: the last 50 are kept in memory.
 """

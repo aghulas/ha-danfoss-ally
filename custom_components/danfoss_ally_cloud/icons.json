@@ -7,50 +7,14 @@
           "0": "mdi:valve-closed"
         }
       },
-      "fault": {
-        "default": "mdi:alert-circle-outline",
-        "state": {
-          "0": "mdi:check-circle-outline"
-        }
-      },
       "active_setpoint": {
         "default": "mdi:thermostat"
       },
       "holiday_setpoint": {
         "default": "mdi:beach"
       },
-      "last_alert": {
-        "default": "mdi:message-alert"
-      },
       "relay_rooms": {
         "default": "mdi:radiator"
-      },
-      "programming_mode": {
-        "default": "mdi:calendar-clock"
-      },
-      "setpoint_source": {
-        "default": "mdi:account-switch-outline"
-      },
-      "window_state": {
-        "default": "mdi:window-closed-variant"
-      },
-      "adaptation_status": {
-        "default": "mdi:tune-vertical"
-      },
-      "orientation": {
-        "default": "mdi:phone-rotate-landscape"
-      },
-      "regulation_speed": {
-        "default": "mdi:speedometer"
-      },
-      "setpoint_offset": {
-        "default": "mdi:thermometer-plus"
-      },
-      "descale_day": {
-        "default": "mdi:calendar-week"
-      },
-      "descale_time": {
-        "default": "mdi:clock-outline"
       },
       "coordinator_relay_target": {
         "default": "mdi:fire-off",
@@ -83,12 +47,6 @@
       }
     },
     "binary_sensor": {
-      "online": {
-        "default": "mdi:lan-disconnect",
-        "state": {
-          "on": "mdi:lan-connect"
-        }
-      },
       "window": {
         "default": "mdi:window-closed-variant",
         "state": {
@@ -108,21 +66,6 @@
         }
       },
       "heat_required": {
-        "default": "mdi:radiator-off",
-        "state": {
-          "on": "mdi:radiator"
-        }
-      },
-      "mounting_mode": {
-        "default": "mdi:wrench-outline",
-        "state": {
-          "on": "mdi:wrench"
-        }
-      },
-      "radiator_covered": {
-        "default": "mdi:radiator"
-      },
-      "heat_available": {
         "default": "mdi:radiator-off",
         "state": {
           "on": "mdi:radiator"
@@ -156,27 +99,6 @@
       },
       "preheat": {
         "default": "mdi:heat-wave"
-      },
-      "viewing_direction": {
-        "default": "mdi:screen-rotation"
-      },
-      "radiator_covered_setting": {
-        "default": "mdi:radiator-off",
-        "state": {
-          "on": "mdi:radiator-disabled"
-        }
-      },
-      "window_open_external_setting": {
-        "default": "mdi:window-open",
-        "state": {
-          "on": "mdi:window-open-variant"
-        }
-      },
-      "load_balancing_setting": {
-        "default": "mdi:scale-balance"
-      },
-      "adaptation_run_settings_setting": {
-        "default": "mdi:tune-variant"
       }
     },
     "number": {
@@ -192,29 +114,11 @@
       "lower_bound": {
         "default": "mdi:thermometer-chevron-down"
       },
-      "pause_setpoint": {
-        "default": "mdi:snowflake-thermometer"
-      },
-      "setpoint_offset_setting": {
-        "default": "mdi:thermometer-plus"
-      },
-      "regulation_speed_setting": {
-        "default": "mdi:speedometer"
-      },
-      "external_room_sensor_setting": {
-        "default": "mdi:home-thermometer-outline"
-      },
       "icon_setpoint_trial": {
         "default": "mdi:thermostat"
       }
     },
     "select": {
-      "orientation_setting": {
-        "default": "mdi:phone-rotate-landscape"
-      },
-      "valve_exercise_day": {
-        "default": "mdi:calendar-week"
-      },
       "room_mode": {
         "default": "mdi:thermostat-auto",
         "state": {
@@ -223,19 +127,11 @@
           "pause": "mdi:pause-circle-outline"
         }
       }
-    },
-    "time": {
-      "valve_exercise_time": {
-        "default": "mdi:clock-outline"
-      }
     }
   },
   "services": {
     "get_rooms": "mdi:floor-plan",
     "get_room": "mdi:door",
-    "create_room": "mdi:plus-box-outline",
-    "rename_room": "mdi:rename-box",
-    "delete_room": "mdi:delete-outline",
     "companion_set_room": "mdi:home-thermometer",
     "companion_delete_room": "mdi:delete-outline",
     "companion_sync_rooms": "mdi:sync",
@@ -244,26 +140,13 @@
     "companion_set_room_mode": "mdi:thermostat-auto",
     "companion_set_holiday": "mdi:beach",
     "companion_cancel_holiday": "mdi:calendar-remove",
-    "attach_heads": "mdi:link-plus",
-    "detach_heads": "mdi:link-off",
-    "disconnect_head": "mdi:connection",
-    "set_relay_room": "mdi:fire",
     "get_holiday": "mdi:beach",
     "get_relays": "mdi:electric-switch",
     "get_overview": "mdi:view-dashboard-outline",
-    "get_local_survey": "mdi:zigbee",
-    "set_descaling": "mdi:calendar-sync",
-    "set_override": "mdi:thermometer-plus",
-    "clear_override": "mdi:thermometer-auto",
-    "set_window_detection": "mdi:window-open-variant",
     "get_schedule": "mdi:calendar-clock",
     "set_schedule": "mdi:calendar-edit",
     "copy_schedule": "mdi:content-copy",
     "restore_schedule": "mdi:calendar-refresh",
-    "get_write_job": "mdi:progress-clock",
-    "set_vacation": "mdi:beach",
-    "set_vacation_at_home": "mdi:home-heart",
-    "cancel_vacation": "mdi:calendar-remove",
-    "end_vacation": "mdi:calendar-check"
+    "get_write_job": "mdi:progress-clock"
   }
 }

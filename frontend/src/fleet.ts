@@ -94,8 +94,8 @@ export function headNameHint(room: FleetRoom): string | null {
 /**
  * Ce qui est dit d'une pièce d'une seule tête : un vrai écart de nom avec l'app, sinon
  * simplement « tête seule ». Le Companion connaît la pièce de la tête (`app_room_name`) : une
- * simple différence d'écriture n'est pas un écart, et un nom inconnu (`null`) ne dit rien. En
- * cloud direct, la pièce a été cherchée par son nom et n'a pas été retrouvée.
+ * simple différence d'écriture n'est pas un écart, et un nom inconnu (`null`) ne dit rien.
+ * Un backend ancien n'envoie pas ce champ.
  */
 export function singleHeadText(hass: HassLike | undefined, room: FleetRoom): string {
   if (room.name_source === "head") {

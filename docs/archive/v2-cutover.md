@@ -1,5 +1,8 @@
 # v2 cutover — making the Companion the sole provider of the Danfoss heads
 
+> **Archive** (November 2026). Direct Cloud mode was removed in `2027.1.4`, and the "duplicate provider" notice of §3 with
+> it. To leave that mode, follow [Moving from Direct Cloud](../guides/from-direct-cloud.md).
+
 > **Goal:** end the state where every Danfoss head carries entities from **three** providers at once
 > (the `_2` / `_3` entity-id suffixes) and leave the **v2 Companion** (`zigbee2mqtt` +
 > `danfoss2mqtt`) as the single source of each head's `climate` / `sensor` / `binary_sensor` /

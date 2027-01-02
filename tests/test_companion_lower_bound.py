@@ -56,9 +56,9 @@ class Companion:
         assert await self.hass.config_entries.async_setup(self.entry.entry_id)
         await self.hass.async_block_till_done()
 
-    async def bridge(self, state: str) -> None:
+    async def bridge(self, state: str, prefix: str = CLOUD) -> None:
         comp = self.hass.data[DOMAIN][self.entry.entry_id]["companion"]
-        comp.process_mqtt_message(f"{CLOUD}/bridge/state", state)
+        comp.process_mqtt_message(f"{prefix}/bridge/state", state)
         await self.hass.async_block_till_done()
 
     async def announce(self, keys: list[str] | None, head: str = HEAD, prefix: str = CLOUD) -> None:
@@ -160,6 +160,7 @@ async def test_entity_follows_the_head_out_of_its_room_and_back(companion: Compa
 async def test_zigbee2mqtt_head_keeps_both_bounds(companion: Companion) -> None:
     await companion.setup()
     await companion.bridge("online")
+    await companion.bridge("online", prefix=Z2M)
     await companion.announce(None, head="z1", prefix=Z2M)
     assert companion.state("lower", "0xz1") == "5.0"
     assert companion.state("upper", "0xz1") == "21.0"
