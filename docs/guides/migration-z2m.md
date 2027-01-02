@@ -10,8 +10,8 @@ for Zigbee2MQTT, then driven by the room coordinator (`pydanfoss_cloud.room_coor
 `danfoss-room-coordinator`). Real device addresses, cloud ids and room names stay in local notes;
 this document uses placeholders (`<room_id>`, `0x<ieee>`).
 
-Related: [`companion-contract.md`](companion-contract.md), [`z2m-cloud-parity.md`](z2m-cloud-parity.md),
-[`zigbee2mqtt-alignment.md`](zigbee2mqtt-alignment.md), [`first-write-procedure.md`](first-write-procedure.md).
+Related: [`companion-contract.md`](../architecture/companion-contract.md), [`z2m-cloud-parity.md`](https://github.com/aghulas/pydanfoss-cloud/blob/main/docs/z2m-parity.md),
+[`zigbee2mqtt-alignment.md`](../archive/zigbee2mqtt-alignment.md), [`first-write-procedure.md`](first-write.md).
 
 ## 1. Post-mortem of 2026-12-21 (afternoon)
 

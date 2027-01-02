@@ -11,9 +11,9 @@ This trial covers the settings the `danfoss2mqtt` bridge writes for a cloud head
 detection, and the upper and lower setpoint bounds. It does not cover the setpoint, which was proven
 earlier.
 
-The general rules are in [`../first-write-procedure.md`](../first-write-procedure.md). The proven channels are in
+The general rules are in [`../first-write-procedure.md`](../../guides/first-write.md). The proven channels are in
 [`../interface-contract.md`](../interface-contract.md) §4.2 and the bridge contract in
-[`../companion-contract.md`](../companion-contract.md) §3 (`danfoss.set_keys`).
+[`../companion-contract.md`](../../architecture/companion-contract.md) §3 (`danfoss.set_keys`).
 
 ## What is written, and through which channel
 

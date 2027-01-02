@@ -413,7 +413,7 @@ While `zigbee2mqtt` manages individual Zigbee devices, a Danfoss heating system 
        room shows "awaiting the bridge" until `bridge/relays` shows the new state; nothing is
        optimistic. The page states that the change alters the boiler's heat demand and asks for a
        confirmation before each write.
-   - **Sensor room** (`sensor_room`, design and risks: [`sensor-room-assign.md`](sensor-room-assign.md)).
+   - **Sensor room** (`sensor_room`, design and risks: [`sensor-room-assign.md`](https://github.com/aghulas/pydanfoss-cloud/blob/main/docs/sensor-room-assign.md)).
      `danfoss2mqtt/bridge/sensor_rooms` (`retain`) gives each cloud room sensor (`014G2480`) its
      home, its Tuya room (`room_id`, `null` = none, from the device -> room map) and its home's
      rooms: `{"<sensor id>": {"home_id", "room_id", "rooms": [{"room_id", "name"}]}}`. The sensor's
@@ -505,7 +505,7 @@ While `zigbee2mqtt` manages individual Zigbee devices, a Danfoss heating system 
        `api/head_schedule.py` here is the same module, for the Companion's comparison. An older
        bridge never publishes the topic: no verdict, no issue.
    - **Firmware tracking** (`bridge/gateways`, `bridge/event`, read only; plan and why:
-     [`firmware-tracking.md`](firmware-tracking.md) §3.3, B1–B6).
+     [`firmware-tracking.md`](https://github.com/aghulas/pydanfoss-cloud/blob/main/docs/cloud-protocol.md) §3.3, B1–B6).
      - *Bridge*: option `firmware_interval` (seconds, default **43200** = 12 h, **0 = off**: no
        request, no topic, no `software_build_id`; a non-zero value under 3600 is raised to 3600).
        Per pass and per gateway, on the bridge's own session: `m.thing.firmware.upgrade.info.get`

@@ -57,4 +57,4 @@ value for ~3 h, then falls back to its own internal sensor; to clear at once, pu
 Before turning on `companion_feed_external_sensor` (or `companion_feed_load_mean`) for an area,
 check that no other producer writes the same attribute to those heads — the two pilot automations
 are the known ones, and they are gone. One producer per head attribute (stage 3 / stage 6 of
-[`../z2m-cloud-parity.md`](../z2m-cloud-parity.md) §7, each behind its supervised trial).
+[`../z2m-cloud-parity.md`](https://github.com/aghulas/pydanfoss-cloud/blob/main/docs/z2m-parity.md) §7, each behind its supervised trial).

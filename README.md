@@ -69,14 +69,20 @@ Depending on the device and active bridge capabilities, the integration creates:
 
 | Platform | Entities created |
 |---|---|
-| `climate` | Room thermostat (comfort/setback/schedule/manual/holiday) and per-head thermostats |
-| `sensor` | Room & head temperature, humidity (`014G2480`), valve opening (`%`), battery (`%`), link quality, last device alert, bridge cloud status |
-| `binary_sensor` | Heat required, open window, mounting mode, fault, boiler relay state, bridge connectivity |
+| `climate` | One thermostat per room (target temperature; the current mode is an attribute), plus one for each head that is in no room |
+| `sensor` | Room & head temperature, humidity (`014G2480`), valve opening (`%`), battery (`%`), active setpoint, bridge heat demand; Direct Cloud only: head fault, last device alert |
+| `binary_sensor` | Heat required, open window, boiler relay state, bridge connectivity (attributes `cloud_read`, `cloud_reason`); Direct Cloud only: mounting mode |
 | `switch` | Child lock, open-window detection, preheat (when supported by channel) |
-| `number` | Comfort, setback, pause, and min/max setpoint bounds; setpoint offset |
-| `select` / `time` | Valve exercise day & time, regulation speed, display orientation |
+| `number` | Room comfort and setback setpoints, head min/max setpoint bounds; Direct Cloud with the cloud-MQTT option: comfort, setback and pause setpoints of a head that is in no room |
+| `select` | Room mode: schedule / manual / pause (`danfoss-room-coordinator` rooms) |
 
 Read-only or unsupported settings are marked unavailable rather than showing optimistic state.
+
+- For a head in a room on a Danfoss gateway, child lock, window detection and the maximum setpoint
+  are written on the room: **every head of that room** changes.
+- Valve exercise day and time, regulation speed, setpoint offset, mounting orientation and display
+  direction exist only during a supervised trial on one chosen head, in Direct Cloud mode
+  ([procedure](docs/guides/first-write.md)).
 
 ## Lovelace cards & sidebar panel
 
@@ -129,15 +135,24 @@ room_id: "13000000"
 ## Actions (Services)
 
 The integration exposes `danfoss_ally_cloud.*` actions for automations and scripts:
-- **Rooms & devices**: `get_rooms`, `get_room`, `create_room`, `rename_room`, `delete_room`,
-  `attach_heads`, `detach_heads`, `disconnect_head`, `set_relay_room`, `get_relays`, `get_overview`
+- **Rooms & devices**: `get_rooms`, `get_room`, `get_relays`, `get_overview`; *Direct Cloud only*:
+  `create_room`, `rename_room`, `delete_room`, `attach_heads`, `detach_heads`, `set_relay_room`,
+  `disconnect_head` (see the warning below)
 - **Schedules & overrides**: `get_schedule`, `set_schedule`, `copy_schedule`, `restore_schedule`,
-  `set_override`, `clear_override`, `set_window_detection`, `set_descaling`, `get_write_job`
-- **Vacations**: `get_holiday`, `set_vacation`, `set_vacation_at_home`, `cancel_vacation`,
-  `end_vacation`
+  `get_write_job`; *Direct Cloud with the local tunnel enabled*: `set_override`, `clear_override`,
+  `set_window_detection`, `set_descaling`
+- **Vacations**: `get_holiday`; *Direct Cloud only, off by default (option "Enable vacation
+  writes")*: `set_vacation`, `set_vacation_at_home`, `cancel_vacation`, `end_vacation`. In Companion
+  mode, use `companion_set_holiday` / `companion_cancel_holiday` (coordinator rooms) or the Danfoss
+  app.
 - **Companion coordinator**: `companion_set_room`, `companion_delete_room`, `companion_sync_rooms`,
   `companion_set_room_comfort_setback`, `companion_set_room_settings`, `companion_set_room_mode`,
   `companion_set_holiday`, `companion_cancel_holiday`
+
+> **`disconnect_head` is destructive**: the device leaves the Zigbee network and the account, and
+> pairing it again needs someone on site (`wipe_data: true` also loses its identity for good). It is
+> off by default (option "Enable device unbind"), needs `confirm: true` and an administrator's own
+> call: an automation without a user is refused.
 
 ## Blueprints
 
@@ -150,12 +165,18 @@ room; do not combine with `danfoss-room-coordinator` feeds in the same room):
 | [`zigbee2mqtt_room_sensor`](blueprints/automation/danfoss_ally_cloud/zigbee2mqtt_room_sensor.yaml) | Feeds an external HA temperature sensor to heads | Zigbee2MQTT heads |
 | [`external_room_sensor_feed`](blueprints/automation/danfoss_ally_cloud/external_room_sensor_feed.yaml) | Same via local tunnel trial ([procedure](docs/guides/first-write.md)) | Direct Cloud gateway heads |
 
+The two Zigbee2MQTT blueprints have **not been tried on a real head yet**: start with one room and
+watch the heads. Use only one sender per head (room coordinator, this integration's room-sensor
+feed, or a blueprint). A head in covered-radiator mode is reported to ignore an open window.
+
 ## Diagnostics, Repairs & Troubleshooting
 
 - **Repairs**: Home Assistant raises Repairs issues for offline relays (> 30 min), head faults,
   schedule/holiday drift vs. cloud, or a stopped/unreachable `danfoss2mqtt` bridge.
 - **No devices appear**: check the bridge connectivity sensor (`danfoss2mqtt bridge` /
   `zigbee2mqtt bridge`). Off means the bridge is stopped, on another broker, or using another prefix.
+  `danfoss2mqtt` also stays off until it has read the Danfoss cloud once: check the e-mail, password
+  and country, then Repairs and the add-on's log.
 - **Devices unavailable while bridge runs**: check `cloud_read` / `cloud_reason` on the bridge
   sensor (`stale` = no cloud reply for ≥ 30 min).
 - **Duplicate heads**: disable any legacy Direct Cloud entry running beside Companion.
@@ -167,6 +188,12 @@ room; do not combine with `danfoss-room-coordinator` feeds in the same room):
 
 An independent project, **not affiliated with Danfoss or Tuya**. The cloud API used by
 `danfoss2mqtt` and Direct Cloud mode is undocumented and may change or break at any time.
+
+The optional Tuya cloud MQTT channel (off by default) keeps a long-lived connection open on your
+account from a client that is not the app. The provider could refuse it, invalidate the session or
+restrict the account; this has not been observed but cannot be ruled out. To close it, turn off
+`enable_cloud_mqtt` (Direct Cloud), or `cloud_mqtt_listen` and `head_settings_writes`
+(`danfoss2mqtt`).
 
 From January 2027, releases use calendar versioning (`YYYY.M.PATCH`, e.g. `2027.1.2`). The version
 indicates the release date, **not** the minimum Home Assistant version (HA 2025.1+ remains

@@ -6,8 +6,8 @@ followed is kept below, after the results.
 
 What it covers: unlinking one room from a boiler relay (`014G2400`) served by the `danfoss2mqtt` cloud bridge,
 then linking it back, from the relay's page in the integration's side panel (`room_link`, contract
-[`../companion-contract.md`](../companion-contract.md) §3). The general rules are in
-[`../first-write-procedure.md`](../first-write-procedure.md).
+[`../companion-contract.md`](../../architecture/companion-contract.md) §3). The general rules are in
+[`../first-write-procedure.md`](../../guides/first-write.md).
 
 ⚠ **This changes the boiler's heat demand.** A linked room that asks for heat closes the relay and starts the
 boiler. An unlinked room no longer does.

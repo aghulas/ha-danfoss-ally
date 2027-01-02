@@ -22,8 +22,8 @@ Every Danfoss gateway device is reached through three channels; `danfoss2mqtt` (
 | Channel | Proven for | Known limits |
 |---|---|---|
 | **Cloud HTTP (path 1a)** | Fleet read, room-level writes (setpoints, settings, schedules), holidays, rooms, relay links, unbind | `settings.change` on isolated heads is ignored; bulk list lags by minutes |
-| **Tuya Cloud MQTT (2.3)** | Isolated-head settings & setpoints (`DP 30, 116, 18, 27, 120, 118+16, 119`), real-time DP push overlay | One connection per session; gated behind `cloud_mqtt_listen` / `head_settings_writes` |
-| **Local Zigbee Tunnel (DP 198→199)** | Authoritative TRV weekly schedule, preheat (`0x0025`), window detection, setpoint override (`DP 171`), exercise | Slow (~1–9 s/head), requires LAN access to gateways |
+| **Tuya Cloud MQTT (2.3)** | Isolated-head settings & setpoints (`DP 30, 116, 18, 27, 120, 118+16, 119`), real-time DP push overlay | One connection per session; off by default: `head_settings_writes` (writes) and `cloud_mqtt_listen` (listen only) in `danfoss2mqtt`, `enable_cloud_mqtt` in Direct Cloud |
+| **Local Zigbee Tunnel (DP 198→199)** | Authoritative TRV weekly schedule, preheat (`0x0025`), window detection, setpoint override (`DP 171`), exercise | Slow (~1–9 s/head), requires LAN access to gateways; a preheat write is immediate but **not durable**: the head returns overnight to the value the cloud holds |
 
 Detailed protocol rules (R1–R7), routes, and install material:
 [`pydanfoss-cloud/docs/cloud-protocol.md`](https://github.com/aghulas/pydanfoss-cloud/blob/main/docs/cloud-protocol.md).

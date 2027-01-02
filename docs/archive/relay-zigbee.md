@@ -4,9 +4,9 @@
 mode and its drive mode have since been built (`pydanfoss-cloud` 0.14.0 and later), and the room coordinator
 has driven one real relay since 2026-12-28; the text below is the design as written. No stage below
 starts without the owner's go-ahead, and each write stage follows
-[`first-write-procedure.md`](first-write-procedure.md). This note continues
-[`z2m-cloud-parity.md`](z2m-cloud-parity.md) (row 11 of its §2, and §5.7) and
-[`roadmap.md`](roadmap.md) §5.
+[`first-write-procedure.md`](../guides/first-write.md). This note continues
+[`z2m-cloud-parity.md`](https://github.com/aghulas/pydanfoss-cloud/blob/main/docs/z2m-parity.md) (row 11 of its §2, and §5.7) and
+[`roadmap.md`](../roadmap.md) §5.
 
 The boiler is the school's real heating. **Safety and fail-safe behaviour come before features**:
 a relay that sticks off leaves classrooms cold and pipes at risk; a relay that sticks on wastes
@@ -446,7 +446,7 @@ a known safe state first, with the CH override or the boiler bypass (§5.5).
 
 Each stage ships and runs alone, is closed by default, and ends with a record under
 `docs/validation/` (no real identifiers or room names). Write stages follow
-[`first-write-procedure.md`](first-write-procedure.md): the owner present and at the keyboard,
+[`first-write-procedure.md`](../guides/first-write.md): the owner present and at the keyboard,
 one device, a baseline read, an independent read-back, restore, disarm.
 
 | Stage | Content | Writes | Gate to the next stage |

@@ -1,7 +1,7 @@
 # Companion V2 (Bridge + Companion) — real-hardware validation
 
 **Date:** 2026-11-22. Build: releases `2.0.0-alpha.x` (the Bridge + Companion architecture, see
-[`../companion-contract.md`](../companion-contract.md)). Real-hardware session on a large install
+[`../companion-contract.md`](../../architecture/companion-contract.md)). Real-hardware session on a large install
 (about 100 Danfoss devices across two homes), owner present, one explicit go-ahead per write.
 Anonymised: room names, identifiers and site details replaced by neutral labels.
 

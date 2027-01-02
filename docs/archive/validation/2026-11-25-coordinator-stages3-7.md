@@ -6,7 +6,7 @@ sensor (`danfoss-room-coordinator 0.2.2` / `pydanfoss-cloud 0.7.2`, Companion `2
 `reconcile_drift: true`, `enable_holidays: true` (`feed_load_mean: false`, `propagate_window_open: false`).
 Remaining items require physical presence or multi-day / >35 min windows.
 
-See [`../first-write-procedure.md`](../first-write-procedure.md) and
+See [`../first-write-procedure.md`](../../guides/first-write.md) and
 [`2026-11-23-setpoint-fanout-stage2.md`](2026-11-23-setpoint-fanout-stage2.md) for general rules.
 Arm **only one test room** (`--armed-room <room_id>`) and enable **one stage flag at a time**.
 

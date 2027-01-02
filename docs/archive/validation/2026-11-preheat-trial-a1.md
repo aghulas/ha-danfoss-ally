@@ -7,11 +7,11 @@ identifies how the gateway synchronises DP 1 with the cloud.
 ## Setup
 
 - **Site**: École Sainte-Marie, Fontainebleau.
-- **Gateway**: `C-1 Gateway #1` (firmware protocol 2.3).
+- **Gateway**: `Gateway 1` (firmware protocol 2.3).
 - **Target heads**: two isolated heads sharing the same schedule (Monday–Friday except Wednesday
   08:30–17:30 comfort 18 °C / setback 7 °C, Wednesday flat setback 7 °C):
-  - **Témoin (Control)**: `C-0 Sanitaires Filles`.
-  - **Alignée**: `C-0 Sanitaire Garçons`.
+  - **Témoin (Control)**: `Head A`.
+  - **Alignée**: `Head B`.
 - **Concurrent telemetry**: Sonde Cloud MQTT 24h listening passively on `m1.tuyaeu.com:8883`
   (PID 66939, recording every inbound frame across the 10 gateways).
 
@@ -19,24 +19,24 @@ identifies how the gateway synchronises DP 1 with the cloud.
 
 | Head | Tunnel `0x0025` | Mode | Cloud DP 1 (`switch`) |
 |---|---|---|---|
-| `C-0 Sanitaires Filles` | `true` (bit 1 = 1) | 3 | `true` |
-| `C-0 Sanitaire Garçons` | `true` (bit 1 = 1) | 3 | `true` |
+| `Head A` | `true` (bit 1 = 1) | 3 | `true` |
+| `Head B` | `true` (bit 1 = 1) | 3 | `true` |
 
 ## Execution (2026-11-24 19:30–19:57)
 
-1. **`C-0 Sanitaire Garçons` (Aligned candidate)**:
+1. **`Head B` (Aligned candidate)**:
    - Written locally via tunnel: `pre_chauffage = False` (confirmed, status 0).
    - Cloud aligned via cloud MQTT publish `{"1": False}` and `settings.change` block
      `{"1": false, "118": 180, "119": 70, "121": 145}`.
    - Read back: tunnel `pre_chauffage: false`, mode `1`. Cloud DP 1 `false`.
 
-2. **`C-0 Sanitaires Filles` (Control)**:
+2. **`Head A` (Control)**:
    - Written locally via tunnel: `pre_chauffage = False` at 19:57:20 (token `y_ZInSmYbMzPTSfGy4_3zw`).
    - Cloud DP 1 was NOT manually written to `false`.
 
 ## Upstream frame observation (2026-11-24 19:57:26)
 
-At 19:57:26 UTC (18:57:26Z), exactly 6 seconds after the tunnel write on `C-0 Sanitaires Filles`,
+At 19:57:26 UTC (18:57:26Z), exactly 6 seconds after the tunnel write on `Head A`,
 the 24h passive probe recorded the following inbound frame on `smart/mb/in/<gateway devId>`:
 
 ```json
@@ -58,8 +58,8 @@ The nocturnal cloud sync executed at **03:53:00** on both heads:
 
 | Head | Tunnel `0x0025` at 08:40 | Mode at 08:40 | Cloud `maj` | Cloud DP 1 at 08:40 | Outcome |
 |---|---|---|---|---|---|
-| `C-0 Sanitaires Filles` | **`false`** | 1 | 2026-11-25T03:53 | **`false`** | **HELD** — no reversion |
-| `C-0 Sanitaire Garçons` | **`false`** | 1 | 2026-11-25T03:53 | **`false`** | **HELD** — no reversion |
+| `Head A` | **`false`** | 1 | 2026-11-25T03:53 | **`false`** | **HELD** — no reversion |
+| `Head B` | **`false`** | 1 | 2026-11-25T03:53 | **`false`** | **HELD** — no reversion |
 
 Both heads held `pre_chauffage: false` (attribute `0x0025` bit 1 = 0, programming mode = 1).
 No reversion occurred.
