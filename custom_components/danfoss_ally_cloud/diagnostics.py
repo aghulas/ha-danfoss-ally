@@ -67,11 +67,11 @@ async def async_get_config_entry_diagnostics(
         "devices": devices,
     }
     # Preheat availability, surfaced here so its ABSENCE on a head is explicit rather than silent
-    # (docs/preheat.md). The only proven preheat lever is the Zigbee attribute 0x0025 through the
-    # LOCAL TUNNEL; the cloud DP 1 route is a closed candidate. In MQTT-companion mode the
-    # integration holds no local tunnel (and danfoss2mqtt heads carry no mesh_id), so the preheat
-    # switch is created on no head there; a supervised DP 1 trial can only run from a direct-cloud
-    # entry. No identifier is exposed.
+    # (pydanfoss-cloud docs/preheat.md). The only proven preheat lever is the Zigbee attribute
+    # 0x0025 through the LOCAL TUNNEL; the cloud DP 1 route is a closed candidate. In MQTT-companion
+    # mode the integration holds no local tunnel (and danfoss2mqtt heads carry no mesh_id), so the
+    # preheat switch is created on no head there; a supervised DP 1 trial can only run from a
+    # direct-cloud entry. No identifier is exposed.
     companion = getattr(coordinator, "companion", None)
     local = data.get(DATA_LOCAL)
     if companion is not None and companion.icons.devices:
@@ -115,8 +115,8 @@ async def async_get_config_entry_diagnostics(
         diag["cloud_mqtt_coverage"] = coverage.summary(
             coordinator.data.values(), coordinator.grouped_ids
         )
-    # Message center (docs/message-center.md): counts and codes only. Neither the text (it names
-    # rooms and phones) nor any identifier (message id, source devId, account uid).
+    # Message center (pydanfoss-cloud docs/cloud-protocol.md): counts and codes only. Neither the
+    # text (it names rooms and phones) nor any identifier (message id, source devId, account uid).
     messages: DanfossMessageCoordinator | None = data.get(DATA_MESSAGES)
     if messages is not None:
         listed = messages.data or []

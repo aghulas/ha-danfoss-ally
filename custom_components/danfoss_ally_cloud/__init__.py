@@ -2,7 +2,7 @@
 
 Entry point: sets up the cloud client (path-1a cloud API), the refresh coordinator, the optional
 local Zigbee tunnel, the optional Tuya cloud-MQTT link, and the MQTT publisher (see
-docs/architecture.md).
+docs/architecture/overview.md).
 """
 
 from __future__ import annotations
@@ -240,7 +240,7 @@ async def _async_setup_companion_entry(hass: HomeAssistant, entry: ConfigEntry) 
 
     # The Companion is meant to be the sole provider: warn if a v1.x direct-cloud entry still runs
     # alongside it (duplicate entities). Re-evaluated on every update so it clears once the old
-    # entry is removed (docs/v2-cutover.md).
+    # entry is removed (docs/archive/v2-cutover.md).
     sync_provider_conflict(hass, entry)
 
     offline = OfflineTracker()
@@ -329,9 +329,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
     await coordinator.async_config_entry_first_refresh()
 
-    # Message center of the app (read only, docs/message-center.md): own slow poll, same client and
-    # session. Best-effort: a failed first read leaves the message sensor unavailable, it never
-    # prevents the entry from starting.
+    # Message center of the app (read only, pydanfoss-cloud docs/cloud-protocol.md): own slow poll,
+    # same client and session. Best-effort: a failed first read leaves the message sensor
+    # unavailable, it never prevents the entry from starting.
     messages = DanfossMessageCoordinator(hass, client, entry.entry_id)
     await messages.async_refresh()
 
@@ -343,7 +343,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     # Cloud-MQTT live link (optional, EXPERIMENTAL). Best-effort; OFF by default. Opened by
     # ``enable_cloud_mqtt`` (write path for isolated heads: a toggle then publishes a DP — the first
-    # such write must be supervised; see docs/first-write-procedure.md) and/or by
+    # such write must be supervised; see docs/guides/first-write.md) and/or by
     # ``cloud_mqtt_probe`` (coverage measure; listen-only when the write option is off).
     mqtt_link, mqtt_coverage = await _async_setup_mqtt_link(
         hass, entry, coordinator, gateways=gateways
@@ -465,7 +465,7 @@ def _supervised_trial(entry: ConfigEntry) -> dict[str, object]:
             _LOGGER.warning(
                 "Cloud-MQTT supervised trial open for DP(s) %s on the designated trial head "
                 "only: not validated on real hardware yet, each first write must be supervised "
-                "(docs/first-write-procedure.md).",
+                "(docs/guides/first-write.md).",
                 dps,
             )
     return {DATA_MQTT_SUPERVISED_DPS: opened, DATA_MQTT_SUPERVISED_HEAD: head}
@@ -495,7 +495,7 @@ def _local_trial(entry: ConfigEntry) -> dict[str, object]:
             _LOGGER.warning(
                 "Local-tunnel supervised trial open for setting(s) %s on the designated trial "
                 "head only: not validated on real hardware yet, each first write must be "
-                "supervised (docs/first-write-procedure.md).",
+                "supervised (docs/guides/first-write.md).",
                 names,
             )
     return {DATA_LOCAL_SUPERVISED_SETTINGS: opened, DATA_LOCAL_SUPERVISED_HEAD: head}
@@ -602,10 +602,10 @@ async def _async_setup_mqtt_link(
 
     - ``enable_cloud_mqtt``: the link can publish, but only the isolated-head switches reach
       ``publish_dp`` (and only when a user toggles one); the first such write must be supervised
-      (docs/first-write-procedure.md).
+      (docs/guides/first-write.md).
     - ``cloud_mqtt_probe``: every decoded inbound frame feeds a ``CoverageStats`` (aggregates only,
-      docs/cloud-mqtt-channel.md). Without ``enable_cloud_mqtt`` the link is LISTEN-ONLY (no send
-      path) and closes itself after ``CLOUD_MQTT_PROBE_MAX_SECONDS``.
+      pydanfoss-cloud docs/cloud-mqtt-channel.md). Without ``enable_cloud_mqtt`` the link is
+      LISTEN-ONLY (no send path) and closes itself after ``CLOUD_MQTT_PROBE_MAX_SECONDS``.
 
     Kill switch: turning the option(s) off reloads the entry, and the link closes on unload.
 

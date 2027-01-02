@@ -1,7 +1,7 @@
 """App-level "installation" material of the Danfoss Ally app (path 1a), derived instead of captured.
 
-Reverse engineered statically from the app (see ``docs/install-material.md``). None of the three
-values the Tuya mobile API requires is registered per installation:
+Reverse engineered statically from the app (see pydanfoss-cloud ``docs/cloud-protocol.md`` §4). None
+of the three values the Tuya mobile API requires is registered per installation:
 
 - ``chKey`` is a pure function of public app constants:
   ``HMAC-SHA256(key=clientId, msg="<package>_<APK signing-cert SHA-256, colon hex>").hex()[8:16]``.

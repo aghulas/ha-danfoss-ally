@@ -168,10 +168,10 @@ class DanfossLocalSensorDescription(SensorEntityDescription):
 
 _DAYS = {d: d for d in DESCALE_DAYS}
 
-# Value names follow Zigbee2MQTT (docs/zigbee2mqtt-alignment.md). Established on real hardware
-# here: 0x0025 values 1 and 3 (bit 0 schedule, bit 1 preheat), the valve exercise day and time
-# encodings (written by the descale service), and bit 1 of the adaptation state. The other value
-# tables are Zigbee2MQTT's reading of the same attributes (0x0030 being the ZCL
+# Value names follow Zigbee2MQTT (docs/archive/zigbee2mqtt-alignment.md). Established on real
+# hardware here: 0x0025 values 1 and 3 (bit 0 schedule, bit 1 preheat), the valve exercise day and
+# time encodings (written by the descale service), and bit 1 of the adaptation state. The other
+# value tables are Zigbee2MQTT's reading of the same attributes (0x0030 being the ZCL
 # SetpointChangeSource enumeration). An unlisted raw value reads unknown, the raw value being kept
 # as the ``raw`` attribute.
 LOCAL_SENSORS: tuple[DanfossLocalSensorDescription, ...] = (
@@ -539,7 +539,8 @@ class DanfossRelayRooms(DanfossEntity, SensorEntity):
 
 
 class DanfossMessagesSensor(CoordinatorEntity[DanfossMessageCoordinator], SensorEntity):
-    """The app's message center, for the account (read only, docs/message-center.md).
+    """The app's message center, for the account (read only, pydanfoss-cloud
+    docs/cloud-protocol.md).
 
     Representation: the state is the TIME of the latest device alert (low battery, offline…), a
     timestamp sensor, so "a new alert arrived" is a state change an automation can trigger on and
@@ -594,7 +595,7 @@ class DanfossMessagesSensor(CoordinatorEntity[DanfossMessageCoordinator], Sensor
 
 
 class DanfossBridgeHeatDemandSensor(SensorEntity):
-    """Heat demand published by a room coordinator on ``<prefix>/bridge/heat_demand`` (§5.7)."""
+    """Heat demand published by a room coordinator on ``<prefix>/bridge/heat_demand``."""
 
     _attr_native_unit_of_measurement = PERCENTAGE
     _attr_state_class = SensorStateClass.MEASUREMENT

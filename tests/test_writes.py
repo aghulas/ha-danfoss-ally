@@ -115,7 +115,7 @@ def test_mqtt_write_value_messages_and_types():
 
 def test_mqtt_proven_and_candidate_sets():
     """The sets as established on real hardware: a DP moves from candidate to proven only after
-    its own supervised write (docs/first-write-procedure.md)."""
+    its own supervised write (docs/guides/first-write.md)."""
     from pydanfoss_cloud import writes
 
     assert sorted(writes.MQTT_WRITE_DPS) == [16, 18, 27, 30, 116, 118, 119, 120]

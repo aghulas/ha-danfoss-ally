@@ -2,7 +2,8 @@
 
 The Tuya cloud keys a path-1a session on the request ``deviceId``; giving the integration a
 distinct, stable deviceId (same sign_key/chKey) lets it coexist with the app and the MCP connector
-without logging each other out. See docs/architecture.md. Synthetic values only (no real secret).
+without logging each other out. See docs/architecture/overview.md. Synthetic values only (no real
+secret).
 """
 
 from __future__ import annotations

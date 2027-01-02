@@ -1,4 +1,5 @@
-"""v2.x Companion Store & Coordinator View Adapter (Batch 2.5, ``docs/companion-contract.md`` §4).
+"""v2.x Companion Store & Coordinator View Adapter (Batch 2.5,
+``docs/architecture/companion-contract.md`` §4).
 
 Adapts ``MqttCompanionCoordinator`` + ``CompanionRoomManager`` to the ``DanfossCoordinator`` store
 interface consumed by ``ops_views.py`` (``rooms_payload``, ``overview_payload``,

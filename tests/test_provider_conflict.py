@@ -3,7 +3,7 @@
 The v2 Companion is meant to be the sole provider of the Danfoss head entities. A left-over
 direct-cloud ``danfoss_ally_cloud`` entry running alongside it duplicates every head's entities,
 so ``repairs.sync_provider_conflict`` raises a non-fixable warning that clears on its own once the
-old entry is gone. See ``docs/v2-cutover.md``.
+old entry is gone. See ``docs/archive/v2-cutover.md``.
 """
 
 from __future__ import annotations

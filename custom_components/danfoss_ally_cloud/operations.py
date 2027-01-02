@@ -526,10 +526,11 @@ async def check_schedule_target(hass: HomeAssistant, store: dict, target: dict) 
     following a schedule: on such a head the HTTP schedule write is proven (2026-11-17), whereas
     on an isolated head the cloud holds in ``manual`` it was accepted and left the head in manual
     mode at the cloud's comfort value, asking for heat (2026-11-19,
-    docs/isolated-head-schedule-writes.md). So the head must be online, in a schedule mode for the
-    cloud (DP 2), not reported without its schedule bit (DP 172), and - when the local tunnel is
-    enabled and the head answers - with bit 0 of attribute 0x0025 set: the cloud's mode is known
-    to be wrong on some heads. A head that does not answer locally is judged on the cloud alone.
+    pydanfoss-cloud docs/isolated-head-schedule-writes.md). So the head must be online, in a
+    schedule mode for the cloud (DP 2), not reported without its schedule bit (DP 172), and - when
+    the local tunnel is enabled and the head answers - with bit 0 of attribute 0x0025 set: the
+    cloud's mode is known to be wrong on some heads. A head that does not answer locally is judged
+    on the cloud alone.
     """
     _check_not_grouped(store, target)
     if target.get("type") != "device":

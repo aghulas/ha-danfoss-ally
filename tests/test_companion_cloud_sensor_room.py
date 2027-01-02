@@ -4,8 +4,8 @@ End to end through the Companion: ``bridge/devices`` + ``bridge/rooms`` -> the a
 ``sensor_rooms`` -> the side panel's overview payload. An isolated head (no schedule group) names
 its room's sensor in ``bridge/devices`` (``danfoss.room_sensor``) instead, and the sensor lands in
 the head's single-head room. ``danfoss2mqtt`` publishes both only from a proven link (the account's
-device -> Tuya room map, ``docs/companion-contract.md``); a sensor it does not name stays without a
-room, whatever its name. Synthetic data only.
+device -> Tuya room map, ``docs/architecture/companion-contract.md``); a sensor it does not name
+stays without a room, whatever its name. Synthetic data only.
 """
 
 from __future__ import annotations

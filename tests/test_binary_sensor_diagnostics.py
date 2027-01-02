@@ -1,4 +1,4 @@
-"""Diagnostic entities aligned on Zigbee2MQTT (docs/zigbee2mqtt-alignment.md, batch A)."""
+"""Diagnostic entities aligned on Zigbee2MQTT (docs/archive/zigbee2mqtt-alignment.md, batch A)."""
 
 from unittest.mock import patch
 

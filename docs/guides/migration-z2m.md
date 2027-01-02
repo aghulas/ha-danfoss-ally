@@ -11,7 +11,7 @@ for Zigbee2MQTT, then driven by the room coordinator (`pydanfoss_cloud.room_coor
 this document uses placeholders (`<room_id>`, `0x<ieee>`).
 
 Related: [`companion-contract.md`](../architecture/companion-contract.md), [`z2m-cloud-parity.md`](https://github.com/aghulas/pydanfoss-cloud/blob/main/docs/z2m-parity.md),
-[`zigbee2mqtt-alignment.md`](../archive/zigbee2mqtt-alignment.md), [`first-write-procedure.md`](first-write.md).
+[`zigbee2mqtt-alignment.md`](../archive/zigbee2mqtt-alignment.md), [`docs/guides/first-write.md`](first-write.md).
 
 ## 1. Post-mortem of 2026-12-21 (afternoon)
 
@@ -106,7 +106,7 @@ Open (as of 2026-12-22):
   write); read "OK" without `/get` on two others, so unproven. Not a general defect yet.
 - Adaptation is `none` on every wiped head; it should redo itself when heating resumes.
   **Check it, do not assume it**: per Danfoss the automatic run is tried for one week at most and
-  needs the heating on (`docs/z2m-cloud-parity.md` §3), so heads migrated with the heating off may
+  needs the heating on (`pydanfoss-cloud/docs/z2m-parity.md`), so heads migrated with the heating off may
   have stopped trying. Read `adaptation_run_status` once heating is back, before any balancing.
 - The coordinator's exit from an active holiday has not been seen on real hardware yet.
 
@@ -255,7 +255,7 @@ go to a dated follow-up list.
 ## 3. Tooling changes
 
 Estimates are rough working days, including tests; real-hardware validation follows
-`first-write-procedure.md`. State as of 2026-12-22.
+`docs/guides/first-write.md`. State as of 2026-12-22.
 
 | Prio | Change | Repository | Effort | Gain | State |
 |---|---|---|---|---|---|

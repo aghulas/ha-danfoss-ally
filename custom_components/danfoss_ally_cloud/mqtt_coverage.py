@@ -1,15 +1,15 @@
 """Coverage measure of the Tuya cloud MQTT push (roadmap stage 3) — aggregates only, no send.
 
-Answers the open question of docs/architecture.md: which heads and which DPs does the broker push,
-and how often. A :class:`CoverageStats` is fed with every decoded inbound frame of the cloud-MQTT
-link (``CloudMqttLink.on_frame``) and keeps, per head and per DP, a count, the first and last
-instant, and the recent intervals. Nothing else is kept: no DP value, no payload.
+Answers the open question of docs/architecture/overview.md: which heads and which DPs does the
+broker push, and how often. A :class:`CoverageStats` is fed with every decoded inbound frame of the
+cloud-MQTT link (``CloudMqttLink.on_frame``) and keeps, per head and per DP, a count, the first and
+last instant, and the recent intervals. Nothing else is kept: no DP value, no payload.
 
 The identifiers it indexes on (gateway devId, head node id) stay in memory only. The summary served
 to the diagnostics names a head by its position in the diagnostics ``devices`` list and its display
 name, never by an identifier. Nothing here is logged.
 
-How to run the measure and read it: docs/cloud-mqtt-channel.md.
+How to run the measure and read it: docs/cloud-mqtt-channel.md as of the 2027.1.2 tag.
 """
 
 from __future__ import annotations

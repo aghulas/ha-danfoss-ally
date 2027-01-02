@@ -264,7 +264,7 @@ async def test_heat_demand_sensor_and_expiry(
     assert sensor.native_value == 65.0
     assert sensor.extra_state_attributes["calling"] is True
 
-    # Stale timestamp -> sensor marks itself unavailable (§5.7).
+    # Stale timestamp -> sensor marks itself unavailable.
     comp.process_mqtt_message(
         f"{COORD}/bridge/heat_demand",
         json.dumps(

@@ -1,5 +1,5 @@
-"""Message center of the app (docs/message-center.md): parsing, coordinator, sensor, event,
-diagnostics. Synthetic data only (no real id, no real text)."""
+"""Message center of the app (pydanfoss-cloud docs/cloud-protocol.md): parsing, coordinator, sensor,
+event, diagnostics. Synthetic data only (no real id, no real text)."""
 
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock, patch
@@ -43,7 +43,7 @@ T0 = 1_790_000_000  # synthetic epoch
 
 
 def raw_msg(n: int, *, msg_type=4, code="SMART_MSG_V3", src="dev-1", big=1, **kw) -> dict:
-    """A synthetic ``msg.list`` v2.0 element (shape of docs/message-center.md)."""
+    """A synthetic ``msg.list`` v2.0 element (shape of pydanfoss-cloud docs/cloud-protocol.md)."""
     m = {
         "id": 9_000_000_000_000_000_000 + n,
         "idStr": f"9{n:018d}",

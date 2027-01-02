@@ -52,4 +52,4 @@ le panneau à quelqu'un qui n'est pas administrateur.
 - `test/` — tests Vitest.
 - `vite.config.ts` — build (bundle unique) et config Vitest.
 
-Le contrat d'interface fait foi : `../docs/interface-contract.md` (section 6).
+Le contrat d'interface fait foi : `../docs/archive/interface-contract.md` (section 6).

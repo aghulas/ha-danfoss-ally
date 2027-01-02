@@ -3,7 +3,7 @@
 Zigbee2MQTT writes these manufacturer attributes of the thermostat cluster (0x0201, code 0x1246);
 the local tunnel speaks the same Zigbee attributes, so it can write them too. None of these writes
 is proven on real hardware: each is CLOSED by default and opens only for a supervised trial
-(docs/first-write-procedure.md), on ONE designated head, while ``enable_local`` is on:
+(docs/guides/first-write.md), on ONE designated head, while ``enable_local`` is on:
 
 ======================  =================  =====================================================
 Trial key               Attribute          Value
@@ -15,7 +15,7 @@ Trial key               Attribute          Value
                                            write, the two attributes written together
 ======================  =================  =====================================================
 
-Every write follows the same rule (docs/architecture.md, "Rules for adding a route"):
+Every write follows the same rule (docs/architecture/overview.md, "Rules for adding a route"):
 
 1. the value is validated before anything is sent (type, range, step);
 2. the attribute is written through the tunnel;

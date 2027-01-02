@@ -1,7 +1,7 @@
 """Binary sensors: online (connectivity), window open, heat required, mounting mode.
 
 `online` is authoritative for connectivity (not `update_time`, an event-driven registration
-timestamp that can stay frozen - see docs/architecture.md).
+timestamp that can stay frozen - see docs/architecture/overview.md).
 """
 
 from __future__ import annotations
@@ -84,7 +84,7 @@ async def async_setup_entry(
         # head already has Zigbee2MQTT's `heat_required` too); its connectivity is its
         # availability, and mounting mode stays on the side panel. Its heat request (DP 162,
         # diagnostic) is added as well, so Home Assistant's history records it: it is the signal
-        # the boiler-relay observation needs (docs/relay-zigbee.md, stage A).
+        # the boiler-relay observation needs (docs/archive/relay-zigbee.md, stage A).
         known: set[str] = {
             dev.id for dev in coordinator.data.values() if is_cloud_relay(dev, companion)
         }
@@ -229,8 +229,8 @@ class DanfossWindow(DanfossEntity, BinarySensorEntity):
 class DanfossHeatRequired(DanfossEntity, BinarySensorEntity):
     """The head asks the heat source for heat (DP 162 ``heat_supply_request``, read only).
 
-    Same notion as Zigbee2MQTT's ``heat_required`` (docs/zigbee2mqtt-alignment.md). Unknown when
-    the cloud does not carry the DP.
+    Same notion as Zigbee2MQTT's ``heat_required`` (docs/archive/zigbee2mqtt-alignment.md). Unknown
+    when the cloud does not carry the DP.
     """
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
@@ -249,8 +249,8 @@ class DanfossHeatRequired(DanfossEntity, BinarySensorEntity):
 class DanfossMountingMode(DanfossEntity, BinarySensorEntity):
     """The head is in mounting mode, hence not regulating (DP 149, read only).
 
-    Same notion as Zigbee2MQTT's ``mounted_mode_active`` (docs/zigbee2mqtt-alignment.md). Unknown
-    when the cloud does not carry the DP.
+    Same notion as Zigbee2MQTT's ``mounted_mode_active`` (docs/archive/zigbee2mqtt-alignment.md).
+    Unknown when the cloud does not carry the DP.
     """
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC

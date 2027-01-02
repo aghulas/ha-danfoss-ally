@@ -453,7 +453,7 @@ async def test_ensure_admin(hass, hass_admin_user, hass_read_only_user):
     assert exc.value.code == "not_admin"
 
 
-# --- Schedule writes on an ISOLATED head (docs/isolated-head-schedule-writes.md) ----------------
+# --- Schedule writes on an ISOLATED head (pydanfoss-cloud docs/isolated-head-schedule-writes.md)
 
 _HEAD = {"type": "device", "id": "iso"}
 _ONE_SLOT = {"mon": [{"start": "08:30", "end": "17:30"}]}

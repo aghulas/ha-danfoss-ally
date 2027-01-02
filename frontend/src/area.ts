@@ -38,7 +38,7 @@ const DEFAULT_STEP = 0.5;
 
 // Clés reconnues (Zigbee2MQTT d'abord, cette intégration ensuite, puis les clés de
 // traduction natives de ZHA pour une tête Danfoss Ally), cf.
-// docs/zigbee2mqtt-alignment.md et docs/interface-contract.md §8.3.
+// docs/archive/zigbee2mqtt-alignment.md et docs/archive/interface-contract.md §8.3.
 const KEYS_TEMPERATURE = ["local_temperature", "temperature"];
 const KEYS_BATTERY = ["battery"];
 const KEYS_BATTERY_LOW = ["battery_low"];

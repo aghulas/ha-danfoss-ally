@@ -32,4 +32,4 @@ cached for about a minute).
 - A library change is made and released in `aghulas/pydanfoss-cloud`, then the range is bumped here
   (`manifest.json`, `requirements.txt`, `requirements-dev.txt`) and noted in `CHANGELOG.md`.
 - The extras are `local` (tinytuya, Zigbee tunnel) and `mqtt` (paho-mqtt, cloud-MQTT link).
-- The official Danfoss OAuth2 path stays out of the library (`docs/reuse.md`).
+- The official Danfoss OAuth2 path stays out of the library.
