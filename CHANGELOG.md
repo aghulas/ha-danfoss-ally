@@ -1,5 +1,20 @@
 # Changelog
 
+## 2027.1.2 — Tidier code, same behaviour
+
+A small maintenance release after `2027.1.1`. No setting to change, no new requirement, nothing changes in what is shown
+or in what is written to the heads.
+
+**Fixed**
+
+- Setup: when the first login to the Danfoss cloud fails, the connection is now closed. It used to stay open.
+
+**Internal**
+
+- The setup, sign-in-again and reconfigure steps share one check of the account, the card editors and the panel share
+  their common parts, and the English and French texts are in separate files. An unexpected error in any of these three
+  steps now writes the same message to the log; its details still say where it comes from.
+
 ## 2027.1.1 — No more old figures while the history loads
 
 A fix of `2027.1.0`. No setting to change, no new requirement, nothing changes in what is written to the heads.
