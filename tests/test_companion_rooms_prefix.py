@@ -1,4 +1,4 @@
-"""Regression for ``docs/z2m-cloud-parity.md`` §4: the Companion indexes rooms/holidays BY PREFIX.
+"""Regression: the Companion indexes rooms/holidays BY PREFIX.
 
 Before this, ``native_rooms`` and ``holidays`` were single dictionaries replaced wholesale on every
 ``bridge/rooms`` / ``bridge/holidays`` message, so a second bridge (e.g. the standalone room

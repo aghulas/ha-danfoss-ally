@@ -2,13 +2,13 @@
 
 Path 1a: the app account's credentials (email/password login) are enough. The installation material
 the Tuya mobile API requires (sign_key, deviceId, chKey) is derived by the integration itself
-(``api/_tuya/install.py``, see docs/install-material.md): app-wide constants plus a deviceId
-generated once and stored in the entry. A manual entry path (``cloud_secrets``) stays available for
-the case where the built-in constants are refused (new app build). The login validates everything
-at once. Session renewal is handled by the client (the password is kept in the entry). When the
-login itself is refused (password changed, installation secrets no longer valid), the coordinator
-raises ``ConfigEntryAuthFailed`` and HA starts the ``reauth`` step below: same account, new
-password, and new installation secrets only if they changed. Secrets are never logged.
+(``api/_tuya/install.py``, see pydanfoss-cloud docs/cloud-protocol.md §4): app-wide constants plus a
+deviceId generated once and stored in the entry. A manual entry path (``cloud_secrets``) stays
+available for the case where the built-in constants are refused (new app build). The login validates
+everything at once. Session renewal is handled by the client (the password is kept in the entry).
+When the login itself is refused (password changed, installation secrets no longer valid), the
+coordinator raises ``ConfigEntryAuthFailed`` and HA starts the ``reauth`` step below: same account,
+new password, and new installation secrets only if they changed. Secrets are never logged.
 """
 
 from __future__ import annotations
@@ -462,9 +462,9 @@ class DanfossAllyCloudOptionsFlow(OptionsFlow):
 
     async def async_step_companion(self, user_input: dict[str, Any] | None = None) -> Any:
         """Options of a v2.x MQTT Companion entry: the subscribed bridge prefixes and the two
-        virtual-room feeds (each closed unless ticked, docs/z2m-cloud-parity.md §4). The
+        virtual-room feeds (each closed unless ticked, pydanfoss-cloud docs/z2m-parity.md). The
         direct-cloud / local-tunnel / cloud-MQTT options do not apply to a Companion and are not
-        shown here (docs/companion-contract.md §2.4). Other stored options are kept."""
+        shown here (docs/architecture/companion-contract.md §2.4). Other stored options are kept."""
         o = self.config_entry.options
         errors: dict[str, str] = {}
         if user_input is not None:
@@ -508,11 +508,11 @@ class DanfossAllyCloudOptionsFlow(OptionsFlow):
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> Any:
         # An MQTT-companion entry wires NONE of the direct-cloud / local-tunnel / cloud-MQTT
-        # machinery (docs/companion-contract.md §2.4): a Companion talks only to the bridges over
-        # Mosquitto, so enable_local / enable_cloud_mqtt / the supervised-trial options would be
-        # inert here. Presenting them would be a lie, so a Companion gets its own options step,
-        # limited to what it actually uses: the subscribed bridge prefixes and the virtual-room
-        # feeds.
+        # machinery (docs/architecture/companion-contract.md §2.4): a Companion talks only to the
+        # bridges over Mosquitto, so enable_local / enable_cloud_mqtt / the supervised-trial options
+        # would be inert here. Presenting them would be a lie, so a Companion gets its own options
+        # step, limited to what it actually uses: the subscribed bridge prefixes and the
+        # virtual-room feeds.
         if self.config_entry.data.get(CONF_CONNECTION_MODE) == CONNECTION_MODE_MQTT_COMPANION:
             return await self.async_step_companion()
         if user_input is not None:

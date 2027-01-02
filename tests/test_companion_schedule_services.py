@@ -1,5 +1,5 @@
-"""Regression for docs/bug-schedule-services-companion.md: the schedule & vacation service ops
-dereferenced ``coordinator.client`` (the legacy cloud API client), which a Companion store's
+"""Regression for docs/archive/bug-schedule-services-companion.md: the schedule & vacation service
+ops dereferenced ``coordinator.client`` (the legacy cloud API client), which a Companion store's
 ``CompanionCoordinatorView`` does not have — so ``set_schedule`` / ``get_schedule`` /
 ``restore_schedule`` (and the vacation ops) raised ``AttributeError`` -> HTTP 500 and changed
 nothing on a ponts+Companion entry.

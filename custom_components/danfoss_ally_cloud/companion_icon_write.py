@@ -2,7 +2,7 @@
 
 Everything else about Icon is read only (``companion_icon``). No write is proven on that hardware:
 this one opens only on the room chosen in the options, for its owner to try it
-(``docs/first-write-procedure.md``, Icon sheet).
+(``docs/guides/first-write.md``, Icon sheet).
 
 What a write is worth. Zigbee2MQTT publishes the new setpoint once the controller has acknowledged
 it, but it publishes the value ASKED for. So the setpoint is then read again from the controller,

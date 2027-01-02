@@ -48,7 +48,7 @@ integration (`ha-danfoss-ally` v2) connects solely to Mosquitto:
 1. **Zero optimistic state:** `<prefix>/<friendly_name>` state topics are only updated after the
    underlying channel confirms the write (gateway echo, tunnel read-back, or verified HTTP route).
 2. **Hardware-proven routing (R1–R7):** `danfoss2mqtt` enforces the exact same routing and safety
-   gates (`docs/interface-contract.md`, `docs/cloud-mqtt-channel.md`) as `1.4.x`.
+   gates (`docs/archive/interface-contract.md`, `pydanfoss-cloud/docs/cloud-mqtt-channel.md`) as `1.4.x`.
 3. **Seamless migration between bridges:** moving a radiator head (`014G2461`) or room sensor
    (`014G2480`) from a Danfoss Ally gateway (`danfoss2mqtt`) to a Zigbee2MQTT coordinator
    (`zigbee2mqtt`) requires zero UI or automation rework in the Companion.
@@ -155,7 +155,7 @@ room id (from the cloud's device → room map, last known value kept; absent whe
 id space as the relay rooms on `bridge/relays` (§3). It is read only, and used by the
 `danfoss-room-coordinator` add-on's boiler relay shadow mode (`bridge/relay_shadow`) so that isolated heads (in no schedule group) count
 for their room; the Companion uses it to tell which heads a boiler relay's linked rooms hold
-(heating circuits, `docs/interface-contract.md` §3.7).
+(heating circuits, `docs/archive/interface-contract.md` §3.7).
 
 **Firmware (`software_build_id`, `date_code`).** Since `pydanfoss-cloud` 0.13.0 (firmware
 tracking on, its default), each head, sensor and relay entry of `danfoss2mqtt/bridge/devices`
@@ -171,7 +171,7 @@ the same way and the Companion fills `sw_version` from it (firmware plan C1). Ga
 ### 2.2 Per-Device State Properties (`<prefix>/<friendly_name>`)
 
 Both bridges use the canonical Zigbee2MQTT property names established in
-`docs/zigbee2mqtt-alignment.md`:
+`docs/archive/zigbee2mqtt-alignment.md`:
 
 #### Radiator Thermostat (`category == "head"`)
 
@@ -254,7 +254,7 @@ absent store keys, so they are **absent rather than lying**:
 
 | Not exposed on a Companion | Gate (direct-cloud only) | Why it belongs to the direct-cloud entry |
 |---|---|---|
-| Preheat switch (`DanfossPreheat`, Zigbee `0x0025`) | `switch.py`: `if local is not None` | Proven lever is the local tunnel; the cloud DP 1 route is a closed candidate (`docs/preheat.md`) |
+| Preheat switch (`DanfossPreheat`, Zigbee `0x0025`) | `switch.py`: `if local is not None` | Proven lever is the local tunnel; the cloud DP 1 route is a closed candidate (`pydanfoss-cloud/docs/preheat.md`) |
 | Local-tunnel setting switches (radiator covered, external window, load balancing, adaptation run) | `switch.py`: `DATA_LOCAL` | Tunnel-only supervised writes |
 | Valve-exercise-day select, orientation select (DP 133) | `select.py`: `DATA_LOCAL` / `DATA_MQTT_LINK` | Local-tunnel / cloud-MQTT candidates |
 | Viewing-direction switch (DP 101) | `switch.py`: `trial_dp_armed` + `DATA_MQTT_LINK` | Cloud-MQTT candidate |
@@ -268,7 +268,7 @@ The companion-routed writes **are** present (setpoint, max/min bounds, `child_lo
 `bridge/request`). Where a head's preheat is reachable over a bridge at all it is driven by the
 `programming_operation_mode` command (§2.3), handled by the bridge that owns the head; the
 autonomous `danfoss2mqtt` cloud bridge declines it for an isolated head today
-(`docs/z2m-cloud-parity.md`). `danfoss2mqtt` heads also carry no `mesh_id`, which independently
+(`pydanfoss-cloud/docs/z2m-parity.md`). `danfoss2mqtt` heads also carry no `mesh_id`, which independently
 rules out every tunnel/cloud-MQTT path.
 
 **A supervised DP 1 / DP 101 / DP 133 trial, a local-tunnel setting trial, preheat, head-unbind or
@@ -313,7 +313,7 @@ state message, each property suffixed with its room. The Companion reads it with
   (`companion_icon_write.py`): `<prefix>/<friendly_name>/<n>/set` with `{"occupied_heating_setpoint": 21.5}`,
   then the same topic with `/get`. Refused: a value outside 5 to 35 °C or the room's own limits, or not a
   multiple of 0.5; a room that is offline, lost, cooling, or whose setpoint is not known in °C. Procedure:
-  `docs/first-write-procedure.md`, Icon sheet.
+  `docs/guides/first-write.md`, Icon sheet.
 - **No ghost rooms.** Zigbee2MQTT lists 15 rooms for any Icon2. An entity is created only for a reading heard
   at least once, in a room whose endpoint the controller declares.
 - **Names.** The controller does not give the rooms' names: devices are called `<friendly_name> <n>`, to be
@@ -494,7 +494,7 @@ While `zigbee2mqtt` manages individual Zigbee devices, a Danfoss heating system 
        - Other cloud modes (manual, pause, off…): skipped, the cloud holds no week to follow.
        - Preheat: `0x0025` bit 1 in the head against the cloud's **DP 1** (`preheat_setting`),
          whenever both are known: repair **`head_preheat_drift`**. DP 1 is the value a
-         tunnel-only preheat write is pulled back to overnight (`docs/preheat.md`); DP 172 moves
+         tunnel-only preheat write is pulled back to overnight (`pydanfoss-cloud/docs/preheat.md`); DP 172 moves
          with the head and would almost always agree.
        - **Zero optimistic state**: an `unreadable` entry, or one missing what the comparison
          needs, neither raises nor clears: the issue from the last real read stands. A real read
@@ -613,7 +613,7 @@ Each batch is a self-contained PR with ≥ 95 % test coverage and zero regressio
 
 | Batch | Scope | Deliverable | Status |
 |---|---|---|---|
-| **Batch 2.1 (Foundation)** | Freeze 1.4.x; publish `docs/companion-contract.md`; shared bidirectional Z2M ↔ `DanfossDevice` codec (`api/z2m_contract.py`) | `docs/companion-contract.md`, `api/z2m_contract.py`, `tests/test_v2_contract.py` | **Done (99 % cov)** |
+| **Batch 2.1 (Foundation)** | Freeze 1.4.x; publish `docs/architecture/companion-contract.md`; shared bidirectional Z2M ↔ `DanfossDevice` codec (`api/z2m_contract.py`) | `docs/architecture/companion-contract.md`, `api/z2m_contract.py`, `tests/test_v2_contract.py` | **Done (99 % cov)** |
 | **Batch 2.2 (`danfoss2mqtt` Bridge)** | Initial in-HA bidirectional bridge prototype, superseded by Batch 2.6 standalone daemon (`api/bridge_daemon.py`) and removed | *(superseded by `api/bridge_daemon.py`)* | **Superseded** |
 | **Batch 2.3 (Unified MQTT Companion Discovery)** | `MqttCompanionCoordinator` (`mqtt_companion.py`): subscribes to `("zigbee2mqtt", "danfoss2mqtt")`, decodes `bridge/devices` + `<prefix>/<name>` via `z2m_contract`, exposes unified `dict[str, DanfossDevice]` | `custom_components/danfoss_ally_cloud/mqtt_companion.py` | **Done (99 % cov)** |
 | **Batch 2.4 (Companion Room & Sensor Orchestrator)** | `CompanionRoomManager` (`companion_rooms.py`): virtual rooms for `zigbee2mqtt` heads + automatic `014G2480` → `external_measured_room_sensor` & `load_room_mean` loop + weekly schedule fan-out + boiler demand aggregation | `custom_components/danfoss_ally_cloud/companion_rooms.py` | **Done (99 % cov)** |

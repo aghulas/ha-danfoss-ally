@@ -3,8 +3,8 @@
 The only proven preheat lever is the local tunnel (attribute 0x0025), which a Companion entry does
 not own; the cloud DP 1 route is a closed candidate and danfoss2mqtt heads carry no ``mesh_id``.
 These tests pin that behaviour (no ``DanfossPreheat`` entity) and the explicit diagnostics signal
-that makes the absence non-silent. Synthetic data only. See docs/preheat.md, docs/companion-
-contract.md §2.4.
+that makes the absence non-silent. Synthetic data only. See pydanfoss-cloud docs/preheat.md,
+docs/architecture/companion-contract.md §2.4.
 """
 
 from __future__ import annotations

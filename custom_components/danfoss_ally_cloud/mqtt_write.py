@@ -1,7 +1,7 @@
 """Write DPs of an ISOLATED head over the Tuya cloud MQTT link: validate, publish, confirm.
 
 One place for every entity that writes through the cloud-MQTT channel (setting switches, numbers),
-so they all follow the same rule (docs/architecture.md, "Rules for adding a route"):
+so they all follow the same rule (docs/architecture/overview.md, "Rules for adding a route"):
 
 1. the values are validated before anything is sent (``api.writes.mqtt_write_value``: the DP must be
    open on this channel, and the value of the right type and range);
@@ -17,11 +17,11 @@ the settings block as the app does, and accepts ONE confirmation only, the head'
 read through the local tunnel.
 
 Viewing direction (DP 101) and orientation (DP 133) are candidates too (batch C of
-docs/zigbee2mqtt-alignment.md), each with its own confirmation and never the echo:
+docs/archive/zigbee2mqtt-alignment.md), each with its own confirmation and never the echo:
 ``async_mqtt_write_orientation`` reads the head's flag 0x4014 back through the tunnel;
 ``async_mqtt_write_viewing_direction`` reads the per-device cloud route (the tunnel does not read
 the user-interface cluster), the trial's proof being the head's display
-(docs/first-write-procedure.md).
+(docs/guides/first-write.md).
 """
 
 from __future__ import annotations
@@ -216,7 +216,7 @@ async def async_mqtt_write_preheat(
     write of 2026-11-20), while the app's toggle is followed by a reprogramming of the head through
     the Zigbee tunnel. The settings block is what the app posts next to the publish for the
     settings of that block; whether that pair is what triggers the reprogramming is NOT proven —
-    this function is the trial of it (docs/preheat.md).
+    this function is the trial of it (pydanfoss-cloud docs/preheat.md).
 
     The gateway's echo and the cloud's DP 1 are deliberately ignored: they showed the new value
     while the head had not moved. So:
@@ -232,7 +232,7 @@ async def async_mqtt_write_preheat(
     a "not confirmed" (the cloud may have taken the value while the head did not), asking for the
     head's own value again returns ``UNCHANGED`` and sends nothing, because a write the head has no
     reason to react to could not be confirmed by the tunnel. That resynchronisation is done from
-    the Danfoss app (docs/first-write-procedure.md, DP 1 sheet)."""
+    the Danfoss app (docs/guides/first-write.md, DP 1 sheet)."""
     if not dev.node_id or not dev.mesh_id:
         raise HomeAssistantError(
             "cloud-MQTT write impossible: the head's gateway address is unknown"
@@ -311,8 +311,8 @@ VIEWING_CONFIRM_INTERVAL = 15.0
 
 # Meaning of the head's orientation flag (Danfoss attribute 0x4014) as Zigbee2MQTT reads it:
 # false = horizontal, true = vertical. NOT established on real hardware here (open question of
-# docs/zigbee2mqtt-alignment.md §6). The write therefore refuses to send when the tunnel's flag and
-# the cloud's DP 133 disagree under this mapping: one of them, or the mapping, is wrong.
+# docs/archive/zigbee2mqtt-alignment.md §6). The write therefore refuses to send when the tunnel's
+# flag and the cloud's DP 133 disagree under this mapping: one of them, or the mapping, is wrong.
 ORIENTATION_FLAG: dict[str, bool] = {"Horizontal": False, "Vertical": True}
 
 
@@ -386,7 +386,7 @@ async def async_mqtt_write_orientation(
             f"cloud-MQTT orientation write refused: the head's flag 0x4014 is {flag} and the "
             f"cloud's DP 133 is {cloud!r}, which disagree if false means horizontal (Zigbee2MQTT's "
             "reading, not established here). Nothing was sent: settle that first "
-            "(docs/first-write-procedure.md)"
+            "(docs/guides/first-write.md)"
         )
     if flag == expected:
         return UNCHANGED

@@ -395,7 +395,7 @@ async def test_window_switch_state_not_rewritten_by_unrelated_local_reads(
     await hass.async_block_till_done()
 
 
-# --- Enum sensors read through the tunnel (docs/zigbee2mqtt-alignment.md, batch B) -------------
+# --- Enum sensors read through the tunnel (docs/archive/zigbee2mqtt-alignment.md, batch B) --
 
 
 async def test_local_enum_sensors_follow_the_survey(hass: HomeAssistant, mqtt_double):
@@ -445,7 +445,7 @@ async def test_local_enum_sensors_absent_without_the_local_tunnel(hass: HomeAssi
     assert hass.states.get("sensor.salon_programming_mode") is None
 
 
-# --- Daily settings pass (docs/zigbee2mqtt-alignment.md, batch B2) -----------------------------
+# --- Daily settings pass (docs/archive/zigbee2mqtt-alignment.md, batch B2) --
 
 _SETTINGS = {
     "window_state": 3,

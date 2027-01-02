@@ -88,7 +88,7 @@ class DanfossEntity(CoordinatorEntity[DanfossCoordinator]):
 
     _attr_has_entity_name = True
     # Measurement entities become unavailable when the head is offline (frozen values would be
-    # misleading, cf. docs/architecture.md). Connectivity does not.
+    # misleading, cf. docs/architecture/overview.md). Connectivity does not.
     _require_online = True
 
     def __init__(self, coordinator: DanfossCoordinator, device_id: str) -> None:

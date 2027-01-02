@@ -181,7 +181,7 @@ async def test_options_flow(hass: HomeAssistant):
 
 async def test_options_flow_companion_shows_only_prefixes(hass: HomeAssistant):
     """A Companion entry's options expose only the bridge prefixes, never the inert direct-cloud
-    toggles (docs/companion-contract.md §2.4)."""
+    toggles (docs/architecture/companion-contract.md §2.4)."""
     entry = MockConfigEntry(
         domain=DOMAIN,
         data={

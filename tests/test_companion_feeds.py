@@ -1,4 +1,4 @@
-"""Stage 0 of ``docs/z2m-cloud-parity.md``: the Companion's two virtual-room feeds are closed
+"""Stage 0 of the Zigbee2MQTT parity plan: the Companion's two virtual-room feeds are closed
 unless opened, the room-sensor keep-alive stays under the head's 30-min deadline, the load mean is
 only written to rooms whose heads all have load balancing on, and a weekly schedule over six
 transitions is refused instead of truncated. Synthetic data only."""

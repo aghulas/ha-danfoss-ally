@@ -201,7 +201,7 @@ async def test_preheat_not_confirmed_when_the_head_does_not_change():
 async def test_toggling_back_after_a_failed_trial_publishes_nothing():
     """Documented limit: after a "not confirmed", asking for the head's own value again sends
     nothing (the tunnel could not confirm such a publish). The cloud's DP 1 is resynchronised from
-    the Danfoss app (DP 1 sheet of docs/first-write-procedure.md), never by a blind publish."""
+    the Danfoss app (DP 1 sheet of docs/guides/first-write.md), never by a blind publish."""
     local, link = _Local([False, False, False]), _link()
     with pytest.raises(HomeAssistantError, match="not confirmed"):
         await async_mqtt_write_preheat(local, _cloud(), link, head(), True, supervised=_ARMED)

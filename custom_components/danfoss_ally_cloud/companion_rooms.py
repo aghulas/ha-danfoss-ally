@@ -1,4 +1,5 @@
-"""v2.x Companion Room, Schedule & External Sensor Orchestrator (``docs/companion-contract.md`` §3).
+"""v2.x Companion Room, Schedule & External Sensor Orchestrator
+(``docs/architecture/companion-contract.md`` §3).
 
 Unifies native Danfoss rooms (published on ``danfoss2mqtt/bridge/rooms``) and Companion-managed
 virtual rooms (grouping ``zigbee2mqtt`` heads ``014G2461`` + an optional ``014G2480`` room sensor):
@@ -416,7 +417,7 @@ class CompanionRoomManager:
         ts = time.monotonic() if now is None else now
         ext_writes = 0
         load_writes = 0
-        # Single owner per head (§5.1): skip heads already owned by a bridge-published room.
+        # Single owner per head: skip heads already owned by a bridge-published room.
         bridge_owned = {
             str(m)
             for raw in self._companion.native_rooms.values()

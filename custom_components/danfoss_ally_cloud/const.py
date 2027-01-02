@@ -68,9 +68,9 @@ DATA_HEATING_PROBES = "heating_probes"
 DATA_HEATING_JOURNAL = "heating_journal"  # HeatingJournal, absent if its file is unreadable
 DATA_MESSAGES = "messages_coordinator"  # DanfossMessageCoordinator: the app's message center
 
-# Message center of the app (docs/message-center.md): its own, slow poll, independent from the
-# device poll. Messages are rare (a few a week on a 60-head account) and one read returns the
-# whole list, so every 30 min costs 48 light calls a day.
+# Message center of the app (pydanfoss-cloud docs/cloud-protocol.md): its own, slow poll,
+# independent from the device poll. Messages are rare (a few a week on a 60-head account) and one
+# read returns the whole list, so every 30 min costs 48 light calls a day.
 MESSAGES_SCAN_INTERVAL = 1800  # seconds
 # Device alerts kept in the sensor's attributes (newest first); the full list stays in memory only.
 MESSAGES_RECENT = 10
@@ -164,8 +164,8 @@ CONF_SCAN_INTERVAL = "scan_interval"
 CONF_ENABLE_LOCAL = "enable_local"
 # Coexistence: use a deviceId distinct from the app's / the MCP connector's captured one (same
 # sign_key/chKey), so the integration keeps its own Tuya session instead of stealing theirs
-# (docs/architecture.md). On by default; turn off only to reproduce the legacy shared-session
-# behaviour. Changing it re-logs in with the other deviceId on the next reload.
+# (docs/architecture/overview.md). On by default; turn off only to reproduce the legacy
+# shared-session behaviour. Changing it re-logs in with the other deviceId on the next reload.
 CONF_DISTINCT_DEVICE_ID = "distinct_device_id"
 CONF_MQTT_MODE = "mqtt_mode"  # "off" | "discovery" | "zigbee2mqtt"
 CONF_MQTT_SOURCE = "mqtt_source"  # "cloud" | "local"
@@ -194,10 +194,11 @@ CONF_POST_COMMAND_REFRESH = "post_command_refresh"
 # Cloud-MQTT isolated-head WRITE path (EXPERIMENTAL, R&D). The Danfoss app writes an isolated head's
 # settings by publishing the DP over Tuya cloud MQTT (not `settings.change`, which the cloud accepts
 # but never applies — W-3). The frame codec and credential derivation are reverse-engineered and
-# validated (decoder on 6/6 real frames, credentials byte-exact vs the app; docs/cloud-mqtt-channel
-# .md), but NO publish to a real head has been validated yet. OFF by default: when ON, an isolated
-# head's child-lock / window-detection switch may route through a dedicated-session MQTT link
-# instead of being unavailable. Enable only for a supervised validation session (Rémi present).
+# validated (decoder on 6/6 real frames, credentials byte-exact vs the app; pydanfoss-cloud
+# docs/cloud-mqtt-channel.md), but NO publish to a real head has been validated yet.
+# OFF by default: when ON, an isolated head's child-lock / window-detection switch may route through
+# a dedicated-session MQTT link instead of being unavailable. Enable only for a supervised
+# validation session (Rémi present).
 CONF_ENABLE_CLOUD_MQTT = "enable_cloud_mqtt"
 # Coverage measure of the Tuya cloud MQTT push (roadmap stage 3), LISTEN-ONLY. OFF by default. When
 # ON, the cloud-MQTT link is opened (listen-only unless ``enable_cloud_mqtt`` is also on: one
@@ -205,7 +206,8 @@ CONF_ENABLE_CLOUD_MQTT = "enable_cloud_mqtt"
 # and per DP: counts, first and last instant, intervals. Aggregates only, served by the diagnostics
 # with no identifier. It settles whether the push could become a read source (stage 4). A link that
 # is listen-only closes itself after CLOUD_MQTT_PROBE_MAX_SECONDS, so a forgotten option does not
-# keep a broker connection open on the user's account. See docs/cloud-mqtt-channel.md.
+# keep a broker connection open on the user's account. See pydanfoss-cloud
+# docs/cloud-mqtt-channel.md.
 CONF_CLOUD_MQTT_PROBE = "cloud_mqtt_probe"
 
 # Conservative defaults: the account's quota and security come first.
@@ -218,7 +220,7 @@ DEFAULT_ENABLE_CLOUD_MQTT = False
 # Candidate DPs opened on the cloud-MQTT write path for a SUPERVISED trial (a list of DP numbers as
 # strings; EMPTY by default). A candidate (``api.writes.MQTT_CANDIDATE_DPS``) is implemented but
 # not proven on real hardware: it stays closed, whatever ``enable_cloud_mqtt`` says, until it is
-# listed here for its supervised first write (docs/first-write-procedure.md). Entries that are not
+# listed here for its supervised first write (docs/guides/first-write.md). Entries that are not
 # candidates (unknown, or since promoted to proven) are ignored.
 CONF_CLOUD_MQTT_SUPERVISED_DPS = "cloud_mqtt_supervised_dps"
 # The ONE head a supervised trial applies to (its device id; EMPTY by default). The candidate DPs
@@ -232,7 +234,7 @@ CONF_CLOUD_MQTT_SUPERVISED_HEAD = "cloud_mqtt_supervised_head"
 # setpoint offset (0x404B), regulation speed (0x4020), valve exercise day / time (0x4010 / 0x4011),
 # external measured room sensor (0x4015), external window open (0x4003), load balancing (0x4032).
 # None is proven on real hardware: each write entity exists only while its setting is listed here,
-# ``enable_local`` is on, and only for the ONE head chosen below (docs/first-write-procedure.md).
+# ``enable_local`` is on, and only for the ONE head chosen below (docs/guides/first-write.md).
 CONF_LOCAL_SUPERVISED_SETTINGS = "local_supervised_settings"
 # The ONE head that local-tunnel trial applies to (its device id; EMPTY by default). With no head
 # designated nothing opens, whatever is listed. A real device identifier: redacted in the
@@ -255,7 +257,7 @@ DEFAULT_MQTT_MODE = "off"
 DEFAULT_MQTT_SOURCE = "cloud"
 DEFAULT_MQTT_BASE_TOPIC = "danfoss_ally_cloud"
 
-# v2.x MQTT Companion mode (docs/companion-contract.md)
+# v2.x MQTT Companion mode (docs/architecture/companion-contract.md)
 CONF_CONNECTION_MODE = "connection_mode"
 CONNECTION_MODE_CLOUD = "cloud"
 CONNECTION_MODE_MQTT_COMPANION = "mqtt_companion"
@@ -266,8 +268,8 @@ DEFAULT_MQTT_PREFIXES = "zigbee2mqtt,danfoss2mqtt"
 # and short enough that the 20-min keep-alive lands at 24-26 min, under the head's 30-min deadline.
 COMPANION_TELEMETRY_INTERVAL = 360  # seconds
 # The two periodic feeds to Zigbee2MQTT heads of a virtual room, each behind its own option
-# (docs/z2m-cloud-parity.md §4). Closed by default; see __init__._async_setup_companion_entry for
-# the one-time carry-over of an install that was already feeding its heads from a room sensor.
+# (pydanfoss-cloud docs/z2m-parity.md). Closed by default; see __init__._async_setup_companion_entry
+# for the one-time carry-over of an install that was already feeding its heads from a room sensor.
 CONF_COMPANION_FEED_EXTERNAL_SENSOR = "companion_feed_external_sensor"
 DEFAULT_COMPANION_FEED_EXTERNAL_SENSOR = False
 CONF_COMPANION_FEED_LOAD_MEAN = "companion_feed_load_mean"

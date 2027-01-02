@@ -2,10 +2,10 @@
 
 One procedure and its sheets for every write that is not yet proven: DPs over Tuya cloud MQTT
 (generic procedure and per-DP sheets), viewing direction and orientation, and head settings
-through the local tunnel. Trial records: `docs/validation/2026-11-real-hardware-validation.md`.
+through the local tunnel. Trial records: `docs/archive/validation/2026-11-real-hardware-validation.md`.
 
 A DP is **proven** on the Tuya cloud MQTT channel only after one supervised write on real hardware,
-read back from a source that does not depend on that channel (`docs/architecture.md`, "Rules for
+read back from a source that does not depend on that channel (`docs/architecture/overview.md`, "Rules for
 adding a route"). One DP at a time: a new DP does not inherit the proof of another.
 
 This is the only step that writes to real hardware. **No publish happens before the owner's explicit
@@ -229,14 +229,14 @@ route and the head's display). DP 133 passed its trial on 2026-11-20; DP 101 is 
 The known trap: over HTTP, DP 1 only changed the gateway cache while the head's real preheat (bit 1
 of Zigbee attribute `0x0025`) did not move. The gateway's echo and the cloud read therefore confirm
 nothing here; **only `0x0025` read through the local tunnel does**. Background and assessment:
-`docs/preheat.md`. Two stages; stage B is run only if stage A is positive.
+`pydanfoss-cloud/docs/preheat.md`. Two stages; stage B is run only if stage A is positive.
 
-Result on 2026-11-20 (tables in `docs/preheat.md`): stage A positive — the app's toggle reached the head
+Result on 2026-11-20 (tables in `pydanfoss-cloud/docs/preheat.md`): stage A positive — the app's toggle reached the head
 within a minute; stage B **not passed** — the integration's `{"1": true}` changed the cloud's DP 1
 and not the head, 15 minutes later still. DP 1 stays a closed candidate. A listen the same day
 showed that the app's toggle is followed by a reprogramming of the head through the Zigbee tunnel,
 which the bare publish does not trigger. The write was changed accordingly (below) and passed
-once with it, OFF to ON on one head (`docs/validation/2026-11-preheat-dp1-pair.md`); the restore
+once with it, OFF to ON on one head (`docs/archive/validation/2026-11-preheat-dp1-pair.md`); the restore
 and the overnight hold are still to be read.
 
 Preconditions for both, on top of the generic ones: the local tunnel answers **this head** right
@@ -321,9 +321,9 @@ Reading the result:
 
 ## Sheet — viewing direction (DP 101) and orientation (DP 133)
 
-Batch C of `docs/zigbee2mqtt-alignment.md`: the first new head-setting writes of the Zigbee2MQTT
+Batch C of `docs/archive/zigbee2mqtt-alignment.md`: the first new head-setting writes of the Zigbee2MQTT
 alignment. Both are written over Tuya cloud MQTT exactly as the Danfoss app does for an isolated
-head (`docs/interface-contract.md` §4.2: `{"101": bool}`, `{"133": "Vertical" | "Horizontal"}`).
+head (`docs/archive/interface-contract.md` §4.2: `{"101": bool}`, `{"133": "Vertical" | "Horizontal"}`).
 Both are **closed candidates** (`api.writes.MQTT_CANDIDATE_DPS`): nothing exists and nothing can
 be sent until the trial is armed for one head. This sheet completes the generic procedure above;
 its preconditions and stop rules apply unchanged. **Rémi present, on site, for every write.**
@@ -418,14 +418,14 @@ Two limits, by construction:
 Record in the local validation notes (never real identifiers in the repository): model, firmware,
 what step 1 showed, confirmation delays, what the head did. Then:
 
-- the answer to the mapping question goes into `docs/zigbee2mqtt-alignment.md` §6 and the comment
+- the answer to the mapping question goes into `docs/archive/zigbee2mqtt-alignment.md` §6 and the comment
   of `mqtt_write.ORIENTATION_FLAG` (and the read-only "orientation" sensor if inverted);
 - a DP that passed moves from `MQTT_CANDIDATE_DPS` to `MQTT_WRITE_DPS` in a change of its own,
   which also decides how its entity exists outside a trial.
 
 ## Sheet — head settings through the local tunnel
 
-Batch C2 of `docs/zigbee2mqtt-alignment.md`: four head settings that Zigbee2MQTT writes as
+Batch C2 of `docs/archive/zigbee2mqtt-alignment.md`: four head settings that Zigbee2MQTT writes as
 Danfoss manufacturer attributes of the thermostat cluster (`0x0201`, manufacturer code `0x1246`),
 written here the same way through the local Zigbee tunnel of the Ally gateway. Batch C3 added the
 **external measured room sensor** (`0x4015`, int16, hundredths of °C), the **external window
@@ -449,7 +449,7 @@ Status after the trials of 2026-11-20 and 21 (one isolated head):
   comfort slot.
 - **Hold over time**: a valve exercise day written through the tunnel alone held one night. One
   setting, one head; nothing is established for the others (a tunnel-only preheat write does not
-  hold, `docs/preheat.md`).
+  hold, `pydanfoss-cloud/docs/preheat.md`).
 - **Not tried**: external room sensor, external window open, load balancing, automatic
   adaptation run.
 - All stay closed in the code: a setting becomes proven in a change of its own.
@@ -492,7 +492,7 @@ Two limits, by construction:
 
 - **The read-back uses the channel written.** The tunnel read is the head's own answer, which is
   better than a gateway cache, but it is not an independent source in the sense of
-  `docs/architecture.md`. The Danfoss app (where it shows the setting) and the head itself are
+  `docs/architecture/overview.md`. The Danfoss app (where it shows the setting) and the head itself are
   the independent sources of this trial.
 - **The scale of the setpoint offset is not confirmed** (tenths of °C is Zigbee2MQTT's reading).
   The read-back proves the raw value only. Step 2 below bounds the risk.
@@ -556,7 +556,7 @@ restore `V0` from the same entity and read it back the same way.
    (`0x404C`, not implemented). No immediate visible effect is expected; the "adaptation run"
    status sensor (`0x404D`) will only change when a run actually occurs. Restore `V0`.
    A setpoint written as a user change cancels a run in progress (Danfoss's rules:
-   `docs/z2m-cloud-parity.md` §3).
+   `pydanfoss-cloud/docs/z2m-parity.md`).
 
 #### Feeding the external sensor live (user-side automation)
 
@@ -616,7 +616,7 @@ another head.
 Record in the local validation notes (never real identifiers in the repository): model, firmware,
 `V0`, each value written, `trial_result`, what the app and the head showed, delays. Then:
 
-- the offset scale answer goes into `docs/zigbee2mqtt-alignment.md` §6 and the comment of
+- the offset scale answer goes into `docs/archive/zigbee2mqtt-alignment.md` §6 and the comment of
   `tunnel.TUNNEL_SETTINGS` (and the read-only "Setpoint offset" sensor if it is not tenths);
 - a setting that passed becomes proven in a change of its own, which also decides how its entity
   exists outside a trial (today: trial head only).

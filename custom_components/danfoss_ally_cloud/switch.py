@@ -1,8 +1,8 @@
 """Switches: child lock (DP 30), window detection (DP 116), preheat (local).
 
 Child lock / window detection, for guard-rail products (WRITE_VERIFIED_PRODUCTS), unavailable while
-offline. Each write goes to the channel proven for it (docs/architecture.md), never to one that
-merely accepts the call:
+offline. Each write goes to the channel proven for it (docs/architecture/overview.md), never to one
+that merely accepts the call:
 
 - head GROUPED into a room: the setting is published on the ROOM (``s.m.dev.group.dp.publish``,
   contract §4.2), the proven path. ⚠ It applies to EVERY head of that room (exposed in the
@@ -25,13 +25,13 @@ Preheat: writing DP 1 over cloud HTTP only changes the gateway cache; the real l
 attribute 0x0025, via the LOCAL TUNNEL. The preheat switch therefore exists only if the
 `enable_local` option is on and the gateway reachable; otherwise it is absent (rather than lying).
 Its state always comes from the tunnel. DP 1 over cloud MQTT is a CANDIDATE, closed: whether that
-publish reaches the head at all is not established (docs/preheat.md). Armed for
+publish reaches the head at all is not established (pydanfoss-cloud docs/preheat.md). Armed for
 a supervised trial on the designated isolated head, the write goes out over cloud MQTT and is
 confirmed by the tunnel alone; everywhere else, and always by default, the tunnel writes.
 
 Viewing direction (DP 101, Zigbee2MQTT ``viewing_direction``): a CANDIDATE on cloud MQTT, closed.
 The switch exists only while its supervised trial is armed for the designated isolated head
-(docs/first-write-procedure.md). Its state is the cloud's DP 101 (unavailable when the cloud
+(docs/guides/first-write.md). Its state is the cloud's DP 101 (unavailable when the cloud
 does not carry it); a write is confirmed by the per-device cloud route, never by the echo.
 """
 
@@ -209,8 +209,9 @@ async def async_setup_entry(
     # integration holds no local tunnel (``local`` is None), so NO preheat switch is created there,
     # for any head — zigbee2mqtt or danfoss2mqtt (the latter also carry no ``mesh_id``). This is by
     # design, not a missing feature: the cloud DP 1 route is a closed candidate and a supervised
-    # DP 1 trial can only be armed from a direct-cloud entry (docs/preheat.md, docs/companion-
-    # contract.md §2.4). Diagnostics report the reason so the absence is explicit.
+    # DP 1 trial can only be armed from a direct-cloud entry (pydanfoss-cloud docs/preheat.md,
+    # docs/architecture/companion-contract.md §2.4). Diagnostics report the reason so the absence
+    # is explicit.
     if local is not None:
         gws = local.manager.gateway_ids
         entities += [

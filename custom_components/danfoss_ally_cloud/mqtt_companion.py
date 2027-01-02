@@ -1,4 +1,4 @@
-"""v2.x Unified MQTT Companion Coordinator (``docs/companion-contract.md`` §2 & §3).
+"""v2.x Unified MQTT Companion Coordinator (``docs/architecture/companion-contract.md`` §2 & §3).
 
 Subscribes on Home Assistant's Mosquitto broker to one or more Zigbee2MQTT-compatible bridge
 prefixes (default: ``("zigbee2mqtt", "danfoss2mqtt")``) and merges all discovered Danfoss devices

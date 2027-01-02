@@ -28,6 +28,19 @@ Every Danfoss gateway device is reached through three channels; `danfoss2mqtt` (
 Detailed protocol rules (R1–R7), routes, and install material:
 [`pydanfoss-cloud/docs/cloud-protocol.md`](https://github.com/aghulas/pydanfoss-cloud/blob/main/docs/cloud-protocol.md).
 
+### Rules for adding a route
+
+- A channel is **proven** for an operation only after a supervised write on real hardware, read back
+  from a source that does not depend on that channel (the local tunnel when it exposes the value,
+  otherwise the app and the head itself).
+- One DP at a time: a new DP does not inherit the proof of another. It is first a **candidate**,
+  closed unless listed for its supervised trial on one designated head, and becomes proven in a
+  change of its own ([procedure](../guides/first-write.md)).
+- The echo and the cloud read are not proof for preheat (DP 1): only attribute `0x0025`, read through
+  the local tunnel, is.
+- After a write, the entity shows what the channel returns, with a timeout and a clear error. No
+  optimistic state.
+
 ## 3. Session Coexistence
 
 Tuya keys cloud sessions on `deviceId` (not on the account or `chKey`). Each client (`danfoss2mqtt`,

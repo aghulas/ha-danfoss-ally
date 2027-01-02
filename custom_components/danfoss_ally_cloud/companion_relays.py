@@ -6,7 +6,7 @@ shadows or drives, the relay's own reported state, the drive's target and reason
 its alarms. This module decodes that payload and exposes it, per relay, as Home Assistant
 entities and Repairs.
 
-Rules (``docs/companion-contract.md`` §3):
+Rules (``docs/architecture/companion-contract.md`` §3):
 
 - **Read only.** Nothing here publishes anything; no entity commands a relay.
 - **Never a state the relay did not report.** The reported-state entity reads the relay's own

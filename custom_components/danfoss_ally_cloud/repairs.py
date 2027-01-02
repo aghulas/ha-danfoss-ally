@@ -175,8 +175,8 @@ def sync_provider_conflict(hass: HomeAssistant, companion_entry: ConfigEntry) ->
     In v2 the Companion (``zigbee2mqtt`` + ``danfoss2mqtt``) is meant to be the SOLE provider of the
     Danfoss head entities. A left-over v1.x direct-cloud ``danfoss_ally_cloud`` entry provides every
     head a second time, so each head ends up with duplicate entities (the ``_2`` / ``_3`` entity-id
-    suffixes). This raises a non-fixable warning pointing at ``docs/v2-cutover.md`` so the user
-    disables or removes the old entry; it clears automatically once the old entry is gone.
+    suffixes). This raises a non-fixable warning pointing at ``docs/archive/v2-cutover.md`` so the
+    user disables or removes the old entry; it clears automatically once the old entry is gone.
 
     The old entry's title is the account e-mail, so it is NEVER put in a placeholder (contract:
     no personal data in issues/diagnostics/logs); only a count is shown. Called both at Companion

@@ -635,7 +635,8 @@ class DanfossLocalCoordinator(DataUpdateCoordinator[dict[str, bool | None]]):
 
 
 class DanfossMessageCoordinator(DataUpdateCoordinator[list[DanfossMessage]]):
-    """The app's message center (docs/message-center.md), read on its own slow cadence.
+    """The app's message center (pydanfoss-cloud docs/cloud-protocol.md), read on its own slow
+    cadence.
 
     Kept apart from ``DanfossCoordinator`` so that the device poll keeps its cost and cadence, and
     so that a message-center failure never makes a head unavailable. Read only.

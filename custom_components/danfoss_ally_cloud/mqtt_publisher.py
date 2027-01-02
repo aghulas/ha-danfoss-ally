@@ -21,7 +21,8 @@ Scope (what is published), decided after the 2026-11-19 real-hardware run:
 - Gateways: not published.
 
 Config and state messages are published `retain` (a late subscriber gets the last state).
-Availability follows `online` (cf. docs/architecture.md: online is authoritative, not update_time).
+Availability follows `online` (cf. docs/architecture/overview.md: online is authoritative, not
+update_time).
 """
 
 from __future__ import annotations
