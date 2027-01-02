@@ -1,7 +1,7 @@
 export const en = {
   card_name: "Danfoss Ally — Schedule",
   card_description:
-    "Weekly schedule of a Danfoss Ally room (cloud). Minimal card — editing comes later.",
+    "Weekly schedule of a Danfoss Ally room. Minimal card — editing comes later.",
   no_room: "No room selected",
   unknown_room: "Unknown room ({id})",
   loading: "Loading…",

@@ -25,7 +25,6 @@ from .const import (
     DATA_HEATING_JOURNAL,
     DATA_HEATING_VOLUMES,
     DATA_JOBS,
-    DATA_LOCAL,
     DOMAIN,
 )
 
@@ -37,7 +36,7 @@ def _command(schema: dict[Any, Any]) -> Callable[[Any], Any]:
 
 
 def _owners(entries: dict[str, dict], msg: dict) -> list[dict]:
-    """The entries that own what the command addresses (room, head, relay, devices or home)."""
+    """The entries that own what the command addresses (room, head, relay or sensor)."""
 
     def owns(store: dict) -> bool:
         coord = store[DATA_COORDINATOR]
@@ -66,20 +65,8 @@ def _owners(entries: dict[str, dict], msg: dict) -> list[dict]:
         made = store.get(DATA_HEATING_VOLUMES)
         if isinstance(defined, list) and made is not None and set(defined) & set(made.volumes):
             return True
-        relay = msg.get("relay")
-        if relay is not None and str(relay) in data:
-            return True
-        devices = msg.get("devices")
-        if devices and all(str(d) in data for d in devices):
-            return True
-        home = msg.get("home")
-        if home is not None:
-            h_gid = str(home)
-            if h_gid in getattr(coord, "holidays", {}) or any(
-                coord.home_of(g) == h_gid for g in rooms
-            ):
-                return True
-        return False
+        device = msg.get("relay", msg.get("sensor"))
+        return device is not None and str(device) in data
 
     return [store for store in entries.values() if owns(store)]
 
@@ -89,7 +76,7 @@ def _store(hass: HomeAssistant, msg: dict, *, write: bool = False) -> dict | Non
 
     An explicit ``entry_id`` always decides, and a single-account install has only one answer. With
     several accounts and no ``entry_id`` (the Lovelace cards), the entry is the one that owns the
-    targeted room, head, relay, devices or home. When nothing resolves:
+    targeted room, head, relay or sensor. When nothing resolves:
 
     - a **read** falls back to the first entry (the cards then show an account rather than an
       error);
@@ -160,7 +147,6 @@ def async_register(hass: HomeAssistant) -> None:
     reg(hass, ws_holiday)
     reg(hass, ws_relays)
     reg(hass, ws_overview)
-    reg(hass, ws_local_survey)
     reg(hass, ws_heating_circuits)
     reg(hass, ws_heating_analysis)
     reg(hass, ws_heating_probes_save)
@@ -172,39 +158,23 @@ def async_register(hass: HomeAssistant) -> None:
     reg(hass, ws_heating_journal_add)
     reg(hass, ws_heating_journal_update)
     reg(hass, ws_heating_journal_delete)
-    reg(hass, ws_set_descaling)
-    reg(hass, ws_set_override)
-    reg(hass, ws_clear_override)
-    reg(hass, ws_set_window_detection)
     reg(hass, ws_schedule_get)
     reg(hass, ws_schedule_validate)
     reg(hass, ws_schedule_set)
     reg(hass, ws_schedule_restore)
     reg(hass, ws_jobs_subscribe)
-    reg(hass, ws_room_create)
-    reg(hass, ws_room_rename)
-    reg(hass, ws_room_delete)
-    reg(hass, ws_room_attach)
-    reg(hass, ws_room_detach)
-    reg(hass, ws_relay_set_room)
     reg(hass, ws_relay_link_room)
     reg(hass, ws_sensor_set_room)
-    reg(hass, ws_vacation_set)
-    reg(hass, ws_vacation_set_at_home)
-    reg(hass, ws_vacation_cancel)
-    reg(hass, ws_vacation_end)
 
 
 @_command({vol.Required("type"): "danfoss_ally_cloud/info", vol.Optional("entry_id"): str})
 @websocket_api.async_response
 async def ws_info(hass: HomeAssistant, connection, msg: dict) -> None:
-    store = _store(hass, msg)
     integration = await async_get_integration(hass, DOMAIN)
     connection.send_result(
         msg["id"],
         {
             "version": str(integration.version),
-            "local_enabled": bool(store and store.get(DATA_LOCAL) is not None),
             "is_admin": bool(connection.user.is_admin),
         },
     )
@@ -286,16 +256,6 @@ async def ws_room_get(hass: HomeAssistant, connection, msg: dict) -> None:
         connection.send_error(msg["id"], "unknown_target", "no account configured")
         return
     await _ws_read(hass, connection, msg, ops.get_room, store, msg["target"])
-
-
-@_command({vol.Required("type"): "danfoss_ally_cloud/local_survey", vol.Optional("entry_id"): str})
-@websocket_api.async_response
-async def ws_local_survey(hass: HomeAssistant, connection, msg: dict) -> None:
-    store = _store(hass, msg)
-    if store is None:
-        connection.send_error(msg["id"], "unknown_target", "no account configured")
-        return
-    await _ws_read(hass, connection, msg, ops.local_survey, hass, store)
 
 
 @_command(
@@ -536,64 +496,6 @@ async def ws_heating_journal_delete(hass: HomeAssistant, connection, msg: dict) 
     await _ws_write(hass, connection, msg, run)
 
 
-@websocket_api.require_admin
-@_command(
-    {
-        vol.Required("type"): "danfoss_ally_cloud/set_descaling",
-        vol.Required("target"): dict,
-        vol.Required("day"): str,
-        vol.Required("time"): str,
-        vol.Optional("entry_id"): str,
-    }
-)
-@websocket_api.async_response
-async def ws_set_descaling(hass: HomeAssistant, connection, msg: dict) -> None:
-    await _ws_write(
-        hass, connection, msg, ops.set_descaling, msg["target"], msg["day"], msg["time"]
-    )
-
-
-@websocket_api.require_admin
-@_command(
-    {
-        vol.Required("type"): "danfoss_ally_cloud/set_override",
-        vol.Required("target"): dict,
-        vol.Required("temperature"): vol.Coerce(float),
-        vol.Optional("entry_id"): str,
-    }
-)
-@websocket_api.async_response
-async def ws_set_override(hass: HomeAssistant, connection, msg: dict) -> None:
-    await _ws_write(hass, connection, msg, ops.set_override, msg["target"], msg["temperature"])
-
-
-@websocket_api.require_admin
-@_command(
-    {
-        vol.Required("type"): "danfoss_ally_cloud/clear_override",
-        vol.Required("target"): dict,
-        vol.Optional("entry_id"): str,
-    }
-)
-@websocket_api.async_response
-async def ws_clear_override(hass: HomeAssistant, connection, msg: dict) -> None:
-    await _ws_write(hass, connection, msg, ops.clear_override, msg["target"])
-
-
-@websocket_api.require_admin
-@_command(
-    {
-        vol.Required("type"): "danfoss_ally_cloud/set_window_detection",
-        vol.Required("target"): dict,
-        vol.Required("enabled"): bool,
-        vol.Optional("entry_id"): str,
-    }
-)
-@websocket_api.async_response
-async def ws_set_window_detection(hass: HomeAssistant, connection, msg: dict) -> None:
-    await _ws_write(hass, connection, msg, ops.set_window_detection, msg["target"], msg["enabled"])
-
-
 @_command(
     {
         vol.Required("type"): "danfoss_ally_cloud/schedule/get",
@@ -649,95 +551,6 @@ async def ws_schedule_restore(hass: HomeAssistant, connection, msg: dict) -> Non
 @websocket_api.require_admin
 @_command(
     {
-        vol.Required("type"): "danfoss_ally_cloud/room/create",
-        vol.Required("name"): str,
-        vol.Required("devices"): [str],
-        vol.Optional("home"): str,
-        vol.Optional("entry_id"): str,
-    }
-)
-@websocket_api.async_response
-async def ws_room_create(hass: HomeAssistant, connection, msg: dict) -> None:
-    await _ws_write(
-        hass, connection, msg, ops.create_room, msg["name"], msg["devices"], msg.get("home")
-    )
-
-
-@websocket_api.require_admin
-@_command(
-    {
-        vol.Required("type"): "danfoss_ally_cloud/room/rename",
-        vol.Required("target"): dict,
-        vol.Required("name"): str,
-        vol.Optional("entry_id"): str,
-    }
-)
-@websocket_api.async_response
-async def ws_room_rename(hass: HomeAssistant, connection, msg: dict) -> None:
-    await _ws_write(hass, connection, msg, ops.rename_room, msg["target"], msg["name"])
-
-
-@websocket_api.require_admin
-@_command(
-    {
-        vol.Required("type"): "danfoss_ally_cloud/room/delete",
-        vol.Required("target"): dict,
-        vol.Optional("entry_id"): str,
-    }
-)
-@websocket_api.async_response
-async def ws_room_delete(hass: HomeAssistant, connection, msg: dict) -> None:
-    await _ws_write(hass, connection, msg, ops.delete_room, msg["target"])
-
-
-@websocket_api.require_admin
-@_command(
-    {
-        vol.Required("type"): "danfoss_ally_cloud/room/attach",
-        vol.Required("target"): dict,
-        vol.Required("devices"): [str],
-        vol.Optional("entry_id"): str,
-    }
-)
-@websocket_api.async_response
-async def ws_room_attach(hass: HomeAssistant, connection, msg: dict) -> None:
-    await _ws_write(hass, connection, msg, ops.attach_heads, msg["target"], msg["devices"])
-
-
-@websocket_api.require_admin
-@_command(
-    {
-        vol.Required("type"): "danfoss_ally_cloud/room/detach",
-        vol.Required("target"): dict,
-        vol.Required("devices"): [str],
-        vol.Optional("entry_id"): str,
-    }
-)
-@websocket_api.async_response
-async def ws_room_detach(hass: HomeAssistant, connection, msg: dict) -> None:
-    await _ws_write(hass, connection, msg, ops.detach_heads, msg["target"], msg["devices"])
-
-
-@websocket_api.require_admin
-@_command(
-    {
-        vol.Required("type"): "danfoss_ally_cloud/relay/set_room",
-        vol.Required("relay"): str,
-        vol.Required("target"): dict,
-        vol.Required("linked"): bool,
-        vol.Optional("entry_id"): str,
-    }
-)
-@websocket_api.async_response
-async def ws_relay_set_room(hass: HomeAssistant, connection, msg: dict) -> None:
-    await _ws_write(
-        hass, connection, msg, ops.set_relay_room, msg["relay"], msg["target"], msg["linked"]
-    )
-
-
-@websocket_api.require_admin
-@_command(
-    {
         vol.Required("type"): "danfoss_ally_cloud/relay/link_room",
         vol.Required("relay"): str,
         vol.Required("room_id"): str,
@@ -773,108 +586,6 @@ async def ws_sensor_set_room(hass: HomeAssistant, connection, msg: dict) -> None
     Returns ``status: "sent"``; the panel waits for ``bridge/sensor_rooms`` to show the new room.
     """
     await _ws_write(hass, connection, msg, ops.set_sensor_room, msg["sensor"], msg["room_id"])
-
-
-# --- Vacation (holiday) writes (GATED). Admin-only; the opt-in gate is enforced in operations. ---
-
-
-@websocket_api.require_admin
-@_command(
-    {
-        vol.Required("type"): "danfoss_ally_cloud/vacation/set",
-        vol.Required("home"): str,
-        vol.Required("start_date"): str,
-        vol.Required("start_time"): str,
-        vol.Required("end_date"): str,
-        vol.Required("end_time"): str,
-        vol.Required("temperature"): vol.Coerce(float),
-        vol.Optional("rooms"): [dict],
-        vol.Optional("time_zone", default="Europe/Paris"): str,
-        vol.Optional("entry_id"): str,
-    }
-)
-@websocket_api.async_response
-async def ws_vacation_set(hass: HomeAssistant, connection, msg: dict) -> None:
-    await _ws_write(
-        hass,
-        connection,
-        msg,
-        ops.set_vacation,
-        msg["home"],
-        msg["start_date"],
-        msg["start_time"],
-        msg["end_date"],
-        msg["end_time"],
-        msg["temperature"],
-        msg.get("rooms"),
-        msg["time_zone"],
-    )
-
-
-@websocket_api.require_admin
-@_command(
-    {
-        vol.Required("type"): "danfoss_ally_cloud/vacation/set_at_home",
-        vol.Required("home"): str,
-        vol.Required("start_date"): str,
-        vol.Required("end_date"): str,
-        vol.Optional("rooms"): [dict],
-        vol.Optional("time_zone", default="Europe/Paris"): str,
-        vol.Optional("entry_id"): str,
-    }
-)
-@websocket_api.async_response
-async def ws_vacation_set_at_home(hass: HomeAssistant, connection, msg: dict) -> None:
-    await _ws_write(
-        hass,
-        connection,
-        msg,
-        ops.set_vacation_at_home,
-        msg["home"],
-        msg["start_date"],
-        msg["end_date"],
-        msg.get("rooms"),
-        msg["time_zone"],
-    )
-
-
-@websocket_api.require_admin
-@_command(
-    {
-        vol.Required("type"): "danfoss_ally_cloud/vacation/cancel",
-        vol.Required("home"): str,
-        vol.Optional("time_zone", default="Europe/Paris"): str,
-        vol.Optional("entry_id"): str,
-    }
-)
-@websocket_api.async_response
-async def ws_vacation_cancel(hass: HomeAssistant, connection, msg: dict) -> None:
-    await _ws_write(hass, connection, msg, ops.cancel_vacation, msg["home"], msg["time_zone"])
-
-
-@websocket_api.require_admin
-@_command(
-    {
-        vol.Required("type"): "danfoss_ally_cloud/vacation/end",
-        vol.Required("home"): str,
-        vol.Required("temperature"): vol.Coerce(float),
-        vol.Optional("rooms"): [dict],
-        vol.Optional("time_zone", default="Europe/Paris"): str,
-        vol.Optional("entry_id"): str,
-    }
-)
-@websocket_api.async_response
-async def ws_vacation_end(hass: HomeAssistant, connection, msg: dict) -> None:
-    await _ws_write(
-        hass,
-        connection,
-        msg,
-        ops.end_vacation,
-        msg["home"],
-        msg["temperature"],
-        msg.get("rooms"),
-        msg["time_zone"],
-    )
 
 
 @_command(

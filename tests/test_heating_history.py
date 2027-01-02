@@ -119,6 +119,12 @@ def _store(hass: HomeAssistant) -> dict[str, Any]:
     return store
 
 
+def _empty_store(hass: HomeAssistant) -> dict[str, Any]:
+    """Another entry, whose bridges have announced nothing."""
+    comp = MqttCompanionCoordinator(hass, ("zigbee2mqtt",))
+    return build_companion_store(comp, CompanionRoomManager(comp))
+
+
 ZIGBEE_CIRCUIT = f"coordinator:{relay_slug(COORD, '0xEE')}"
 
 
@@ -182,19 +188,25 @@ async def test_relay_known_as_a_device_and_by_the_coordinator_is_listed_once(
     assert circuits[1]["source"] == "coordinator" and len(circuits[1]["rooms"]) == 2
 
 
-async def test_direct_cloud_rooms_are_never_guessed(hass: HomeAssistant) -> None:
-    """The v1 coordinator knows no head -> Tuya room link: rooms are listed as unresolved."""
-    relay = SimpleNamespace(id="r", name="Relais", is_relay=True, is_head=False)
-    coordinator = SimpleNamespace(
-        data={"r": relay},
-        rooms={"g1": SimpleNamespace(name="Salle 1")},
-        relay_rooms={"r": [{"room_id": "9", "name": "Salle 1", "linked": True}]},
-        group_of=lambda _h: None,
-        room_members=lambda _g: (),
+async def test_rooms_of_an_older_bridge_are_never_guessed(hass: HomeAssistant) -> None:
+    """Without the Danfoss room of each head, a room of the same name proves nothing."""
+    store = _store(hass)
+    store["companion"].process_mqtt_message(
+        "danfoss2mqtt/bridge/devices",
+        json.dumps(
+            [
+                _device("devC", "Tete C", home_id="1"),
+                _device("devR", "Relais cloud", "014G2479", home_id="1"),
+            ]
+        ),
     )
-    (circuit,) = heating.circuits_payload({DATA_COORDINATOR: coordinator})["circuits"]
-    assert circuit["rooms"] == []
-    assert circuit["unresolved_rooms"] == [{"room_id": "9", "name": "Salle 1"}]
+    circuit = heating.circuits_payload(store)["circuits"][0]
+    assert circuit["id"] == "relay:devR" and circuit["rooms"] == []
+    assert circuit["unresolved_rooms"] == [
+        {"room_id": "501", "name": "Salle 3"},
+        {"room_id": "502", "name": "Salle 4"},
+        {"room_id": "503", "name": "Salle 5"},
+    ]
 
 
 async def test_cloud_room_of_a_head_is_forgotten_with_it(hass: HomeAssistant) -> None:
@@ -464,10 +476,9 @@ async def test_schema_bounds(hass: HomeAssistant) -> None:
             )
 
 
-async def test_the_account_is_the_one_that_owns_the_circuit(hass: HomeAssistant) -> None:
+async def test_the_entry_is_the_one_that_owns_the_circuit(hass: HomeAssistant) -> None:
     store = _store(hass)
-    empty = SimpleNamespace(data={}, rooms={}, relay_rooms={}, holidays={})
-    entries = {"other": {DATA_COORDINATOR: empty}, ENTRY: store}
+    entries = {"other": _empty_store(hass), ENTRY: store}
     room, unknown = ({"type": "room", "id": i} for i in ("room_1", "none"))
     assert ws._owners(entries, {"circuit": ZIGBEE_CIRCUIT}) == [store]
     assert ws._owners(entries, {"targets": [room]}) == [store]

@@ -29,7 +29,7 @@ from custom_components.danfoss_ally_cloud.mqtt_companion import MqttCompanionCoo
 
 def _head(
     dev_id: str = "h-d2m-1",
-    name: str = "B-0 Chapelle 1",
+    name: str = "Hall head",
     temp: float = 19.5,
     setpoint: float = 20.0,
     valve: float = 40.0,
@@ -59,7 +59,7 @@ def _head(
     )
 
 
-def _sensor(dev_id: str = "s-1", name: str = "A-0 Sonde", temp: float = 20.2) -> DanfossDevice:
+def _sensor(dev_id: str = "s-1", name: str = "Room sensor", temp: float = 20.2) -> DanfossDevice:
     return DanfossDevice(
         id=dev_id,
         name=name,
@@ -114,22 +114,22 @@ async def test_batches_2_3_to_2_5_unified_companion_z2m_and_danfoss2mqtt(
     #    and 1 non-Danfoss Sonoff plug (which must be ignored).
     z2m_devices = [
         {
-            "friendly_name": "A-0 Classe 1 #1",
+            "friendly_name": "Room 1 #1",
             "ieee_address": "0x00158d0001111111",
             "definition": {"vendor": "Danfoss", "model": "014G2461"},
         },
         {
-            "friendly_name": "A-0 Classe 1 #2",
+            "friendly_name": "Room 1 #2",
             "ieee_address": "0x00158d0002222222",
             "definition": {"vendor": "Danfoss", "model": "014G2461"},
         },
         {
-            "friendly_name": "A-0 Sonde Classe 1",
+            "friendly_name": "Room 1 sensor",
             "ieee_address": "0x00158d0003333333",
             "definition": {"vendor": "Danfoss", "model": "014G2480"},
         },
         {
-            "friendly_name": "Prise Sonoff",
+            "friendly_name": "Sonoff plug",
             "ieee_address": "0x9999",
             "definition": {"vendor": "SONOFF", "model": "S26R2ZB"},
         },
@@ -137,7 +137,7 @@ async def test_batches_2_3_to_2_5_unified_companion_z2m_and_danfoss2mqtt(
     companion.process_mqtt_message("zigbee2mqtt/bridge/state", "online")
     companion.process_mqtt_message("zigbee2mqtt/bridge/devices", json.dumps(z2m_devices))
     companion.process_mqtt_message(
-        "zigbee2mqtt/A-0 Classe 1 #1",
+        "zigbee2mqtt/Room 1 #1",
         json.dumps(
             {
                 "local_temperature": 21.0,
@@ -152,7 +152,7 @@ async def test_batches_2_3_to_2_5_unified_companion_z2m_and_danfoss2mqtt(
         ),
     )
     companion.process_mqtt_message(
-        "zigbee2mqtt/A-0 Classe 1 #2",
+        "zigbee2mqtt/Room 1 #2",
         json.dumps(
             {
                 "local_temperature": 21.4,
@@ -167,18 +167,18 @@ async def test_batches_2_3_to_2_5_unified_companion_z2m_and_danfoss2mqtt(
         ),
     )
     companion.process_mqtt_message(
-        "zigbee2mqtt/A-0 Sonde Classe 1",
+        "zigbee2mqtt/Room 1 sensor",
         json.dumps({"temperature": 19.6, "humidity": 52.0, "battery": 98}),
     )
 
     # 2) danfoss2mqtt announces 1 head + 1 native room
-    d2m_head = _head("d2m-h1", "B-0 Chapelle 1", temp=18.5, setpoint=19.0, valve=0.0)
+    d2m_head = _head("d2m-h1", "Hall head", temp=18.5, setpoint=19.0, valve=0.0)
     companion.process_mqtt_message("danfoss2mqtt/bridge/state", '{"state": "online"}')
     companion.process_mqtt_message(
         "danfoss2mqtt/bridge/devices", json.dumps([encode_z2m_descriptor(d2m_head)])
     )
     companion.process_mqtt_message(
-        "danfoss2mqtt/B-0 Chapelle 1",
+        "danfoss2mqtt/Hall head",
         json.dumps(
             {"local_temperature": 18.5, "occupied_heating_setpoint": 19.0, "pi_heating_demand": 0}
         ),
@@ -188,8 +188,8 @@ async def test_batches_2_3_to_2_5_unified_companion_z2m_and_danfoss2mqtt(
         json.dumps(
             [
                 {
-                    "group_id": "g-chapelle",
-                    "name": "B-0 Chapelle",
+                    "group_id": "g-hall",
+                    "name": "Hall",
                     "pid": "03wvrwpv",
                     "members": ["d2m-h1"],
                 }
@@ -213,23 +213,23 @@ async def test_batches_2_3_to_2_5_unified_companion_z2m_and_danfoss2mqtt(
     room_mgr = CompanionRoomManager(companion, feed_external_sensor=True, feed_load_mean=True)
     room_mgr.add_virtual_room(
         CompanionRoomConfig(
-            room_id="z2m-classe-1",
-            name="A-0 Classe 1",
+            room_id="z2m-room-1",
+            name="Room 1",
             head_ids=["0x00158d0001111111", "0x00158d0002222222"],
             sensor_id="0x00158d0003333333",
         )
     )
 
     rooms = room_mgr.build_rooms()
-    assert set(rooms) == {"g-chapelle", "z2m-classe-1"}
+    assert set(rooms) == {"g-hall", "z2m-room-1"}
     # Virtual room temperature comes from linked 014G2480 sensor (19.6 °C), not head mean
-    assert rooms["z2m-classe-1"].temperature == 19.6
+    assert rooms["z2m-room-1"].temperature == 19.6
 
     # Sync telemetry pushes external_measured_room_sensor (1960) and load_room_mean (500)
     stats = await room_mgr.async_sync_telemetry(now=100.0)
     assert stats == {"external_sensor_writes": 2, "load_mean_writes": 2}
-    assert ("zigbee2mqtt/A-0 Classe 1 #1/set", {"external_measured_room_sensor": 1960}) in sent_mqtt
-    assert ("zigbee2mqtt/A-0 Classe 1 #2/set", {"load_room_mean": 500}) in sent_mqtt
+    assert ("zigbee2mqtt/Room 1 #1/set", {"external_measured_room_sensor": 1960}) in sent_mqtt
+    assert ("zigbee2mqtt/Room 1 #2/set", {"load_room_mean": 500}) in sent_mqtt
 
     # Second sync 10s later with no change is a no-op
     sent_mqtt.clear()
@@ -240,24 +240,24 @@ async def test_batches_2_3_to_2_5_unified_companion_z2m_and_danfoss2mqtt(
 
     # If the 014G2480 sensor goes offline, Companion disables external sensor (-8000), once the
     # 5-min per-head floor since the last write (at 100 s) has cleared
-    companion.process_mqtt_message("zigbee2mqtt/A-0 Sonde Classe 1/availability", "offline")
+    companion.process_mqtt_message("zigbee2mqtt/Room 1 sensor/availability", "offline")
     assert (await room_mgr.async_sync_telemetry(now=120.0))["external_sensor_writes"] == 0
     stats_off = await room_mgr.async_sync_telemetry(now=400.0)
     assert stats_off["external_sensor_writes"] == 2
     assert (
-        "zigbee2mqtt/A-0 Classe 1 #1/set",
+        "zigbee2mqtt/Room 1 #1/set",
         {"external_measured_room_sensor": -8000},
     ) in sent_mqtt
 
     # Room setpoint fan-out & weekly schedule fan-out
     sent_mqtt.clear()
-    assert await room_mgr.async_set_room_setpoint("z2m-classe-1", 21.0) == 2
-    assert ("zigbee2mqtt/A-0 Classe 1 #1/set", {"occupied_heating_setpoint": 21.0}) in sent_mqtt
-    assert ("zigbee2mqtt/A-0 Classe 1 #2/set", {"occupied_heating_setpoint": 21.0}) in sent_mqtt
+    assert await room_mgr.async_set_room_setpoint("z2m-room-1", 21.0) == 2
+    assert ("zigbee2mqtt/Room 1 #1/set", {"occupied_heating_setpoint": 21.0}) in sent_mqtt
+    assert ("zigbee2mqtt/Room 1 #2/set", {"occupied_heating_setpoint": 21.0}) in sent_mqtt
 
     sent_mqtt.clear()
     n_sched = await room_mgr.async_set_room_schedule(
-        "z2m-classe-1",
+        "z2m-room-1",
         {"monday": [{"start": "08:00", "end": "17:00"}]},
         comfort_c=21.0,
         setback_c=16.5,
@@ -268,12 +268,12 @@ async def test_batches_2_3_to_2_5_unified_companion_z2m_and_danfoss2mqtt(
 
     # Boiler demand across both bridges
     calling = room_mgr.rooms_calling_for_heat()
-    assert [c["room_id"] for c in calling] == ["z2m-classe-1"]
+    assert [c["room_id"] for c in calling] == ["z2m-room-1"]
 
     # 4) Batch 2.5: Companion store feeds ops_views (rooms_payload & overview_payload) directly
     store = build_companion_store(companion, room_mgr)
     rp = ops_views.rooms_payload(store)
-    assert {r["id"] for r in rp["rooms"]} == {"g-chapelle", "z2m-classe-1"}
+    assert {r["id"] for r in rp["rooms"]} == {"g-hall", "z2m-room-1"}
     ov = ops_views.overview_payload(store)
     assert ov["totals"]["heads"] == 3
 
@@ -307,15 +307,15 @@ def test_batch_2_6_standalone_daemon_and_cli() -> None:
     daemon.start()
     assert published["danfoss2mqtt/bridge/state"] == ("online", True)
 
-    h = _head("h1", "Classe 1")
-    r_state = aggregate_room(Room("g1", "Classe 1", "03wvrwpv", "home-1", ("h1",)), [h])
+    h = _head("h1", "Room 1")
+    r_state = aggregate_room(Room("g1", "Room 1", "03wvrwpv", "home-1", ("h1",)), [h])
     daemon.publish_fleet([h], rooms=[r_state])
     assert "danfoss2mqtt/bridge/devices" in published
     assert "danfoss2mqtt/bridge/rooms" in published
-    assert "danfoss2mqtt/Classe 1" in published
+    assert "danfoss2mqtt/Room 1" in published
 
     # Simulate inbound /set and bridge/request
-    subs["danfoss2mqtt/+/set"]("danfoss2mqtt/Classe 1/set", '{"occupied_heating_setpoint": 20.5}')
+    subs["danfoss2mqtt/+/set"]("danfoss2mqtt/Room 1/set", '{"occupied_heating_setpoint": 20.5}')
     assert set_received == [("h1", {"occupied_heating_setpoint": 20.5})]
 
     subs["danfoss2mqtt/bridge/request/+"](
@@ -410,7 +410,7 @@ async def test_v2_edge_cases_and_migration(
     assert view.grouped_ids == {"0x1111"}
     assert view.room_retired("r1") is False and view.room_retired("missing") is True
     assert view.home_of("missing") is None
-    view.device_home["0x1111"] = "custom-home"
+    companion.device_home["0x1111"] = "custom-home"
     assert view.head_home("0x1111") == "custom-home"
     unsub = view.async_add_listener(lambda: None)
     unsub()
@@ -448,11 +448,11 @@ async def test_v2_edge_cases_and_migration(
         on_device_set=lambda _d, _p: None,
         on_bridge_request=fail_req,
     )
-    daemon_err.publish_fleet([_head("h1", "Classe 1")])
+    daemon_err.publish_fleet([_head("h1", "Room 1")])
     daemon_err._handle_set("wrong/topic", "{}")
     daemon_err._handle_set("danfoss2mqtt/Unknown/set", "{}")
-    daemon_err._handle_set("danfoss2mqtt/Classe 1/set", "{bad")
-    daemon_err._handle_set("danfoss2mqtt/Classe 1/set", "[1, 2]")
+    daemon_err._handle_set("danfoss2mqtt/Room 1/set", "{bad")
+    daemon_err._handle_set("danfoss2mqtt/Room 1/set", "[1, 2]")
     daemon_err._handle_bridge_request("wrong/topic", "{}")
     daemon_err._handle_bridge_request("danfoss2mqtt/bridge/request/act", "[1, 2]")
     daemon_err._handle_bridge_request("danfoss2mqtt/bridge/request/act", "{}")
@@ -478,13 +478,8 @@ async def test_step_1_companion_config_flow_setup_unload_and_storage(
     monkeypatch.setattr(mqtt_mod, "async_subscribe", AsyncMock(return_value=lambda: None))
     monkeypatch.setattr(mqtt_mod, "async_publish", AsyncMock())
 
-    # 1) Config flow via SOURCE_USER menu -> companion
-    menu = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
-    assert menu["type"] is FlowResultType.MENU
-    assert menu["menu_options"] == ["companion", "cloud"]
-    init = await hass.config_entries.flow.async_configure(
-        menu["flow_id"], {"next_step_id": "companion"}
-    )
+    # 1) Config flow, from "Add integration"
+    init = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
     assert init["type"] is FlowResultType.FORM
     assert init["step_id"] == "companion"
     # Empty prefixes rejected
@@ -523,7 +518,7 @@ async def test_step_1_companion_config_flow_setup_unload_and_storage(
     pre_mgr.add_virtual_room(
         CompanionRoomConfig(
             room_id="z2m-room-1",
-            name="Classe Z2M",
+            name="Room Z2M 1",
             head_ids=["0x1111"],
             sensor_id="0x2222",
         )
@@ -640,30 +635,30 @@ async def test_companion_switch_number_and_room_services(
             [
                 {
                     "ieee_address": "0x00000000000a0001",
-                    "friendly_name": "Chapelle-1",
+                    "friendly_name": "Hall-1",
                     "definition": {"vendor": "Danfoss", "model": "014G2461"},
                 },
                 {
-                    "ieee_address": "0xa4c138f86da7457d",
-                    "friendly_name": "Chapelle-Sensor",
+                    "ieee_address": "0x00000000000a0002",
+                    "friendly_name": "Hall-Sensor",
                     "definition": {"vendor": "Danfoss", "model": "014G2480"},
                 },
             ]
         ),
     )
     comp.process_mqtt_message(
-        "zigbee2mqtt/Chapelle-Sensor",
+        "zigbee2mqtt/Hall-Sensor",
         json.dumps({"temperature": 19.25, "humidity": 50.0, "battery": 95}),
     )
 
     # 1) Switch write (child_lock)
-    sw = DanfossSwitch(store["coordinator"], "0x00000000000a0001", SWITCHES[0], None, None, False)
+    sw = DanfossSwitch(store["coordinator"], "0x00000000000a0001", SWITCHES[0])
     assert sw.extra_state_attributes["write_path"] == "mqtt_companion"
     await sw.async_turn_on()
     assert json.loads(pub.call_args.args[2]) == {"keypad_lockout": "lock"}
 
     # 2) Number write (upper bound)
-    num = DanfossHeadBound(store["coordinator"], "0x00000000000a0001", HEAD_BOUNDS[0], None)
+    num = DanfossHeadBound(store["coordinator"], "0x00000000000a0001", HEAD_BOUNDS[0])
     assert num.extra_state_attributes["write_path"] == "mqtt_companion"
     await num.async_set_native_value(23.5)
     assert json.loads(pub.call_args.args[2]) == {"max_heat_setpoint_limit": 23.5}
@@ -674,19 +669,19 @@ async def test_companion_switch_number_and_room_services(
         DOMAIN,
         "companion_set_room",
         {
-            "room_id": "chapelle",
-            "name": "B-0 Chapelle",
+            "room_id": "hall",
+            "name": "Hall",
             "head_ids": ["0x00000000000a0001"],
-            "sensor_id": "0xa4c138f86da7457d",
+            "sensor_id": "0x00000000000a0002",
         },
         blocking=True,
         return_response=True,
     )
-    assert res["room_id"] == "chapelle"
-    assert "chapelle" in store["room_manager"].virtual_rooms
-    # Telemetry sync pushed external_measured_room_sensor=1925 to Chapelle-1
+    assert res["room_id"] == "hall"
+    assert "hall" in store["room_manager"].virtual_rooms
+    # Telemetry sync pushed external_measured_room_sensor=1925 to Hall-1
     assert any(
-        c.args[1] == "zigbee2mqtt/Chapelle-1/set"
+        c.args[1] == "zigbee2mqtt/Hall-1/set"
         and json.loads(c.args[2]).get("external_measured_room_sensor") == 1925
         for c in pub.call_args_list
     )
@@ -699,12 +694,12 @@ async def test_companion_switch_number_and_room_services(
     del_res = await hass.services.async_call(
         DOMAIN,
         "companion_delete_room",
-        {"room_id": "chapelle"},
+        {"room_id": "hall"},
         blocking=True,
         return_response=True,
     )
-    assert del_res == {"room_id": "chapelle", "removed": True}
-    assert "chapelle" not in store["room_manager"].virtual_rooms
+    assert del_res == {"room_id": "hall", "removed": True}
+    assert "hall" not in store["room_manager"].virtual_rooms
 
     assert await hass.config_entries.async_unload(entry.entry_id)
 
@@ -716,7 +711,7 @@ async def test_companion_home_id_grouping_for_isolated_and_virtual_rooms(
     comp = MqttCompanionCoordinator(hass, prefixes=("zigbee2mqtt", "danfoss2mqtt"))
     comp.process_mqtt_message(
         "danfoss2mqtt/bridge/holidays",
-        json.dumps({"home_ab": {"name": "Batiment A - B"}}),
+        json.dumps({"home_1": {"name": "Home 1"}}),
     )
     comp.process_mqtt_message(
         "danfoss2mqtt/bridge/devices",
@@ -724,9 +719,9 @@ async def test_companion_home_id_grouping_for_isolated_and_virtual_rooms(
             [
                 {
                     "ieee_address": "0x1111",
-                    "friendly_name": "A-0 A03",
+                    "friendly_name": "Room 3",
                     "definition": {"vendor": "Danfoss", "model": "014G2461"},
-                    "danfoss": {"dev_id": "bf_iso_1", "home_id": "home_ab"},
+                    "danfoss": {"dev_id": "bf_iso_1", "home_id": "home_1"},
                 }
             ]
         ),
@@ -737,7 +732,7 @@ async def test_companion_home_id_grouping_for_isolated_and_virtual_rooms(
             [
                 {
                     "ieee_address": "0x2222",
-                    "friendly_name": "B-0 Chapelle-1",
+                    "friendly_name": "Hall Z2M",
                     "definition": {"vendor": "Danfoss", "model": "014G2461"},
                 }
             ]
@@ -746,16 +741,16 @@ async def test_companion_home_id_grouping_for_isolated_and_virtual_rooms(
     mgr = CompanionRoomManager(comp)
     mgr.add_virtual_room(
         CompanionRoomConfig(
-            room_id="b0_chapelle",
-            name="B-0 Chapelle",
+            room_id="hall",
+            name="Hall",
             head_ids=["0x2222"],
-            home_id="home_ab",
+            home_id="home_1",
         )
     )
     view = build_companion_store(comp, mgr)["coordinator"]
-    assert view.head_home("bf_iso_1") == "home_ab"
-    assert view.home_of("b0_chapelle") == "home_ab"
-    assert view.head_home("0x2222") == "home_ab"
+    assert view.head_home("bf_iso_1") == "home_1"
+    assert view.home_of("hall") == "home_1"
+    assert view.head_home("0x2222") == "home_1"
 
 
 async def test_virtual_room_load_balancing_uses_load_estimate(
@@ -822,8 +817,8 @@ async def test_virtual_room_load_balancing_uses_load_estimate(
     mgr = CompanionRoomManager(comp, feed_load_mean=True)
     mgr.add_virtual_room(
         CompanionRoomConfig(
-            room_id="chapelle",
-            name="B-0 Chapelle",
+            room_id="hall",
+            name="Hall",
             head_ids=["0x11", "0x22", "0x33", "0x44"],
         )
     )
@@ -907,7 +902,7 @@ async def test_companion_bridge_connectivity_binary_sensors(
             [
                 {
                     "ieee_address": "bf_head_1",
-                    "friendly_name": "Salle 1",
+                    "friendly_name": "Room 1",
                     "definition": {"vendor": "Danfoss", "model": "014G2461"},
                 }
             ]
@@ -946,7 +941,6 @@ async def test_companion_room_sensors_and_relays_get_entities_when_they_arrive(
         CONNECTION_MODE_MQTT_COMPANION,
         DOMAIN,
     )
-    from custom_components.danfoss_ally_cloud.device_links import find_device
 
     monkeypatch.setattr(mqtt_mod, "async_wait_for_mqtt_client", AsyncMock(return_value=True))
     monkeypatch.setattr(mqtt_mod, "async_subscribe", AsyncMock(return_value=lambda: None))
@@ -983,7 +977,7 @@ async def test_companion_room_sensors_and_relays_get_entities_when_they_arrive(
     comp.process_mqtt_message(f"danfoss2mqtt/{relay.name}/availability", "online")
     comp.process_mqtt_message(
         "danfoss2mqtt/bridge/relays",
-        json.dumps({relay.id: [{"room_id": 7, "name": "Salle 1", "linked": True}]}),
+        json.dumps({relay.id: [{"room_id": 7, "name": "Room 1", "linked": True}]}),
     )
     await hass.async_block_till_done()
 
@@ -999,9 +993,9 @@ async def test_companion_room_sensors_and_relays_get_entities_when_they_arrive(
     assert state_of("binary_sensor", f"{relay.id}_boiler_relay") == "on"
     assert state_of("sensor", f"{relay.id}_relay_rooms") == "1"
     # Each has its device, found by the identifier the side panel uses.
-    devices = dr.async_get(hass)
-    assert find_device(devices, entry.entry_id, sensor.id) is not None
-    assert find_device(devices, entry.entry_id, relay.id) is not None
+    devices = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    identifiers = set().union(*(device.identifiers for device in devices))
+    assert {(DOMAIN, sensor.id), (DOMAIN, relay.id)} <= identifiers
 
     # A later fleet update does not create them twice.
     before = len(registry.entities)
@@ -1046,7 +1040,7 @@ async def test_companion_cloud_heads_get_their_readings_z2m_heads_do_not(
     await hass.async_block_till_done()
 
     comp: MqttCompanionCoordinator = hass.data[DOMAIN][entry.entry_id]["companion"]
-    cloud = _head("bf-cloud-1", "Salle Cloud")
+    cloud = _head("bf-cloud-1", "Room Cloud")
     comp.process_mqtt_message("danfoss2mqtt/bridge/state", '{"state": "online"}')
     comp.process_mqtt_message(
         "danfoss2mqtt/bridge/devices", json.dumps([encode_z2m_descriptor(cloud)])
@@ -1064,20 +1058,21 @@ async def test_companion_cloud_heads_get_their_readings_z2m_heads_do_not(
         ),
     )
     comp.process_mqtt_message(f"danfoss2mqtt/{cloud.name}/availability", "online")
+    comp.process_mqtt_message("zigbee2mqtt/bridge/state", '{"state": "online"}')
     comp.process_mqtt_message(
         "zigbee2mqtt/bridge/devices",
         json.dumps(
             [
                 {
                     "ieee_address": "0x00000000000a0001",
-                    "friendly_name": "Salle Zigbee",
+                    "friendly_name": "Room Zigbee",
                     "definition": {"vendor": "Danfoss", "model": "014G2461"},
                 }
             ]
         ),
     )
     comp.process_mqtt_message(
-        "zigbee2mqtt/Salle Zigbee", json.dumps({"local_temperature": 18.0, "pi_heating_demand": 35})
+        "zigbee2mqtt/Room Zigbee", json.dumps({"local_temperature": 18.0, "pi_heating_demand": 35})
     )
     await hass.async_block_till_done()
 

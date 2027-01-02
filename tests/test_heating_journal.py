@@ -8,7 +8,6 @@ from __future__ import annotations
 import asyncio
 import copy
 from datetime import date, datetime, timedelta
-from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
@@ -41,6 +40,7 @@ from .test_heating_history import (
     ENTRY,
     ZIGBEE_CIRCUIT,
     _Connection,
+    _empty_store,
     _midnight,
     _register,
     _store,
@@ -292,7 +292,7 @@ async def test_long_texts_are_refused_by_the_schema(hass: HomeAssistant) -> None
 async def test_a_note_can_be_corrected_once_the_radiator_is_gone(hass: HomeAssistant) -> None:
     store = await _setup(hass)
     change = await _add(hass, _radiator())
-    store[DATA_COORDINATOR] = SimpleNamespace(data={}, rooms={}, relay_rooms={})
+    store["companion"].process_mqtt_message("zigbee2mqtt/bridge/devices", "[]")
     fixed = await _call(
         hass, ws.ws_heating_journal_update, change=change, **_radiator(note="replaced")
     )
@@ -302,11 +302,10 @@ async def test_a_note_can_be_corrected_once_the_radiator_is_gone(hass: HomeAssis
     assert moved.errors[1][0] == "unknown_target"
 
 
-async def test_the_account_is_the_one_that_holds_the_adjustment(hass: HomeAssistant) -> None:
+async def test_the_entry_is_the_one_that_holds_the_adjustment(hass: HomeAssistant) -> None:
     store = await _setup(hass)
     change = await _add(hass, _curve())
-    empty = SimpleNamespace(data={}, rooms={}, relay_rooms={}, holidays={})
-    entries = {"other": {DATA_COORDINATOR: empty}, ENTRY: store}
+    entries = {"other": _empty_store(hass), ENTRY: store}
     assert ws._owners(entries, {"change": change}) == [store]
     assert ws._owners(entries, {"change": "none"}) == []
 

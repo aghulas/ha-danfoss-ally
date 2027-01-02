@@ -1,315 +1,103 @@
-"""Tests for HACS / HA Quality Scale enhancements:
-- manifest.json loggers & non-pinned dependency bounds,
-- reconfigure config flow step,
-- HA Repairs issues (offline gateways, active head faults, auto-clear & unload cleanup),
-- typed ``entry.runtime_data`` (DanfossRuntimeData).
-"""
+"""HACS / quality scale: the manifest, and the Repairs notices about a head's faults."""
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
-from unittest.mock import patch
 
-from homeassistant.config_entries import SOURCE_RECONFIGURE
 from homeassistant.core import HomeAssistant
-from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import issue_registry as ir
-from pydanfoss_cloud import CloudAuthError, CloudError, DanfossDevice
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pydanfoss_cloud import DanfossDevice
 
-from custom_components.danfoss_ally_cloud import DanfossRuntimeData
-from custom_components.danfoss_ally_cloud.const import (
-    CONF_CH_KEY,
-    CONF_COUNTRY_CODE,
-    CONF_DEVICE_ID,
-    CONF_PASSWORD,
-    CONF_REGION,
-    CONF_SIGN_KEY,
-    CONF_USERNAME,
-    DATA_COORDINATOR,
-    DOMAIN,
-)
-from custom_components.danfoss_ally_cloud.repairs import (
-    _ACTIVE_ISSUES,
-    _opaque,
-    clear_repairs,
-    sync_repairs,
-)
-from tests.common import FakeCloudClient, head
+from custom_components.danfoss_ally_cloud.repairs import _ACTIVE_ISSUES, clear_repairs, sync_repairs
+
+from .common import CLOUD, DOMAIN, Bridges, announced
+
+_ROOT = Path(__file__).resolve().parent.parent
+_FAULT = {"code": "E12", "label": "radio communication error"}
 
 
-def _issue_id(key: str, entry_id: str, dev_id: str) -> str:
-    return f"{key}_{entry_id}_{_opaque(entry_id, dev_id)}"
-
-
-_COMP_DIR = Path(__file__).resolve().parent.parent / "custom_components" / "danfoss_ally_cloud"
-
-_ENTRY_DATA = {
-    CONF_USERNAME: "user@example.test",
-    CONF_PASSWORD: "old-password",
-    CONF_COUNTRY_CODE: "33",
-    CONF_REGION: "eu",
-    CONF_SIGN_KEY: "com.danfoss.ally_00:11_a_b",
-    CONF_DEVICE_ID: "dev1234567890",
-    CONF_CH_KEY: "abcd1234",
-}
-
-
-# Requirements kept on an exact version on purpose: the local tunnel rides tinytuya for a
-# reverse-engineered protocol, and nothing here would catch a behaviour change of a new release.
-_EXACT_PINS = {"tinytuya"}
-
-
-def test_manifest_loggers_and_requirements() -> None:
-    """manifest.json declares loggers; requirements are ranges, except the deliberate exact
-    pins (``_EXACT_PINS``), which stay pinned."""
-    manifest = json.loads((_COMP_DIR / "manifest.json").read_text(encoding="utf-8"))
-    assert "custom_components.danfoss_ally_cloud" in manifest.get("loggers", [])
-    for req in manifest["requirements"]:
-        name = req.split("=")[0].split(">")[0].split("<")[0].strip()
-        if name in _EXACT_PINS:
-            assert "==" in req, f"{name} must stay on an exact version: {req}"
-        else:
-            assert "==" not in req, f"Avoid strict pin in HACS manifest: {req}"
-
-
-def test_reconfigure_and_issue_translations_present() -> None:
-    """Reconfigure and Repairs translation keys exist in strings.json, en.json and fr.json."""
-    for rel in ("strings.json", "translations/en.json", "translations/fr.json"):
-        data = json.loads((_COMP_DIR / rel).read_text(encoding="utf-8"))
-        assert "reconfigure" in data["config"]["step"]
-        assert "reconfigure_successful" in data["config"]["abort"]
-        assert "gateway_offline" in data["issues"]
-        assert "head_fault" in data["issues"]
-        assert "duplicate_cloud_provider" in data["issues"]
-
-
-async def test_reconfigure_flow_updates_and_preserves_blank_secrets(hass: HomeAssistant) -> None:
-    """Reconfigure validates via CloudClient, updates changed fields, keeps blank secrets."""
-    entry = MockConfigEntry(domain=DOMAIN, data=dict(_ENTRY_DATA), unique_id="user@example.test")
-    entry.add_to_hass(hass)
-
-    result = await hass.config_entries.flow.async_init(
-        DOMAIN,
-        context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id},
+def test_manifest() -> None:
+    manifest = json.loads(
+        (_ROOT / "custom_components" / DOMAIN / "manifest.json").read_text(encoding="utf-8")
     )
-    assert result["type"] is FlowResultType.FORM
-    assert result["step_id"] == "reconfigure"
-
-    # Auth error
-    with patch(
-        "custom_components.danfoss_ally_cloud.config_flow.CloudClient",
-        return_value=FakeCloudClient(validate_exc=CloudAuthError("bad")),
-    ):
-        res_err = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {CONF_COUNTRY_CODE: "33", CONF_REGION: "eu", CONF_PASSWORD: "wrong"},
-        )
-    assert res_err["type"] is FlowResultType.FORM
-    assert res_err["errors"] == {"base": "invalid_auth"}
-
-    # Network error
-    with patch(
-        "custom_components.danfoss_ally_cloud.config_flow.CloudClient",
-        return_value=FakeCloudClient(validate_exc=CloudError("net")),
-    ):
-        res_net = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {CONF_COUNTRY_CODE: "33", CONF_REGION: "eu"},
-        )
-    assert res_net["errors"] == {"base": "cannot_connect"}
-
-    # Unexpected error
-    with patch(
-        "custom_components.danfoss_ally_cloud.config_flow.CloudClient",
-        return_value=FakeCloudClient(validate_exc=RuntimeError("boom")),
-    ):
-        res_unk = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {CONF_COUNTRY_CODE: "33", CONF_REGION: "eu"},
-        )
-    assert res_unk["errors"] == {"base": "unknown"}
-
-    # Success: change region + ch_key, leave password/sign_key/device_id blank
-    with (
-        patch(
-            "custom_components.danfoss_ally_cloud.config_flow.CloudClient",
-            return_value=FakeCloudClient(),
-        ),
-        patch.object(hass.config_entries, "async_reload", return_value=True),
-    ):
-        res_ok = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {
-                CONF_COUNTRY_CODE: "45",
-                CONF_REGION: "us",
-                CONF_CH_KEY: "newchkey",
-            },
-        )
-    assert res_ok["type"] is FlowResultType.ABORT
-    assert res_ok["reason"] == "reconfigure_successful"
-    assert entry.data[CONF_COUNTRY_CODE] == "45"
-    assert entry.data[CONF_REGION] == "us"
-    assert entry.data[CONF_CH_KEY] == "newchkey"
-    assert entry.data[CONF_PASSWORD] == "old-password"
-    assert entry.data[CONF_SIGN_KEY] == _ENTRY_DATA[CONF_SIGN_KEY]
+    assert manifest["domain"] == DOMAIN
+    assert manifest["config_flow"] is True
+    assert manifest["iot_class"] == "local_push"
+    assert "mqtt" in manifest["after_dependencies"]
+    assert f"custom_components.{DOMAIN}" in manifest["loggers"]
+    # One requirement, as a range: an exact version would conflict with other integrations.
+    (requirement,) = manifest["requirements"]
+    assert requirement.startswith("pydanfoss-cloud>=") and ",<" in requirement
 
 
-def test_repairs_lifecycle_and_cleanup(hass: HomeAssistant) -> None:
-    """Repairs issues appear for offline gateways / faulty heads and auto-clear on recovery."""
-    reg = ir.async_get(hass)
-    gw_off = DanfossDevice(
-        id="gw1", name="Gateway A", category="gateway", product_id="gw", online=False
+def test_hacs_name_is_the_integration_name() -> None:
+    hacs = json.loads((_ROOT / "hacs.json").read_text(encoding="utf-8"))
+    manifest = json.loads(
+        (_ROOT / "custom_components" / DOMAIN / "manifest.json").read_text(encoding="utf-8")
     )
-    head_faulty = DanfossDevice(
-        id="h1",
-        name="Class 1",
-        category="head",
-        product_id="03wvrwpv",
-        online=True,
-        faults=[{"code": "E12", "label": "radio communication error"}],
+    assert hacs["name"] == manifest["name"]
+
+
+def _notices(hass: HomeAssistant) -> list[ir.IssueEntry]:
+    return [i for i in ir.async_get(hass).issues.values() if i.domain == DOMAIN]
+
+
+async def _faulty_head(bridges: Bridges) -> None:
+    await bridges.online(CLOUD)
+    await bridges.push(f"{CLOUD}/bridge/devices", [announced("h1")])
+    await bridges.push(f"{CLOUD}/h1/availability", "online")
+    await _faults(bridges, _FAULT)
+
+
+async def _faults(bridges: Bridges, *faults: dict[str, str]) -> None:
+    await bridges.push(
+        f"{CLOUD}/h1", {"local_temperature": 20.0, "danfoss": {"faults": list(faults)}}
     )
 
-    sync_repairs(hass, "entry1", {"gw1": gw_off, "h1": head_faulty})
-    assert reg.async_get_issue(DOMAIN, _issue_id("gateway_offline", "entry1", "gw1")) is not None
-    assert reg.async_get_issue(DOMAIN, _issue_id("head_fault", "entry1", "h1")) is not None
 
-    # Gateway recovers, head still faulty
-    gw_on = DanfossDevice(
-        id="gw1", name="Gateway A", category="gateway", product_id="gw", online=True
-    )
-    sync_repairs(hass, "entry1", {"gw1": gw_on, "h1": head_faulty})
-    assert reg.async_get_issue(DOMAIN, _issue_id("gateway_offline", "entry1", "gw1")) is None
-    assert reg.async_get_issue(DOMAIN, _issue_id("head_fault", "entry1", "h1")) is not None
-
-    # Unload cleanup removes remaining issue
-    clear_repairs(hass, "entry1")
-    assert reg.async_get_issue(DOMAIN, _issue_id("head_fault", "entry1", "h1")) is None
+async def test_head_fault_is_raised_then_cleared(hass: HomeAssistant, bridges: Bridges) -> None:
+    await _faulty_head(bridges)
+    (notice,) = _notices(hass)
+    assert notice.translation_key == "head_fault"
+    assert notice.severity is ir.IssueSeverity.WARNING
+    assert notice.translation_placeholders == {
+        "name": "h1",
+        "faults": "E12 (radio communication error)",
+    }
+    await _faults(bridges)
+    assert _notices(hass) == []
 
 
-def test_head_fault_issue_cleared_when_fault_resolves(hass: HomeAssistant) -> None:
-    """A head's fault issue is deleted as soon as the head reports no fault while online."""
-    reg = ir.async_get(hass)
-    faulty = DanfossDevice(
-        id="h1",
-        name="Class 1",
-        category="head",
-        product_id="03wvrwpv",
-        online=True,
-        faults=[{"code": "E12", "label": "radio communication error"}],
-    )
-    sync_repairs(hass, "entry1", {"h1": faulty})
-    assert reg.async_get_issue(DOMAIN, _issue_id("head_fault", "entry1", "h1")) is not None
-
-    healed = DanfossDevice(
-        id="h1", name="Class 1", category="head", product_id="03wvrwpv", online=True, faults=[]
-    )
-    sync_repairs(hass, "entry1", {"h1": healed})
-    assert reg.async_get_issue(DOMAIN, _issue_id("head_fault", "entry1", "h1")) is None
-
-    clear_repairs(hass, "entry1")
-
-
-def test_head_fault_issue_reaped_after_restart(hass: HomeAssistant) -> None:
-    """A fault issue persisted across an HA restart is reaped on the first fault-free online read.
-
-    ``_ACTIVE_ISSUES`` lives only in memory, so after a restart it no longer knows about an issue
-    still sitting in ``repairs.issue_registry``. The ``previous - current`` diff alone would never
-    clear it; the explicit ``fault == 0`` delete must. Here we create the issue, wipe the in-memory
-    tracking to mimic the restart, and verify a healthy online head still clears it.
-    """
-    reg = ir.async_get(hass)
-    faulty = DanfossDevice(
-        id="h1",
-        name="Class 1",
-        category="head",
-        product_id="03wvrwpv",
-        online=True,
-        faults=[{"code": "E12", "label": "radio communication error"}],
-    )
-    sync_repairs(hass, "entry1", {"h1": faulty})
-    assert reg.async_get_issue(DOMAIN, _issue_id("head_fault", "entry1", "h1")) is not None
-
-    # Mimic a Home Assistant restart: the issue persists in the registry, the in-memory set is gone.
-    _ACTIVE_ISSUES.pop("entry1", None)
-    assert reg.async_get_issue(DOMAIN, _issue_id("head_fault", "entry1", "h1")) is not None
-
-    healed = DanfossDevice(
-        id="h1", name="Class 1", category="head", product_id="03wvrwpv", online=True, faults=[]
-    )
-    sync_repairs(hass, "entry1", {"h1": healed})
-    assert reg.async_get_issue(DOMAIN, _issue_id("head_fault", "entry1", "h1")) is None
-
-    clear_repairs(hass, "entry1")
-
-
-def test_head_fault_issue_kept_while_head_offline(hass: HomeAssistant) -> None:
-    """An offline head with no reported fault must NOT clear a persisted fault issue.
-
-    Fault is unknown while the head is unreachable, so we never fabricate a resolution: the issue is
-    left in place until the head comes back online and reads ``fault == 0``.
-    """
-    reg = ir.async_get(hass)
-    faulty = DanfossDevice(
-        id="h1",
-        name="Class 1",
-        category="head",
-        product_id="03wvrwpv",
-        online=True,
-        faults=[{"code": "E12", "label": "radio communication error"}],
-    )
-    sync_repairs(hass, "entry1", {"h1": faulty})
-    assert reg.async_get_issue(DOMAIN, _issue_id("head_fault", "entry1", "h1")) is not None
-
-    # Restart wipes in-memory tracking; head is now offline with no fault data.
-    _ACTIVE_ISSUES.pop("entry1", None)
-    offline = DanfossDevice(
-        id="h1", name="Class 1", category="head", product_id="03wvrwpv", online=False, faults=[]
-    )
-    sync_repairs(hass, "entry1", {"h1": offline})
-    assert reg.async_get_issue(DOMAIN, _issue_id("head_fault", "entry1", "h1")) is not None
-
-    clear_repairs(hass, "entry1")
-
-
-async def test_setup_entry_sets_typed_runtime_data(hass: HomeAssistant) -> None:
-    """async_setup_entry populates entry.runtime_data alongside hass.data."""
-    entry = MockConfigEntry(domain=DOMAIN, data=dict(_ENTRY_DATA), unique_id="user@example.test")
-    entry.add_to_hass(hass)
-
-    with (
-        patch(
-            "custom_components.danfoss_ally_cloud.CloudClient",
-            return_value=FakeCloudClient(devices=[head("h1", "Salle 1")]),
-        ),
-        patch(
-            "custom_components.danfoss_ally_cloud.async_register_frontend",
-            return_value=None,
-        ),
-    ):
-        assert await hass.config_entries.async_setup(entry.entry_id)
-        await hass.async_block_till_done()
-
-    assert isinstance(entry.runtime_data, DanfossRuntimeData)
-    assert entry.runtime_data.coordinator is hass.data[DOMAIN][entry.entry_id][DATA_COORDINATOR]
-
-    assert await hass.config_entries.async_unload(entry.entry_id)
+async def test_notices_go_with_the_entry(hass: HomeAssistant, bridges: Bridges) -> None:
+    await _faulty_head(bridges)
+    assert len(_notices(hass)) == 1
+    assert await hass.config_entries.async_unload(bridges.entry.entry_id)
     await hass.async_block_till_done()
+    assert _notices(hass) == []
 
 
-def test_password_and_installation_secrets_are_masked_in_every_form() -> None:
-    """The password and the three installation secrets are typed in a masked field in the
-    user, reauth and reconfigure steps: never shown on screen."""
-    import inspect
+async def test_fault_kept_by_home_assistant_over_a_restart(
+    hass: HomeAssistant, bridges: Bridges
+) -> None:
+    """The integration no longer knows the notice: it still goes at the first read without fault,
+    and not before (an offline head says nothing of its faults)."""
+    await _faulty_head(bridges)
+    await bridges.push(f"{CLOUD}/h1/availability", "offline")
+    _ACTIVE_ISSUES.pop(bridges.entry.entry_id)
+    await _faults(bridges)
+    assert len(_notices(hass)) == 1
 
-    from homeassistant.helpers.selector import TextSelector, TextSelectorType
+    await bridges.push(f"{CLOUD}/h1/availability", "online")
+    assert _notices(hass) == []
 
-    from custom_components.danfoss_ally_cloud import config_flow
 
-    assert isinstance(config_flow._SECRET, TextSelector)
-    assert config_flow._SECRET.config["type"] == TextSelectorType.PASSWORD
-    src = inspect.getsource(config_flow)
-    for key in ("CONF_PASSWORD", "CONF_SIGN_KEY", "CONF_DEVICE_ID", "CONF_CH_KEY"):
-        assert f"({key}): str" not in src, f"{key} is typed in clear text in a form"
-        assert f"({key}): _SECRET" in src
+def test_offline_gateway_notice(hass: HomeAssistant) -> None:
+    def gateway(online: bool) -> dict[str, DanfossDevice]:
+        return {"gw": DanfossDevice(id="gw", name="Gateway", category="gateway", online=online)}
+
+    sync_repairs(hass, "entry", gateway(False))
+    assert [n.translation_key for n in _notices(hass)] == ["gateway_offline"]
+    sync_repairs(hass, "entry", gateway(True))
+    assert _notices(hass) == []
+    clear_repairs(hass, "entry")

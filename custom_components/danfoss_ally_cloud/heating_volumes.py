@@ -33,13 +33,13 @@ MAX_NAME_LENGTH = 60
 Volume = dict[str, Any]
 
 
-def _storage(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
+def storage(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
     return Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}.heating_volumes", atomic_writes=True)
 
 
 async def async_remove(hass: HomeAssistant, entry_id: str) -> None:
     """Delete the volumes of a removed config entry."""
-    await _storage(hass, entry_id).async_remove()
+    await storage(hass, entry_id).async_remove()
 
 
 async def async_setup(hass: HomeAssistant, store: dict, entry_id: str) -> None:
@@ -77,7 +77,7 @@ class HeatingVolumes:
         self.volumes: dict[str, Volume] = {}
 
     async def async_load(self) -> None:
-        data = await _storage(self._hass, self._entry_id).async_load()
+        data = await storage(self._hass, self._entry_id).async_load()
         self.volumes = {
             volume["id"]: {
                 "id": volume["id"],
@@ -89,7 +89,7 @@ class HeatingVolumes:
 
     async def _save(self, volumes: dict[str, Volume]) -> None:
         data = {"volumes": list(volumes.values())}
-        if not await async_save(self._hass, lambda: _storage(self._hass, self._entry_id), data):
+        if not await async_save(self._hass, lambda: storage(self._hass, self._entry_id), data):
             raise OperationError("volumes_not_saved", "the heating volumes were not written")
         self.volumes = volumes
 

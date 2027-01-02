@@ -1,530 +1,413 @@
-"""Fleet overview (contract §3.6, axis D): read-only aggregation from the coordinator cache."""
+"""Fleet overview (contract §3.6): aggregation of what the bridges published."""
 
-from pydanfoss_cloud import DanfossDevice
-from pydanfoss_cloud.rooms import Room, aggregate_room
+from __future__ import annotations
 
+from typing import Any
+
+import pytest
+
+from custom_components.danfoss_ally_cloud import companion_relays, ops_views
 from custom_components.danfoss_ally_cloud import operations as ops
-from custom_components.danfoss_ally_cloud.const import DATA_COORDINATOR, DATA_OFFLINE
-from custom_components.danfoss_ally_cloud.offline_tracker import OfflineTracker
+from custom_components.danfoss_ally_cloud.companion_rooms import CompanionRoomConfig
 
-from .common import head, relay
+from .common import CLOUD, ROOMS, Z2M, Bridges, announced
 
-
-def _gateway(dev_id="gw-1", name="Gateway", online=True) -> DanfossDevice:
-    return DanfossDevice(id=dev_id, name=name, category="gateway", online=online)
-
-
-class _Coord:
-    """Minimal coordinator with a two-room, one-gateway, one-relay single home."""
-
-    def __init__(self):
-        a = head("a", "Salle 1 #1", online=True, battery=90.0)
-        b = head("b", "Salle 1 #2", online=False)  # offline
-        c = head(
-            "c",
-            "Salle 2 #1",
-            online=True,
-            battery=95.0,
-            heat_request=True,
-            window_open=True,
-            faults=[{"code": "E14", "bit": 13, "label": "low battery"}],
-        )
-        gw = _gateway()
-        r = relay("r", "Boiler relay", on=True)
-        self.data = {d.id: d for d in (a, b, c, gw, r)}
-        self.rooms = {
-            "g1": aggregate_room(Room("g1", "Salle 1", "03wvrwpv", "h1", ("a", "b")), [a, b]),
-            "g2": aggregate_room(Room("g2", "Salle 2", "03wvrwpv", "h1", ("c",)), [c]),
-        }
-        self._group = {"a": "g1", "b": "g1", "c": "g2"}
-        self._home = {"g1": "h1", "g2": "h1"}
-        self.holidays = {"h1": {"gid": "h1", "name": "School", "active": True}}
-        self.relay_rooms = {
-            "r": [
-                {"room_id": "g1", "name": "Salle 1", "linked": True},
-                {"room_id": "g2", "name": "Salle 2", "linked": False},
-            ]
-        }
-        self.hass = None  # no entity registry -> climate ids resolve to None
-        self.device_home = {"a": "h1", "b": "h1", "c": "h1"}
-        self.home_rooms: dict = {}
-
-    def group_of(self, head_id):
-        return self._group.get(head_id)
-
-    def head_home(self, dev_id):
-        return self.device_home.get(dev_id)
-
-    def home_of(self, group_id):
-        return self._home.get(group_id)
+T0 = 1_700_000_000.0
+IDLE = {
+    "local_temperature": 20.0,
+    "occupied_heating_setpoint": 19.0,
+    "running_state": "idle",
+    "pi_heating_demand": 0,
+    "battery": 90,
+}
 
 
-def _store():
-    coord = _Coord()
-    return {DATA_COORDINATOR: coord}, coord
+def _device(dev_id: str, name: str, **kw: Any) -> dict[str, Any]:
+    return {**announced(dev_id, **kw), "friendly_name": name}
 
 
-def test_low_battery_head():
-    assert ops._low_battery_head({"faults": [{"code": "E14"}]}) is True
-    assert ops._low_battery_head({"faults": [{"code": "E15"}]}) is True
-    assert ops._low_battery_head({"battery": 8}) is True
-    assert ops._low_battery_head({"battery": 90, "faults": []}) is False
-    assert ops._low_battery_head({"battery": None, "faults": []}) is False
+def _relay(dev_id: str, name: str, **danfoss: Any) -> dict[str, Any]:
+    return _device(
+        dev_id, name, model="014G2479", category="relay", product_id="ypieax1h", **danfoss
+    )
 
 
-def test_overview_shape_and_homes():
-    store, _ = _store()
-    data = ops.overview_payload(store)
-    assert len(data["homes"]) == 1
-    home = data["homes"][0]
-    assert home["gid"] == "h1" and home["name"] == "School"
-    assert home["holiday_active"] is True
-    assert [g["device_id"] for g in home["gateways"]] == ["gw-1"]
-    assert home["gateways"][0]["online"] is True
+def _sensor(dev_id: str, name: str, **danfoss: Any) -> dict[str, Any]:
+    return _device(
+        dev_id, name, model="014G2480", category="sensor", product_id="mxzo5rhf", **danfoss
+    )
 
 
-def test_overview_room_health_counts():
-    store, _ = _store()
-    rooms = {r["id"]: r for r in ops.overview_payload(store)["homes"][0]["rooms"]}
-    assert rooms["g1"]["offline"] == 1 and rooms["g1"]["low_battery"] == 0
-    assert rooms["g2"]["low_battery"] == 1  # E14
-    assert rooms["g2"]["heating"] is True and rooms["g2"]["window_open"] is True
-    assert rooms["g2"]["faults"] == 1
+def _link(room_id: int, name: str, linked: bool = True) -> dict[str, Any]:
+    return {"room_id": room_id, "name": name, "linked": linked}
 
 
-def test_overview_relays_and_totals():
-    store, _ = _store()
-    data = ops.overview_payload(store)
-    relays = data["homes"][0]["relays"]
-    assert len(relays) == 1 and relays[0]["on"] is True
-    assert relays[0]["linked_rooms"] == 1  # only g1 is linked
-    totals = data["totals"]
-    assert totals == {
-        "homes": 1,
-        "gateways": 1,
-        "rooms": 2,
-        "heads": 3,
-        "offline": 1,
-        "low_battery": 1,
-        "heating": 2,
-        "faults": 1,
-        "relays_on": 1,
+DEVICES = [
+    # Home h1: one group (a, b) and two heads without a group.
+    _device("a", "Salle 1 #1", home_id="h1"),
+    _device("b", "Salle 1 #2", home_id="h1"),
+    _device("s1", "A-1 Office", home_id="h1", room_id="402"),
+    _device("s2", "A-1 Sas", home_id="h1"),
+    # Home h2: one group (x, y) and two heads without a group.
+    _device("x", "B-0 Hall #1", home_id="h2"),
+    _device("y", "B-0 Hall #2", home_id="h2"),
+    _device("s3", "C-1 Lab", home_id="h2"),
+    _device("s4", "C-0 Store", home_id="h2"),
+    _relay("r1", "Relay 1", home_id="h1"),
+    _relay("r2", "Relay 2", home_id="h2"),
+]
+# The relay -> room link carries the app's room ids, unknown to the schedule groups.
+RELAYS = {
+    "r1": [_link(401, "Salle 1"), _link(402, "Bureau")],
+    "r2": [
+        _link(501, "b-0 hall"),
+        _link(502, "Unknown room"),
+        _link(503, "Annexe"),
+        _link(401, "Salle 1", False),
+    ],
+}
+
+
+async def _fleet(
+    bridges: Bridges,
+    devices: list[dict[str, Any]] | None = None,
+    relays: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Two homes, each with a group, two heads without a group and a boiler relay."""
+    await bridges.online()
+    await bridges.push(f"{CLOUD}/bridge/devices", DEVICES if devices is None else devices)
+    await bridges.push(
+        f"{CLOUD}/bridge/rooms",
+        [
+            {"group_id": "g1", "name": "Salle 1", "home_id": "h1", "members": ["a", "b"]},
+            {"group_id": "g2", "name": "B-0 Hall", "home_id": "h2", "members": ["x", "y"]},
+        ],
+    )
+    await bridges.push(
+        f"{CLOUD}/bridge/holidays",
+        {"h1": {"name": "School", "active": True}, "h2": {"name": "Building 2", "active": False}},
+    )
+    await bridges.push(f"{CLOUD}/bridge/relays", RELAYS if relays is None else relays)
+    low = [{"code": "E02", "bit": 1, "label": "valve fault"}]
+    states = {
+        "Salle 1 #1": {**IDLE, "running_state": "heat", "window_open": True},
+        "Salle 1 #2": IDLE,
+        "A-1 Office": {**IDLE, "local_temperature": 19.5, "occupied_heating_setpoint": 20.0},
+        "A-1 Sas": {**IDLE, "heat_required": True},
+        "B-0 Hall #1": IDLE,
+        "B-0 Hall #2": {**IDLE, "danfoss": {"faults": [{"code": "E14", "label": "low battery"}]}},
+        "C-1 Lab": {**IDLE, "battery": 8},
+        "C-0 Store": {**IDLE, "danfoss": {"faults": low}},
+        "Relay 1": {"state": "ON"},
+        "Relay 2": {"state": "ON"},
+    }
+    for name, state in states.items():
+        await bridges.push(f"{CLOUD}/{name}", state)
+    for name in ("Salle 1 #2", "C-0 Store", "Relay 2"):
+        await bridges.push(f"{CLOUD}/{name}/availability", "offline")
+    return ops.overview_payload(bridges.store)
+
+
+def _by_home(data: dict[str, Any], kind: str, key: str = "device_id") -> dict[str, list[str]]:
+    return {h["gid"]: [d[key] for d in h[kind]] for h in data["homes"]}
+
+
+def _rooms(data: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    return {r["id"]: r for h in data["homes"] for r in h["rooms"]}
+
+
+def test_low_battery_head() -> None:
+    assert ops_views._low_battery_head({"faults": [{"code": "E14"}]}) is True
+    assert ops_views._low_battery_head({"faults": [{"code": "E15"}]}) is True
+    assert ops_views._low_battery_head({"battery": 10}) is True
+    assert ops_views._low_battery_head({"battery": 11, "faults": []}) is False
+    assert ops_views._low_battery_head({"battery": None, "faults": []}) is False
+
+
+async def test_nothing_announced_yet(bridges: Bridges) -> None:
+    data = ops.overview_payload(bridges.store)
+    assert data["homes"] == data["offline"] == []
+    assert set(data["totals"].values()) == {0}
+
+
+async def test_homes_and_their_rooms(bridges: Bridges) -> None:
+    data = await _fleet(bridges)
+    assert [(h["gid"], h["name"], h["holiday_active"]) for h in data["homes"]] == [
+        ("h1", "School", True),
+        ("h2", "Building 2", False),
+    ]
+    # Sorted by name within each home, groups and heads without a group together.
+    assert _by_home(data, "rooms", "id") == {"h1": ["s1", "s2", "g1"], "h2": ["g2", "s4", "s3"]}
+
+
+async def test_group_health_counts(bridges: Bridges) -> None:
+    rooms = _rooms(await _fleet(bridges))
+    g1, g2 = rooms["g1"], rooms["g2"]
+    assert g1["kind"] == "group" and g1["head_count"] == 2
+    assert (g1["offline"], g1["low_battery"], g1["faults"]) == (1, 0, 0)
+    assert g1["heating"] is True and g1["window_open"] is True and g1["online"] is True
+    assert (g2["offline"], g2["low_battery"], g2["faults"]) == (0, 1, 1)
+    assert g2["heating"] is False and g2["window_open"] is False
+
+
+async def test_single_head_room_fields(bridges: Bridges) -> None:
+    rooms = _rooms(await _fleet(bridges))
+    s1, s2 = rooms["s1"], rooms["s2"]
+    assert s1["kind"] == "single_head" and s1["head_count"] == 1
+    assert s1["head_id"] == "s1" and s1["head_name"] == s1["name"] == "A-1 Office"
+    # Under the head's own name; the room of the app comes along when a bridge names it.
+    assert s1["name_source"] == "head" and s1["room_id"] is None
+    assert (s1["app_room_name"], s2["app_room_name"]) == ("Bureau", None)
+    assert s1["online"] is True and s1["offline"] == 0
+    assert s1["temperature"] == 19.5 and s1["setpoint"] == 20.0
+    assert s1["heating"] is False and s2["heating"] is True  # its heat request alone
+    assert set(s1) >= set(rooms["g1"])
+
+
+async def test_single_head_low_battery_fault_and_offline(bridges: Bridges) -> None:
+    rooms = _rooms(await _fleet(bridges))
+    assert rooms["s3"]["low_battery"] == 1 and rooms["s3"]["faults"] == 0
+    s4 = rooms["s4"]
+    assert s4["faults"] == 1 and s4["offline"] == 1 and s4["online"] is False
+    assert s4["temperature"] is None  # the last one known is stale
+    assert s4["setpoint"] == 19.0 and s4["heating"] is False
+
+
+async def test_totals_cover_the_whole_fleet(bridges: Bridges) -> None:
+    assert (await _fleet(bridges))["totals"] == {
+        "homes": 2,
+        "gateways": 0,
+        "rooms": 6,
+        "heads": 8,
+        "offline": 2,  # b and s4: heads only
+        "low_battery": 2,  # y (fault) and s3 (level)
+        "heating": 2,  # g1 and s2
+        "faults": 2,  # y and s4
+        "relays_on": 1,  # r2 is offline: its "on" is stale
         "sensors": 0,
     }
 
 
-class _TwoHomeCoord(_Coord):
-    """Two homes, one relay each; the relay -> room link carries Tuya *room* ids (type 4)."""
+async def test_home_known_only_from_its_heads(bridges: Bridges) -> None:
+    await bridges.online(CLOUD)
+    await bridges.push(
+        f"{CLOUD}/bridge/devices", [_device("s1", "Office", home_id="h9"), _device("s2", "Lab")]
+    )
+    data = ops.overview_payload(bridges.store)
+    assert _by_home(data, "rooms", "id")["h9"] == ["s1"]
+    assert next(h for h in data["homes"] if h["gid"] == "h9")["name"] == "Home h9"
+    # A head whose bridge gives no home stays visible and counted.
+    assert set(_rooms(data)) == {"s1", "s2"} and data["totals"]["heads"] == 2
 
-    def __init__(self):
-        super().__init__()
-        d = head("d", "Kitchen #1", online=True)
-        e = head("e", "Hall #1", online=True)
-        r2 = relay("r2", "Hc2 Relay", on=True, online=False)  # offline: stale "on"
-        self.data.update({d.id: d, e.id: e, r2.id: r2})
-        self.rooms.update(
+
+# --- Boiler relays --------------------------------------------------------------------------------
+
+
+async def test_relays_in_their_own_home_with_their_rooms(bridges: Bridges) -> None:
+    data = await _fleet(bridges)
+    assert _by_home(data, "relays") == {"h1": ["r1"], "h2": ["r2"]}
+    (r1,), (r2,) = (h["relays"] for h in data["homes"])
+    assert r1["on"] is True and r1["online"] is True and r1["linked_rooms"] == 2
+    assert r2["online"] is False and r2["linked_rooms"] == 3
+    # Linked rooms only, sorted without case; the other one is only listed as eligible.
+    assert r2["linked_room_names"] == ["Annexe", "b-0 hall", "Unknown room"]
+    assert [(r["room_id"], r["linked"]) for r in r2["rooms"]] == [
+        ("503", True),
+        ("501", True),
+        ("401", False),
+        ("502", True),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("listed", "home"),
+    [
+        # Names match whatever the case, spaces and dashes; an unlinked room has no vote.
+        ([_link(1, "B0 HALL"), _link(2, "Salle 1", False)], "h2"),
+        ([_link(1, "B-0 Hall"), _link(2, "B0 Hall"), _link(3, "Salle 1")], "h2"),
+        ([_link(1, "B-0 Hall"), _link(2, "Salle 1")], "h1"),  # tie: the earlier home
+        ([_link(1, "B-0 Hall", False)], "h2"),  # none linked: the listed rooms vote
+        ([_link(1, "Elsewhere")], "h1"),  # nothing known: the first home
+        ([], "h1"),
+    ],
+)
+async def test_relay_of_unknown_home_follows_its_rooms(
+    bridges: Bridges, listed: list[dict[str, Any]], home: str
+) -> None:
+    devices = [*DEVICES[:-1], _relay("r2", "Relay 2")]
+    data = await _fleet(bridges, devices, {"r2": listed})
+    assert [gid for gid, ids in _by_home(data, "relays").items() if "r2" in ids] == [home]
+
+
+async def test_the_own_home_of_a_relay_wins_over_its_rooms(bridges: Bridges) -> None:
+    data = await _fleet(bridges, relays={"r2": [_link(1, "Salle 1")]})
+    assert _by_home(data, "relays")["h2"] == ["r2"]
+
+
+async def test_a_room_name_of_two_homes_does_not_vote(bridges: Bridges) -> None:
+    devices = [*DEVICES[:-1], _relay("r2", "Relay 2")]
+    await _fleet(bridges, devices, {"r2": [_link(1, "Shared"), _link(2, "B-0 Hall")]})
+    await bridges.push(
+        f"{CLOUD}/bridge/rooms",
+        [
+            {"group_id": "g1", "name": "Shared", "home_id": "h1", "members": ["a"]},
+            {"group_id": "g3", "name": "shared", "home_id": "h2", "members": ["b"]},
+            {"group_id": "g2", "name": "B-0 Hall", "home_id": "h2", "members": ["x", "y"]},
+        ],
+    )
+    # With a vote of "Shared" for h1, the tie would go to h1.
+    assert _by_home(ops.overview_payload(bridges.store), "relays")["h2"] == ["r2"]
+
+
+async def test_the_relay_of_a_single_home_belongs_to_it(bridges: Bridges) -> None:
+    await bridges.push(
+        f"{CLOUD}/bridge/devices", [_device("s1", "Office", home_id="h1"), _relay("r", "Relay")]
+    )
+    assert _by_home(ops.overview_payload(bridges.store), "relays") == {"h1": ["r"]}
+
+
+# --- Room sensors ---------------------------------------------------------------------------------
+
+
+async def test_sensors_listed_with_their_room_and_home(bridges: Bridges) -> None:
+    await _fleet(
+        bridges,
+        [
+            *DEVICES,
+            _sensor("c1", "Capteur 1", home_id="h1"),
+            _sensor("c2", "Capteur 2"),  # its home is known only through its room
+            _sensor("c3", "Salle 1", home_id="h2"),  # the name of a room proves nothing
+            _sensor("c4", "Capteur 4"),
+        ],
+    )
+    await bridges.push(
+        f"{CLOUD}/bridge/rooms",
+        [
             {
-                "g3": aggregate_room(Room("g3", "D0 Kitchen", "03wvrwpv", "h2", ("d",)), [d]),
-                "g4": aggregate_room(Room("g4", "E-0 Hall", "03wvrwpv", "h2", ("e",)), [e]),
-            }
+                "group_id": "g1",
+                "name": "Salle 1",
+                "home_id": "h1",
+                "members": ["a"],
+                "sensor": "c1",
+            },
+            {"group_id": "g2", "name": "Hall", "home_id": "h2", "members": ["x"], "sensor": "c2"},
+        ],
+    )
+    for name in ("Capteur 1", "Capteur 2"):
+        await bridges.push(
+            f"{CLOUD}/{name}", {"temperature": 19.5, "humidity": 48.0, "battery": 80}
         )
-        self._group.update({"d": "g3", "e": "g4"})
-        self._home.update({"g3": "h2", "g4": "h2"})
-        self.device_home.update({"d": "h2", "e": "h2"})
-        self.holidays["h2"] = {"gid": "h2", "name": "Building 2", "active": False}
-        # Real relays list Tuya room ids, unknown to home_of(): matching must go by name.
-        self.relay_rooms = {
-            "r": [
-                {"room_id": 9001, "name": "Salle 1", "linked": True},
-                {"room_id": 9002, "name": "Salle 2", "linked": True},
-            ],
-            "r2": [
-                {"room_id": 9101, "name": "E-0 Hall", "linked": True},
-                {"room_id": 9102, "name": "D-0 Kitchen", "linked": True},  # "D0" vs "D-0"
-                {"room_id": 9103, "name": "Salle 1", "linked": False},  # not linked: no vote
-                {"room_id": 9104, "name": "Unknown room", "linked": True},  # unresolvable
-            ],
-        }
+    await bridges.push(f"{CLOUD}/Capteur 2/availability", "offline")
 
-
-def _gateways_by_home(data):
-    return {h["gid"]: [g["device_id"] for g in h["gateways"]] for h in data["homes"]}
-
-
-def test_overview_gateways_listed_under_the_home_of_their_heads():
-    """Regression (real two-home install, 2026-11-19): every gateway was listed under the first
-    home, none under the second, whatever the heads they carry."""
-    coord = _TwoHomeCoord()
-    # gw-1 carries the heads of h1 (a, b, c: the fixture default); gw-2 those of h2.
-    for dev_id in ("d", "e"):
-        coord.data[dev_id] = head(dev_id, coord.data[dev_id].name, mesh_id="gw-2")
-    coord.data["gw-2"] = _gateway("gw-2", "Gateway 2", online=False)
-    data = ops.overview_payload({DATA_COORDINATOR: coord})
-    assert _gateways_by_home(data) == {"h1": ["gw-1"], "h2": ["gw-2"]}
-    assert data["homes"][1]["gateways"][0] == {
-        "device_id": "gw-2",
-        "name": "Gateway 2",
-        "online": False,
-        "head_count": 2,
-        "relay_count": 0,
-    }
-    # gw-1 carries the three heads of h1 and the two relays of the fixture.
-    gw1 = data["homes"][0]["gateways"][0]
-    assert (gw1["head_count"], gw1["relay_count"]) == (3, 2)
-    assert data["totals"]["gateways"] == 2
-
-
-def test_overview_gateway_home_vote_and_fallbacks():
-    coord = _TwoHomeCoord()
-    homes = ["h1", "h2"]
-    for dev_id in ("d", "e"):
-        coord.data[dev_id] = head(dev_id, coord.data[dev_id].name, mesh_id="gw-2")
-    gw2 = _gateway("gw-2", "Gateway 2")
-    assert ops._gateway_home_gid(coord, gw2, homes) == "h2"
-    # Mixed gateway: the majority of its heads wins; a tie goes to the earlier home.
-    coord.data["c"] = head("c", "Salle 2 #1", mesh_id="gw-2")
-    assert ops._gateway_home_gid(coord, gw2, homes) == "h2"
-    coord.data["a"] = head("a", "Salle 1 #1", mesh_id="gw-2")
-    assert ops._gateway_home_gid(coord, gw2, homes) == "h1"
-    # A head of unknown home does not vote.
-    coord.data["z"] = head("z", "Nowhere", mesh_id="gw-3")
-    gw3 = _gateway("gw-3", "Gateway 3")
-    # No head with a known home: the gateway's own entry in the per-home device lists...
-    coord.device_home["gw-3"] = "h2"
-    assert ops._gateway_home_gid(coord, gw3, homes) == "h2"
-    # ...and without it, the first home (kept visible, as before).
-    del coord.device_home["gw-3"]
-    assert ops._gateway_home_gid(coord, gw3, homes) == "h1"
-    assert ops._gateway_home_gid(coord, gw3, []) is None
-    # Every gateway is listed exactly once, so the total stays the gateway count.
-    coord.data.update({"gw-2": gw2, "gw-3": gw3})
-    data = ops.overview_payload({DATA_COORDINATOR: coord})
-    listed = [g for ids in _gateways_by_home(data).values() for g in ids]
-    assert sorted(listed) == ["gw-1", "gw-2", "gw-3"]
-    assert data["totals"]["gateways"] == 3
-
-
-def test_gateway_carrying_only_a_relay_follows_the_relay_home():
-    """Real install (2026-11-20): a gateway carries no head, only the boiler relay of the other
-    home. It is listed under the relay's home by what it carries, not by a fallback."""
-    coord = _TwoHomeCoord()
-    homes = ["h1", "h2"]
-    gw3 = _gateway("gw-3", "Gateway 3")
-    coord.data["gw-3"] = gw3
-    coord.data["r2"] = relay("r2", "Hc2 Relay", mesh_id="gw-3")
-    coord.device_home["r2"] = "h2"
-    assert ops._gateway_home_gid(coord, gw3, homes) == "h2"
-    data = ops.overview_payload({DATA_COORDINATOR: coord})
-    listed = {g["device_id"]: g for h in data["homes"] for g in h["gateways"]}
-    assert _gateways_by_home(data)["h2"] == ["gw-3"]
-    assert (listed["gw-3"]["head_count"], listed["gw-3"]["relay_count"]) == (0, 1)
-    # A gateway that lists itself as its own mesh does not count or vote for itself.
-    coord.data["gw-3"] = DanfossDevice(
-        id="gw-3", name="Gateway 3", category="gateway", mesh_id="gw-3"
-    )
-    coord.device_home["gw-3"] = "h1"
-    assert ops._gateway_home_gid(coord, coord.data["gw-3"], homes) == "h2"
-
-
-def test_overview_relays_attached_to_their_own_home():
-    data = ops.overview_payload({DATA_COORDINATOR: _TwoHomeCoord()})
-    by_home = {h["gid"]: [r["device_id"] for r in h["relays"]] for h in data["homes"]}
-    assert by_home == {"h1": ["r"], "h2": ["r2"]}
-    r2 = data["homes"][1]["relays"][0]
-    assert r2["linked_rooms"] == 3 and r2["online"] is False
-    # Linked rooms only, sorted without case; the unlinked "Salle 1" is left out.
-    assert r2["linked_room_names"] == ["D-0 Kitchen", "E-0 Hall", "Unknown room"]
-
-
-def test_overview_offline_relay_not_counted_on():
-    data = ops.overview_payload({DATA_COORDINATOR: _TwoHomeCoord()})
-    assert data["totals"]["relays_on"] == 1  # r2 is on but offline
-
-
-def test_relay_home_majority_vote_and_ambiguity():
-    coord = _TwoHomeCoord()
-    homes = ["h1", "h2"]
-    by_name = ops._home_by_room_name(coord)
-    assert by_name["d0kitchen"] == "h2"
-    # Majority wins over a minority room of the other home.
-    coord.relay_rooms["r2"].append({"room_id": 9105, "name": "Salle 2", "linked": True})
-    assert ops._relay_home_gid(coord, coord.data["r2"], homes, by_name) == "h2"
-    # A name present in both homes is ambiguous and must not vote.
-    coord.rooms["g5"] = aggregate_room(Room("g5", "E-0 Hall", "03wvrwpv", "h1", ()), [])
-    coord._home["g5"] = "h1"
-    assert ops._home_by_room_name(coord)["e0hall"] is None
-    # No linked room at all: the listed rooms vote; nothing resolvable: first home.
-    coord.relay_rooms["r3"] = [{"room_id": 1, "name": "Hall? no", "linked": False}]
-    assert ops._relay_home_gid(coord, relay("r3"), homes, by_name) == "h1"
-
-
-def test_relay_home_is_its_own_home_when_known():
-    """Regression (v2 Companion, 2026-11-27): ``relay_rooms`` is empty there, so with two homes
-    every relay was listed under the first one. The relay's own home (per-home device list,
-    published by ``danfoss2mqtt`` as ``danfoss.home_id``) is exact and wins over the room vote."""
-    coord = _TwoHomeCoord()
-    coord.relay_rooms = {}  # Companion view: no relay -> room linkage
-    coord.device_home.update({"r": "h1", "r2": "h2"})
-    data = ops.overview_payload({DATA_COORDINATOR: coord})
-    by_home = {h["gid"]: [r["device_id"] for r in h["relays"]] for h in data["homes"]}
-    assert by_home == {"h1": ["r"], "h2": ["r2"]}
-    # The exact home wins even against a contrary vote; an unknown home falls back to the vote.
-    homes = ["h1", "h2"]
-    by_name = ops._home_by_room_name(coord)
-    coord.relay_rooms = {"r2": [{"room_id": 9001, "name": "Salle 1", "linked": True}]}
-    assert ops._relay_home_gid(coord, coord.data["r2"], homes, by_name) == "h2"
-    coord.device_home["r2"] = "gone"
-    assert ops._relay_home_gid(coord, coord.data["r2"], homes, by_name) == "h1"
-
-
-# --- Room sensors (§3.6): listed per home, with their room when the coordinator knows it --------
-
-
-def _sensor(dev_id, name, **kw) -> DanfossDevice:
-    base = dict(
-        id=dev_id,
-        name=name,
-        category="sensor",
-        online=True,
-        temperature=19.5,
-        humidity=48.0,
-        battery=80.0,
-    )
-    base.update(kw)
-    return DanfossDevice(**base)
-
-
-def test_overview_lists_room_sensors_with_their_room_and_home():
-    coord = _TwoHomeCoord()
-    coord.data["s1"] = _sensor("s1", "Capteur Salle 1")
-    coord.data["s2"] = _sensor("s2", "Capteur Hall", online=False)  # offline: stale readings
-    coord.data["s3"] = _sensor("s3", "Capteur libre")
-    coord.device_home.update({"s1": "h1", "s3": "h2"})  # s2: home known only through its room
-    coord.sensor_rooms = lambda: {"s1": "g1", "s2": "g4"}
-    data = ops.overview_payload({DATA_COORDINATOR: coord})
-    by_home = {h["gid"]: {s["device_id"]: s for s in h["sensors"]} for h in data["homes"]}
-    assert set(by_home["h1"]) == {"s1"} and set(by_home["h2"]) == {"s2", "s3"}
-    assert by_home["h1"]["s1"] == {
-        "device_id": "s1",
-        "name": "Capteur Salle 1",
+    data = ops.overview_payload(bridges.store)
+    # c4, of unknown home and room, stays visible under the first home.
+    assert _by_home(data, "sensors") == {"h1": ["c1", "c4"], "h2": ["c2", "c3"]}
+    sensors = {s["device_id"]: s for h in data["homes"] for s in h["sensors"]}
+    assert sensors["c1"] == {
+        "device_id": "c1",
+        "name": "Capteur 1",
         "online": True,
         "room_id": "g1",
         "temperature": 19.5,
         "humidity": 48.0,
         "battery": 80.0,
     }
-    # Offline: the last temperature / humidity are stale and not shown; the battery is kept.
-    s2 = by_home["h2"]["s2"]
-    assert s2["online"] is False and s2["temperature"] is None and s2["humidity"] is None
-    assert s2["battery"] == 80.0 and s2["room_id"] == "g4"
-    assert by_home["h2"]["s3"]["room_id"] is None
-    assert data["totals"]["sensors"] == 3
+    # Offline: the last temperature and humidity are stale; the battery is kept.
+    c2 = sensors["c2"]
+    assert c2["online"] is False and c2["temperature"] is None and c2["humidity"] is None
+    assert c2["battery"] == 80.0 and c2["room_id"] == "g2"
+    assert sensors["c3"]["room_id"] is None and sensors["c4"]["room_id"] is None
+    assert data["totals"]["sensors"] == 4
 
 
-def test_overview_sensors_without_a_room_link_are_listed_unlinked():
-    """The direct-cloud coordinator reads no sensor -> room link: listed, never guessed."""
-    coord = _TwoHomeCoord()
-    coord.data["s1"] = _sensor("s1", "Salle 1")  # same name as a room: still not linked
-    data = ops.overview_payload({DATA_COORDINATOR: coord})
-    sensors = [s for h in data["homes"] for s in h["sensors"]]
-    assert [(s["device_id"], s["room_id"]) for s in sensors] == [("s1", None)]
-    assert data["homes"][0]["sensors"]  # unknown home: first home, kept visible
-
-
-def test_companion_view_maps_sensors_to_rooms():
-    from types import SimpleNamespace
-
-    from custom_components.danfoss_ally_cloud.companion_adapter import CompanionCoordinatorView
-
-    companion = SimpleNamespace(
-        hass=None,
-        data={"s1": _sensor("s1", "A"), "s2": _sensor("s2", "B")},
-        native_rooms={
-            "g1": {"name": "Salle 1", "sensor": "s1"},
-            "g2": {"name": "Salle 2", "sensor": "gone"},  # not in the fleet
-            "g3": {"name": "Salle 3"},
-        },
-        head_room_sensor={},
+async def test_sensors_of_native_and_virtual_rooms(bridges: Bridges) -> None:
+    await bridges.push(
+        f"{Z2M}/bridge/devices",
+        [
+            _device("0xA1", "Tete 1", prefix=Z2M),
+            _device("0xA2", "Tete 2", prefix=Z2M),
+            _device("0x51", "Capteur 1", prefix=Z2M, model="014G2480"),
+            _device("0x52", "Capteur 2", prefix=Z2M, model="014G2480"),
+        ],
     )
-    manager = SimpleNamespace(
-        virtual_rooms={
-            "v1": SimpleNamespace(sensor_id="s2"),
-            "v2": SimpleNamespace(sensor_id="s1"),  # already claimed by g1
-            "v3": SimpleNamespace(sensor_id=None),
+    await bridges.push(
+        f"{ROOMS}/bridge/rooms",
+        [
+            {"group_id": "n1", "name": "Salle 1", "members": ["0xA1"], "sensor": "0x51"},
+            {"group_id": "n2", "name": "Salle 2", "members": ["0xA1"], "sensor": "gone"},
+            {"group_id": "n3", "name": "Salle 3", "members": ["0xA1"]},
+        ],
+    )
+    bridges.store["room_manager"].virtual_rooms.update(
+        {
+            "v1": CompanionRoomConfig("v1", "Salle 4", ["0xA2"], sensor_id="0x52"),
+            "v2": CompanionRoomConfig("v2", "Salle 5", ["0xA2"], sensor_id="0x51"),  # taken by n1
+            "v3": CompanionRoomConfig("v3", "Salle 6", ["0xA2"]),
         }
     )
-    view = CompanionCoordinatorView(companion, manager)
-    assert view.sensor_rooms() == {"s1": "g1", "s2": "v1"}
+    assert bridges.view.sensor_rooms() == {"0x51": "n1", "0x52": "v1"}
+    # Who must know that a sensor is linked at all also gets the absent and the shared ones.
+    assert bridges.view.declared_sensors() == {
+        "n1": "0x51",
+        "n2": "gone",
+        "v1": "0x52",
+        "v2": "0x51",
+    }
 
 
-# --- Single-head rooms (a head with no schedule-group): listed and counted (§3.6) --------------
+# --- Offline devices ------------------------------------------------------------------------------
 
 
-class _FleetCoord(_Coord):
-    """Two homes, each with grouped rooms and single heads (synthetic names and ids only).
+async def test_offline_lists_every_kind_with_its_time(
+    bridges: Bridges, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = T0
+    monkeypatch.setattr(companion_relays, "_wall_now", lambda: clock)
+    await _fleet(bridges, [*DEVICES, _sensor("c1", "Capteur Hall", home_id="h2")])
+    clock = T0 + 3600
+    await bridges.push(f"{CLOUD}/Capteur Hall/availability", "offline")
 
-    h1: group g1 (a, b) + single heads s1 (room "A-1 Office"), s2 (no matching room: fallback).
-    h2: group g7 (x, y) + single heads s3 (low battery, room "C-1 Lab"), s4 (fault, offline).
-    """
-
-    def __init__(self):
-        super().__init__()
-        x = head("x", "B-0 Hall #1", online=True, valve_opening=0)
-        y = head("y", "B-0 Hall #2", online=True, valve_opening=0)
-        s1 = head("s1", "A-1 Office", valve_opening=0, temperature=19.5, setpoint=20.0)
-        s2 = head("s2", "A-1 Sas", valve_opening=0, heat_request=True)
-        s3 = head("s3", "C-1 Lab", valve_opening=0, battery=8.0)
-        s4 = head(
-            "s4",
-            "C-0 Store",
-            online=False,
-            faults=[{"code": "E02", "bit": 1, "label": "valve fault"}],
-        )
-        for d in (x, y, s1, s2, s3, s4):
-            self.data[d.id] = d
-        # The test room g2 (one member, grouped) of the base fixture is dropped: g1 only in h1.
-        del self.rooms["g2"]
-        del self._group["c"]
-        del self.data["c"]
-        self.rooms["g7"] = aggregate_room(
-            Room("g7", "B-0 Hall", "03wvrwpv", "h2", ("x", "y")), [x, y]
-        )
-        self._group.update({"x": "g7", "y": "g7"})
-        self._home["g7"] = "h2"
-        self.holidays["h2"] = {"gid": "h2", "name": "Building 2", "active": False}
-        self.device_home = {
-            "a": "h1", "b": "h1", "s1": "h1", "s2": "h1",
-            "x": "h2", "y": "h2", "s3": "h2", "s4": "h2",
-        }  # fmt: skip
-        self.home_rooms = {
-            "h1": [
-                {"room_id": "401", "name": "Salle 1"},  # the group's room: claimed by g1
-                {"room_id": "402", "name": "A-1  office"},  # case/space differ: still matches
-                {"room_id": "403", "name": "A-1 Sas Wing"},  # not the head's name: no match
-                {"room_id": "404", "name": "C-1 Lab"},  # same name, other home: ignored
-            ],
-            "h2": [
-                {"room_id": "501", "name": "B-0 Hall"},
-                {"room_id": "502", "name": "C-1 Lab"},
-                {"room_id": "503", "name": "C-0 Store"},
-            ],
-        }
-
-
-def _fleet():
-    data = ops.overview_payload({DATA_COORDINATOR: _FleetCoord()})
-    rooms = {r["id"]: r for h in data["homes"] for r in h["rooms"]}
-    return data, rooms
-
-
-def test_single_heads_listed_in_their_home():
-    data, _ = _fleet()
-    by_home = {h["gid"]: [r["id"] for r in h["rooms"]] for h in data["homes"]}
-    # Sorted by name within each home, groups and single heads together.
-    assert by_home == {"h1": ["s1", "s2", "g1"], "h2": ["g7", "s4", "s3"]}
-
-
-def test_single_head_room_fields():
-    _, rooms = _fleet()
-    s1 = rooms["s1"]
-    assert s1["kind"] == "single_head" and s1["head_count"] == 1
-    assert s1["name"] == "A-1  office" and s1["name_source"] == "room" and s1["room_id"] == "402"
-    assert s1["head_id"] == "s1" and s1["head_name"] == "A-1 Office"
-    assert s1["online"] is True and s1["offline"] == 0
-    assert s1["temperature"] == 19.5 and s1["setpoint"] == 20.0
-    # No room of that name in its home: the head's name, flagged.
-    s2 = rooms["s2"]
-    assert s2["name"] == "A-1 Sas" and s2["name_source"] == "head" and s2["room_id"] is None
-    assert s2["heating"] is True
-    # Grouped rooms say so, and carry the same climate fields.
-    g1 = rooms["g1"]
-    assert g1["kind"] == "group" and "name_source" not in g1
-    # Direct Cloud looked for the app room by name: no name by id to give.
-    assert "app_room_name" not in s1 and "app_room_name" not in s2
-    assert set(s1) >= set(g1)
-
-
-def test_single_head_low_battery_and_fault_counted():
-    _, rooms = _fleet()
-    assert rooms["s3"]["low_battery"] == 1 and rooms["s3"]["name_source"] == "room"
-    s4 = rooms["s4"]
-    assert s4["faults"] == 1 and s4["offline"] == 1 and s4["online"] is False
-    assert s4["temperature"] is None  # an offline head's temperature is stale
-    assert s4["heating"] is False
-
-
-def test_totals_cover_the_whole_fleet():
-    data, _ = _fleet()
-    totals = data["totals"]
-    assert totals["rooms"] == 6
-    assert totals["heads"] == 8  # 2 + 2 grouped, 4 single
-    assert totals["offline"] == 2  # b (grouped) + s4 (single)
-    assert totals["low_battery"] == 1  # s3
-    assert totals["faults"] == 1  # s4
-    assert totals["heating"] == 2  # g1 (head a, valve open) + s2 (heat request)
-
-
-def test_single_head_name_match_must_be_unambiguous():
-    coord = _FleetCoord()
-    # A second single head with the same name in h2: neither takes the room.
-    coord.data["s5"] = head("s5", "C-1 Lab")
-    coord.device_home["s5"] = "h2"
-    # Two rooms of one name in h1: no match either.
-    coord.home_rooms["h1"].append({"room_id": "405", "name": "A-1 Office"})
-    data = ops.overview_payload({DATA_COORDINATOR: coord})
-    rooms = {r["id"]: r for h in data["homes"] for r in h["rooms"]}
-    assert rooms["s3"]["name_source"] == "head" and rooms["s5"]["name_source"] == "head"
-    assert rooms["s1"]["name_source"] == "head"
-
-
-def test_single_head_room_claimed_by_a_group_is_not_reused():
-    coord = _FleetCoord()
-    # A single head named like a grouped room ("<name> Group" label too) keeps its own name.
-    coord.rooms["g1"] = aggregate_room(
-        Room("g1", "A-1 Office Group", "03wvrwpv", "h1", ("a", "b")),
-        [coord.data["a"], coord.data["b"]],
-    )
-    rooms = {r["id"]: r for h in ops.overview_payload({DATA_COORDINATOR: coord})["homes"]
-             for r in h["rooms"]}  # fmt: skip
-    assert rooms["s1"]["name_source"] == "head"
-
-
-def test_single_head_of_unknown_home_goes_to_first_home():
-    coord = _FleetCoord()
-    del coord.device_home["s4"]
-    data = ops.overview_payload({DATA_COORDINATOR: coord})
-    assert "s4" in [r["id"] for r in data["homes"][0]["rooms"]]
-    assert data["totals"]["heads"] == 8
-
-
-def test_home_known_only_from_its_single_heads():
-    coord = _FleetCoord()
-    coord.holidays.pop("h2")
-    del coord.rooms["g7"]
-    for dev_id in ("x", "y"):
-        coord._group.pop(dev_id)
-    data = ops.overview_payload({DATA_COORDINATOR: coord})
-    h2 = next(h for h in data["homes"] if h["gid"] == "h2")
-    assert h2["name"] == "Home h2"
-    assert {r["kind"] for r in h2["rooms"]} == {"single_head"}
-
-
-def test_offline_lists_every_kind_with_its_time():
-    store, coord = _store()
-    coord.data["s1"] = _sensor("s1", "Capteur Hall", online=False)
-    coord.data["r"].online = False
-    assert {d["since"] for d in ops.overview_payload(store)["offline"]} == {None}  # nothing seen
-
-    tracker = store[DATA_OFFLINE] = OfflineTracker()
-    tracker.update(coord.data.values(), 1_700_000_000.0)
-    data = ops.overview_payload(store)
+    data = ops.overview_payload(bridges.store)
     assert [(d["kind"], d["device_id"]) for d in data["offline"]] == [
-        ("relay", "r"),
+        ("relay", "r2"),
+        ("head", "s4"),
         ("head", "b"),
-        ("sensor", "s1"),
+        ("sensor", "c1"),
     ]
-    first, b, _ = data["offline"]
-    assert b["name"] == "Salle 1 #2" and b["room"] == data["homes"][0]["rooms"][0]["name"]
-    assert first["room"] is None and first["home"] == data["homes"][0]["name"]
-    assert first["since"] == "2023-11-14T22:13:20+00:00" and first["since_exact"] is False
-    assert data["totals"]["offline"] == 1  # heads only, unchanged
+    relay, single, grouped, sensor = data["offline"]
+    assert relay["home"] == "Building 2" and relay["room"] is None
+    assert single["room"] == "C-0 Store"
+    assert (grouped["name"], grouped["home"], grouped["room"]) == (
+        "Salle 1 #2",
+        "School",
+        "Salle 1",
+    )
+    # Offline from the first reading: at least since then. Seen online before: exactly since then.
+    assert (relay["since"], relay["since_exact"]) == ("2023-11-14T22:13:20+00:00", False)
+    assert (sensor["since"], sensor["since_exact"]) == ("2023-11-14T23:13:20+00:00", True)
+
+
+async def test_offline_time_is_unknown_while_the_bridge_is_silent(bridges: Bridges) -> None:
+    await bridges.push(f"{CLOUD}/bridge/devices", [_device("s1", "Office", home_id="h1")])
+    await bridges.push(f"{CLOUD}/Office/availability", "offline")
+    (entry,) = ops.overview_payload(bridges.store)["offline"]
+    assert (entry["device_id"], entry["since"], entry["since_exact"]) == ("s1", None, False)
+
+
+# --- Rooms, holidays and relays as read -----------------------------------------------------------
+
+
+async def test_relays_payload(bridges: Bridges) -> None:
+    await _fleet(bridges)
+    first, second = ops_views.relays_payload(bridges.store)["relays"]
+    assert first == {
+        "device_id": "r1",
+        "name": "Relay 1",
+        "on": True,
+        "online": True,
+        "rooms": [
+            {"room_id": "401", "name": "Salle 1", "linked": True},
+            {"room_id": "402", "name": "Bureau", "linked": True},
+        ],
+    }
+    assert second["online"] is False

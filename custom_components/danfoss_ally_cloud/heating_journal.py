@@ -65,7 +65,7 @@ class _JournalStore(Store[dict[str, Any]]):
         }
 
 
-def _storage(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
+def storage(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
     return _JournalStore(
         hass,
         STORAGE_VERSION,
@@ -77,7 +77,7 @@ def _storage(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
 
 async def async_remove(hass: HomeAssistant, entry_id: str) -> None:
     """Delete the journal of a removed config entry."""
-    await _storage(hass, entry_id).async_remove()
+    await storage(hass, entry_id).async_remove()
 
 
 async def async_setup(hass: HomeAssistant, store: dict, entry_id: str) -> None:
@@ -165,12 +165,12 @@ class HeatingJournal:
         self.changes: dict[str, Change] = {}
 
     async def async_load(self) -> None:
-        data = await _storage(self._hass, self._entry_id).async_load()
+        data = await storage(self._hass, self._entry_id).async_load()
         self.changes = {change["id"]: change for change in (data or {}).get("changes", [])}
 
     async def _save(self, changes: dict[str, Change]) -> None:
         data = {"changes": list(changes.values())}
-        if not await async_save(self._hass, lambda: _storage(self._hass, self._entry_id), data):
+        if not await async_save(self._hass, lambda: storage(self._hass, self._entry_id), data):
             raise OperationError("journal_not_saved", "the heating journal was not written")
         self.changes = changes
 

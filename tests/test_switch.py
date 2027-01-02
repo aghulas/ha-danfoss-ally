@@ -1,675 +1,299 @@
-"""Switch entity tests (fake coordinator, without starting Home Assistant).
+"""Switches of a head and of a coordinator room, and the mode select of that room."""
 
-async_setup_entry and the preheat write (self.hass.async_add_executor_job) belong to the hass
-harness and are covered elsewhere; here we test the state logic and the guarded write.
-"""
+from __future__ import annotations
+
+import json
+from typing import Any
 
 import pytest
 from homeassistant.exceptions import HomeAssistantError
-from pydanfoss_cloud.local import tunnel
+from homeassistant.helpers import entity_registry as er
 
-from custom_components.danfoss_ally_cloud import switch as switch_mod
+from custom_components.danfoss_ally_cloud.const import DOMAIN
+from custom_components.danfoss_ally_cloud.select import DanfossRoomCoordinatorModeSelect
 from custom_components.danfoss_ally_cloud.switch import (
+    ROOM_COORDINATOR_SWITCHES,
     SWITCHES,
-    DanfossPreheat,
+    DanfossRoomCoordinatorSwitch,
     DanfossSwitch,
 )
 
-from .common import head
+from .common import CLOUD, ROOMS, Z2M, Bridges, announced
+
+HEAD = "dev-1"
+ROOM = "salle-1"
+LOCK = next(d for d in SWITCHES if d.key == "child_lock")
+WINDOW = next(d for d in SWITCHES if d.key == "window_detection")
 
 
-class _FakeCloudCoord:
-    def __init__(self, data, client=None, last_update_success=True, groups=None):
-        self.data = data
-        self.client = client
-        self.last_update_success = last_update_success
-        self.refreshed = False
-        self.groups = groups or {}  # head_id -> group_id
-        self.commanded = []
-
-    def group_of(self, head_id):
-        return self.groups.get(head_id)
-
-    def room_members(self, group_id):
-        return tuple(h for h, g in self.groups.items() if g == group_id)
-
-    def note_commanded(self, head_ids):
-        self.commanded.extend(head_ids)
-
-    async def async_request_refresh(self):
-        self.refreshed = True
+def _entity_id(bridges: Bridges, unique_id: str, domain: str = "switch") -> str | None:
+    return er.async_get(bridges.hass).async_get_entity_id(domain, DOMAIN, unique_id)
 
 
-class _FakeLocalCoord:
-    def __init__(self, data, manager=None, last_update_success=True):
-        self.data = data
-        self.manager = manager
-        self.last_update_success = last_update_success
+def _state(bridges: Bridges, unique_id: str, domain: str = "switch") -> Any:
+    entity_id = _entity_id(bridges, unique_id, domain)
+    assert entity_id is not None, unique_id
+    return bridges.hass.states.get(entity_id)
 
 
-class _FakeManager:
-    def __init__(self, gateways=("gw-1",), fail=None):
-        self.gateway_ids = set(gateways)
-        self.window_writes = []
-        self.fail = fail
-
-    def write_window_detection(self, head, enabled):
-        if self.fail:
-            raise self.fail
-        self.window_writes.append((head, enabled))
-        return enabled
+async def _turn(bridges: Bridges, unique_id: str, service: str) -> None:
+    await bridges.hass.services.async_call(
+        "switch", service, {"entity_id": _entity_id(bridges, unique_id)}, blocking=True
+    )
 
 
-class _FakeHass:
-    async def async_add_executor_job(self, func, *args):
-        return func(*args)
+def _answer(bridges: Bridges, **reply: Any) -> None:
+    """Make the bridges answer every request with ``reply`` (accepted by default)."""
+
+    async def publish(_hass: Any, topic: str, payload: str, **_kw: Any) -> None:
+        if "/bridge/request/" in topic:
+            body = {"status": "ok", **reply, "transaction": json.loads(payload)["transaction"]}
+            bridges.companion.process_mqtt_message(
+                topic.replace("/bridge/request/", "/bridge/response/"), json.dumps(body)
+            )
+
+    bridges.published.side_effect = publish
 
 
-class _FakeClient:
-    def __init__(self):
-        self.calls = []  # settings.change (must stay empty for the setting switches)
-        self.group_calls = []
-        self.device_dps = {}  # per-device route: {dev_id: {dp: value}} or an exception
-        self.device_reads = []
-
-    async def async_write_setting(self, dev_id, pid, dps, *, gw_id=None):
-        self.calls.append((dev_id, pid, dps, gw_id))
-
-    async def async_group_publish(self, group_id, dps):
-        self.group_calls.append((group_id, dps))
-
-    async def async_get_device_dps(self, dev_id):
-        self.device_reads.append(dev_id)
-        got = self.device_dps.get(dev_id)
-        if isinstance(got, Exception):
-            raise got
-        return got
+def _requests(bridges: Bridges) -> list[tuple[str, Any]]:
+    return [
+        (topic, {k: v for k, v in body.items() if k != "transaction"})
+        for topic, body in bridges.sent()
+    ]
 
 
-def _verrou_desc():
-    return next(d for d in SWITCHES if d.key == "child_lock")
+# --- settings of a head --------------------------------------------------------------------------
 
 
-def _fenetre_desc():
-    return next(d for d in SWITCHES if d.key == "window_detection")
+@pytest.mark.parametrize(
+    ("unique_id", "key", "on", "off"),
+    [
+        (f"{HEAD}_child_lock", "keypad_lockout", "lock", "unlock"),
+        (f"{HEAD}_window_detection", "window_open_feature", True, False),
+    ],
+)
+async def test_head_switch_writes_to_its_bridge_and_shows_what_it_publishes(
+    bridges: Bridges, unique_id: str, key: str, on: Any, off: Any
+) -> None:
+    await bridges.online()
+    await bridges.push(f"{Z2M}/bridge/devices", [announced(HEAD, prefix=Z2M)])
+    assert _state(bridges, unique_id).state == "unknown"  # nothing read yet
+    await bridges.push(f"{Z2M}/{HEAD}", {key: off})
+    state = _state(bridges, unique_id)
+    assert state.state == "off"
+    assert state.attributes["write_path"] == "mqtt_companion"
+    assert state.attributes["write_scope"] == "head"
+    assert state.attributes["mqtt_bridge"] == Z2M
+
+    await _turn(bridges, unique_id, "turn_on")
+    assert bridges.sent() == [(f"{Z2M}/{HEAD}/set", {key: on})]
+    assert _state(bridges, unique_id).state == "off"  # not the value asked for
+    await bridges.push(f"{Z2M}/{HEAD}", {key: on})
+    assert _state(bridges, unique_id).state == "on"
+
+    await _turn(bridges, unique_id, "turn_off")
+    assert bridges.sent()[-1] == (f"{Z2M}/{HEAD}/set", {key: off})
 
 
-class _FakeMqttLink:
-    """Stand-in for CloudMqttLink: records publishes, no network."""
+async def test_cloud_head_switch_follows_the_keys_its_bridge_advertises(bridges: Bridges) -> None:
+    await bridges.online()
+    await bridges.push(
+        f"{CLOUD}/bridge/devices", [announced(HEAD, set_keys=["window_open_feature"])]
+    )
+    await bridges.push(f"{CLOUD}/{HEAD}", {"keypad_lockout": "lock", "window_open_feature": True})
+    assert _state(bridges, f"{HEAD}_window_detection").state == "on"
+    assert _state(bridges, f"{HEAD}_child_lock").state == "unavailable"
 
-    def __init__(self, gateways=("gw-1",), connected=True, fail=None, confirm=True):
-        self._gw = set(gateways)
-        self._connected = connected
-        self.fail = fail
-        self.confirm = confirm
-        self.published = []  # (mesh_id, node_id, dps)
-        self.confirmations = []  # (node_id, dp, value)
-
-    def can_publish(self, gateway_id):
-        return self._connected and gateway_id in self._gw
-
-    async def publish_dp(self, gateway_id, node_id, dps):
-        if self.fail:
-            raise self.fail
-        self.published.append((gateway_id, node_id, dps))
-
-    async def await_confirmation(self, node_id, dp, value, *, timeout_s):
-        self.confirmations.append((node_id, dp, value))
-        return self.confirm
+    # Called past Home Assistant's own guard: still nothing is sent.
+    lock = DanfossSwitch(bridges.view, HEAD, LOCK)
+    assert lock.extra_state_attributes == {"write_path": "none"}
+    await lock.async_turn_off()
+    assert bridges.sent() == []
 
 
-def _switch(
-    desc,
-    dev,
-    *,
-    client=None,
-    groups=None,
-    local=None,
-    mqtt=None,
-    cloud_mqtt=False,
-    supervised=frozenset(),
-):
-    coord = _FakeCloudCoord({dev.id: dev}, client=client or _FakeClient(), groups=groups)
-    sw = DanfossSwitch(coord, dev.id, desc, local, mqtt, cloud_mqtt, supervised)
-    sw.hass = _FakeHass()
-    return sw, coord
-
-
-# --- grouped head: the setting goes through the ROOM (group publish) ---------------------------
-
-
-async def test_grouped_head_switch_available_with_room_scope():
-    dev = head(child_lock=True)
-    sw, _ = _switch(_verrou_desc(), dev, groups={dev.id: "g1", "dev-2": "g1"})
-    assert sw.is_on is True
-    assert sw.available is True
-    assert sw.extra_state_attributes == {
-        "write_path": "room",
+async def test_grouped_cloud_head_switch_says_that_the_whole_room_takes_it(
+    bridges: Bridges,
+) -> None:
+    await bridges.online()
+    await bridges.push(
+        f"{CLOUD}/bridge/devices",
+        [announced(h, set_keys=["keypad_lockout"]) for h in (HEAD, "dev-2")],
+    )
+    await bridges.push(
+        f"{CLOUD}/bridge/rooms", [{"group_id": "77", "name": "Salle", "members": [HEAD, "dev-2"]}]
+    )
+    attrs = DanfossSwitch(bridges.view, HEAD, LOCK).extra_state_attributes
+    assert attrs == {
+        "write_path": "mqtt_companion",
         "write_scope": "room",
+        "mqtt_bridge": CLOUD,
         "room_head_count": 2,
     }
 
 
-async def test_grouped_head_lock_writes_through_room_publish():
-    dev = head(child_lock=False)
-    client = _FakeClient()
-    sw, coord = _switch(_verrou_desc(), dev, client=client, groups={dev.id: "g1", "dev-2": "g1"})
-    await sw.async_turn_on()
-    await sw.async_turn_off()
-    assert client.group_calls == [("g1", {"30": True}), ("g1", {"30": False})]
-    assert client.calls == []  # never settings.change
-    assert set(coord.commanded) == {dev.id, "dev-2"}  # whole room marked as commanded
-    assert coord.refreshed is True
+async def test_head_switch_unavailable_while_the_head_is_offline(bridges: Bridges) -> None:
+    await bridges.online()
+    await bridges.push(f"{Z2M}/bridge/devices", [announced(HEAD, prefix=Z2M)])
+    await bridges.push(f"{Z2M}/{HEAD}", {"keypad_lockout": "lock"})
+    assert _state(bridges, f"{HEAD}_child_lock").state == "on"
+    await bridges.push(f"{Z2M}/{HEAD}/availability", "offline")
+    assert _state(bridges, f"{HEAD}_child_lock").state == "unavailable"
 
 
-async def test_grouped_head_window_writes_through_room_even_with_local():
-    dev = head()
-    client = _FakeClient()
-    mgr = _FakeManager()
-    local = _FakeLocalCoord({dev.id: False}, manager=mgr)
-    sw, _ = _switch(_fenetre_desc(), dev, client=client, groups={dev.id: "g1"}, local=local)
-    await sw.async_turn_off()
-    assert client.group_calls == [("g1", {"116": False})]
-    assert mgr.window_writes == [] and client.calls == []
+async def test_head_switch_of_a_device_that_left_sends_nothing(bridges: Bridges) -> None:
+    switch = DanfossSwitch(bridges.view, "absent", WINDOW)
+    assert switch.is_on is None and switch.available is False
+    await switch.async_turn_on()
+    assert bridges.sent() == []
 
 
-async def test_grouped_head_publish_error_raises():
-    from homeassistant.exceptions import HomeAssistantError
-    from pydanfoss_cloud import CloudError
+async def test_head_switch_reports_a_refused_command(
+    bridges: Bridges, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await bridges.online()
+    await bridges.push(f"{Z2M}/bridge/devices", [announced(HEAD, prefix=Z2M)])
 
-    class _Boom(_FakeClient):
-        async def async_group_publish(self, group_id, dps):
-            raise CloudError("refused")
+    async def refuse(*_args: Any, **_kw: Any) -> None:
+        raise ValueError("synthetic")
 
-    dev = head()
-    sw, coord = _switch(_verrou_desc(), dev, client=_Boom(), groups={dev.id: "g1"})
-    with pytest.raises(HomeAssistantError):
-        await sw.async_turn_on()
-    assert coord.refreshed is False
-
-
-# --- isolated head: never settings.change; local tunnel or unavailable --------------------------
+    monkeypatch.setattr(bridges.companion, "async_send_device_set", refuse)
+    with pytest.raises(HomeAssistantError, match="synthetic"):
+        await _turn(bridges, f"{HEAD}_child_lock", "turn_on")
 
 
-async def test_isolated_head_lock_unavailable_and_never_written():
-    dev = head(child_lock=True)
-    client = _FakeClient()
-    mgr = _FakeManager()
-    local = _FakeLocalCoord({dev.id: True}, manager=mgr)  # tunnel up: still no proven lock path
-    sw, coord = _switch(_verrou_desc(), dev, client=client, local=local)
-    assert sw.available is False
-    assert sw.extra_state_attributes == {"write_path": "none"}
-    await sw.async_turn_off()
-    assert client.calls == [] and client.group_calls == [] and mgr.window_writes == []
-    assert coord.refreshed is False
-
-
-async def test_isolated_head_window_unavailable_without_local():
-    dev = head()
-    client = _FakeClient()
-    sw, _ = _switch(_fenetre_desc(), dev, client=client)
-    assert sw.available is False
-    await sw.async_turn_on()
-    assert client.calls == [] and client.group_calls == []
-
-
-async def test_isolated_head_window_unavailable_if_head_silent_locally():
-    dev = head()
-    mgr = _FakeManager()
-    # Tunnel on but the last survey got no answer from this head (gateway/head unreachable).
-    sw, _ = _switch(_fenetre_desc(), dev, local=_FakeLocalCoord({dev.id: None}, manager=mgr))
-    assert sw.available is False
-    sw2, _ = _switch(
-        _fenetre_desc(),
-        dev,
-        local=_FakeLocalCoord({dev.id: True}, manager=mgr, last_update_success=False),
+async def test_no_switch_for_a_relay_nor_a_head_of_another_brand(bridges: Bridges) -> None:
+    popp = announced("popp-1", prefix=Z2M)
+    popp["definition"] = {"vendor": "Popp", "model": "701721"}
+    await bridges.push(
+        f"{Z2M}/bridge/devices", [announced("relay-1", prefix=Z2M, model="014G2479"), popp]
     )
-    assert sw2.available is False
-    sw3, _ = _switch(
-        _fenetre_desc(), dev, local=_FakeLocalCoord({dev.id: True}, manager=_FakeManager(("gw-x",)))
-    )
-    assert sw3.available is False
+    assert set(bridges.view.data) == {"relay-1", "popp-1"}
+    for dev_id in ("relay-1", "popp-1"):
+        assert _entity_id(bridges, f"{dev_id}_child_lock") is None
+        assert _entity_id(bridges, f"{dev_id}_window_detection") is None
 
 
-async def test_isolated_head_window_writes_through_local_tunnel():
-    dev = head(window_detection=True)
-    client = _FakeClient()
-    mgr = _FakeManager()
-    sw, coord = _switch(
-        _fenetre_desc(), dev, client=client, local=_FakeLocalCoord({dev.id: False}, manager=mgr)
-    )
-    assert sw.available is True
-    assert sw.extra_state_attributes == {"write_path": "local", "write_scope": "head"}
-    await sw.async_turn_off()
-    assert [(h.dev_id, h.node_id, h.gateway_id, v) for h, v in mgr.window_writes] == [
-        (dev.id, dev.node_id, dev.mesh_id, False)
-    ]
-    assert client.calls == [] and client.group_calls == []
-    assert coord.commanded == [dev.id] and coord.refreshed is True
+# --- room driven by a room coordinator -----------------------------------------------------------
 
 
-async def test_isolated_head_window_local_failure_raises():
-    from homeassistant.exceptions import HomeAssistantError
-    from pydanfoss_cloud.local import tunnel
-
-    dev = head()
-    mgr = _FakeManager(fail=tunnel.LocalError("no ack"))
-    sw, coord = _switch(_fenetre_desc(), dev, local=_FakeLocalCoord({dev.id: True}, manager=mgr))
-    with pytest.raises(HomeAssistantError):
-        await sw.async_turn_on()
-    assert coord.refreshed is False
-
-
-async def test_switch_unavailable_for_unverified_product():
-    dev = head(product_id="autre")
-    sw, _ = _switch(_verrou_desc(), dev, groups={dev.id: "g1"})
-    assert sw.available is False
-
-
-async def test_switch_is_on_none_si_absent():
-    coord = _FakeCloudCoord({})
-    sw = DanfossSwitch(coord, "absent", _verrou_desc())
-    assert sw.is_on is None
-    assert sw.available is False
-
-
-async def test_switch_turn_on_without_device_does_nothing():
-    client = _FakeClient()
-    coord = _FakeCloudCoord({}, client=client)
-    sw = DanfossSwitch(coord, "absent", _verrou_desc())
-    await sw.async_turn_on()
-    assert client.calls == [] and client.group_calls == []
-
-
-def test_preheat_is_on_et_available():
-    dev = head()
-    cloud = _FakeCloudCoord({dev.id: dev})
-    local = _FakeLocalCoord({dev.id: True})
-    ph = DanfossPreheat(local, cloud, dev.id)
-    assert ph.is_on is True
-    assert ph.available is True
-    assert ph.device_info["model"] == dev.product_id
-
-
-def test_preheat_unavailable_without_local_value():
-    dev = head()
-    cloud = _FakeCloudCoord({dev.id: dev})
-    local = _FakeLocalCoord({})  # no reliable survey yet
-    ph = DanfossPreheat(local, cloud, dev.id)
-    assert ph.available is False
-    assert ph.is_on is None
-
-
-def test_preheat_unavailable_if_head_offline():
-    dev = head(online=False)
-    cloud = _FakeCloudCoord({dev.id: dev})
-    local = _FakeLocalCoord({dev.id: False})
-    ph = DanfossPreheat(local, cloud, dev.id)
-    assert ph.available is False
-
-
-def test_switches_catalog_not_empty():
-    assert {d.key for d in switch_mod.SWITCHES} == {"child_lock", "window_detection"}
-
-
-async def test_preheat_write_without_device_does_nothing():
-    # Head gone from the cloud cache: the write (turn_on) returns before any I/O, without hass.
-    cloud = _FakeCloudCoord({})
-    local = _FakeLocalCoord({})
-    ph = DanfossPreheat(local, cloud, "absent")
-    await ph.async_turn_on()  # garde-fou : dev None -> return
-
-
-class _PreheatManager:
-    def __init__(self, accepted=True, fail=None, readback=None):
-        self.accepted = accepted
-        self.fail = fail
-        self.readback = readback
-        self.writes: list = []
-
-    def write_preheat(self, head, active):
-        if self.fail:
-            raise self.fail
-        self.writes.append((head.dev_id, active))
-        return self.accepted
-
-
-class _PreheatLocalCoord(_FakeLocalCoord):
-    def __init__(self, data, manager):
-        super().__init__(data, manager)
-        self.refreshed_heads: list = []
-        self.full_refresh = False
-
-    async def async_refresh_head(self, head):
-        self.refreshed_heads.append(head.dev_id)
-        self.data = {**self.data, head.dev_id: self.manager.readback}
-        return self.manager.readback
-
-    async def async_request_refresh(self):
-        self.full_refresh = True
-
-
-def _preheat(manager, data=None):
-    dev = head(mesh_id="gw-1", node_id="node-1")
-    cloud = _FakeCloudCoord({dev.id: dev})
-    local = _PreheatLocalCoord(data if data is not None else {dev.id: False}, manager)
-    ph = DanfossPreheat(local, cloud, dev.id)
-    ph.hass = _FakeHass()
-    return ph, local, dev
-
-
-async def test_preheat_write_reads_back_the_head_only():
-    # Regression (real hardware 2026-11-19): after a validated 0x0025 write the switch followed
-    # only at the next full survey (~13 min). Now the head is read back right away.
-    ph, local, dev = _preheat(_PreheatManager(readback=True))
-    await ph.async_turn_on()
-    assert local.manager.writes == [(dev.id, True)]
-    assert local.refreshed_heads == [dev.id]
-    assert local.full_refresh is False  # no whole-site survey
-    assert ph.is_on is True
-
-
-async def test_preheat_state_is_the_read_back_not_the_written_value():
-    # The head says False after the write: shown as False, never optimistic.
-    ph, local, _ = _preheat(_PreheatManager(readback=False))
-    await ph.async_turn_on()
-    assert ph.is_on is False
-
-
-async def test_preheat_unanswered_read_back_makes_switch_unavailable():
-    ph, _, _ = _preheat(_PreheatManager(readback=None))
-    await ph.async_turn_off()
-    assert ph.available is False
-
-
-async def test_preheat_write_rejected_raises_after_read_back():
-    ph, local, dev = _preheat(_PreheatManager(accepted=False, readback=False))
-    with pytest.raises(HomeAssistantError):
-        await ph.async_turn_on()
-    assert local.refreshed_heads == [dev.id]
-
-
-async def test_preheat_tunnel_failure_raises():
-    ph, local, _ = _preheat(_PreheatManager(fail=tunnel.LocalUnavailable("gw down")))
-    with pytest.raises(HomeAssistantError):
-        await ph.async_turn_on()
-    assert local.refreshed_heads == []
-
-
-# --- isolated head: dedicated-session cloud MQTT path (gated) -----------------------------------
-
-
-async def test_isolated_head_cloud_mqtt_path_when_enabled():
-    """Option ON + a connected link that knows the gateway -> PATH_MQTT, scope head."""
-    dev = head(child_lock=True)  # no group -> isolated
-    link = _FakeMqttLink(gateways=("gw-1",), connected=True)
-    sw, _ = _switch(_verrou_desc(), dev, mqtt=link, cloud_mqtt=True)
-    assert sw.available is True
-    assert sw.extra_state_attributes == {"write_path": "cloud_mqtt", "write_scope": "head"}
-
-
-async def test_isolated_head_cloud_mqtt_write_publishes_and_confirms():
-    dev = head(child_lock=False)
-    link = _FakeMqttLink(confirm=True)
-    sw, coord = _switch(_verrou_desc(), dev, mqtt=link, cloud_mqtt=True)
-    await sw.async_turn_on()
-    assert link.published == [("gw-1", "node-1", {"30": True})]
-    assert link.confirmations == [("node-1", 30, True)]  # waited for the inbound confirmation
-    assert coord.commanded == [dev.id]  # marked commanded (no optimistic state set)
-    assert coord.refreshed is True
+def _room(**kw: Any) -> dict[str, Any]:
+    return {"group_id": ROOM, "name": "Salle 1", "members": [HEAD, "dev-2"], **kw}
 
 
 @pytest.fixture
-def dp116_as_candidate(monkeypatch):
-    """Put DP 116 back among the candidates. Both switch DPs (30, 116) are proven on cloud MQTT
-    since 2026-11-19, so the generic supervised-trial routing of a switch is exercised by making
-    one of them a candidate again for the duration of a test."""
-    from pydanfoss_cloud import writes
-
-    from custom_components.danfoss_ally_cloud import switch as switch_mod
-
-    monkeypatch.setattr(writes, "MQTT_WRITE_DPS", writes.MQTT_WRITE_DPS - {116})
-    candidates = writes.MQTT_CANDIDATE_DPS | {116}
-    monkeypatch.setattr(writes, "MQTT_CANDIDATE_DPS", candidates)
-    monkeypatch.setattr(switch_mod, "MQTT_CANDIDATE_DPS", candidates)
-
-
-async def test_a_candidate_dp_is_closed_on_cloud_mqtt_by_default(dp116_as_candidate):
-    """A candidate, not proven: with the option on and the link connected it still does not route
-    through MQTT until it is listed for a supervised trial (here: unavailable)."""
-    dev = head(window_detection=True)  # isolated, no tunnel -> no path
-    link = _FakeMqttLink(connected=True)
-    sw, _ = _switch(_fenetre_desc(), dev, mqtt=link, cloud_mqtt=True)
-    assert sw.extra_state_attributes == {"write_path": "none"}
-    assert sw.available is False
-
-
-async def test_window_dp116_falls_back_to_cloud_mqtt_when_the_tunnel_is_unavailable():
-    """DP 116 is proven on cloud MQTT (2026-11-19): an isolated head with no usable tunnel gets a
-    window-detection write through it, with no trial and no trial marker."""
-    dev = head(window_detection=True)  # isolated, no tunnel
-    link = _FakeMqttLink(confirm=True)
-    sw, coord = _switch(_fenetre_desc(), dev, mqtt=link, cloud_mqtt=True)
-    assert sw.available is True
-    assert sw.extra_state_attributes == {"write_path": "cloud_mqtt", "write_scope": "head"}
-    await sw.async_turn_off()
-    assert link.published == [("gw-1", "node-1", {"116": False})]
-    assert link.confirmations == [("node-1", 116, False)]
-    assert coord.commanded == [dev.id] and coord.refreshed is True
-
-
-async def test_window_dp116_needs_the_option_and_a_connected_link_for_the_fallback():
-    dev = head(window_detection=True)  # isolated, no tunnel
-    off, _ = _switch(_fenetre_desc(), dev, mqtt=_FakeMqttLink(confirm=True), cloud_mqtt=False)
-    assert off.available is False and off.extra_state_attributes == {"write_path": "none"}
-    down, _ = _switch(_fenetre_desc(), dev, mqtt=_FakeMqttLink(connected=False), cloud_mqtt=True)
-    assert down.available is False and down.extra_state_attributes == {"write_path": "none"}
-
-
-async def test_window_dp116_supervised_trial_routes_and_writes_via_cloud_mqtt(
-    dp116_as_candidate,
-):
-    dev = head(window_detection=True)
-    link = _FakeMqttLink(confirm=True)
-    sw, coord = _switch(
-        _fenetre_desc(), dev, mqtt=link, cloud_mqtt=True, supervised=frozenset({116})
+async def room(bridges: Bridges) -> Bridges:
+    """A coordinator room of two Zigbee2MQTT heads."""
+    await bridges.online()
+    await bridges.push(f"{Z2M}/bridge/devices", [announced(h, prefix=Z2M) for h in (HEAD, "dev-2")])
+    await bridges.push(
+        f"{ROOMS}/bridge/rooms", [_room(desired={"preheat": False, "mode": "schedule"})]
     )
-    assert sw.available is True
-    assert sw.extra_state_attributes == {
-        "write_path": "cloud_mqtt",
-        "write_scope": "head",
-        "write_trial": True,
-    }
-    await sw.async_turn_off()
-    assert link.published == [("gw-1", "node-1", {"116": False})]
-    assert link.confirmations == [("node-1", 116, False)]
-    assert coord.commanded == [dev.id] and coord.refreshed is True
+    return bridges
 
 
-async def test_window_dp116_trial_takes_cloud_mqtt_even_when_the_tunnel_is_up(
-    dp116_as_candidate,
-):
-    """During the supervised trial the DP goes through the channel under test; the tunnel stays
-    free to read the result back."""
-    dev = head(window_detection=True)
-    mgr = _FakeManager()
-    local = _FakeLocalCoord({dev.id: False}, manager=mgr)
-    link = _FakeMqttLink(confirm=True)
-    sw, _ = _switch(
-        _fenetre_desc(),
-        dev,
-        local=local,
-        mqtt=link,
-        cloud_mqtt=True,
-        supervised=frozenset({116}),
+@pytest.mark.parametrize("setting", ["preheat", "child_lock", "window_detection"])
+async def test_room_switch_asks_the_coordinator(room: Bridges, setting: str) -> None:
+    _answer(room)
+    await _turn(room, f"{ROOM}_room_{setting}", "turn_on")
+    await _turn(room, f"{ROOM}_room_{setting}", "turn_off")
+    topic = f"{ROOMS}/bridge/request/room/set-settings"
+    assert _requests(room) == [
+        (topic, {"room_id": ROOM, setting: True}),
+        (topic, {"room_id": ROOM, setting: False}),
+    ]
+
+
+async def test_room_switch_shows_the_coordinator_s_value_only(room: Bridges) -> None:
+    _answer(room)
+    await _turn(room, f"{ROOM}_room_preheat", "turn_on")
+    assert _state(room, f"{ROOM}_room_preheat").state == "off"
+    await room.push(f"{ROOMS}/bridge/rooms", [_room(desired={"preheat": True})])
+    assert _state(room, f"{ROOM}_room_preheat").state == "on"
+
+
+async def test_room_switch_unknown_while_its_heads_disagree(room: Bridges) -> None:
+    await room.push(f"{Z2M}/{HEAD}", {"keypad_lockout": "lock"})
+    assert _state(room, f"{ROOM}_room_child_lock").state == "on"  # the only head that says
+    await room.push(f"{Z2M}/dev-2", {"keypad_lockout": "unlock"})
+    assert _state(room, f"{ROOM}_room_child_lock").state == "unknown"
+
+
+async def test_room_controls_report_a_refusal(room: Bridges) -> None:
+    _answer(room, status="closed", error="room is not armed")
+    with pytest.raises(HomeAssistantError, match="not armed"):
+        await _turn(room, f"{ROOM}_room_preheat", "turn_on")
+    with pytest.raises(HomeAssistantError, match="not armed"):
+        await DanfossRoomCoordinatorModeSelect(room.view, ROOM).async_select_option("pause")
+    assert _state(room, f"{ROOM}_room_preheat").state == "off"
+    assert _state(room, f"{ROOM}_room_mode", "select").state == "schedule"
+
+
+async def test_room_controls_unavailable_while_the_coordinator_is_offline(room: Bridges) -> None:
+    await room.push(f"{ROOMS}/bridge/state", "offline")
+    assert _state(room, f"{ROOM}_room_preheat").state == "unavailable"
+    assert _state(room, f"{ROOM}_room_mode", "select").state == "unavailable"
+
+
+async def test_room_controls_unavailable_while_every_head_is_offline(room: Bridges) -> None:
+    for dev_id in (HEAD, "dev-2"):
+        await room.push(f"{Z2M}/{dev_id}/availability", "offline")
+    assert _state(room, f"{ROOM}_room_preheat").state == "unavailable"
+    assert _state(room, f"{ROOM}_room_mode", "select").state == "unavailable"
+
+
+async def test_room_controls_go_with_the_room_and_come_back(room: Bridges) -> None:
+    controls = [("switch", f"{ROOM}_{d.key}") for d in ROOM_COORDINATOR_SWITCHES]
+    controls.append(("select", f"{ROOM}_room_mode"))
+    assert all(_entity_id(room, uid, domain) for domain, uid in controls)
+    await room.push(f"{ROOMS}/bridge/rooms", [])
+    assert not any(_entity_id(room, uid, domain) for domain, uid in controls)
+    assert _entity_id(room, f"{HEAD}_child_lock") is not None  # the heads are still there
+    await room.push(f"{ROOMS}/bridge/rooms", [_room()])
+    assert all(_entity_id(room, uid, domain) for domain, uid in controls)
+
+
+async def test_room_of_the_cloud_bridge_has_no_room_controls(bridges: Bridges) -> None:
+    await bridges.online()
+    await bridges.push(f"{CLOUD}/bridge/devices", [announced(HEAD)])
+    await bridges.push(f"{CLOUD}/bridge/rooms", [{"group_id": "77", "members": [HEAD]}])
+    assert "77" in bridges.view.rooms
+    assert _entity_id(bridges, "77_room_mode", "select") is None
+    for desc in ROOM_COORDINATOR_SWITCHES:
+        assert _entity_id(bridges, f"77_{desc.key}") is None
+        with pytest.raises(HomeAssistantError, match="unavailable for this room"):
+            await DanfossRoomCoordinatorSwitch(bridges.view, "77", desc).async_turn_on()
+    with pytest.raises(HomeAssistantError, match="unavailable for this room"):
+        await DanfossRoomCoordinatorModeSelect(bridges.view, "77").async_select_option("manual")
+    assert bridges.sent() == []
+
+
+async def test_mode_select_asks_the_coordinator(room: Bridges) -> None:
+    _answer(room)
+    entity_id = _entity_id(room, f"{ROOM}_room_mode", "select")
+    await room.hass.services.async_call(
+        "select", "select_option", {"entity_id": entity_id, "option": "manual"}, blocking=True
     )
-    assert sw.extra_state_attributes["write_path"] == "cloud_mqtt"
-    await sw.async_turn_off()
-    assert link.published and mgr.window_writes == []
+    assert _requests(room) == [
+        (f"{ROOMS}/bridge/request/room/set-mode", {"room_id": ROOM, "mode": "manual"})
+    ]
+    assert _state(room, f"{ROOM}_room_mode", "select").state == "schedule"
+    await room.push(f"{ROOMS}/bridge/rooms", [_room(desired={"mode": "manual"})])
+    assert _state(room, f"{ROOM}_room_mode", "select").state == "manual"
 
 
-async def test_window_dp116_keeps_the_tunnel_first():
-    """Proven on both channels: the tunnel write stays the route when the head answers locally,
-    cloud MQTT is only the fallback and is not used."""
-    dev = head(window_detection=True)
-    mgr = _FakeManager()
-    local = _FakeLocalCoord({dev.id: False}, manager=mgr)
-    link = _FakeMqttLink(confirm=True)
-    sw, _ = _switch(_fenetre_desc(), dev, local=local, mqtt=link, cloud_mqtt=True)
-    assert sw.extra_state_attributes == {"write_path": "local", "write_scope": "head"}
-    await sw.async_turn_off()
-    assert link.published == [] and len(mgr.window_writes) == 1
+async def test_mode_select_refuses_an_unknown_mode(room: Bridges) -> None:
+    select = DanfossRoomCoordinatorModeSelect(room.view, ROOM)
+    with pytest.raises(HomeAssistantError, match="unknown room mode"):
+        await select.async_select_option("boost")
+    assert room.sent() == []
 
 
-async def test_supervised_trial_needs_the_cloud_mqtt_option(dp116_as_candidate):
-    dev = head(window_detection=True)
-    link = _FakeMqttLink(confirm=True)
-    sw, _ = _switch(_fenetre_desc(), dev, mqtt=link, cloud_mqtt=False, supervised=frozenset({116}))
-    assert sw.available is False and sw.extra_state_attributes == {"write_path": "none"}
-
-
-async def test_proven_dp_is_not_marked_as_trial_even_if_listed():
-    dev = head(child_lock=True)
-    link = _FakeMqttLink()
-    sw, _ = _switch(
-        _verrou_desc(), dev, mqtt=link, cloud_mqtt=True, supervised=frozenset({30, 116})
-    )
-    assert sw.extra_state_attributes == {"write_path": "cloud_mqtt", "write_scope": "head"}
-
-
-async def test_cloud_mqtt_write_without_echo_is_confirmed_by_the_per_device_read():
-    dev = head(child_lock=False)
-    client = _FakeClient()
-    client.device_dps = {dev.id: {"30": True, "116": True}}
-    link = _FakeMqttLink(confirm=False)
-    sw, coord = _switch(_verrou_desc(), dev, client=client, mqtt=link, cloud_mqtt=True)
-    await sw.async_turn_on()  # no error: the head's own route shows the written value
-    assert client.device_reads == [dev.id]
-    assert coord.refreshed is True
-
-
-async def test_cloud_mqtt_write_without_echo_and_unreadable_head_raises():
-    from pydanfoss_cloud import CloudError
-
-    dev = head(child_lock=False)
-    client = _FakeClient()
-    client.device_dps = {dev.id: CloudError("synthetic")}
-    link = _FakeMqttLink(confirm=False)
-    sw, _ = _switch(_verrou_desc(), dev, client=client, mqtt=link, cloud_mqtt=True)
-    with pytest.raises(HomeAssistantError, match="not confirmed"):
-        await sw.async_turn_on()
-
-
-async def test_cloud_mqtt_write_on_a_head_without_gateway_address_raises():
-    from custom_components.danfoss_ally_cloud.mqtt_write import async_mqtt_write
-
-    dev = head(child_lock=False, node_id=None)
-    coord = _FakeCloudCoord({dev.id: dev}, client=_FakeClient())
-    link = _FakeMqttLink()
-    with pytest.raises(HomeAssistantError, match="gateway address"):
-        await async_mqtt_write(coord, link, dev, {30: True})
-    assert link.published == []
-
-
-async def test_cloud_mqtt_write_refuses_a_closed_or_invalid_value_before_sending(
-    setpoints_as_candidates,
-):
-    from custom_components.danfoss_ally_cloud.mqtt_write import async_mqtt_write
-
-    dev = head()
-    coord = _FakeCloudCoord({dev.id: dev}, client=_FakeClient())
-    link = _FakeMqttLink()
-    with pytest.raises(HomeAssistantError, match="supervised first write"):
-        await async_mqtt_write(coord, link, dev, {118: 205})  # candidate, not opened
-    with pytest.raises(HomeAssistantError, match="not enabled"):
-        await async_mqtt_write(coord, link, dev, {2: "manual"}, supervised=frozenset({2}))
-    with pytest.raises(HomeAssistantError, match="boolean"):
-        await async_mqtt_write(coord, link, dev, {30: 1})
-    assert link.published == [] and link.confirmations == []
-
-
-async def test_cloud_mqtt_write_unconfirmed_and_cloud_still_differs_raises():
-    from homeassistant.exceptions import HomeAssistantError
-
-    dev = head(child_lock=False)  # cloud re-read keeps child_lock False, != commanded True
-    link = _FakeMqttLink(confirm=False)
-    sw, coord = _switch(_verrou_desc(), dev, mqtt=link, cloud_mqtt=True)
-    with pytest.raises(HomeAssistantError):
-        await sw.async_turn_on()
-    assert link.published  # it did send
-    assert coord.refreshed is True  # tried a cloud re-read before failing
-
-
-async def test_cloud_mqtt_ignored_when_option_off():
-    """Gate OFF but link present -> isolated head is NOT routed to MQTT (stays unavailable)."""
-    dev = head(child_lock=True)
-    link = _FakeMqttLink()
-    sw, _ = _switch(_verrou_desc(), dev, mqtt=link, cloud_mqtt=False)
-    assert sw.available is False
-    assert sw.extra_state_attributes["write_path"] == "none"
-
-
-async def test_cloud_mqtt_unavailable_when_link_not_connected():
-    dev = head(child_lock=True)
-    link = _FakeMqttLink(connected=False)
-    sw, _ = _switch(_verrou_desc(), dev, mqtt=link, cloud_mqtt=True)
-    assert sw.available is False  # never optimistic when the link cannot send
-
-
-async def test_grouped_head_prefers_room_over_cloud_mqtt():
-    """A grouped head keeps the proven ROOM path even if the MQTT link is available."""
-    dev = head(child_lock=False)
-    client = _FakeClient()
-    link = _FakeMqttLink()
-    sw, _ = _switch(
-        _verrou_desc(), dev, client=client, groups={dev.id: "g1"}, mqtt=link, cloud_mqtt=True
-    )
-    assert sw.extra_state_attributes["write_path"] == "room"
-    await sw.async_turn_on()
-    assert client.group_calls == [("g1", {"30": True})]
-    assert link.published == []  # not sent over MQTT
-
-
-async def test_cloud_mqtt_write_failure_raises_homeassistanterror():
-    from homeassistant.exceptions import HomeAssistantError
-
-    dev = head(child_lock=False)
-    link = _FakeMqttLink(fail=RuntimeError("broker down"))
-    sw, _ = _switch(_verrou_desc(), dev, mqtt=link, cloud_mqtt=True)
-    with pytest.raises(HomeAssistantError):
-        await sw.async_turn_on()
-
-
-# --- routing with the non-blocking tunnel start: a head is known locally only once read ----------
-
-
-async def test_window_routing_before_and_after_the_first_local_read():
-    """The local survey now runs in the background and ``data`` starts empty. Until the head has
-    been read there is no tunnel route: unavailable without the cloud-MQTT option, cloud MQTT
-    (the proven fallback of DP 116) with it. Once read, the tunnel is the route again."""
-    dev = head(window_detection=True)
-    mgr = _FakeManager()
-    local = _FakeLocalCoord({}, manager=mgr)  # survey running, nothing read yet
-    link = _FakeMqttLink(confirm=True)
-
-    plain, _ = _switch(_fenetre_desc(), dev, local=local, mqtt=link, cloud_mqtt=False)
-    assert plain.available is False and plain.extra_state_attributes == {"write_path": "none"}
-    await plain.async_turn_off()  # no route: nothing is sent anywhere
-    assert link.published == [] and mgr.window_writes == []
-
-    fallback, _ = _switch(_fenetre_desc(), dev, local=local, mqtt=link, cloud_mqtt=True)
-    assert fallback.extra_state_attributes == {"write_path": "cloud_mqtt", "write_scope": "head"}
-
-    local.data = {dev.id: False}  # the survey has read this head
-    assert plain.available is True
-    assert plain.extra_state_attributes == {"write_path": "local", "write_scope": "head"}
-    # The tunnel takes over as soon as the head answers locally.
-    assert fallback.extra_state_attributes == {"write_path": "local", "write_scope": "head"}
-
-
-async def test_child_lock_on_cloud_mqtt_does_not_wait_for_the_local_survey():
-    """A DP proven on cloud MQTT with no tunnel write (child lock) is routable at once."""
-    dev = head(child_lock=False)
-    local = _FakeLocalCoord({}, manager=_FakeManager())
-    sw, _ = _switch(_verrou_desc(), dev, local=local, mqtt=_FakeMqttLink(), cloud_mqtt=True)
-    assert sw.extra_state_attributes == {"write_path": "cloud_mqtt", "write_scope": "head"}
+@pytest.mark.parametrize(
+    ("published", "shown"),
+    [({"mode": "PAUSE"}, "pause"), ({"mode": "auto"}, "schedule"), ({"mode": "odd"}, "unknown")],
+)
+async def test_mode_select_reads_the_room_s_mode(
+    room: Bridges, published: dict[str, Any], shown: str
+) -> None:
+    await room.push(f"{ROOMS}/bridge/rooms", [_room(**published)])
+    assert _state(room, f"{ROOM}_room_mode", "select").state == shown

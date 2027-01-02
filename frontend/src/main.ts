@@ -27,7 +27,7 @@ const CARDS: CustomCardEntry[] = [
     // Libellés bilingues courts (le frontend HA ne localise pas encore ces entrées).
     name: "Danfoss Ally — Programme / Schedule",
     description:
-      "Programme hebdomadaire d'une pièce Danfoss Ally (cloud). / Weekly schedule of a Danfoss Ally room.",
+      "Programme hebdomadaire d'une pièce Danfoss Ally. / Weekly schedule of a Danfoss Ally room.",
     preview: false,
     documentationURL: DOC_URL,
   },

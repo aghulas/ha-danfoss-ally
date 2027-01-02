@@ -2,24 +2,16 @@
 
 from __future__ import annotations
 
-import json
 from datetime import timedelta
-from unittest.mock import AsyncMock, patch
 
 import pytest
-from homeassistant.components import mqtt as mqtt_mod
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
+from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from custom_components.danfoss_ally_cloud import companion_relays
-from custom_components.danfoss_ally_cloud.const import (
-    CONF_CONNECTION_MODE,
-    CONF_MQTT_PREFIXES,
-    CONNECTION_MODE_MQTT_COMPANION,
-    DOMAIN,
-)
+from custom_components.danfoss_ally_cloud.const import DOMAIN
 from custom_components.danfoss_ally_cloud.offline_tracker import OfflineSince, OfflineTracker
 from custom_components.danfoss_ally_cloud.repairs import (
     RELAY_OFFLINE_GRACE_S,
@@ -29,7 +21,7 @@ from custom_components.danfoss_ally_cloud.repairs import (
     sync_repairs,
 )
 
-from .common import ENTRY_DATA, FakeCloudClient, head, relay
+from .common import CLOUD, Z2M, Bridges, announced, head, relay
 
 T0 = 1_700_000_000.0
 
@@ -199,68 +191,64 @@ def test_tracker_time_is_a_minimum_after_a_silent_source() -> None:
     assert tracker.since("h1") == OfflineSince(T0 + 9000, exact=False)
 
 
-async def test_direct_cloud_entry_raises_it_at_a_poll(
-    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    clock = T0
-    monkeypatch.setattr(companion_relays, "_wall_now", lambda: clock)
-    entry = MockConfigEntry(domain=DOMAIN, data=ENTRY_DATA, unique_id="compte@exemple.fr")
-    entry.add_to_hass(hass)
-    dev = relay("r1", "Relais Test", online=False)
-    fake = FakeCloudClient(devices=[head("a", "A"), dev])
-    with patch("custom_components.danfoss_ally_cloud.CloudClient", return_value=fake):
-        assert await hass.config_entries.async_setup(entry.entry_id)
-        await hass.async_block_till_done()
-        coordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
-        assert _issues(hass) == []
-        clock = T0 + RELAY_OFFLINE_GRACE_S
-        await coordinator.async_refresh()
-        await hass.async_block_till_done()
-        assert len(_issues(hass)) == 1
-        dev.online = True
-        await coordinator.async_refresh()
-        await hass.async_block_till_done()
-        assert _issues(hass) == []
-        assert await hass.config_entries.async_unload(entry.entry_id)
-
-
-async def test_companion_entry_raises_it_on_the_clock_alone(
-    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+async def test_a_running_entry_raises_it_on_the_clock_alone(
+    hass: HomeAssistant, bridges: Bridges, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """An offline relay sends nothing more: the timer alone must raise the issue."""
-    monkeypatch.setattr(mqtt_mod, "async_publish", AsyncMock())
-    entry = MockConfigEntry(
-        domain=DOMAIN,
-        data={
-            CONF_CONNECTION_MODE: CONNECTION_MODE_MQTT_COMPANION,
-            CONF_MQTT_PREFIXES: ["zigbee2mqtt"],
-        },
-    )
-    entry.add_to_hass(hass)
-    assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
-    comp = hass.data[DOMAIN][entry.entry_id]["companion"]
-    device = {
-        "friendly_name": "Relais Test",
-        "ieee_address": "0x00000000000000aa",
-        "type": "Router",
-        "supported": False,
-        "manufacturer": "Danfoss",
-        "model_id": "BRL01",
-        "definition": {"vendor": "Danfoss", "model": "BRL01", "description": "", "exposes": []},
-    }
     clock = T0
     monkeypatch.setattr(companion_relays, "_wall_now", lambda: clock)
-    comp.process_mqtt_message("zigbee2mqtt/bridge/state", "online")
-    comp.process_mqtt_message("zigbee2mqtt/bridge/devices", json.dumps([device]))
-    comp.process_mqtt_message("zigbee2mqtt/Relais Test/availability", "offline")
+
+    async def minute() -> None:
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
+        await hass.async_block_till_done()
+
+    await bridges.online(Z2M)
+    device = {**announced("0x00000000000000aa", prefix=Z2M, model="BRL01"), "model_id": "BRL01"}
+    await bridges.push(f"{Z2M}/bridge/devices", [{**device, "friendly_name": "Relais Test"}])
+    await bridges.push(f"{Z2M}/Relais Test/availability", "offline")
+    clock = T0 + RELAY_OFFLINE_GRACE_S - 1
+    await minute()
+    assert _issues(hass) == []
+    clock = T0 + RELAY_OFFLINE_GRACE_S
+    await minute()
+    (issue,) = _issues(hass)
+    assert (issue.translation_placeholders or {})["name"] == "Relais Test"
+
+    # Zigbee2MQTT stops: the state of the relay is unknown, the issue stands.
+    await bridges.push(f"{Z2M}/bridge/state", "offline")
+    assert len(_issues(hass)) == 1
+    await bridges.push(f"{Z2M}/bridge/state", "online")
+    await bridges.push(f"{Z2M}/Relais Test/availability", "online")
     assert _issues(hass) == []
 
-    clock = T0 + RELAY_OFFLINE_GRACE_S
+
+async def test_a_relay_of_a_stopped_bridge_raises_nothing(
+    hass: HomeAssistant, bridges: Bridges, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = T0
+    monkeypatch.setattr(companion_relays, "_wall_now", lambda: clock)
+    await bridges.push(f"{Z2M}/bridge/devices", [announced("0xaa", prefix=Z2M, model="014G2479")])
+    await bridges.push(f"{Z2M}/0xaa/availability", "offline")
+    clock = T0 + 2 * RELAY_OFFLINE_GRACE_S
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
     await hass.async_block_till_done()
-    assert len(_issues(hass)) == 1
+    assert _issues(hass) == []
+    # The grace starts when the bridge answers.
+    await bridges.online(Z2M)
+    assert _issues(hass) == []
 
-    comp.process_mqtt_message("zigbee2mqtt/Relais Test/availability", "online")
+
+async def test_unloading_the_entry_clears_it(
+    hass: HomeAssistant, bridges: Bridges, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = T0
+    monkeypatch.setattr(companion_relays, "_wall_now", lambda: clock)
+    await bridges.online(CLOUD)
+    await bridges.push(f"{CLOUD}/bridge/devices", [announced("r1", category="relay")])
+    await bridges.push(f"{CLOUD}/r1/availability", "offline")
+    clock = T0 + RELAY_OFFLINE_GRACE_S
+    await bridges.push(f"{CLOUD}/r1", {"state": "ON"})
+    assert len(_issues(hass)) == 1
+    assert await hass.config_entries.async_unload(bridges.entry.entry_id)
     await hass.async_block_till_done()
     assert _issues(hass) == []

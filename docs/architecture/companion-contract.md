@@ -1,9 +1,8 @@
 # v2.x Architecture & Companion MQTT Contract
 
-> **Baseline policy (2026-11-22):** `1.4.x` is the **frozen 1.x release line** (direct cloud HTTP +
-> cloud MQTT + local Zigbee tunnel inside the Home Assistant integration). All architectural work for
-> **v2.x** follows the **Bridge + Companion** split defined in this document, modeled on the
-> `ebusd` ↔ Mosquitto ↔ `ha-weishaupt` architecture and unified with **Zigbee2MQTT**.
+> **Baseline policy:** everything follows the **Bridge + Companion** split defined in this document, modeled on
+> the `ebusd` ↔ Mosquitto ↔ `ha-weishaupt` architecture and unified with **Zigbee2MQTT**. The former Direct
+> Cloud mode (cloud HTTP, cloud MQTT and local tunnel inside the integration) was removed in `2027.1.4`.
 
 ---
 
@@ -47,8 +46,8 @@ integration (`ha-danfoss-ally` v2) connects solely to Mosquitto:
 
 1. **Zero optimistic state:** `<prefix>/<friendly_name>` state topics are only updated after the
    underlying channel confirms the write (gateway echo, tunnel read-back, or verified HTTP route).
-2. **Hardware-proven routing (R1–R7):** `danfoss2mqtt` enforces the exact same routing and safety
-   gates (`docs/archive/interface-contract.md`, `pydanfoss-cloud/docs/cloud-mqtt-channel.md`) as `1.4.x`.
+2. **Hardware-proven routing (R1–R7):** `danfoss2mqtt` enforces the same routing and safety
+   gates (`docs/archive/interface-contract.md`, `pydanfoss-cloud/docs/cloud-mqtt-channel.md`) as `1.4.0`.
 3. **Seamless migration between bridges:** moving a radiator head (`014G2461`) or room sensor
    (`014G2480`) from a Danfoss Ally gateway (`danfoss2mqtt`) to a Zigbee2MQTT coordinator
    (`zigbee2mqtt`) requires zero UI or automation rework in the Companion.
@@ -237,52 +236,21 @@ The Companion issues device-level writes by publishing a JSON object to `<prefix
 | Relay room linkage (`link_relay_room`, relay only, §3) | `{"room_link": {"room_id": "71", "linked": true}}` |
 | Sensor's Danfoss room (`set_sensor_room`, cloud room sensor only, §3) | `{"sensor_room": {"room_id": "71"}}` or `{"sensor_room": {"room_id": null}}` |
 
-### 2.4 Direct-cloud-only write paths are not part of the Companion (by design)
+### 2.4 What the integration does not write (by design)
 
-A Companion entry is **channel-free** (Design Invariant §1): it speaks only to the bridges over
-Mosquitto and writes exclusively through the `<prefix>/<name>/set` and `<prefix>/bridge/request/*`
-topics. It deliberately does **not** own the direct-cloud / local-tunnel / Tuya-cloud-MQTT
-machinery of the frozen `1.4.x` line. In `__init__.py async_setup_entry`, an MQTT-companion entry
-`return`s from `_async_setup_companion_entry` **before** the direct-cloud branch that installs the
-local-tunnel coordinator (`_async_setup_local_and_keys`), the dedicated cloud-MQTT link
-(`_async_setup_mqtt_link`) and the supervised trials (`_supervised_trial` / `_local_trial`). So a
-Companion store holds **no `DATA_LOCAL`, no `DATA_MQTT_LINK`, no `DATA_CLOUD_MQTT`, and no
-supervised-trial keys**.
+The integration is **channel-free** (§1): it speaks only to the bridges over Mosquitto, and writes exclusively
+through the `<prefix>/<name>/set` and `<prefix>/bridge/request/*` topics. It holds no account, no gateway key and no
+connection of its own to Danfoss or to a gateway. What no bridge offers has no entity: **absent rather than lying**.
 
-Consequently these entities exist on **no** companion head — each platform already self-gates on the
-absent store keys, so they are **absent rather than lying**:
-
-| Not exposed on a Companion | Gate (direct-cloud only) | Why it belongs to the direct-cloud entry |
-|---|---|---|
-| Preheat switch (`DanfossPreheat`, Zigbee `0x0025`) | `switch.py`: `if local is not None` | Proven lever is the local tunnel; the cloud DP 1 route is a closed candidate (`pydanfoss-cloud/docs/preheat.md`) |
-| Local-tunnel setting switches (radiator covered, external window, load balancing, adaptation run) | `switch.py`: `DATA_LOCAL` | Tunnel-only supervised writes |
-| Valve-exercise-day select, orientation select (DP 133) | `select.py`: `DATA_LOCAL` / `DATA_MQTT_LINK` | Local-tunnel / cloud-MQTT candidates |
-| Viewing-direction switch (DP 101) | `switch.py`: `trial_dp_armed` + `DATA_MQTT_LINK` | Cloud-MQTT candidate |
-| Cloud-MQTT head bounds / setpoints numbers, cloud-MQTT child-lock/window writes | `number.py` / `switch.py`: `DATA_CLOUD_MQTT` + `DATA_MQTT_LINK` | Dedicated Tuya cloud-MQTT link |
-| Local setpoint-offset / regulation-speed numbers | `number.py`: `DATA_LOCAL` | Tunnel-only |
-| `cloud_mqtt_link` connectivity sensor, cloud-MQTT coverage/probe | `binary_sensor.py` / diagnostics: `DATA_MQTT_LINK` | Dedicated cloud-MQTT link |
-| MQTT re-publishing (`mqtt_publisher`: discovery / zigbee2mqtt) | not wired in companion setup | The Companion consumes the Z2M dialect; re-publishing is the bridges' job |
-
-The companion-routed writes **are** present (setpoint, max/min bounds, `child_lock`,
-`window_detection` via `mqtt_companion`, plus rooms / schedules / holidays via
-`bridge/request`). Where a head's preheat is reachable over a bridge at all it is driven by the
-`programming_operation_mode` command (§2.3), handled by the bridge that owns the head; the
-autonomous `danfoss2mqtt` cloud bridge declines it for an isolated head today
-(`pydanfoss-cloud/docs/z2m-parity.md`). `danfoss2mqtt` heads also carry no `mesh_id`, which independently
-rules out every tunnel/cloud-MQTT path.
-
-**A supervised DP 1 / DP 101 / DP 133 trial, a local-tunnel setting trial, preheat, head-unbind or
-the cloud-MQTT link can therefore only be armed from a direct-cloud (`1.4.x`-style) entry** on a
-head that entry reaches through its own tunnel / dedicated cloud-MQTT link — never through the
-Companion. The config-entry diagnostics carry a `preheat` block (`companion_mode`, `switch_exposed`,
-`reason`) so at least the preheat absence is explicit at runtime.
-
-Because none of the direct-cloud options (`enable_local`, `enable_cloud_mqtt`,
-`cloud_mqtt_supervised_dps` / `_head`, `local_supervised_settings` / `_head`, `cloud_mqtt_probe`,
-`enable_vacation_write`, `enable_head_unbind`, the `mqtt_publisher` settings) do anything on a
-Companion entry, the **options flow is mode-aware**: a Companion entry's options show only its
-subscribed bridge prefixes (`CONF_MQTT_PREFIXES`), not the inert direct-cloud toggles. Editing them
-reloads the entry. This keeps the UI honest — an option that does nothing is not shown.
+- **Preheat of one head** (Zigbee `0x0025`): its proven lever is the gateway's local tunnel, and the cloud DP 1 route
+  is a closed candidate (`pydanfoss-cloud/docs/preheat.md`). `danfoss2mqtt` declines it. A room coordinator offers it
+  for a whole room (`programming_operation_mode`, §2.3).
+- **Setpoint of an isolated head over `danfoss2mqtt`**: not offered by the bridge, its thermostat is read only. The
+  per-mode setpoints are proven over Tuya cloud MQTT (`overview.md` §2), but not wired to `/set`.
+- **Comfort and setback setpoints of a room over `danfoss2mqtt`**: shown, and refused with a clear error when written.
+- **Radiator covered, external window, load balancing, adaptation run, setpoint offset, regulation speed, valve
+  exercise, orientation, viewing direction**: no entity; on a Zigbee2MQTT head, Zigbee2MQTT has its own.
+- **Rooms of the account, holidays of the account, unbinding a device**: in the Danfoss app.
 
 ### 2.5 Danfoss Icon / Icon2 floor heating (read only, but for a closed setpoint trial)
 

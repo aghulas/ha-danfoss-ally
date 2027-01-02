@@ -1,114 +1,23 @@
 {
  "config": {
   "step": {
-   "user": {
-    "title": "Danfoss Ally",
-    "description": "Choisissez comment vous connecter à vos têtes thermostatiques Danfoss Ally.",
-    "menu_options": {
-     "companion": "Companion MQTT (Zigbee2MQTT / danfoss2mqtt)",
-     "cloud": "Compte cloud Danfoss Ally (mode direct v1)"
-    }
-   },
-   "cloud": {
-    "title": "Danfoss Ally Cloud — compte",
-    "description": "Connectez-vous avec votre compte de l'application Danfoss Ally — le même e-mail et le même mot de passe que dans l'application. Aucun compte développeur, clé d'API ni capture de trafic n'est nécessaire.",
-    "data": {
-     "username": "E-mail",
-     "password": "Mot de passe",
-     "country_code": "Pays",
-     "region": "Datacenter (avancé)",
-     "manual_secrets": "Saisir les secrets d'installation manuellement (avancé)"
-    },
-    "data_description": {
-     "username": "L'adresse e-mail de votre compte de l'application Danfoss Ally / Smart Life.",
-     "country_code": "Le pays de votre compte. Le datacenter en est déduit automatiquement.",
-     "region": "Laissez sur « Automatique » : le datacenter est déduit de votre pays. Ne le changez que si votre compte est sur un autre datacenter Tuya.",
-     "manual_secrets": "Laissez décoché : l'intégration dérive elle-même le matériel de signature. Ne cochez que si la connexion est refusée alors que l'e-mail et le mot de passe sont corrects (par exemple après une nouvelle version de l'application) et que vous avez capturé sign_key, deviceId et chKey depuis l'application."
-    }
-   },
-   "cloud_secrets": {
-    "title": "Danfoss Ally Cloud — secrets d'installation",
-    "description": "Repli avancé. Normalement l'intégration dérive ces valeurs elle-même ; ne les saisissez que si la connexion automatique a été refusée. Elles se capturent dans le trafic réseau de l'application (voir la documentation), sont stockées avec l'entrée et ne sont plus jamais affichées ni journalisées.",
-    "data": {
-     "sign_key": "Clé de signature (sign_key)",
-     "device_id": "Identifiant d'appareil (deviceId)",
-     "ch_key": "Clé de canal (chKey)"
-    },
-    "data_description": {
-     "sign_key": "Le sign_key capturé dans l'application (commence par « com.danfoss.ally_ »).",
-     "device_id": "Le deviceId capturé dans l'application.",
-     "ch_key": "Le chKey capturé dans l'application."
-    }
-   },
-   "reauth_confirm": {
-    "title": "Se reconnecter à Danfoss Ally (Cloud)",
-    "description": "Le compte Danfoss Ally a refusé la connexion (mot de passe changé, ou secrets d'installation qui ne sont plus valides). Saisissez le mot de passe du même compte. Ne remplissez la clé de signature, l'identifiant d'appareil ou la clé de canal que s'ils ont changé : laissés vides, la valeur actuelle est conservée.",
-    "data": {
-     "username": "Identifiant (e-mail)",
-     "password": "Mot de passe",
-     "sign_key": "Clé de signature (sign_key) — seulement si elle a changé",
-     "device_id": "Identifiant d'appareil (deviceId) — seulement s'il a changé",
-     "ch_key": "Clé de canal (chKey) — seulement si elle a changé"
-    }
-   },
-   "reconfigure": {
-    "title": "Reconfigurer Danfoss Ally (Cloud)",
-    "description": "Mettez à jour le pays, le datacenter, le mot de passe ou les secrets d'installation. Laissez un champ secret vide pour conserver sa valeur actuelle.",
-    "data": {
-     "country_code": "Pays",
-     "region": "Datacenter (avancé)",
-     "password": "Mot de passe — seulement s'il a changé",
-     "sign_key": "Clé de signature (sign_key) — seulement si elle a changé",
-     "device_id": "Identifiant d'appareil (deviceId) — seulement s'il a changé",
-     "ch_key": "Clé de canal (chKey) — seulement si elle a changé"
-    },
-    "data_description": {
-     "region": "Laissez sur « Automatique » pour déduire le datacenter du pays."
-    }
-   },
    "companion": {
-    "title": "Danfoss Ally Companion (MQTT)",
-    "description": "Se connecte à un ou plusieurs ponts compatibles Zigbee2MQTT sur le broker Mosquitto de Home Assistant (ex. zigbee2mqtt, danfoss2mqtt). Aucun identifiant cloud requis.",
+    "title": "Danfoss Ally Companion",
+    "description": "Lit et commande vos têtes par des ponts MQTT sur le broker de Home Assistant : Zigbee2MQTT, `danfoss2mqtt`, ou les deux. Aucun compte n'est demandé ici.",
     "data": {
      "mqtt_prefixes": "Préfixes MQTT des ponts (séparés par des virgules)"
     }
    }
   },
   "error": {
-   "cannot_connect": "Connexion impossible",
-   "empty_prefixes": "Indiquez au moins un préfixe MQTT (ex. zigbee2mqtt)",
-   "invalid_auth": "Connexion refusée : vérifiez l'e-mail, le mot de passe et le pays (ou les secrets d'installation saisis manuellement)",
-   "unknown": "Erreur inattendue"
+   "empty_prefixes": "Indiquez au moins un préfixe MQTT (ex. zigbee2mqtt)"
   },
   "abort": {
-   "already_configured": "Ce compte est déjà configuré",
-   "reauth_successful": "Reconnexion réussie",
-   "reconfigure_successful": "Reconfiguration réussie",
-   "wrong_account": "Ce n'est pas le compte de cette entrée : connectez-vous avec le même compte, ou ajoutez l'autre compte comme nouvelle entrée"
+   "already_configured": "Ces ponts sont déjà configurés"
   }
  },
  "options": {
   "step": {
-   "init": {
-    "title": "Options",
-    "data": {
-     "scan_interval": "Intervalle d'interrogation du cloud (secondes)",
-     "distinct_device_id": "Utiliser un identifiant d'appareil dédié (cohabiter avec l'app Danfoss / le connecteur MCP sans se déconnecter mutuellement)",
-     "enable_local": "Activer le tunnel Zigbee local (passerelles) pour les écritures que le cloud rate",
-     "local_supervised_settings": "Essai supervisé — réglages de tête écrits par le TUNNEL LOCAL, PAS encore validés sur matériel réel, ouverts pour une première écriture faite en personne sur une tête de test (voir docs/guides/first-write.md). Nécessite le tunnel local. Laisser vide sinon",
-     "local_supervised_head": "Essai supervisé — la SEULE tête de test sur laquelle s'ouvrent les réglages du tunnel local cochés ci-dessus. Aucune autre tête n'a d'entité d'écriture. Laisser sur — hors essai : rien n'est alors ouvert",
-     "post_command_refresh": "Rafraîchir les têtes qui viennent d'être commandées via la route individuelle (R-3 : la liste groupée retarde de plusieurs minutes après un changement). Désactivé par défaut — activez-le pour une session de validation réelle",
-     "enable_vacation_write": "Activer les écritures de vacances (pose/annulation). Désactivé par défaut — n'activez que pour une validation réelle supervisée",
-     "enable_head_unbind": "Activer le décrochage d'appareil (dissocier une tête, un capteur ou un relais du réseau). Destructif — désactivé par défaut ; n'activez que pour une validation réelle supervisée",
-     "enable_cloud_mqtt": "Activer le canal MQTT cloud Tuya (expérimental, non officiel) : écrit les réglages d'une tête qui n'est dans aucune pièce. Désactivé par défaut — garde une connexion ouverte au broker Tuya sur votre compte",
-     "cloud_mqtt_supervised_dps": "Essai supervisé — réglages PAS encore validés sur le canal MQTT cloud Tuya, ouverts pour une première écriture faite sur place sur une tête de test (voir docs/guides/first-write.md). Laisser vide sinon",
-     "cloud_mqtt_supervised_head": "Essai supervisé — la SEULE tête de test sur laquelle s'ouvrent les réglages cochés ci-dessus (une tête isolée). Toutes les autres têtes gardent leur routage normal. Laisser sur — hors essai : rien n'est alors ouvert",
-     "cloud_mqtt_probe": "Mesurer ce que le broker MQTT cloud Tuya pousse (écoute seule, rien n'est envoyé aux têtes ; agrégats dans les diagnostics). Désactivé par défaut — ouvre une connexion au broker sur votre compte, se ferme seul après 48 h",
-     "mqtt_mode": "Publication MQTT : off, discovery (entités HA auto), zigbee2mqtt (topics compatibles z2m)",
-     "mqtt_source": "Source des valeurs publiées : cloud ou local",
-     "mqtt_base_topic": "Préfixe de topic MQTT"
-    }
-   },
    "companion": {
     "title": "Options du Companion",
     "description": "Écritures périodiques du Companion vers les têtes Zigbee2MQTT d'une pièce virtuelle. Chacune reste fermée tant qu'elle n'est pas cochée. En fermer une n'envoie rien : les têtes gardent la dernière valeur reçue (une tête abandonne d'elle-même une valeur de sonde d'ambiance après 35 minutes ou 3 heures).",
@@ -122,6 +31,9 @@
   },
   "error": {
    "empty_prefixes": "Indiquez au moins un préfixe MQTT (ex. zigbee2mqtt)"
+  },
+  "abort": {
+   "direct_cloud_removed": "Cette entrée utilise l'ancienne connexion directe au cloud, qui a été retirée : elle n'a pas d'options. Suivez le guide indiqué dans Réparations."
   }
  },
  "entity": {
@@ -129,85 +41,14 @@
    "valve_opening": {
     "name": "Ouverture de vanne"
    },
-   "fault": {
-    "name": "Code défaut"
-   },
    "active_setpoint": {
     "name": "Consigne active"
    },
    "holiday_setpoint": {
     "name": "Consigne vacances"
    },
-   "last_alert": {
-    "name": "Dernière alerte appareil"
-   },
    "relay_rooms": {
     "name": "Pièces liées"
-   },
-   "programming_mode": {
-    "name": "Mode de programmation",
-    "state": {
-     "setpoint": "Consigne manuelle",
-     "schedule": "Programme",
-     "schedule_with_preheat": "Programme avec pré-chauffage",
-     "eco": "Éco"
-    }
-   },
-   "setpoint_source": {
-    "name": "Origine de la consigne",
-    "state": {
-     "manual": "Manuelle",
-     "schedule": "Programme",
-     "externally": "Externe"
-    }
-   },
-   "window_state": {
-    "name": "État de la fenêtre",
-    "state": {
-     "quarantine": "Quarantaine",
-     "closed": "Fermée",
-     "hold": "Maintien",
-     "open": "Ouverte",
-     "external_open": "Ouverte (contact externe)"
-    }
-   },
-   "adaptation_status": {
-    "name": "Adaptation",
-    "state": {
-     "none": "Aucune",
-     "in_progress": "En cours",
-     "found": "Trouvée",
-     "lost": "Perdue"
-    }
-   },
-   "orientation": {
-    "name": "Orientation",
-    "state": {
-     "horizontal": "Horizontale",
-     "vertical": "Verticale"
-    }
-   },
-   "regulation_speed": {
-    "name": "Vitesse de régulation"
-   },
-   "setpoint_offset": {
-    "name": "Décalage de consigne"
-   },
-   "descale_day": {
-    "name": "Jour de dégommage",
-    "state": {
-     "sunday": "Dimanche",
-     "monday": "Lundi",
-     "tuesday": "Mardi",
-     "wednesday": "Mercredi",
-     "thursday": "Jeudi",
-     "friday": "Vendredi",
-     "saturday": "Samedi",
-     "undefined": "Non défini"
-    }
-   },
-   "descale_time": {
-    "name": "Heure de dégommage"
    },
    "coordinator_relay_target": {
     "name": "Cible du relais",
@@ -248,9 +89,6 @@
    }
   },
   "binary_sensor": {
-   "online": {
-    "name": "En ligne"
-   },
    "window": {
     "name": "Fenêtre"
    },
@@ -262,15 +100,6 @@
    },
    "heat_required": {
     "name": "Demande de chauffe"
-   },
-   "mounting_mode": {
-    "name": "Mode montage"
-   },
-   "radiator_covered": {
-    "name": "Radiateur couvert"
-   },
-   "heat_available": {
-    "name": "Chaleur disponible"
    },
    "coordinator_relay_reported": {
     "name": "État du relais (rapporté)"
@@ -288,21 +117,6 @@
    },
    "preheat": {
     "name": "Pré-chauffage"
-   },
-   "viewing_direction": {
-    "name": "Sens d'affichage"
-   },
-   "radiator_covered_setting": {
-    "name": "Réglage radiateur couvert"
-   },
-   "window_open_external_setting": {
-    "name": "Fenêtre ouverte externe (réglage)"
-   },
-   "load_balancing_setting": {
-    "name": "Équilibrage de charge (réglage)"
-   },
-   "adaptation_run_settings_setting": {
-    "name": "Adaptation automatique (réglage)"
    }
   },
   "number": {
@@ -318,42 +132,11 @@
    "lower_bound": {
     "name": "Borne basse de consigne"
    },
-   "pause_setpoint": {
-    "name": "Consigne pause"
-   },
-   "setpoint_offset_setting": {
-    "name": "Réglage décalage de consigne"
-   },
-   "regulation_speed_setting": {
-    "name": "Réglage vitesse de régulation"
-   },
    "icon_setpoint_trial": {
     "name": "Consigne (essai)"
-   },
-   "external_room_sensor_setting": {
-    "name": "Sonde de pièce externe (réglage)"
    }
   },
   "select": {
-   "orientation_setting": {
-    "name": "Orientation de montage",
-    "state": {
-     "horizontal": "Horizontale",
-     "vertical": "Verticale"
-    }
-   },
-   "valve_exercise_day": {
-    "name": "Réglage jour de dégommage",
-    "state": {
-     "monday": "Lundi",
-     "tuesday": "Mardi",
-     "wednesday": "Mercredi",
-     "thursday": "Jeudi",
-     "friday": "Vendredi",
-     "saturday": "Samedi",
-     "sunday": "Dimanche"
-    }
-   },
    "room_mode": {
     "name": "Mode de programmation",
     "state": {
@@ -363,231 +146,34 @@
      "holiday": "Vacances"
     }
    }
-  },
-  "time": {
-   "valve_exercise_time": {
-    "name": "Réglage heure de dégommage"
-   }
   }
  },
  "services": {
   "get_rooms": {
    "name": "Lister les pièces",
-   "description": "Pièces et état de leurs têtes."
-  },
-  "set_vacation": {
-   "name": "Définir des vacances (absence)",
-   "description": "Définir ou modifier des vacances d'absence pour une maison : les pièces tiennent une température fixe pendant la période. VERROUILLÉ : activez d'abord les écritures de vacances dans les options.",
-   "fields": {
-    "home": {
-     "name": "Maison",
-     "description": "Identifiant de maison (gid) concerné."
-    },
-    "start_date": {
-     "name": "Date de début",
-     "description": "Date de début, AAAAMMJJ."
-    },
-    "start_time": {
-     "name": "Heure de début",
-     "description": "Heure de début, HH:MM."
-    },
-    "end_date": {
-     "name": "Date de fin",
-     "description": "Date de fin, AAAAMMJJ."
-    },
-    "end_time": {
-     "name": "Heure de fin",
-     "description": "Heure de fin, HH:MM."
-    },
-    "temperature": {
-     "name": "Température",
-     "description": "Température maintenue en degrés C (5 à 35, par 0,5)."
-    },
-    "rooms": {
-     "name": "Pièces",
-     "description": "Cibles de pièces optionnelles ; par défaut : toutes les pièces de la maison."
-    },
-    "time_zone": {
-     "name": "Fuseau horaire",
-     "description": "Fuseau horaire IANA (par défaut Europe/Paris)."
-    },
-    "config_entry_id": {
-     "name": "Compte",
-     "description": "Si plusieurs comptes sont configurés."
-    }
-   }
-  },
-  "set_vacation_at_home": {
-   "name": "Définir des vacances (à la maison)",
-   "description": "Définir ou modifier des vacances à la maison : chaque tête suit son programme du samedi pendant la période (pas de température). VERROUILLÉ. Nécessite un programme du samedi sur les pièces.",
-   "fields": {
-    "home": {
-     "name": "Maison",
-     "description": "Identifiant de maison (gid) concerné."
-    },
-    "start_date": {
-     "name": "Date de début",
-     "description": "Date de début, AAAAMMJJ."
-    },
-    "end_date": {
-     "name": "Date de fin",
-     "description": "Date de fin, AAAAMMJJ."
-    },
-    "rooms": {
-     "name": "Pièces",
-     "description": "Cibles de pièces optionnelles ; par défaut : toutes les pièces de la maison."
-    },
-    "time_zone": {
-     "name": "Fuseau horaire",
-     "description": "Fuseau horaire IANA (par défaut Europe/Paris)."
-    },
-    "config_entry_id": {
-     "name": "Compte",
-     "description": "Si plusieurs comptes sont configurés."
-    }
-   }
-  },
-  "cancel_vacation": {
-   "name": "Annuler les vacances",
-   "description": "Annuler des vacances planifiées avant leur début. VERROUILLÉ.",
-   "fields": {
-    "home": {
-     "name": "Maison",
-     "description": "Identifiant de maison (gid) concerné."
-    },
-    "time_zone": {
-     "name": "Fuseau horaire",
-     "description": "Fuseau horaire IANA (par défaut Europe/Paris)."
-    },
-    "config_entry_id": {
-     "name": "Compte",
-     "description": "Si plusieurs comptes sont configurés."
-    }
-   }
-  },
-  "end_vacation": {
-   "name": "Terminer les vacances maintenant",
-   "description": "Terminer des vacances en cours maintenant et réappliquer une température aux pièces. VERROUILLÉ.",
-   "fields": {
-    "home": {
-     "name": "Maison",
-     "description": "Identifiant de maison (gid) concerné."
-    },
-    "temperature": {
-     "name": "Température",
-     "description": "Température à réappliquer, en degrés C (5 à 35, par 0,5)."
-    },
-    "rooms": {
-     "name": "Pièces",
-     "description": "Cibles de pièces optionnelles ; par défaut : toutes les pièces de la maison."
-    },
-    "time_zone": {
-     "name": "Fuseau horaire",
-     "description": "Fuseau horaire IANA (par défaut Europe/Paris)."
-    },
-    "config_entry_id": {
-     "name": "Compte",
-     "description": "Si plusieurs comptes sont configurés."
-    }
-   }
-  },
-  "get_local_survey": {
-   "name": "Relevé local du parc",
-   "description": "Relevé en lecture seule de toutes les têtes via le tunnel Zigbee local (consignes, créneaux du programme, attributs). Nécessite le tunnel local activé.",
+   "description": "Pièces et état de leurs têtes.",
    "fields": {
     "config_entry_id": {
-     "name": "Compte",
-     "description": "Si plusieurs comptes sont configurés."
-    }
-   }
-  },
-  "set_descaling": {
-   "name": "Régler le dégommage de vanne",
-   "description": "Définit le jour et l'heure hebdomadaires de dégommage de la vanne de la tête, via le tunnel Zigbee local (têtes isolées d'un produit vérifié).",
-   "fields": {
-    "target": {
-     "name": "Tête",
-     "description": "Tête cible : type device et son identifiant d'appareil (voir l'exemple du service)."
-    },
-    "day": {
-     "name": "Jour",
-     "description": "Jour de la semaine du cycle de dégommage."
-    },
-    "time": {
-     "name": "Heure",
-     "description": "Heure (HH:MM) du cycle de dégommage."
-    },
-    "config_entry_id": {
-     "name": "Compte",
-     "description": "Si plusieurs comptes sont configurés."
-    }
-   }
-  },
-  "set_override": {
-   "name": "Poser une dérogation de consigne",
-   "description": "Dérogation ponctuelle de consigne sur une tête, via le tunnel Zigbee local. Dure jusqu'au prochain changement du programme de la tête (pas une consigne durable).",
-   "fields": {
-    "target": {
-     "name": "Tête",
-     "description": "Tête cible : type device et son identifiant d'appareil (voir l'exemple du service)."
-    },
-    "temperature": {
-     "name": "Température",
-     "description": "Température de dérogation en °C (5 à 35, par 0,5)."
-    },
-    "config_entry_id": {
-     "name": "Compte",
-     "description": "Si plusieurs comptes sont configurés."
-    }
-   }
-  },
-  "clear_override": {
-   "name": "Annuler la dérogation de consigne",
-   "description": "Met fin à une dérogation en réappliquant la consigne prévue par le programme à cet instant.",
-   "fields": {
-    "target": {
-     "name": "Tête",
-     "description": "Tête cible : type device et son identifiant d'appareil (voir l'exemple du service)."
-    },
-    "config_entry_id": {
-     "name": "Compte",
-     "description": "Si plusieurs comptes sont configurés."
-    }
-   }
-  },
-  "set_window_detection": {
-   "name": "Régler la détection de fenêtre (local)",
-   "description": "Écrit la détection de fenêtre ouverte d'une tête via le tunnel Zigbee local (têtes isolées d'un produit vérifié).",
-   "fields": {
-    "target": {
-     "name": "Tête",
-     "description": "Tête cible : type device et son identifiant d'appareil (voir l'exemple du service)."
-    },
-    "enabled": {
-     "name": "Activée",
-     "description": "Active ou désactive la détection de fenêtre ouverte."
-    },
-    "config_entry_id": {
-     "name": "Compte",
-     "description": "Si plusieurs comptes sont configurés."
+     "name": "Entrée",
+     "description": "Si cette intégration est installée plusieurs fois."
     }
    }
   },
   "get_schedule": {
    "name": "Lire le programme",
-   "description": "Programme hebdomadaire d'une pièce ou d'une tête isolée.",
+   "description": "Programme hebdomadaire d'une pièce.",
    "fields": {
     "target": {
      "name": "Cible",
-     "description": "Cible : type « room » ou « device », et son identifiant."
+     "description": "La pièce : type « room » et son identifiant."
     },
     "refresh": {
      "name": "Rafraîchir",
-     "description": "Relire depuis le cloud au lieu du cache."
+     "description": "Redemander au pont au lieu de prendre sa dernière réponse."
     },
     "config_entry_id": {
-     "name": "Compte",
-     "description": "Si plusieurs comptes sont configurés."
+     "name": "Entrée",
+     "description": "Si cette intégration est installée plusieurs fois."
     }
    }
   },
@@ -597,15 +183,15 @@
    "fields": {
     "target": {
      "name": "Cible",
-     "description": "Cible : type « room » ou « device », et son identifiant."
+     "description": "La pièce : type « room » et son identifiant."
     },
     "days": {
      "name": "Jours",
      "description": "Jours à écrire : chaque jour porte ses plages (heures début et fin)."
     },
     "config_entry_id": {
-     "name": "Compte",
-     "description": "Si plusieurs comptes sont configurés."
+     "name": "Entrée",
+     "description": "Si cette intégration est installée plusieurs fois."
     }
    }
   },
@@ -626,22 +212,22 @@
      "description": "Jours à copier (tous si absent)."
     },
     "config_entry_id": {
-     "name": "Compte",
-     "description": "Si plusieurs comptes sont configurés."
+     "name": "Entrée",
+     "description": "Si cette intégration est installée plusieurs fois."
     }
    }
   },
   "restore_schedule": {
    "name": "Revenir au programme",
-   "description": "Réécrit le programme puis publie at_home (R4). Administrateur.",
+   "description": "Remet une pièce sur son programme hebdomadaire. Administrateur.",
    "fields": {
     "target": {
      "name": "Cible",
-     "description": "Cible : type « room » ou « device », et son identifiant."
+     "description": "La pièce : type « room » et son identifiant."
     },
     "config_entry_id": {
-     "name": "Compte",
-     "description": "Si plusieurs comptes sont configurés."
+     "name": "Entrée",
+     "description": "Si cette intégration est installée plusieurs fois."
     }
    }
   },
@@ -654,8 +240,8 @@
      "description": "job_id renvoyé par une écriture."
     },
     "config_entry_id": {
-     "name": "Compte",
-     "description": "Si plusieurs comptes sont configurés."
+     "name": "Entrée",
+     "description": "Si cette intégration est installée plusieurs fois."
     }
    }
   },
@@ -665,87 +251,11 @@
    "fields": {
     "target": {
      "name": "Cible",
-     "description": "Cible : type « room » et son identifiant (group_id)."
+     "description": "La pièce : type « room » et son identifiant."
     },
     "config_entry_id": {
-     "name": "Compte",
-     "description": "Si plusieurs comptes sont configurés."
-    }
-   }
-  },
-  "create_room": {
-   "name": "Créer une pièce",
-   "description": "Crée une pièce et y rattache les têtes. Administrateur ; validation en réel requise.",
-   "fields": {
-    "name": {
-     "name": "Nom",
-     "description": "Nom de la nouvelle pièce."
-    },
-    "devices": {
-     "name": "Têtes",
-     "description": "Liste des devId de têtes à rattacher (produits vérifiés)."
-    },
-    "config_entry_id": {
-     "name": "Compte",
-     "description": "Si plusieurs comptes sont configurés."
-    },
-    "home": {
-     "name": "Maison",
-     "description": "gid de la maison où créer la pièce (optionnel). Sinon déduit des têtes (toutes dans une même maison)."
-    }
-   }
-  },
-  "rename_room": {
-   "name": "Renommer la pièce",
-   "description": "Renomme une pièce. Administrateur.",
-   "fields": {
-    "target": {
-     "name": "Cible",
-     "description": "Cible : type « room » et son identifiant (group_id)."
-    },
-    "name": {
-     "name": "Nom",
-     "description": "Nouveau nom."
-    },
-    "config_entry_id": {
-     "name": "Compte",
-     "description": "Si plusieurs comptes sont configurés."
-    }
-   }
-  },
-  "delete_room": {
-   "name": "Supprimer la pièce",
-   "description": "Supprime une pièce ; ses têtes repassent non groupées. Administrateur ; validation en réel requise.",
-   "fields": {
-    "target": {
-     "name": "Cible",
-     "description": "Cible : type « room » et son identifiant (group_id)."
-    },
-    "config_entry_id": {
-     "name": "Compte",
-     "description": "Si plusieurs comptes sont configurés."
-    }
-   }
-  },
-  "set_relay_room": {
-   "name": "Lier une pièce au relais",
-   "description": "Lie ou délie une pièce au relais chaudière (sa demande de chauffe pilote le relais). Administrateur ; validation en réel requise.",
-   "fields": {
-    "relay": {
-     "name": "Relais",
-     "description": "devId du relais chaudière."
-    },
-    "target": {
-     "name": "Cible",
-     "description": "Cible : type « room » et son identifiant (group_id)."
-    },
-    "linked": {
-     "name": "Liée",
-     "description": "Activé = la pièce pilote le relais ; désactivé = délier."
-    },
-    "config_entry_id": {
-     "name": "Compte",
-     "description": "Si plusieurs comptes sont configurés."
+     "name": "Entrée",
+     "description": "Si cette intégration est installée plusieurs fois."
     }
    }
   },
@@ -754,8 +264,8 @@
    "description": "État de vacances par maison (lecture seule).",
    "fields": {
     "config_entry_id": {
-     "name": "Compte",
-     "description": "Si plusieurs comptes sont configurés."
+     "name": "Entrée",
+     "description": "Si cette intégration est installée plusieurs fois."
     }
    }
   },
@@ -764,8 +274,8 @@
    "description": "Relais chaudière et pièces qui les pilotent (lecture seule).",
    "fields": {
     "config_entry_id": {
-     "name": "Compte",
-     "description": "Si plusieurs comptes sont configurés."
+     "name": "Entrée",
+     "description": "Si cette intégration est installée plusieurs fois."
     }
    }
   },
@@ -774,66 +284,70 @@
    "description": "Vue d'ensemble du bâtiment / de la flotte (maisons, passerelles, pièces), en lecture seule.",
    "fields": {
     "config_entry_id": {
-     "name": "Compte",
-     "description": "Si plusieurs comptes sont configurés."
+     "name": "Entrée",
+     "description": "Si cette intégration est installée plusieurs fois."
     }
    }
   },
-  "attach_heads": {
-   "name": "Rattacher des têtes",
-   "description": "Ajoute des têtes à une pièce (remplace la liste). Administrateur.",
+  "companion_set_room": {
+   "name": "Companion : créer ou modifier une pièce",
+   "description": "Regroupe des têtes dans une pièce tenue par cette intégration. Elle remplace la pièce qui a déjà le même identifiant. Pour une pièce du coordinateur, passez par le panneau ou par le coordinateur.",
    "fields": {
-    "target": {
-     "name": "Cible",
-     "description": "Cible : type « room » et son identifiant (group_id)."
+    "room_id": {
+     "name": "Identifiant de la pièce",
+     "description": "Court et unique. Un identifiant existant est remplacé."
     },
-    "devices": {
+    "name": {
+     "name": "Nom",
+     "description": "Nom affiché dans Home Assistant."
+    },
+    "head_ids": {
      "name": "Têtes",
-     "description": "devId de têtes à ajouter."
+     "description": "Liste des identifiants de têtes. Une consigne donnée à la pièce est envoyée à chacune."
+    },
+    "sensor_id": {
+     "name": "Sonde d'ambiance",
+     "description": "Identifiant de la sonde d'ambiance, s'il y en a une."
+    },
+    "home_id": {
+     "name": "Maison",
+     "description": "Identifiant de la maison de la pièce."
+    },
+    "comfort_setpoint": {
+     "name": "Consigne confort",
+     "description": "Température de confort (°C)."
+    },
+    "setback_setpoint": {
+     "name": "Consigne réduite",
+     "description": "Température réduite (°C)."
     },
     "config_entry_id": {
-     "name": "Compte",
-     "description": "Si plusieurs comptes sont configurés."
+     "name": "Entrée",
+     "description": "Si cette intégration est installée plusieurs fois."
     }
    }
   },
-  "detach_heads": {
-   "name": "Détacher des têtes",
-   "description": "Retire des têtes d'une pièce (sans la vider). Administrateur.",
+  "companion_delete_room": {
+   "name": "Companion : supprimer une pièce",
+   "description": "Supprime une pièce tenue par cette intégration. Ses têtes ne sont pas modifiées.",
    "fields": {
-    "target": {
-     "name": "Cible",
-     "description": "Cible : type « room » et son identifiant (group_id)."
-    },
-    "devices": {
-     "name": "Têtes",
-     "description": "devId de têtes à retirer."
+    "room_id": {
+     "name": "Identifiant de la pièce",
+     "description": "Identifiant donné à la création."
     },
     "config_entry_id": {
-     "name": "Compte",
-     "description": "Si plusieurs comptes sont configurés."
+     "name": "Entrée",
+     "description": "Si cette intégration est installée plusieurs fois."
     }
    }
   },
-  "disconnect_head": {
-   "name": "Décrocher (dissocier) un appareil",
-   "description": "Décroche un sous-appareil (tête, capteur ou relais) du réseau (le « disconnect » de l'app). Une passerelle est refusée. DESTRUCTIF : l'appareil quitte le réseau et disparaît du compte ; le ré-appairage exige un geste physique sur place. Désactivé par défaut — activez le décrochage dans les options. Administrateur.",
+  "companion_sync_rooms": {
+   "name": "Companion : synchroniser les pièces",
+   "description": "Envoie tout de suite aux têtes la température de la sonde et la charge moyenne de chaque pièce, sans attendre le prochain passage. Seul ce qui est activé dans les options est envoyé.",
    "fields": {
-    "target": {
-     "name": "Cible",
-     "description": "Cible : type « device » et le devId du sous-appareil (tête, capteur ou relais ; pas une passerelle)."
-    },
-    "wipe_data": {
-     "name": "Effacer les données (retour usine)",
-     "description": "Désactivé = décrochage (identité conservée ; même devId au ré-appairage). Activé = décrochage + effacement (retour usine : nouveau devId, identité et nom perdus — IRRÉVERSIBLE)."
-    },
-    "confirm": {
-     "name": "Confirmer",
-     "description": "Doit être activé : garde-fou contre un déclenchement destructif accidentel."
-    },
     "config_entry_id": {
-     "name": "Compte",
-     "description": "Si plusieurs comptes sont configurés."
+     "name": "Entrée",
+     "description": "Si cette intégration est installée plusieurs fois."
     }
    }
   },
@@ -858,8 +372,8 @@
      "description": "Température cible en mode pause (°C)."
     },
     "config_entry_id": {
-     "name": "Compte",
-     "description": "Si plusieurs entrées Companion sont configurées."
+     "name": "Entrée",
+     "description": "Si cette intégration est installée plusieurs fois."
     }
    }
   },
@@ -892,8 +406,8 @@
      "description": "Borne haute de consigne (°C)."
     },
     "config_entry_id": {
-     "name": "Compte",
-     "description": "Si plusieurs entrées Companion sont configurées."
+     "name": "Entrée",
+     "description": "Si cette intégration est installée plusieurs fois."
     }
    }
   },
@@ -914,8 +428,8 @@
      "description": "Consigne maintenue en mode manual ou pause (°C, optionnel)."
     },
     "config_entry_id": {
-     "name": "Compte",
-     "description": "Si plusieurs entrées Companion sont configurées."
+     "name": "Entrée",
+     "description": "Si cette intégration est installée plusieurs fois."
     }
    }
   },
@@ -952,8 +466,8 @@
      "description": "Préfixe MQTT du coordinateur (si plusieurs coexistent)."
     },
     "config_entry_id": {
-     "name": "Compte",
-     "description": "Si plusieurs entrées Companion sont configurées."
+     "name": "Entrée",
+     "description": "Si cette intégration est installée plusieurs fois."
     }
    }
   },
@@ -970,8 +484,8 @@
      "description": "Préfixe MQTT du coordinateur (si plusieurs coexistent)."
     },
     "config_entry_id": {
-     "name": "Compte",
-     "description": "Si plusieurs entrées Companion sont configurées."
+     "name": "Entrée",
+     "description": "Si cette intégration est installée plusieurs fois."
     }
    }
   }
@@ -995,9 +509,6 @@
   "grouped_device": {
    "message": "Tête groupée : viser sa pièce."
   },
-  "head_not_following_schedule": {
-   "message": "Tête isolée qui ne suit pas un programme (hors ligne, en manuel ou sans programme actif) : écriture du programme refusée."
-  },
   "isolated_restore_unproven": {
    "message": "Le retour au programme n'a pas de voie prouvée pour une tête isolée : passer par l'app Danfoss."
   },
@@ -1007,77 +518,38 @@
   "cloud_refused": {
    "message": "Le cloud a refusé l'appel."
   },
-  "session_expired": {
-   "message": "Session à renouveler."
-  },
-  "local_disabled": {
-   "message": "Le tunnel local n'est pas activé sur ce compte."
-  },
-  "device_only": {
-   "message": "Cette action par tunnel local vise une tête (type « device »)."
-  },
-  "unverified_product": {
-   "message": "L'écriture n'est pas vérifiée pour ce produit."
-  },
-  "local_unreachable": {
-   "message": "La tête n'est pas joignable par le tunnel local."
-  },
-  "local_write_failed": {
-   "message": "L'écriture par tunnel local a été refusée par la tête."
-  },
   "invalid_day": {
    "message": "Jour inconnu (attendu : mon, tue, wed, thu, fri, sat ou sun)."
-  },
-  "invalid_setpoint": {
-   "message": "Consigne hors plage (5 à 35 °C, par 0,5)."
-  },
-  "no_schedule": {
-   "message": "Aucun programme où revenir ; la dérogation cesse au prochain changement programmé."
   },
   "unknown_room": {
    "message": "Pièce inconnue."
   },
-  "unknown_head": {
-   "message": "Tête introuvable."
-  },
-  "empty_devices": {
-   "message": "Indiquez au moins une tête."
-  },
   "unknown_relay": {
    "message": "Relais chaudière introuvable."
   },
-  "no_members_left": {
-   "message": "Détacher toutes les têtes viderait la pièce : utilisez delete_room."
+  "entry_not_found": {
+   "message": "Cette entrée Danfoss Ally Companion est introuvable ou n'est pas démarrée."
   },
-  "unknown_home": {
-   "message": "Aucune des têtes indiquées n'a été trouvée dans une maison."
+  "ambiguous_entry": {
+   "message": "Plusieurs entrées Danfoss Ally Companion existent : précisez config_entry_id."
   },
-  "ambiguous_home": {
-   "message": "Les têtes indiquées sont dans des maisons différentes ; créez une pièce par maison."
+  "no_schedule_recorded": {
+   "message": "Le programme de cette pièce n'est pas connu : écrivez-en un d'abord. Rien n'a été envoyé."
   },
-  "vacation_disabled": {
-   "message": "Les écritures de vacances sont désactivées ; activez-les dans les options de l'intégration (pour une session de validation réelle)."
+  "invalid_request": {
+   "message": "Le pont a refusé la demande."
   },
-  "unbind_disabled": {
-   "message": "Le décrochage de tête est désactivé ; activez-le dans les options de l'intégration (pour une session de validation réelle supervisée)."
+  "bridge_offline": {
+   "message": "Le pont de cette pièce est hors ligne : rien n'a été envoyé."
   },
-  "confirmation_required": {
-   "message": "Action destructive : passez confirm à vrai pour décrocher cet appareil."
+  "bridge_timeout": {
+   "message": "Le pont n'a pas répondu à temps. Vérifiez la pièce avant de recommencer : la demande a pu être exécutée."
   },
-  "gateway_target": {
-   "message": "Refusé : c'est une passerelle — la décrocher couperait toutes ses têtes. Visez un sous-appareil (tête, capteur ou relais)."
+  "bridge_stopped": {
+   "message": "L'intégration a été arrêtée avant la réponse du pont. Vérifiez la pièce avant de recommencer."
   },
-  "invalid_date": {
-   "message": "Date invalide (format attendu AAAAMMJJ)."
-  },
-  "invalid_vacation_period": {
-   "message": "Période de vacances invalide : la fin doit être après le début."
-  },
-  "empty_rooms": {
-   "message": "Cette maison n'a aucune pièce pour des vacances."
-  },
-  "at_home_no_saturday": {
-   "message": "L'option « à la maison » fait suivre le programme du samedi, or aucune pièce ciblée n'a de créneau le samedi. Ajoute un créneau samedi, ou utilise une consigne fixe (absence)."
+  "schedule_companion_unsupported": {
+   "message": "Le pont d'au moins une tête de cette pièce ne sait pas écrire un programme : rien n'a été envoyé."
   }
  },
  "device_automation": {
@@ -1115,10 +587,6 @@
    "title": "Défaut matériel Danfoss Ally sur {name}",
    "description": "La tête thermostatique **{name}** signale un ou plusieurs défauts actifs : **{faults}**. Vérifiez le montage, les piles ou le pointeau sur place."
   },
-  "duplicate_cloud_provider": {
-   "title": "Danfoss Ally : fournisseur en double actif",
-   "description": "Le **Companion** Danfoss Ally (zigbee2mqtt / danfoss2mqtt) tourne, mais une autre entrée Danfoss Ally en **cloud direct** est encore active. Les deux exposent les mêmes têtes : chaque tête se retrouve avec des entités en double (les suffixes `_2` / `_3` dans l'entity-id). Faites du Companion le seul fournisseur : désactivez ou supprimez l'ancienne entrée cloud direct, et arrêtez tout pont MQTT-discovery qui publie encore les mêmes têtes. Guide pas à pas : `docs/archive/v2-cutover.md`. Cet avertissement disparaît tout seul une fois l'ancienne entrée retirée."
-  },
   "head_schedule_drift": {
    "title": "Danfoss Ally : {name} ne suit pas le programme du cloud",
    "description": "Le programme hebdomadaire enregistré dans la tête **{name}** (lu par le tunnel local le {read_at}) ne correspond pas à celui que le cloud Danfoss garde pour elle, le **{days}** ({reason}).\n\nDans la tête : {head}\n\nDans le cloud : {cloud}\n\nLa tête chauffe selon ce qu'elle contient, pas selon ce qu'affiche l'application. Rien n'a été écrit : vérifiez la tête (par exemple par une lecture au tunnel) avant de réécrire son programme. Cet avertissement disparaît de lui-même dès qu'une lecture suivante de la tête correspond au cloud."
@@ -1138,6 +606,10 @@
   "coordinator_relay_status_lost": {
    "title": "Relais de chaudière {name} : état de commande perdu",
    "description": "Le coordinateur de pièces sur `{prefix}` indiquait en dernier qu'il **commande** le relais de chaudière **{name}**, mais son état n'est plus reçu (coordinateur hors ligne ou muet). Le relais garde son dernier état et Home Assistant ne voit plus ce qui est commandé. Vérifier l'add-on coordinateur et le broker MQTT. Cet avertissement disparaît de lui-même dès qu'un état frais arrive."
+  },
+  "direct_cloud_removed": {
+   "title": "Danfoss Ally : la connexion directe au cloud a été retirée",
+   "description": "Une entrée de cette intégration était réglée pour se connecter elle-même au compte Danfoss. Cette connexion a été retirée dans la version 2027.1.4 : l'entrée ne crée plus d'entités et n'envoie plus rien à vos têtes. Elles continuent de chauffer selon leur propre programme.\n\nPour les retrouver dans Home Assistant, installez un pont (`danfoss2mqtt` pour les têtes sur une passerelle Danfoss, Zigbee2MQTT pour celles appairées à votre adaptateur Zigbee), ajoutez de nouveau cette intégration, puis supprimez l'ancienne entrée. Supprimez-la en dernier : cet avertissement disparaît avec elle.\n\nSi vous ne pouvez pas changer maintenant, la version 2027.1.3 a encore la connexion directe."
   }
  }
 }

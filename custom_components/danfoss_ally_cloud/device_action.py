@@ -1,4 +1,4 @@
-"""Device automations (actions) for Danfoss Ally Cloud rooms and heads.
+"""Device automations (actions) for Danfoss Ally Companion rooms and heads.
 
 Exposes two validated actions directly in the Home Assistant Automation UI when picking a
 ``danfoss_ally_cloud`` device:
@@ -91,7 +91,7 @@ def _room_group_id(hass: HomeAssistant, device_id: str) -> str | None:
 
 
 async def async_get_actions(hass: HomeAssistant, device_id: str) -> list[dict[str, str]]:
-    """List device actions for a Danfoss Ally Cloud device."""
+    """List device actions for a Danfoss Ally Companion device."""
     ent_reg = er.async_get(hass)
     actions: list[dict[str, str]] = []
 

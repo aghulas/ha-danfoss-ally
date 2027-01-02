@@ -86,7 +86,7 @@ describe("tuiles de pièce", () => {
     expect(text({ name: "B-0 Local", app_room_name: "B-2 Local" })).toBe(
       "Autre nom dans l'app : B-2 Local",
     );
-    // Cloud direct : la pièce a été cherchée par son nom, sans succès.
+    // Backend ancien : champ absent.
     expect(text({})).toBe("Pièce de l'app non retrouvée : nom de la tête");
   });
 

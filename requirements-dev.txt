@@ -10,8 +10,9 @@ pytest-homeassistant-custom-component; python_version < "3.14"
 # keep 9.x until the pinned harness catches up.
 habluetooth<10; python_version >= "3.14"
 pip-audit
-# Dépendances d'exécution de l'intégration (cf. manifest.json / requirements.txt).
-pycryptodome
+# Dépendance d'exécution de l'intégration (cf. manifest.json).
 pydanfoss-cloud>=0.26.0,<0.27
+# Parties optionnelles de la bibliothèque, pour les tests qui la vérifient (tunnel local, clés).
+pycryptodome
 requests
 tinytuya

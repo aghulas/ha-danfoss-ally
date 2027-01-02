@@ -2,26 +2,16 @@
 
 from __future__ import annotations
 
-import json
-from typing import Any
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock
 
-import pytest
-from homeassistant.components import mqtt as mqtt_mod
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.danfoss_ally_cloud.const import (
-    CONF_CONNECTION_MODE,
-    CONF_MQTT_PREFIXES,
-    CONNECTION_MODE_MQTT_COMPANION,
-    DOMAIN,
-)
+from custom_components.danfoss_ally_cloud.const import DOMAIN
 
-from .common import ENTRY_DATA, FakeCloudClient, head
+from .common import CLOUD, ROOMS, Z2M, Bridges, announced
 
-ROOM = "77"
+ROOM = "room_1"
 
 
 def _pair(hass: HomeAssistant, target_id: str) -> tuple[State, State]:
@@ -44,30 +34,71 @@ def _assert_unavailable(hass: HomeAssistant, target_id: str) -> None:
     assert [s.state for s in _pair(hass, target_id)] == ["unavailable"] * 2
 
 
-async def test_direct_cloud(hass: HomeAssistant) -> None:
-    entry = MockConfigEntry(domain=DOMAIN, data=ENTRY_DATA, unique_id="compte@exemple.fr")
-    entry.add_to_hass(hass)
+def _sensor_id(hass: HomeAssistant, target_id: str) -> str | None:
+    return er.async_get(hass).async_get_entity_id("sensor", DOMAIN, f"{target_id}_active_setpoint")
+
+
+async def _fleet(bridges: Bridges) -> None:
+    """A head of a coordinator room and an isolated one, both on Zigbee2MQTT."""
+    await bridges.online()
+    await bridges.push(
+        f"{Z2M}/bridge/devices", [announced("grouped", prefix=Z2M), announced("solo", prefix=Z2M)]
+    )
+    await bridges.push(f"{Z2M}/grouped", {"occupied_heating_setpoint": 20.5})
+    await bridges.push(f"{Z2M}/solo", {"occupied_heating_setpoint": 18.0})
+    await bridges.push(
+        f"{ROOMS}/bridge/rooms", [{"group_id": ROOM, "name": "Room 1", "members": ["grouped"]}]
+    )
+
+
+async def test_sensor_follows_its_thermostat(hass: HomeAssistant, bridges: Bridges) -> None:
+    await _fleet(bridges)
+    _assert_same(hass, ROOM, 20.5)
+    _assert_same(hass, "solo", 18.0)
+    # The head was seen before its room: its own sensor went with its own thermostat.
+    assert _sensor_id(hass, "grouped") is None
+
+    await bridges.push(f"{Z2M}/grouped", {"occupied_heating_setpoint": 16.0})
+    _assert_same(hass, ROOM, 16.0)
+    _assert_same(hass, "solo", 18.0)
+
+    await bridges.push(f"{ROOMS}/bridge/state", "offline")
+    _assert_unavailable(hass, ROOM)
+    _assert_same(hass, "solo", 18.0)
+    await bridges.push(f"{Z2M}/solo/availability", "offline")
+    _assert_unavailable(hass, "solo")
+
+
+async def test_sensors_follow_the_rooms(hass: HomeAssistant, bridges: Bridges) -> None:
+    """A room of the cloud bridge goes: its sensor too, and its head gets its own back."""
+    await bridges.online()
+    await bridges.push(f"{CLOUD}/bridge/devices", [announced("h1")])
+    await bridges.push(f"{CLOUD}/h1", {"occupied_heating_setpoint": 19.0})
+    await bridges.push(
+        f"{CLOUD}/bridge/rooms", [{"group_id": ROOM, "name": "Room 1", "members": ["h1"]}]
+    )
+    _assert_same(hass, ROOM, 19.0)
+    assert _sensor_id(hass, "h1") is None
+    await bridges.push(f"{CLOUD}/bridge/rooms", [])
+    _assert_same(hass, "h1", 19.0)
+    assert _sensor_id(hass, ROOM) is None
+
+
+async def test_names_and_leftovers(hass: HomeAssistant, mqtt_broker: AsyncMock) -> None:
+    bridges = Bridges(hass, mqtt_broker)
     registry = er.async_get(hass)
-    # Left by the v1 MQTT publisher for the isolated head, holding the plain "setpoint" name.
+    # Left by the 1.x MQTT publisher for the isolated head, holding the plain "setpoint" name.
     legacy = registry.async_get_or_create(
         "sensor", "mqtt", f"{DOMAIN}_solo_setpoint", suggested_object_id="solo_setpoint"
     )
     # Left by a head that joined the room while Home Assistant was stopped.
-    joined = registry.async_get_or_create("sensor", DOMAIN, "a_active_setpoint", config_entry=entry)
-    room_head, solo = head("a", "Salle 1 #1", setpoint=21.5), head("solo", "Solo", setpoint=17.0)
-    fake = FakeCloudClient(
-        devices=[room_head, solo],
-        groups=[{"group_id": ROOM, "name": "Salle 1", "pid": "03wvrwpv", "head_count": 1}],
-        members={ROOM: ["a"]},
+    registry.async_get_or_create(
+        "sensor", DOMAIN, "grouped_active_setpoint", config_entry=bridges.entry
     )
-    with patch("custom_components.danfoss_ally_cloud.CloudClient", return_value=fake):
-        assert await hass.config_entries.async_setup(entry.entry_id)
-        await hass.async_block_till_done()
+    await bridges.setup()
+    await _fleet(bridges)
 
-    _assert_same(hass, ROOM, 21.5)
-    _assert_same(hass, "solo", 17.0)
-    assert registry.async_get(joined.entity_id) is None  # a grouped head has none
-
+    assert _sensor_id(hass, "grouped") is None
     _, sensor = _pair(hass, "solo")
     assert sensor.attributes["state_class"] == "measurement"
     assert sensor.attributes["device_class"] == "temperature"
@@ -78,71 +109,3 @@ async def test_direct_cloud(hass: HomeAssistant) -> None:
     # The legacy entity is left alone, and ours does not take over its statistics.
     assert registry.async_get(legacy.entity_id) is not None
     assert sensor.entity_id == "sensor.solo_active_setpoint"
-
-    coordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
-    room_head.setpoint = 16.0
-    await coordinator.async_refresh()
-    await hass.async_block_till_done()
-    _assert_same(hass, ROOM, 16.0)
-
-    room_head.online = solo.online = False
-    await coordinator.async_refresh()
-    await hass.async_block_till_done()
-    _assert_unavailable(hass, ROOM)
-    _assert_unavailable(hass, "solo")
-
-    await hass.config_entries.async_unload(entry.entry_id)
-    await hass.async_block_till_done()
-
-
-async def test_companion(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A room of a room coordinator, and an isolated Zigbee2MQTT head, arriving after setup."""
-    monkeypatch.setattr(mqtt_mod, "async_wait_for_mqtt_client", AsyncMock(return_value=True))
-    monkeypatch.setattr(mqtt_mod, "async_subscribe", AsyncMock(return_value=lambda: None))
-    monkeypatch.setattr(mqtt_mod, "async_publish", AsyncMock())
-    entry = MockConfigEntry(
-        domain=DOMAIN,
-        data={
-            CONF_CONNECTION_MODE: CONNECTION_MODE_MQTT_COMPANION,
-            CONF_MQTT_PREFIXES: "zigbee2mqtt,danfoss_rooms",
-        },
-    )
-    entry.add_to_hass(hass)
-    assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
-    comp = hass.data[DOMAIN][entry.entry_id]["companion"]
-
-    async def push(topic: str, payload: Any) -> None:
-        text = payload if isinstance(payload, str) else json.dumps(payload)
-        comp.process_mqtt_message(topic, text)
-        await hass.async_block_till_done()
-
-    for prefix in ("zigbee2mqtt", "danfoss_rooms"):
-        await push(f"{prefix}/bridge/state", {"state": "online"})
-    definition = {"vendor": "Danfoss", "model": "014G2461"}
-    await push(
-        "zigbee2mqtt/bridge/devices",
-        [
-            {"ieee_address": "0xA1", "friendly_name": "Salle 1 #1", "definition": definition},
-            {"ieee_address": "0xA2", "friendly_name": "Solo", "definition": definition},
-        ],
-    )
-    await push("zigbee2mqtt/Salle 1 #1", {"occupied_heating_setpoint": 20.5})
-    await push("zigbee2mqtt/Solo", {"occupied_heating_setpoint": 18.0})
-    room = {"group_id": "salle_1", "name": "Salle 1", "prefix": "zigbee2mqtt", "members": ["0xA1"]}
-    await push("danfoss_rooms/bridge/rooms", [room])
-
-    _assert_same(hass, "salle_1", 20.5)
-    _assert_same(hass, "0xA2", 18.0)
-    # The head was seen before its room: its own sensor went with its own thermostat.
-    registry = er.async_get(hass)
-    assert registry.async_get_entity_id("sensor", DOMAIN, "0xA1_active_setpoint") is None
-
-    await push("danfoss_rooms/bridge/state", "offline")
-    _assert_unavailable(hass, "salle_1")
-    _assert_same(hass, "0xA2", 18.0)
-    await push("zigbee2mqtt/Solo/availability", "offline")
-    _assert_unavailable(hass, "0xA2")
-
-    await hass.config_entries.async_unload(entry.entry_id)
-    await hass.async_block_till_done()

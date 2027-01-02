@@ -1,151 +1,176 @@
-"""number platform: room setpoints (comfort, setback) - durable path-1a write (R3)."""
+"""Numbers of a room: its comfort and setback setpoints."""
 
-from types import SimpleNamespace
+from __future__ import annotations
+
+import json
+from typing import Any
 
 import pytest
 from homeassistant.exceptions import HomeAssistantError
-from pydanfoss_cloud.rooms import RoomState
+from homeassistant.helpers import entity_registry as er
 
-from custom_components.danfoss_ally_cloud import number
-from custom_components.danfoss_ally_cloud.const import DATA_COORDINATOR, DOMAIN
+from custom_components.danfoss_ally_cloud.const import DOMAIN
 from custom_components.danfoss_ally_cloud.number import SETPOINTS, DanfossRoomSetpoint
 
+from .common import CLOUD, ROOMS, Z2M, Bridges, announced
 
-class _FakeClient:
-    def __init__(self, exc=None):
-        self.calls = []
-        self._exc = exc
-
-    async def async_set_group_setpoint(self, group_id, pid, dps, *, repush=True):
-        self.calls.append((group_id, pid, dps, repush))
-        if self._exc is not None:
-            raise self._exc
+HEAD = "dev-1"
+ROOM = "salle-1"
+COMFORT, SETBACK = f"{ROOM}_comfort_setpoint", f"{ROOM}_setback_setpoint"
+REQUEST = f"{ROOMS}/bridge/request/room/set-comfort-setback"
 
 
-class _FakeCoord:
-    def __init__(self, rooms=None, client=None):
-        self.rooms = rooms or {}
-        self.data = {}  # no head: the isolated-head numbers are out of these tests' scope
-        self.client = client
-        self.last_update_success = True
-        self.refreshed = False
-        self.commanded: list[str] = []
-        self.members = {"77": ("h1", "h2")}
-
-        self.listeners: list = []
-        self.retired: set[str] = set()
-
-    def group_of(self, head_id):
-        return next((g for g, heads in self.members.items() if head_id in heads), None)
-
-    def async_add_listener(self, update_callback, context=None):
-        self.listeners.append(update_callback)
-        return lambda: self.listeners.remove(update_callback)
-
-    def room_retired(self, group_id):
-        return group_id in self.retired
-
-    def room_members(self, group_id):
-        return self.members.get(group_id, ())
-
-    def note_commanded(self, head_ids):
-        self.commanded.extend(head_ids)
-
-    async def async_request_refresh(self):
-        self.refreshed = True
+def _entity_id(bridges: Bridges, unique_id: str) -> str | None:
+    return er.async_get(bridges.hass).async_get_entity_id("number", DOMAIN, unique_id)
 
 
-def _room(**kw) -> RoomState:
-    base = dict(
-        group_id="77",
-        name="Salle",
-        pid="03wvrwpv",
-        head_count=2,
-        online=True,
-        temperature=19.5,
-        setpoint=6.0,
-        setpoints={"comfort": 6.0, "setback": 5.0},
-        mode="at_home",
-        heating=True,
-        min_setpoint=5.0,
-        max_setpoint=35.0,
+def _state(bridges: Bridges, unique_id: str) -> Any:
+    entity_id = _entity_id(bridges, unique_id)
+    assert entity_id is not None, unique_id
+    return bridges.hass.states.get(entity_id)
+
+
+async def _set(bridges: Bridges, unique_id: str, value: float) -> None:
+    await bridges.hass.services.async_call(
+        "number",
+        "set_value",
+        {"entity_id": _entity_id(bridges, unique_id), "value": value},
+        blocking=True,
     )
-    base.update(kw)
-    return RoomState(**base)
 
 
-def _num(desc_key, room=None, client=None):
-    room = room or _room()
-    coord = _FakeCoord(rooms={room.group_id: room}, client=client)
-    desc = next(d for d in SETPOINTS if d.key == desc_key)
-    return DanfossRoomSetpoint(coord, room.group_id, desc), coord
+def _answer(bridges: Bridges, **reply: Any) -> None:
+    """Make the bridges answer every request with ``reply`` (accepted by default)."""
+
+    async def publish(_hass: Any, topic: str, payload: str, **_kw: Any) -> None:
+        body = {"status": "ok", **reply, "transaction": json.loads(payload)["transaction"]}
+        bridges.companion.process_mqtt_message(
+            topic.replace("/bridge/request/", "/bridge/response/"), json.dumps(body)
+        )
+
+    bridges.published.side_effect = publish
 
 
-async def _setup(room):
-    coord = _FakeCoord(rooms={room.group_id: room})
-    hass = SimpleNamespace(data={DOMAIN: {"e1": {DATA_COORDINATOR: coord}}})
-    unloads: list = []
-    entry = SimpleNamespace(entry_id="e1", async_on_unload=unloads.append)
-    ajoutees = []
-    await number.async_setup_entry(hass, entry, ajoutees.append)
-    # The platform always subscribes to the coordinator for the runtime topology sync, and hands
-    # the unsubscribe to the entry.
-    assert len(coord.listeners) == 1 and len(unloads) == 1
-    return ajoutees[0]
+def _requests(bridges: Bridges) -> list[tuple[str, Any]]:
+    return [
+        (topic, {k: v for k, v in body.items() if k != "transaction"})
+        for topic, body in bridges.sent()
+    ]
 
 
-async def test_setup_creates_comfort_and_setback_verified_product():
-    ents = await _setup(_room())
-    assert {e.entity_description.key for e in ents} == {"comfort_setpoint", "setback_setpoint"}
-    assert {e.unique_id for e in ents} == {"77_comfort_setpoint", "77_setback_setpoint"}
+def _room(**kw: Any) -> dict[str, Any]:
+    desired = {"comfort": 20.0, "setback": 15.0}
+    return {"group_id": ROOM, "name": "Salle 1", "members": [HEAD], "desired": desired, **kw}
 
 
-async def test_setup_aucune_pour_produit_non_verifie():
-    assert await _setup(_room(pid="autre")) == []
+@pytest.fixture
+async def room(bridges: Bridges) -> Bridges:
+    """A room driven by a room coordinator."""
+    await bridges.online()
+    await bridges.push(f"{Z2M}/bridge/devices", [announced(HEAD, prefix=Z2M)])
+    await bridges.push(f"{ROOMS}/bridge/rooms", [_room(min_setpoint=6.0, max_setpoint=24.0)])
+    return bridges
 
 
-def test_lecture_valeurs_bornes_et_disponibilite():
-    conf, _ = _num("comfort_setpoint")
-    red, _ = _num("setback_setpoint")
-    assert conf.native_value == 6.0
-    assert red.native_value == 5.0
-    assert conf.native_min_value == 5.0
-    assert conf.native_max_value == 35.0
-    assert conf.available is True
-    hors_ligne, _ = _num("comfort_setpoint", room=_room(online=False))
-    assert hors_ligne.available is False
+@pytest.fixture
+async def cloud_room(bridges: Bridges) -> Bridges:
+    """The same room, served by ``danfoss2mqtt`` itself."""
+    await bridges.online()
+    await bridges.push(f"{CLOUD}/bridge/devices", [announced(HEAD)])
+    await bridges.push(
+        f"{CLOUD}/{HEAD}",
+        {
+            "max_heat_setpoint_limit": 28.0,
+            "danfoss": {"setpoints": {"comfort": 21.0, "setback": 16.5}},
+        },
+    )
+    await bridges.push(
+        f"{CLOUD}/bridge/rooms",
+        [{"group_id": ROOM, "name": "Salle 1", "pid": "03wvrwpv", "members": [HEAD]}],
+    )
+    return bridges
 
 
-@pytest.mark.parametrize(
-    ("key", "dps"),
-    [
-        ("comfort_setpoint", {"118": 65}),  # DP 118
-        ("setback_setpoint", {"109": 65, "119": 65}),  # DP 109 + 119
-    ],
-)
-async def test_ecrit_les_bons_dp_et_rafraichit(key, dps):
-    client = _FakeClient()
-    ent, coord = _num(key, client=client)
-    await ent.async_set_native_value(6.5)
-    assert client.calls == [("77", "03wvrwpv", dps, True)]
-    assert coord.refreshed is True
-    # R-3 (regression, real hardware 2026-11-19): the room's heads are marked commanded, like the
-    # room climate's set_temperature, so the round-trip is not left to the bulk-route lag
-    assert coord.commanded == ["h1", "h2"]
+async def test_room_setpoints_and_their_bounds(room: Bridges) -> None:
+    comfort, setback = _state(room, COMFORT), _state(room, SETBACK)
+    assert (comfort.state, setback.state) == ("20.0", "15.0")
+    for state in (comfort, setback):
+        assert (state.attributes["min"], state.attributes["max"]) == (6.0, 24.0)
+        assert state.attributes["step"] == 0.5
 
 
-async def test_ecriture_refusee_ne_marque_pas_r3():
-    from pydanfoss_cloud.client import CloudError
+@pytest.mark.parametrize(("unique_id", "key"), [(COMFORT, "comfort"), (SETBACK, "setback")])
+async def test_write_asks_the_coordinator_for_that_setpoint_alone(
+    room: Bridges, unique_id: str, key: str
+) -> None:
+    _answer(room)
+    before = _state(room, unique_id).state
+    await _set(room, unique_id, 18.3)
+    assert _requests(room) == [(REQUEST, {"room_id": ROOM, key: 18.5})]  # half-degree step
+    assert _state(room, unique_id).state == before  # until the coordinator publishes it
+    await room.push(f"{ROOMS}/bridge/rooms", [_room(desired={key: 18.5})])
+    assert _state(room, unique_id).state == "18.5"
 
-    ent, coord = _num("comfort_setpoint", client=_FakeClient(exc=CloudError("refused")))
-    with pytest.raises(HomeAssistantError):
-        await ent.async_set_native_value(6.5)
-    assert coord.commanded == []
+
+async def test_refused_write_is_reported(room: Bridges) -> None:
+    _answer(room, status="closed", error="room is not armed")
+    with pytest.raises(HomeAssistantError, match="not armed"):
+        await _set(room, COMFORT, 19.0)
+    assert _state(room, COMFORT).state == "20.0"
 
 
-async def test_refuse_produit_non_verifie():
-    client = _FakeClient()
-    ent, _ = _num("comfort_setpoint", room=_room(pid="autre"), client=client)
-    with pytest.raises(HomeAssistantError):
-        await ent.async_set_native_value(6.5)
-    assert client.calls == []
+async def test_value_outside_the_room_s_bounds_is_not_sent(room: Bridges) -> None:
+    comfort = DanfossRoomSetpoint(room.view, ROOM, SETPOINTS[0])
+    for value in (5.0, 24.5):
+        with pytest.raises(HomeAssistantError, match="out of range"):
+            await comfort.async_set_native_value(value)
+    assert room.sent() == []
+
+
+async def test_unavailable_while_the_coordinator_or_the_heads_are_offline(room: Bridges) -> None:
+    await room.push(f"{ROOMS}/bridge/state", "offline")
+    assert _state(room, COMFORT).state == "unavailable"
+    with pytest.raises(HomeAssistantError, match="offline"):
+        await DanfossRoomSetpoint(room.view, ROOM, SETPOINTS[0]).async_set_native_value(19.0)
+    assert room.sent() == []
+    await room.push(f"{ROOMS}/bridge/state", "online")
+    assert _state(room, COMFORT).state == "20.0"
+    await room.push(f"{Z2M}/{HEAD}/availability", "offline")
+    assert _state(room, COMFORT).state == "unavailable"
+
+
+async def test_setpoints_go_with_the_room_and_come_back(room: Bridges) -> None:
+    await room.push(f"{ROOMS}/bridge/rooms", [])
+    assert _entity_id(room, COMFORT) is None and _entity_id(room, SETBACK) is None
+    assert _entity_id(room, f"{HEAD}_upper_bound") is not None  # the head is still there
+    gone = DanfossRoomSetpoint(room.view, ROOM, SETPOINTS[0])
+    assert gone.native_value is None and gone.available is False
+    await room.push(f"{ROOMS}/bridge/rooms", [_room()])
+    assert _state(room, COMFORT).state == "20.0"
+
+
+@pytest.mark.parametrize(("unique_id", "value"), [(COMFORT, "21.0"), (SETBACK, "16.5")])
+async def test_room_of_the_cloud_bridge_is_read_only(
+    cloud_room: Bridges, unique_id: str, value: str
+) -> None:
+    state = _state(cloud_room, unique_id)
+    assert state.state == value and state.attributes["max"] == 28.0
+    with pytest.raises(HomeAssistantError, match="Read-only"):
+        await _set(cloud_room, unique_id, 19.0)
+    assert cloud_room.sent() == []
+    assert _state(cloud_room, unique_id).state == value
+
+
+async def test_room_of_the_cloud_bridge_unavailable_without_it(cloud_room: Bridges) -> None:
+    await cloud_room.push(f"{CLOUD}/bridge/state", "offline")
+    assert _state(cloud_room, COMFORT).state == "unavailable"
+
+
+async def test_no_setpoint_for_a_room_of_an_unverified_product(bridges: Bridges) -> None:
+    await bridges.online()
+    await bridges.push(f"{CLOUD}/bridge/devices", [announced(HEAD)])
+    await bridges.push(
+        f"{CLOUD}/bridge/rooms", [{"group_id": ROOM, "pid": "other", "members": [HEAD]}]
+    )
+    assert ROOM in bridges.view.rooms
+    assert _entity_id(bridges, COMFORT) is None and _entity_id(bridges, SETBACK) is None

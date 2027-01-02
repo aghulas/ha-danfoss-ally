@@ -56,7 +56,7 @@ function editor(embedded = false): Internals {
   el.embedded = embedded;
   el.setConfig({ room_id: "1" });
   el.hass = hass;
-  el._info = { version: "0", local_enabled: false, is_admin: true };
+  el._info = { version: "0", is_admin: true };
   el._schedule = { target: { type: "room", id: "1" }, name: "Salle 1", comfort: 21, setback: 16, days: empty };
   el.beginEdit();
   opened.push(el);
@@ -325,7 +325,7 @@ describe("sortie pendant l'envoi", () => {
     const el: Internals = new DanfossAllyScheduleCard();
     Object.defineProperty(el, "isConnected", { value: false });
     el.setConfig({ room_id: "1" });
-    el._info = { version: "0", local_enabled: false, is_admin: true };
+    el._info = { version: "0", is_admin: true };
     el._schedule = { days: empty };
     el.beginEdit();
     opened.push(el);

@@ -10,6 +10,7 @@ import hashlib
 import json
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
 
 from homeassistant.components.lovelace.resources import ResourceStorageCollection
 from homeassistant.core import HomeAssistant
@@ -204,3 +205,60 @@ async def test_panel_removal(hass: HomeAssistant, monkeypatch):
     # Removing when not registered is a no-op.
     frontend._async_remove_panel(hass)
     assert removed == [frontend.PANEL_URL_PATH]
+
+
+async def test_resource_url_without_a_readable_version(hass: HomeAssistant):
+    with patch.object(frontend, "async_get_integration", side_effect=RuntimeError("boom")):
+        assert await _async_resource_url(hass) == f"{RES_BASE}?v=0-{DIGEST}"
+
+
+async def test_static_path_is_served_once(hass: HomeAssistant):
+    hass.http = SimpleNamespace(async_register_static_paths=AsyncMock())
+    await frontend._async_register_static_path(hass)
+    await frontend._async_register_static_path(hass)
+    hass.http.async_register_static_paths.assert_awaited_once()
+
+
+async def test_panel_already_gone_is_no_error(hass: HomeAssistant):
+    hass.data[frontend._DATA_PANEL_REGISTERED] = True
+    with patch(
+        "homeassistant.components.frontend.async_remove_panel", side_effect=RuntimeError("gone")
+    ):
+        frontend._async_remove_panel(hass)
+    assert hass.data[frontend._DATA_PANEL_REGISTERED] is False
+
+
+class _StoredResources:
+    """Resources not loaded yet, whose storage may be unreadable."""
+
+    loaded = False
+
+    def __init__(self, url: str, error: Exception | None = None) -> None:
+        self.items = {"res1": url}
+        self.error = error
+
+    async def async_load(self) -> None:
+        if self.error is not None:
+            raise self.error
+        self.loaded = True
+
+    def async_items(self) -> list[dict]:
+        return [{"id": key, "url": url} for key, url in self.items.items()]
+
+    async def async_delete_item(self, item_id: str) -> None:
+        del self.items[item_id]
+
+
+async def test_resource_removal_loads_the_collection_first(hass: HomeAssistant):
+    stored = _StoredResources(RES_BASE)
+    with patch.object(frontend, "_resources_collection", return_value=stored):
+        await frontend._async_remove_resource(hass, RES_BASE)
+    assert stored.loaded is True and stored.items == {}
+
+
+async def test_unreadable_resource_storage_is_left_alone(hass: HomeAssistant):
+    stored = _StoredResources(RES_BASE, RuntimeError("storage read failed"))
+    with patch.object(frontend, "_resources_collection", return_value=stored):
+        await frontend._async_register_resource(hass, RES_BASE)
+        await frontend._async_remove_resource(hass, RES_BASE)
+    assert stored.items == {"res1": RES_BASE}

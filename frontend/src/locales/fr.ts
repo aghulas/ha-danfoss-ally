@@ -3,7 +3,7 @@ import type { en } from "./en";
 export const fr: Record<keyof typeof en, string> = {
   card_name: "Danfoss Ally — Programme",
   card_description:
-    "Programme hebdomadaire d'une pièce Danfoss Ally (cloud). Carte minimale — l'édition viendra plus tard.",
+    "Programme hebdomadaire d'une pièce Danfoss Ally. Carte minimale — l'édition viendra plus tard.",
   no_room: "Aucune pièce choisie",
   unknown_room: "Pièce inconnue ({id})",
   loading: "Chargement…",

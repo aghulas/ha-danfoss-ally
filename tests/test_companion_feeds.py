@@ -336,7 +336,7 @@ async def test_room_schedule_refuses_more_than_six_transitions(
     week = sent[0][1]["weekly_schedule"]
     assert "mode" not in week and "num_of_transitions" not in week
     assert week["dayofweek"] == ["monday"] and len(week["transitions"]) == 6
-    assert cfg.schedule == {"monday": six}
+    assert cfg.schedule == {"mon": six}
 
 
 # --- config entry: options flow, carry-over at setup, live option changes ----------------------

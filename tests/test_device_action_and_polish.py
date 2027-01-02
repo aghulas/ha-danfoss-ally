@@ -1,11 +1,9 @@
-"""Tests for icons.json, device_action.py and coordinator adaptive backoff."""
+"""Device actions (``device_action.py``), icons and their translations. Synthetic data only."""
 
 from __future__ import annotations
 
 import json
-from datetime import timedelta
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 import voluptuous as vol
@@ -20,17 +18,15 @@ from homeassistant.const import (
     CONF_TYPE,
 )
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-from pydanfoss_cloud import CloudError
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.danfoss_ally_cloud import device_action
 from custom_components.danfoss_ally_cloud.const import DOMAIN
-from custom_components.danfoss_ally_cloud.coordinator import (
-    _MAX_BACKOFF_SECONDS,
-    DanfossCoordinator,
-)
+
+from .common import CLOUD, ROOMS, Z2M, Bridges, announced, device_of
 
 _COMP_DIR = Path(__file__).resolve().parent.parent / "custom_components" / "danfoss_ally_cloud"
 
@@ -144,28 +140,53 @@ async def test_device_actions_room_and_isolated_head(hass: HomeAssistant) -> Non
     assert restore_calls == [{"target": {"type": "room", "id": "12345"}}]
 
 
-async def test_coordinator_exponential_backoff_and_reset(hass: HomeAssistant) -> None:
-    """Transient CloudError triggers escalating polling backoff, reset on success."""
-    client = MagicMock()
-    client.async_list_devices = AsyncMock(side_effect=CloudError("transient"))
-    client.device_home = {}
+async def test_actions_of_the_devices_the_integration_creates(
+    hass: HomeAssistant, bridges: Bridges
+) -> None:
+    """A real room offers both actions, its heads and an isolated head what applies to them, and
+    the setpoint action reaches the bridge."""
+    await bridges.online()
+    await bridges.push(
+        f"{Z2M}/bridge/devices", [announced("grouped", prefix=Z2M), announced("solo", prefix=Z2M)]
+    )
+    await bridges.push(
+        f"{ROOMS}/bridge/rooms", [{"group_id": "r1", "name": "Room 1", "members": ["grouped"]}]
+    )
 
-    coordinator = DanfossCoordinator(hass, client, scan_interval=60)
-    assert coordinator.update_interval == timedelta(seconds=60)
+    async def _actions(identifier: str) -> dict[str, dict]:
+        device = device_of(hass, bridges.entry.entry_id, identifier)
+        assert device is not None, identifier
+        return {a[CONF_TYPE]: a for a in await device_action.async_get_actions(hass, device.id)}
 
-    # 1st failure: 60s -> 2nd: 120s -> 3rd: 240s -> 4th: 480s -> 5th: 480s (capped at 2**3 * 60)
-    expected = [60, 120, 240, 480, 480]
-    for secs in expected:
-        await coordinator.async_refresh()
-        assert coordinator.update_interval == timedelta(seconds=min(secs, _MAX_BACKOFF_SECONDS))
+    assert set(await _actions("group_r1")) == device_action.ACTION_TYPES
+    assert await _actions("grouped") == {}  # set through its room
+    solo = await _actions("solo")
+    assert set(solo) == {device_action.ACTION_SET_TEMPERATURE}
 
-    # Recovery resets interval to base
-    client.async_list_devices = AsyncMock(return_value=[])
-    client.async_list_rooms = AsyncMock(return_value=[])
-    client.async_list_home_rooms = AsyncMock(return_value=[])
-    client.async_list_homes = AsyncMock(return_value=[])
-    await coordinator.async_refresh()
-    assert coordinator.update_interval == timedelta(seconds=60)
+    config = await device_action.async_validate_action_config(
+        hass, {**solo[device_action.ACTION_SET_TEMPERATURE], ATTR_TEMPERATURE: 19.5}
+    )
+    await device_action.async_call_action_from_config(hass, config, {}, None)
+    assert bridges.sent() == [(f"{Z2M}/solo/set", {"occupied_heating_setpoint": 19.5})]
+
+
+async def test_set_temperature_action_keeps_the_refusal_of_the_thermostat(
+    hass: HomeAssistant, bridges: Bridges
+) -> None:
+    await bridges.online()
+    await bridges.push(f"{CLOUD}/bridge/devices", [announced("solo")])
+    device = device_of(hass, bridges.entry.entry_id, "solo")
+    assert device is not None
+    (action,) = await device_action.async_get_actions(hass, device.id)
+    with pytest.raises(HomeAssistantError, match="Read-only"):
+        await device_action.async_call_action_from_config(
+            hass, {**action, ATTR_TEMPERATURE: 19.5}, {}, None
+        )
+    assert bridges.sent() == []
+
+
+async def test_no_room_action_on_an_unknown_device(hass: HomeAssistant) -> None:
+    assert await device_action.async_get_actions(hass, "no-such-device") == []
 
 
 async def test_device_action_config_resolves_the_registry_id_and_survives_a_rename(

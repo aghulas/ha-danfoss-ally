@@ -1,93 +1,84 @@
-"""Write-safety and payload tests (synthetic data, mocked client)."""
-
-from unittest.mock import AsyncMock, MagicMock
+"""Checks made on a value before it is written. Synthetic data only."""
 
 import pytest
+from homeassistant.core import HomeAssistant, State
+from homeassistant.helpers import entity_registry as er
 from pydanfoss_cloud import (
     CloudWriteError,
-    DanfossDevice,
     encode_setpoint,
     write_allowed,
+    writes,
 )
 
-from custom_components.danfoss_ally_cloud.switch import SWITCHES, DanfossSwitch
+from custom_components.danfoss_ally_cloud.const import DOMAIN
+
+from .common import CLOUD, Bridges, announced, head
 
 
-def _dev(product_id="03wvrwpv", mode="at_home"):
-    return DanfossDevice(
-        id="dev-synth-1",
-        name="Salon",
-        category="head",
-        product_id=product_id,
-        online=True,
-        temperature=20.0,
-        setpoint=20.0,
-        mode=mode,
-    )
-
-
-def _coord(dev):
-    coord = MagicMock()
-    coord.data = {dev.id: dev}
-    coord.client.async_write_setting = AsyncMock(return_value={"ok": True})
-    coord.async_request_refresh = AsyncMock()
-    # No Companion MQTT bridge in these tests: the switch write path is the direct cloud
-    # (room / isolated), not PATH_COMPANION. Without this, ``_write_path`` sees a truthy
-    # MagicMock ``companion`` and routes to the Companion, awaiting a non-async mock.
-    coord.companion = None
-    return coord
-
-
-def test_ecriture_autorisee():
-    assert write_allowed(_dev("03wvrwpv")) is True
-    assert write_allowed(_dev("autre")) is False
-    assert write_allowed(_dev(None)) is False
+def test_write_allowed_on_verified_products_only():
+    assert write_allowed(head(product_id="03wvrwpv")) is True
+    assert write_allowed(head(product_id="other")) is False
+    assert write_allowed(head(product_id=None)) is False
 
 
 def test_encode_setpoint_rounding_and_bounds():
     assert encode_setpoint(21.0, 5.0, 35.0) == 210
-    assert encode_setpoint(21.2, 5.0, 35.0) == 210  # arrondi au pas 0,5
+    assert encode_setpoint(21.2, 5.0, 35.0) == 210  # rounded to the 0.5 step
     assert encode_setpoint(21.3, 5.0, 35.0) == 215
     with pytest.raises(CloudWriteError):
         encode_setpoint(40.0, 5.0, 35.0)
     with pytest.raises(CloudWriteError):
-        encode_setpoint("chaud", 5.0, 35.0)
+        encode_setpoint("warm", 5.0, 35.0)
 
 
-async def test_switch_verrou_enfant_envoie_dp30_par_la_piece():
-    dev = _dev()
-    dev.mesh_id = "gw-mesh-1"
-    coord = _coord(dev)
-    coord.group_of = MagicMock(return_value="g-synth")
-    coord.room_members = MagicMock(return_value=(dev.id,))
-    coord.client.async_group_publish = AsyncMock(return_value=True)
-    desc = next(d for d in SWITCHES if d.key == "child_lock")
-    ent = DanfossSwitch(coord, dev.id, desc)
-    await ent.async_turn_on()
-    # Grouped head: the setting is published on its room (proven path), never settings.change.
-    coord.client.async_group_publish.assert_awaited_once_with("g-synth", {"30": True})
-    await ent.async_turn_off()
-    coord.client.async_group_publish.assert_awaited_with("g-synth", {"30": False})
-    coord.client.async_write_setting.assert_not_awaited()
+async def test_child_lock_of_a_grouped_cloud_head_is_a_room_setting(
+    hass: HomeAssistant, bridges: Bridges
+) -> None:
+    """The cloud bridge writes it on the room: the scope says so. A head whose bridge does not
+    advertise the key has no switch to use, and nothing is sent for it."""
+    await bridges.online()
+    await bridges.push(
+        f"{CLOUD}/bridge/devices",
+        [
+            *(announced(h, set_keys=["keypad_lockout"]) for h in ("h1", "h2")),
+            announced("solo", set_keys=[]),
+        ],
+    )
+    for head_id in ("h1", "h2", "solo"):
+        await bridges.push(f"{CLOUD}/{head_id}", {"keypad_lockout": "unlock"})
+    await bridges.push(
+        f"{CLOUD}/bridge/rooms", [{"group_id": "r1", "name": "Room 1", "members": ["h1", "h2"]}]
+    )
+
+    def _switch(head_id: str) -> State:
+        entity_id = er.async_get(hass).async_get_entity_id(
+            "switch", DOMAIN, f"{head_id}_child_lock"
+        )
+        assert entity_id is not None
+        state = hass.states.get(entity_id)
+        assert state is not None
+        return state
+
+    attrs = _switch("h1").attributes
+    assert (attrs["write_path"], attrs["mqtt_bridge"]) == ("mqtt_companion", CLOUD)
+    assert (attrs["write_scope"], attrs["room_head_count"]) == ("room", 2)
+    assert _switch("solo").state == "unavailable"
+
+    for service in ("turn_on", "turn_off"):
+        for head_id in ("h1", "solo"):
+            await hass.services.async_call(
+                "switch", service, {"entity_id": _switch(head_id).entity_id}, blocking=True
+            )
+    assert bridges.sent() == [
+        (f"{CLOUD}/h1/set", {"keypad_lockout": "lock"}),
+        (f"{CLOUD}/h1/set", {"keypad_lockout": "unlock"}),
+    ]
 
 
-async def test_switch_verrou_enfant_tete_isolee_sans_ecriture():
-    dev = _dev()
-    coord = _coord(dev)
-    coord.group_of = MagicMock(return_value=None)
-    desc = next(d for d in SWITCHES if d.key == "child_lock")
-    ent = DanfossSwitch(coord, dev.id, desc)
-    await ent.async_turn_on()
-    # Isolated head (W-3): settings.change is accepted but never applied -> no write at all.
-    coord.client.async_write_setting.assert_not_awaited()
-
-
-# --- cloud-MQTT write path: proven DPs, candidates, supervised trial -----------------------------
+# --- what the cloud bridge may publish on a head (``pydanfoss_cloud.writes``) -------------------
 
 
 def test_mqtt_dp_open_only_for_proven_or_supervised_candidates():
-    from pydanfoss_cloud import writes
-
     assert writes.MQTT_WRITE_DPS.isdisjoint(writes.MQTT_CANDIDATE_DPS)
     for dp in writes.MQTT_WRITE_DPS:
         assert writes.mqtt_dp_open(dp) is True
@@ -99,9 +90,6 @@ def test_mqtt_dp_open_only_for_proven_or_supervised_candidates():
 
 
 def test_mqtt_write_value_messages_and_types():
-    import pytest
-    from pydanfoss_cloud import CloudWriteError, writes
-
     assert writes.mqtt_write_value(30, True) is True
     assert writes.mqtt_write_value(116, False) is False  # proven since 2026-11-19
     assert writes.mqtt_write_value(1, True, frozenset({1})) is True
@@ -116,16 +104,11 @@ def test_mqtt_write_value_messages_and_types():
 def test_mqtt_proven_and_candidate_sets():
     """The sets as established on real hardware: a DP moves from candidate to proven only after
     its own supervised write (docs/guides/first-write.md)."""
-    from pydanfoss_cloud import writes
-
     assert sorted(writes.MQTT_WRITE_DPS) == [16, 18, 27, 30, 116, 118, 119, 120]
     assert sorted(writes.MQTT_CANDIDATE_DPS) == [1, 101, 133]
 
 
 def test_mqtt_write_value_tenths_range_and_step():
-    import pytest
-    from pydanfoss_cloud import CloudWriteError, writes
-
     # Bounds and setpoints are proven: no trial needed.
     assert writes.mqtt_write_value(18, 345) == 345
     assert writes.mqtt_write_value(27, 50) == 50

@@ -23,9 +23,8 @@ body:
       label: How are your devices connected
       multiple: true
       options:
-        - Zigbee2MQTT (MQTT Companion mode)
-        - Danfoss gateway through danfoss2mqtt (MQTT Companion mode)
-        - Direct Cloud mode
+        - Zigbee2MQTT
+        - Danfoss gateway through danfoss2mqtt
         - Other, or not installed yet
     validations:
       required: true
@@ -51,10 +50,9 @@ body:
       label: Diagnostics file
       description: >-
         Optional, but often what makes an answer possible. In Home Assistant: Settings → Devices & services →
-        Danfoss Ally (Cloud) → ⋮ → Download diagnostics, then drag the file here. Account data, keys and device
-        identifiers are removed, but **the names of your rooms and devices stay in it** (a device never renamed
-        in Zigbee2MQTT has its Zigbee address as its name), and Home Assistant adds the list of your custom
-        integrations: open the file and replace what you do not want to publish.
+        Danfoss Ally Companion → ⋮ → Download diagnostics, then drag the file here. Account data, keys and device
+        identifiers are removed, but **the names of your rooms and devices stay in it**, and Home Assistant adds
+        the list of your custom integrations: open the file and replace what you do not want to publish.
   - type: textarea
     id: logs
     attributes:

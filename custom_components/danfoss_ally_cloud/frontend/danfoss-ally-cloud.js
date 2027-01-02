@@ -570,7 +570,7 @@ const customElement = (tagName) => (cls) => {
 };
 const en = {
   card_name: "Danfoss Ally — Schedule",
-  card_description: "Weekly schedule of a Danfoss Ally room (cloud). Minimal card — editing comes later.",
+  card_description: "Weekly schedule of a Danfoss Ally room. Minimal card — editing comes later.",
   no_room: "No room selected",
   unknown_room: "Unknown room ({id})",
   loading: "Loading…",
@@ -1289,7 +1289,7 @@ const en = {
 };
 const fr = {
   card_name: "Danfoss Ally — Programme",
-  card_description: "Programme hebdomadaire d'une pièce Danfoss Ally (cloud). Carte minimale — l'édition viendra plus tard.",
+  card_description: "Programme hebdomadaire d'une pièce Danfoss Ally. Carte minimale — l'édition viendra plus tard.",
   no_room: "Aucune pièce choisie",
   unknown_room: "Pièce inconnue ({id})",
   loading: "Chargement…",
@@ -2156,7 +2156,7 @@ function formatDayTime(iso, lang2) {
     minute: "2-digit"
   }).format(date);
 }
-const CARD_VERSION = "2027.1.3";
+const CARD_VERSION = "2027.1.4";
 function needsReload(cardVersion, serverVersion) {
   if (!serverVersion) {
     return false;
@@ -13286,7 +13286,7 @@ const CARDS = [
     type: "danfoss-ally-schedule-card",
     // Libellés bilingues courts (le frontend HA ne localise pas encore ces entrées).
     name: "Danfoss Ally — Programme / Schedule",
-    description: "Programme hebdomadaire d'une pièce Danfoss Ally (cloud). / Weekly schedule of a Danfoss Ally room.",
+    description: "Programme hebdomadaire d'une pièce Danfoss Ally. / Weekly schedule of a Danfoss Ally room.",
     preview: false,
     documentationURL: DOC_URL
   },

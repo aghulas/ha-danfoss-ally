@@ -1,114 +1,23 @@
 {
   "config": {
     "step": {
-      "user": {
-        "title": "Danfoss Ally",
-        "description": "Choose how to connect to your Danfoss Ally radiator thermostats.",
-        "menu_options": {
-          "companion": "MQTT Companion (Zigbee2MQTT / danfoss2mqtt)",
-          "cloud": "Danfoss Ally Cloud account (direct v1 mode)"
-        }
-      },
-      "cloud": {
-        "title": "Danfoss Ally Cloud — account",
-        "description": "Sign in with your Danfoss Ally app account — the same email and password you use in the app. No developer account, API key or traffic capture is required.",
-        "data": {
-          "username": "Email",
-          "password": "Password",
-          "country_code": "Country",
-          "region": "Datacenter (advanced)",
-          "manual_secrets": "Enter the installation secrets manually (advanced)"
-        },
-        "data_description": {
-          "username": "The email address of your Danfoss Ally / Smart Life app account.",
-          "country_code": "The country of your app account. The datacenter is derived from it automatically.",
-          "region": "Leave on \"Automatic\": the datacenter is derived from your country. Only change it if your account lives in a different Tuya datacenter.",
-          "manual_secrets": "Leave unticked: the integration derives the signing material itself. Tick only if sign-in is refused although your email and password are correct (e.g. after a new app version) and you have captured sign_key, deviceId and chKey from the app."
-        }
-      },
-      "cloud_secrets": {
-        "title": "Danfoss Ally Cloud — installation secrets",
-        "description": "Advanced fallback. Normally the integration derives these values itself; enter them only if the automatic sign-in was refused. They are captured from the app's network traffic (see the documentation), stored with the entry and never shown again or logged.",
-        "data": {
-          "sign_key": "Sign key (sign_key)",
-          "device_id": "Device id (deviceId)",
-          "ch_key": "Channel key (chKey)"
-        },
-        "data_description": {
-          "sign_key": "The sign_key captured from the app (starts with \"com.danfoss.ally_\").",
-          "device_id": "The deviceId captured from the app.",
-          "ch_key": "The chKey captured from the app."
-        }
-      },
-      "reauth_confirm": {
-        "title": "Sign in again to Danfoss Ally (Cloud)",
-        "description": "The Danfoss Ally account refused the sign-in (password changed, or installation secrets no longer valid). Enter the password of the same account. Fill in the sign key, device id or channel key only if they changed: left empty, the current value is kept.",
-        "data": {
-          "username": "Username (email)",
-          "password": "Password",
-          "sign_key": "Sign key (sign_key) — only if it changed",
-          "device_id": "Device id (deviceId) — only if it changed",
-          "ch_key": "Channel key (chKey) — only if it changed"
-        }
-      },
-      "reconfigure": {
-        "title": "Reconfigure Danfoss Ally (Cloud)",
-        "description": "Update the country, datacenter, password or installation secrets. Leave any secret field empty to keep the current value.",
-        "data": {
-          "country_code": "Country",
-          "region": "Datacenter (advanced)",
-          "password": "Password — only if it changed",
-          "sign_key": "Sign key (sign_key) — only if it changed",
-          "device_id": "Device id (deviceId) — only if it changed",
-          "ch_key": "Channel key (chKey) — only if it changed"
-        },
-        "data_description": {
-          "region": "Leave on \"Automatic\" to derive the datacenter from the country."
-        }
-      },
       "companion": {
-        "title": "Danfoss Ally Companion (MQTT)",
-        "description": "Connect to one or more Zigbee2MQTT-compatible bridges on Home Assistant's Mosquitto broker (e.g. zigbee2mqtt, danfoss2mqtt). No cloud credentials required.",
+        "title": "Danfoss Ally Companion",
+        "description": "Reads and writes your thermostats through MQTT bridges on Home Assistant's broker: Zigbee2MQTT, `danfoss2mqtt`, or both. No account is asked for here.",
         "data": {
           "mqtt_prefixes": "MQTT bridge prefixes (comma-separated)"
         }
       }
     },
     "error": {
-      "cannot_connect": "Cannot connect",
-      "empty_prefixes": "Specify at least one MQTT prefix (e.g. zigbee2mqtt)",
-      "invalid_auth": "Sign-in refused: check the email, password and country (or the manually entered installation secrets)",
-      "unknown": "Unexpected error"
+      "empty_prefixes": "Specify at least one MQTT prefix (e.g. zigbee2mqtt)"
     },
     "abort": {
-      "already_configured": "This account is already configured",
-      "reauth_successful": "Re-authentication successful",
-      "reconfigure_successful": "Reconfiguration successful",
-      "wrong_account": "This is not the account of this entry: sign in with the same account, or add the other account as a new entry"
+      "already_configured": "These bridges are already configured"
     }
   },
   "options": {
     "step": {
-      "init": {
-        "title": "Options",
-        "data": {
-          "scan_interval": "Cloud polling interval (seconds)",
-          "distinct_device_id": "Use a dedicated device id (coexist with the Danfoss app / MCP connector without logging each other out)",
-          "enable_local": "Enable the local Zigbee tunnel (gateways) for writes the cloud misses",
-          "local_supervised_settings": "Supervised trial — head settings written through the LOCAL TUNNEL, NOT yet validated on real hardware, opened for a first write done in person on a test head (see docs/guides/first-write.md). Needs the local tunnel. Leave empty otherwise",
-          "local_supervised_head": "Supervised trial — the ONE test head the local-tunnel settings ticked above open on. Every other head gets no write entity. Leave on — when no trial is running: nothing is then open",
-          "post_command_refresh": "Refresh just-commanded heads via the per-device route (R-3: the bulk poll lags for minutes after a change). Off by default — turn on for a real-hardware validation session",
-          "enable_vacation_write": "Enable vacation writes (holiday set/cancel). Off by default — turn on only for a supervised real-hardware validation",
-          "enable_head_unbind": "Enable device unbind (disconnect a head, sensor or relay from the network). Destructive — off by default; turn on only for a supervised real-hardware validation",
-          "enable_cloud_mqtt": "Enable the Tuya cloud MQTT channel (experimental, unofficial): writes the settings of a head that is in no room. Off by default — keeps a connection open to the Tuya broker on your account",
-          "cloud_mqtt_supervised_dps": "Supervised trial — settings NOT yet validated on the Tuya cloud MQTT channel, opened for a first write done in person on a test head (see docs/guides/first-write.md). Leave empty otherwise",
-          "cloud_mqtt_supervised_head": "Supervised trial — the ONE test head the settings ticked above open on (an isolated head). Every other head keeps its normal routing. Leave on — when no trial is running: nothing is then open",
-          "cloud_mqtt_probe": "Measure what the Tuya cloud MQTT broker pushes (listen-only, nothing is sent to the heads; aggregates in the diagnostics). Off by default — opens a broker connection on your account, closes itself after 48 h",
-          "mqtt_mode": "MQTT publishing: off, discovery (auto HA entities), zigbee2mqtt (z2m-compatible topics)",
-          "mqtt_source": "Source of published values: cloud or local",
-          "mqtt_base_topic": "MQTT topic prefix"
-        }
-      },
       "companion": {
         "title": "Companion options",
         "description": "Periodic writes from the Companion to the Zigbee2MQTT heads of a virtual room. Each one stays closed unless ticked. Closing one sends nothing: the heads keep the last value they received (a head drops a room-sensor value by itself after 35 minutes or 3 hours).",
@@ -122,6 +31,9 @@
     },
     "error": {
       "empty_prefixes": "Specify at least one MQTT prefix (e.g. zigbee2mqtt)"
+    },
+    "abort": {
+      "direct_cloud_removed": "This entry uses the former direct cloud connection, which has been removed: it has no options. Follow the guide in the Repairs notice."
     }
   },
   "entity": {
@@ -129,85 +41,14 @@
       "valve_opening": {
         "name": "Valve opening"
       },
-      "fault": {
-        "name": "Fault code"
-      },
       "active_setpoint": {
         "name": "Active setpoint"
       },
       "holiday_setpoint": {
         "name": "Holiday setpoint"
       },
-      "last_alert": {
-        "name": "Last device alert"
-      },
       "relay_rooms": {
         "name": "Linked rooms"
-      },
-      "programming_mode": {
-        "name": "Programming mode",
-        "state": {
-          "setpoint": "Manual setpoint",
-          "schedule": "Schedule",
-          "schedule_with_preheat": "Schedule with preheat",
-          "eco": "Eco"
-        }
-      },
-      "setpoint_source": {
-        "name": "Setpoint change source",
-        "state": {
-          "manual": "Manual",
-          "schedule": "Schedule",
-          "externally": "External"
-        }
-      },
-      "window_state": {
-        "name": "Window state",
-        "state": {
-          "quarantine": "Quarantine",
-          "closed": "Closed",
-          "hold": "Hold",
-          "open": "Open",
-          "external_open": "Open (external contact)"
-        }
-      },
-      "adaptation_status": {
-        "name": "Adaptation run",
-        "state": {
-          "none": "None",
-          "in_progress": "In progress",
-          "found": "Found",
-          "lost": "Lost"
-        }
-      },
-      "orientation": {
-        "name": "Orientation",
-        "state": {
-          "horizontal": "Horizontal",
-          "vertical": "Vertical"
-        }
-      },
-      "regulation_speed": {
-        "name": "Regulation speed"
-      },
-      "setpoint_offset": {
-        "name": "Setpoint offset"
-      },
-      "descale_day": {
-        "name": "Valve exercise day",
-        "state": {
-          "sunday": "Sunday",
-          "monday": "Monday",
-          "tuesday": "Tuesday",
-          "wednesday": "Wednesday",
-          "thursday": "Thursday",
-          "friday": "Friday",
-          "saturday": "Saturday",
-          "undefined": "Not set"
-        }
-      },
-      "descale_time": {
-        "name": "Valve exercise time"
       },
       "coordinator_relay_target": {
         "name": "Relay target",
@@ -248,9 +89,6 @@
       }
     },
     "binary_sensor": {
-      "online": {
-        "name": "Online"
-      },
       "window": {
         "name": "Window"
       },
@@ -262,15 +100,6 @@
       },
       "heat_required": {
         "name": "Heat required"
-      },
-      "mounting_mode": {
-        "name": "Mounting mode"
-      },
-      "radiator_covered": {
-        "name": "Radiator covered"
-      },
-      "heat_available": {
-        "name": "Heat available"
       },
       "coordinator_relay_reported": {
         "name": "Relay state (reported)"
@@ -288,21 +117,6 @@
       },
       "preheat": {
         "name": "Pre-heating"
-      },
-      "viewing_direction": {
-        "name": "Viewing direction"
-      },
-      "radiator_covered_setting": {
-        "name": "Radiator covered setting"
-      },
-      "window_open_external_setting": {
-        "name": "External window open setting"
-      },
-      "load_balancing_setting": {
-        "name": "Load balancing setting"
-      },
-      "adaptation_run_settings_setting": {
-        "name": "Automatic adaptation run"
       }
     },
     "number": {
@@ -318,42 +132,11 @@
       "lower_bound": {
         "name": "Lower setpoint bound"
       },
-      "pause_setpoint": {
-        "name": "Pause setpoint"
-      },
-      "setpoint_offset_setting": {
-        "name": "Setpoint offset setting"
-      },
-      "regulation_speed_setting": {
-        "name": "Regulation speed setting"
-      },
       "icon_setpoint_trial": {
         "name": "Setpoint (trial)"
-      },
-      "external_room_sensor_setting": {
-        "name": "External room sensor setting"
       }
     },
     "select": {
-      "orientation_setting": {
-        "name": "Mounting orientation",
-        "state": {
-          "horizontal": "Horizontal",
-          "vertical": "Vertical"
-        }
-      },
-      "valve_exercise_day": {
-        "name": "Valve exercise day setting",
-        "state": {
-          "monday": "Monday",
-          "tuesday": "Tuesday",
-          "wednesday": "Wednesday",
-          "thursday": "Thursday",
-          "friday": "Friday",
-          "saturday": "Saturday",
-          "sunday": "Sunday"
-        }
-      },
       "room_mode": {
         "name": "Programming mode",
         "state": {
@@ -363,231 +146,34 @@
           "holiday": "Holiday"
         }
       }
-    },
-    "time": {
-      "valve_exercise_time": {
-        "name": "Valve exercise time setting"
-      }
     }
   },
   "services": {
     "get_rooms": {
       "name": "List rooms",
-      "description": "Rooms and the state of their heads."
-    },
-    "set_vacation": {
-      "name": "Set vacation (away)",
-      "description": "Set or edit an away vacation for a home: the rooms hold a fixed temperature for the period. GATED: enable vacation writes in the options first.",
-      "fields": {
-        "home": {
-          "name": "Home",
-          "description": "Home id (gid) the vacation applies to."
-        },
-        "start_date": {
-          "name": "Start date",
-          "description": "Start date, YYYYMMDD."
-        },
-        "start_time": {
-          "name": "Start time",
-          "description": "Start time, HH:MM."
-        },
-        "end_date": {
-          "name": "End date",
-          "description": "End date, YYYYMMDD."
-        },
-        "end_time": {
-          "name": "End time",
-          "description": "End time, HH:MM."
-        },
-        "temperature": {
-          "name": "Temperature",
-          "description": "Hold temperature in degrees C (5 to 35, by 0.5)."
-        },
-        "rooms": {
-          "name": "Rooms",
-          "description": "Optional room targets; default: every room of the home."
-        },
-        "time_zone": {
-          "name": "Time zone",
-          "description": "IANA time zone (default Europe/Paris)."
-        },
-        "config_entry_id": {
-          "name": "Account",
-          "description": "If several accounts are configured."
-        }
-      }
-    },
-    "set_vacation_at_home": {
-      "name": "Set vacation (at home)",
-      "description": "Set or edit an at-home vacation: each head follows its Saturday schedule for the period (no temperature). GATED. Needs a Saturday program on the rooms.",
-      "fields": {
-        "home": {
-          "name": "Home",
-          "description": "Home id (gid) the vacation applies to."
-        },
-        "start_date": {
-          "name": "Start date",
-          "description": "Start date, YYYYMMDD."
-        },
-        "end_date": {
-          "name": "End date",
-          "description": "End date, YYYYMMDD."
-        },
-        "rooms": {
-          "name": "Rooms",
-          "description": "Optional room targets; default: every room of the home."
-        },
-        "time_zone": {
-          "name": "Time zone",
-          "description": "IANA time zone (default Europe/Paris)."
-        },
-        "config_entry_id": {
-          "name": "Account",
-          "description": "If several accounts are configured."
-        }
-      }
-    },
-    "cancel_vacation": {
-      "name": "Cancel vacation",
-      "description": "Cancel a planned vacation before it starts. GATED.",
-      "fields": {
-        "home": {
-          "name": "Home",
-          "description": "Home id (gid) the vacation applies to."
-        },
-        "time_zone": {
-          "name": "Time zone",
-          "description": "IANA time zone (default Europe/Paris)."
-        },
-        "config_entry_id": {
-          "name": "Account",
-          "description": "If several accounts are configured."
-        }
-      }
-    },
-    "end_vacation": {
-      "name": "End vacation now",
-      "description": "End an in-progress vacation now and re-apply a temperature to the rooms. GATED.",
-      "fields": {
-        "home": {
-          "name": "Home",
-          "description": "Home id (gid) the vacation applies to."
-        },
-        "temperature": {
-          "name": "Temperature",
-          "description": "Temperature to re-apply, in degrees C (5 to 35, by 0.5)."
-        },
-        "rooms": {
-          "name": "Rooms",
-          "description": "Optional room targets; default: every room of the home."
-        },
-        "time_zone": {
-          "name": "Time zone",
-          "description": "IANA time zone (default Europe/Paris)."
-        },
-        "config_entry_id": {
-          "name": "Account",
-          "description": "If several accounts are configured."
-        }
-      }
-    },
-    "get_local_survey": {
-      "name": "Local survey",
-      "description": "Read-only survey of every head through the local Zigbee tunnel (setpoints, schedule slots, attributes). Needs the local tunnel enabled.",
+      "description": "Rooms and the state of their heads.",
       "fields": {
         "config_entry_id": {
-          "name": "Account",
-          "description": "If several accounts are configured."
-        }
-      }
-    },
-    "set_descaling": {
-      "name": "Set valve descaling",
-      "description": "Set the head's weekly valve-descaling day and time, over the local Zigbee tunnel (isolated heads of a verified product).",
-      "fields": {
-        "target": {
-          "name": "Head",
-          "description": "Target head: type device and its device id (see the service example)."
-        },
-        "day": {
-          "name": "Day",
-          "description": "Weekday of the descaling cycle."
-        },
-        "time": {
-          "name": "Time",
-          "description": "Time of day (HH:MM) of the descaling cycle."
-        },
-        "config_entry_id": {
-          "name": "Account",
-          "description": "If several accounts are configured."
-        }
-      }
-    },
-    "set_override": {
-      "name": "Set temperature override",
-      "description": "One-off setpoint override on a head, over the local Zigbee tunnel. Lasts until the head's next scheduled change (not a durable setpoint).",
-      "fields": {
-        "target": {
-          "name": "Head",
-          "description": "Target head: type device and its device id (see the service example)."
-        },
-        "temperature": {
-          "name": "Temperature",
-          "description": "Override temperature in degrees C (5 to 35, by 0.5)."
-        },
-        "config_entry_id": {
-          "name": "Account",
-          "description": "If several accounts are configured."
-        }
-      }
-    },
-    "clear_override": {
-      "name": "Clear temperature override",
-      "description": "End an override by re-applying the setpoint the schedule prescribes now.",
-      "fields": {
-        "target": {
-          "name": "Head",
-          "description": "Target head: type device and its device id (see the service example)."
-        },
-        "config_entry_id": {
-          "name": "Account",
-          "description": "If several accounts are configured."
-        }
-      }
-    },
-    "set_window_detection": {
-      "name": "Set window detection (local)",
-      "description": "Write a head's open-window detection over the local Zigbee tunnel (isolated heads of a verified product).",
-      "fields": {
-        "target": {
-          "name": "Head",
-          "description": "Target head: type device and its device id (see the service example)."
-        },
-        "enabled": {
-          "name": "Enabled",
-          "description": "Turn open-window detection on or off."
-        },
-        "config_entry_id": {
-          "name": "Account",
-          "description": "If several accounts are configured."
+          "name": "Entry",
+          "description": "If this integration is set up several times."
         }
       }
     },
     "get_schedule": {
       "name": "Get schedule",
-      "description": "Weekly schedule of a room or an isolated head.",
+      "description": "Weekly schedule of a room.",
       "fields": {
         "target": {
           "name": "Target",
-          "description": "Target: type 'room' or 'device', and its id."
+          "description": "The room: type 'room' and its id."
         },
         "refresh": {
           "name": "Refresh",
-          "description": "Re-read from the cloud instead of the cache."
+          "description": "Ask the bridge again instead of using the last answer."
         },
         "config_entry_id": {
-          "name": "Account",
-          "description": "If several accounts are configured."
+          "name": "Entry",
+          "description": "If this integration is set up several times."
         }
       }
     },
@@ -597,15 +183,15 @@
       "fields": {
         "target": {
           "name": "Target",
-          "description": "Target: type 'room' or 'device', and its id."
+          "description": "The room: type 'room' and its id."
         },
         "days": {
           "name": "Days",
           "description": "Days to write: each day holds its ranges (start and end times)."
         },
         "config_entry_id": {
-          "name": "Account",
-          "description": "If several accounts are configured."
+          "name": "Entry",
+          "description": "If this integration is set up several times."
         }
       }
     },
@@ -626,22 +212,22 @@
           "description": "Days to copy (all if omitted)."
         },
         "config_entry_id": {
-          "name": "Account",
-          "description": "If several accounts are configured."
+          "name": "Entry",
+          "description": "If this integration is set up several times."
         }
       }
     },
     "restore_schedule": {
       "name": "Restore schedule",
-      "description": "Rewrites the schedule then publishes at_home (R4). Admin only.",
+      "description": "Puts a room back on its weekly schedule. Admin only.",
       "fields": {
         "target": {
           "name": "Target",
-          "description": "Target: type 'room' or 'device', and its id."
+          "description": "The room: type 'room' and its id."
         },
         "config_entry_id": {
-          "name": "Account",
-          "description": "If several accounts are configured."
+          "name": "Entry",
+          "description": "If this integration is set up several times."
         }
       }
     },
@@ -654,8 +240,8 @@
           "description": "job_id returned by a write."
         },
         "config_entry_id": {
-          "name": "Account",
-          "description": "If several accounts are configured."
+          "name": "Entry",
+          "description": "If this integration is set up several times."
         }
       }
     },
@@ -665,87 +251,11 @@
       "fields": {
         "target": {
           "name": "Target",
-          "description": "Target: type 'room' and its id (group_id)."
+          "description": "The room: type 'room' and its id."
         },
         "config_entry_id": {
-          "name": "Account",
-          "description": "If several accounts are configured."
-        }
-      }
-    },
-    "create_room": {
-      "name": "Create room",
-      "description": "Create a room and attach the given heads. Admin; real-hardware validation required.",
-      "fields": {
-        "name": {
-          "name": "Name",
-          "description": "The new room's name."
-        },
-        "devices": {
-          "name": "Heads",
-          "description": "List of head devIds to attach (verified products)."
-        },
-        "config_entry_id": {
-          "name": "Account",
-          "description": "If several accounts are configured."
-        },
-        "home": {
-          "name": "Home",
-          "description": "Optional home gid to create the room in. If omitted, inferred from the devices (all must share one home)."
-        }
-      }
-    },
-    "rename_room": {
-      "name": "Rename room",
-      "description": "Rename a room. Admin.",
-      "fields": {
-        "target": {
-          "name": "Target",
-          "description": "Target: type 'room' and its id (group_id)."
-        },
-        "name": {
-          "name": "Name",
-          "description": "The new name."
-        },
-        "config_entry_id": {
-          "name": "Account",
-          "description": "If several accounts are configured."
-        }
-      }
-    },
-    "delete_room": {
-      "name": "Delete room",
-      "description": "Delete a room; its heads become ungrouped. Admin; real-hardware validation required.",
-      "fields": {
-        "target": {
-          "name": "Target",
-          "description": "Target: type 'room' and its id (group_id)."
-        },
-        "config_entry_id": {
-          "name": "Account",
-          "description": "If several accounts are configured."
-        }
-      }
-    },
-    "set_relay_room": {
-      "name": "Set relay room",
-      "description": "Link or unlink a room to the boiler relay (its heat demand drives the relay). Admin; real-hardware validation required.",
-      "fields": {
-        "relay": {
-          "name": "Relay",
-          "description": "The boiler relay's devId."
-        },
-        "target": {
-          "name": "Target",
-          "description": "Target: type 'room' and its id (group_id)."
-        },
-        "linked": {
-          "name": "Linked",
-          "description": "On = the room drives the relay; off = unlink."
-        },
-        "config_entry_id": {
-          "name": "Account",
-          "description": "If several accounts are configured."
+          "name": "Entry",
+          "description": "If this integration is set up several times."
         }
       }
     },
@@ -754,8 +264,8 @@
       "description": "Per-home holiday state (read only).",
       "fields": {
         "config_entry_id": {
-          "name": "Account",
-          "description": "If several accounts are configured."
+          "name": "Entry",
+          "description": "If this integration is set up several times."
         }
       }
     },
@@ -764,8 +274,8 @@
       "description": "Boiler relays and the rooms driving them (read only).",
       "fields": {
         "config_entry_id": {
-          "name": "Account",
-          "description": "If several accounts are configured."
+          "name": "Entry",
+          "description": "If this integration is set up several times."
         }
       }
     },
@@ -774,66 +284,70 @@
       "description": "Building / fleet overview across homes, gateways and rooms (read only).",
       "fields": {
         "config_entry_id": {
-          "name": "Account",
-          "description": "If several accounts are configured."
+          "name": "Entry",
+          "description": "If this integration is set up several times."
         }
       }
     },
-    "attach_heads": {
-      "name": "Attach heads",
-      "description": "Add heads to a room (replaces the member list). Admin.",
+    "companion_set_room": {
+      "name": "Companion: create or change a room",
+      "description": "Groups thermostats into a room kept by this integration. The room replaces one that already has the same id. For a room of the room coordinator, use the panel or the coordinator itself.",
       "fields": {
-        "target": {
-          "name": "Target",
-          "description": "Target: type 'room' and its id (group_id)."
+        "room_id": {
+          "name": "Room id",
+          "description": "Short, unique identifier. An existing id is replaced."
         },
-        "devices": {
-          "name": "Heads",
-          "description": "Head devIds to add."
+        "name": {
+          "name": "Name",
+          "description": "Name shown in Home Assistant."
+        },
+        "head_ids": {
+          "name": "Thermostats",
+          "description": "List of thermostat ids. A setpoint written to the room goes to each of them."
+        },
+        "sensor_id": {
+          "name": "Room sensor",
+          "description": "Id of the room sensor, if there is one."
+        },
+        "home_id": {
+          "name": "Home",
+          "description": "Id of the home the room belongs to."
+        },
+        "comfort_setpoint": {
+          "name": "Comfort setpoint",
+          "description": "Comfort temperature (°C)."
+        },
+        "setback_setpoint": {
+          "name": "Setback setpoint",
+          "description": "Setback temperature (°C)."
         },
         "config_entry_id": {
-          "name": "Account",
-          "description": "If several accounts are configured."
+          "name": "Entry",
+          "description": "If this integration is set up several times."
         }
       }
     },
-    "detach_heads": {
-      "name": "Detach heads",
-      "description": "Remove heads from a room (cannot empty it). Admin.",
+    "companion_delete_room": {
+      "name": "Companion: delete a room",
+      "description": "Deletes a room kept by this integration. Its thermostats are not changed.",
       "fields": {
-        "target": {
-          "name": "Target",
-          "description": "Target: type 'room' and its id (group_id)."
-        },
-        "devices": {
-          "name": "Heads",
-          "description": "Head devIds to remove."
+        "room_id": {
+          "name": "Room id",
+          "description": "Id given when the room was created."
         },
         "config_entry_id": {
-          "name": "Account",
-          "description": "If several accounts are configured."
+          "name": "Entry",
+          "description": "If this integration is set up several times."
         }
       }
     },
-    "disconnect_head": {
-      "name": "Disconnect (unbind) device",
-      "description": "Unbind a sub-device (head, sensor or relay) from the network (the app's \"disconnect\"). A gateway is refused. DESTRUCTIVE: the device leaves the network and disappears from the account; re-pairing needs a physical action on site. Off by default — enable head unbind in the options. Admin.",
+    "companion_sync_rooms": {
+      "name": "Companion: synchronize rooms",
+      "description": "Sends the room sensor temperature and the mean load of each room to its thermostats now, instead of waiting for the next round. Only what is turned on in the options is sent.",
       "fields": {
-        "target": {
-          "name": "Target",
-          "description": "Target: type 'device' and the sub-device's devId (head, sensor or relay; not a gateway)."
-        },
-        "wipe_data": {
-          "name": "Wipe data (factory reset)",
-          "description": "Off = disconnect (identity kept; same devId on re-pairing). On = disconnect and wipe data (factory reset: new devId, identity and name lost — IRREVERSIBLE)."
-        },
-        "confirm": {
-          "name": "Confirm",
-          "description": "Must be on: guard against an accidental destructive call."
-        },
         "config_entry_id": {
-          "name": "Account",
-          "description": "If several accounts are configured."
+          "name": "Entry",
+          "description": "If this integration is set up several times."
         }
       }
     },
@@ -858,8 +372,8 @@
           "description": "Target temperature used when switched to pause mode (°C)."
         },
         "config_entry_id": {
-          "name": "Account",
-          "description": "If several Companion entries are configured."
+          "name": "Entry",
+          "description": "If this integration is set up several times."
         }
       }
     },
@@ -892,8 +406,8 @@
           "description": "Upper setpoint bound (°C)."
         },
         "config_entry_id": {
-          "name": "Account",
-          "description": "If several Companion entries are configured."
+          "name": "Entry",
+          "description": "If this integration is set up several times."
         }
       }
     },
@@ -914,8 +428,8 @@
           "description": "Optional held setpoint when switching to manual or pause (°C)."
         },
         "config_entry_id": {
-          "name": "Account",
-          "description": "If several Companion entries are configured."
+          "name": "Entry",
+          "description": "If this integration is set up several times."
         }
       }
     },
@@ -952,8 +466,8 @@
           "description": "Optional coordinator MQTT prefix (when several exist)."
         },
         "config_entry_id": {
-          "name": "Account",
-          "description": "If several Companion entries are configured."
+          "name": "Entry",
+          "description": "If this integration is set up several times."
         }
       }
     },
@@ -970,8 +484,8 @@
           "description": "Optional coordinator MQTT prefix (when several exist)."
         },
         "config_entry_id": {
-          "name": "Account",
-          "description": "If several Companion entries are configured."
+          "name": "Entry",
+          "description": "If this integration is set up several times."
         }
       }
     }
@@ -995,9 +509,6 @@
     "grouped_device": {
       "message": "Grouped head: target its room."
     },
-    "head_not_following_schedule": {
-      "message": "Isolated head not following a schedule (offline, manual mode or no active schedule): the schedule write is refused."
-    },
     "isolated_restore_unproven": {
       "message": "Back to schedule has no proven route for an isolated head: use the Danfoss app."
     },
@@ -1007,77 +518,38 @@
     "cloud_refused": {
       "message": "The cloud refused the call."
     },
-    "session_expired": {
-      "message": "Session needs renewing."
-    },
-    "local_disabled": {
-      "message": "The local tunnel is not enabled on this account."
-    },
-    "device_only": {
-      "message": "This local-tunnel action targets a head (type 'device')."
-    },
-    "unverified_product": {
-      "message": "Writing is not verified for this product."
-    },
-    "local_unreachable": {
-      "message": "The head is not reachable through the local tunnel."
-    },
-    "local_write_failed": {
-      "message": "The local-tunnel write was refused by the head."
-    },
     "invalid_day": {
       "message": "Unknown day (expected mon, tue, wed, thu, fri, sat or sun)."
-    },
-    "invalid_setpoint": {
-      "message": "Setpoint out of range (5 to 35 degrees C, by 0.5)."
-    },
-    "no_schedule": {
-      "message": "No schedule to return to; the override lapses at the next scheduled change."
     },
     "unknown_room": {
       "message": "Unknown room."
     },
-    "unknown_head": {
-      "message": "Head not found."
-    },
-    "empty_devices": {
-      "message": "Give at least one head."
-    },
     "unknown_relay": {
       "message": "Boiler relay not found."
     },
-    "no_members_left": {
-      "message": "Detaching every head would empty the room: use delete_room."
+    "entry_not_found": {
+      "message": "This Danfoss Ally Companion entry was not found, or is not running."
     },
-    "unknown_home": {
-      "message": "None of the given heads were found in any home."
+    "ambiguous_entry": {
+      "message": "Several Danfoss Ally Companion entries exist: specify config_entry_id."
     },
-    "ambiguous_home": {
-      "message": "The given heads are in different homes; create one room per home."
+    "no_schedule_recorded": {
+      "message": "The schedule of this room is not known: write one first. Nothing was sent."
     },
-    "vacation_disabled": {
-      "message": "Vacation writes are disabled; enable them in the integration options (for a real-hardware validation session)."
+    "invalid_request": {
+      "message": "The bridge refused the request."
     },
-    "unbind_disabled": {
-      "message": "Head unbind is disabled; enable it in the integration options (for a supervised real-hardware validation session)."
+    "bridge_offline": {
+      "message": "The room's bridge is offline: nothing was sent."
     },
-    "confirmation_required": {
-      "message": "Destructive action: set confirm to true to unbind this device."
+    "bridge_timeout": {
+      "message": "The bridge did not answer in time. Check the room before trying again: the request may have been carried out."
     },
-    "gateway_target": {
-      "message": "Refused: this is a gateway — unbinding it would drop all its heads. Target a sub-device (head, sensor or relay)."
+    "bridge_stopped": {
+      "message": "The integration was stopped before the bridge answered. Check the room before trying again."
     },
-    "invalid_date": {
-      "message": "Invalid date (expected YYYYMMDD)."
-    },
-    "invalid_vacation_period": {
-      "message": "Invalid vacation period: the end must be after the start."
-    },
-    "empty_rooms": {
-      "message": "This home has no room for a vacation."
-    },
-    "at_home_no_saturday": {
-      "message": "The \"at home\" option makes heads follow the Saturday schedule, but no targeted room has a Saturday slot. Add a Saturday slot, or use a fixed setpoint (away)."
+    "schedule_companion_unsupported": {
+      "message": "The bridge of at least one thermostat of this room cannot write a schedule: nothing was sent."
     }
   },
   "device_automation": {
@@ -1115,10 +587,6 @@
       "title": "Danfoss Ally hardware fault on {name}",
       "description": "Radiator thermostat **{name}** reports active fault(s): **{faults}**. Inspect the valve mounting, battery or pin on site."
     },
-    "duplicate_cloud_provider": {
-      "title": "Danfoss Ally: duplicate provider active",
-      "description": "The Danfoss Ally **Companion** (zigbee2mqtt / danfoss2mqtt) is running, but another Danfoss Ally **direct-cloud** entry is also active. Both provide the same heads, so every head gets duplicate entities (the `_2` / `_3` entity-id suffixes). Make the Companion the sole provider: disable or remove the old direct-cloud entry, and stop any MQTT-discovery bridge still publishing the same heads. Step-by-step guide: `docs/archive/v2-cutover.md`. This warning clears automatically once the old entry is gone."
-    },
     "head_schedule_drift": {
       "title": "Danfoss Ally: {name} does not run the cloud's schedule",
       "description": "The weekly schedule stored in head **{name}** (read through the local tunnel on {read_at}) does not match the one the Danfoss cloud holds for it, on **{days}** ({reason}).\n\nIn the head: {head}\n\nIn the cloud: {cloud}\n\nThe head heats by what it holds, not by what the app shows. Nothing was written: check the head (for example with a tunnel read) before rewriting its schedule. This warning clears by itself once a later read of the head matches the cloud."
@@ -1138,6 +606,10 @@
     "coordinator_relay_status_lost": {
       "title": "Boiler relay {name}: drive status lost",
       "description": "The room coordinator on `{prefix}` last reported that it **drives** boiler relay **{name}**, but its status is no longer received (coordinator offline or silent). The relay keeps its last state and Home Assistant cannot see what is commanded. Check the coordinator add-on and the MQTT broker. This warning clears by itself once a fresh status arrives."
+    },
+    "direct_cloud_removed": {
+      "title": "Danfoss Ally: the direct cloud connection has been removed",
+      "description": "One entry of this integration was set up to sign in to the Danfoss account itself. That connection was removed in version 2027.1.4: the entry no longer creates entities and nothing is sent to your radiator thermostats from it. They keep heating by their own schedule.\n\nTo get them back in Home Assistant, install a bridge (`danfoss2mqtt` for thermostats on a Danfoss gateway, Zigbee2MQTT for thermostats paired to your own Zigbee adapter), add this integration again, then delete the old entry. Delete it last: this warning clears with it.\n\nIf you cannot move now, version 2027.1.3 still has the direct connection."
     }
   }
 }

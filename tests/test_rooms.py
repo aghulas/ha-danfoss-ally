@@ -9,19 +9,19 @@ def _room(member_ids):
     return Room("77", "Salle", "03wvrwpv", "1", tuple(member_ids))
 
 
-def test_aggregate_moyenne_et_chauffe():
+def test_aggregate_mean_and_heating():
     m1 = head("a", "A", temperature=20.0, valve_opening=0, mode="at_home", setpoint=6.0)
     m2 = head("b", "B", temperature=22.0, valve_opening=30, mode="at_home", setpoint=6.0)
     r = aggregate_room(_room(["a", "b"]), [m1, m2])
     assert r.temperature == 21.0  # mean of the online heads
     assert r.online is True
-    assert r.heating is True  # m2 ouvre sa vanne
+    assert r.heating is True  # m2 opens its valve
     assert r.setpoint == 6.0
     assert r.mode == "at_home"
     assert r.head_count == 2
 
 
-def test_aggregate_chauffe_false_si_aucune_vanne():
+def test_aggregate_not_heating_with_every_valve_closed():
     m = head("a", "A", valve_opening=0)
     assert aggregate_room(_room(["a"]), [m]).heating is False
 

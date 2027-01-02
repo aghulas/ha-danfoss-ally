@@ -1,5 +1,62 @@
 # Changelog
 
+## 2027.1.4 — Direct Cloud removed, new name
+
+The integration is now called **Danfoss Ally Companion** and connects in one way only: through MQTT bridges
+(`danfoss2mqtt`, Zigbee2MQTT). If your entry is already named *Danfoss Ally Companion*, there is nothing to do: entities,
+history, automations and dashboards do not change.
+
+**Breaking changes**
+
+- **Direct Cloud mode is removed**: the integration no longer signs in to the Danfoss account itself. An entry that used
+  it, named after your e-mail address, stops creating entities and a notice appears in Repairs. The radiator thermostats
+  keep heating by their own schedule. Follow
+  [Moving from Direct Cloud](https://github.com/aghulas/ha-danfoss-ally/blob/main/docs/guides/from-direct-cloud.md), and
+  delete the old entry last. If you cannot move now, stay on `2027.1.3`.
+- These actions existed in that mode only and are removed: `create_room`, `rename_room`, `delete_room`, `attach_heads`,
+  `detach_heads`, `set_relay_room`, `disconnect_head`, `set_vacation`, `set_vacation_at_home`, `cancel_vacation`,
+  `end_vacation`, `set_override`, `clear_override`, `set_window_detection`, `set_descaling`, `get_local_survey`.
+- So are its entities (preheat of one head, head fault, last alert, mounting mode, "online" sensor of each thermostat,
+  setpoint numbers of a thermostat in no room, settings through the local tunnel), the event `danfoss_ally_cloud_message`,
+  its MQTT publishing and the blueprint `external_room_sensor_feed`.
+- `get_schedule`, `set_schedule`, `copy_schedule` and `restore_schedule` take rooms only: the schedule of a thermostat in
+  no room is set in the Danfoss app.
+- If that entry published to MQTT, its retained messages stay on the broker: the guide says which ones to delete.
+
+**Changed**
+
+- New name in Home Assistant and in HACS. The domain stays `danfoss_ally_cloud`, and so do the entity ids and the
+  actions' names.
+- Deleting the old entry last gives the new one the areas, names and labels of your devices, the volumes, the chosen
+  sensors and the journal of adjustments.
+- Adding the integration asks for the MQTT prefixes straight away.
+- Three Python packages are no longer installed by the integration itself (`paho-mqtt`, `tinytuya`, `pycryptodome`).
+
+**Fixed**
+
+- The comfort and setback numbers of a room on a Danfoss gateway: changing one failed with an internal error. It is now
+  refused with a message saying what to use instead.
+- **Changing some days only of a room of `danfoss-room-coordinator`**, from the panel, a card, `set_schedule` or
+  `copy_schedule`, emptied its other days: the room stayed at the setback setpoint on those days. They are now kept.
+- `copy_schedule` from a room whose schedule is not known put the target rooms at the setback setpoint all week. It is now
+  refused, as are an unknown day name and a day that was never written. Every target is checked before the first write.
+- `set_schedule` with a full day name (`monday`) on a room of a Danfoss gateway wrote nothing and reported success.
+- After a bridge that did not answer in time, the schedule shown could be the old one for an hour. It is read again.
+- The schedule of a room made with `companion_set_room` is kept over a restart and when the room is edited, and writing it one day at a time no longer
+  forgets the other days.
+- A bridge that publishes an empty device list for a moment no longer removes the entities of its rooms, with the names and
+  entity ids you gave them.
+- The entities of a single thermostat, a room sensor or a relay, and the comfort and setback numbers of a room are
+  unavailable while their bridge is stopped, as the thermostat of a room
+  of a bridge already was. So is a room made with `companion_set_room` when no bridge of its thermostats runs.
+- A thermostat put in a room while Home Assistant was stopped no longer leaves its former entity behind.
+- The holiday entities of a home appear as soon as the bridge publishes its holiday, without a reload.
+- The switches of a room whose id contains `_room_` or ends with `_room` are no longer recreated at every update.
+- The notice of a fault stays while the thermostat is offline.
+- The error messages of a bridge are shown in plain words, or as the bridge wrote them, instead of an internal code.
+- The diagnostics file hides the name of a device never renamed in Zigbee2MQTT: it is its hardware address.
+- Three actions had no name or description: `companion_set_room`, `companion_delete_room`, `companion_sync_rooms`.
+
 ## 2027.1.3 — Documentation rewritten
 
 A documentation release after `2027.1.2`. No setting to change, no new requirement, nothing changes in what is written to
