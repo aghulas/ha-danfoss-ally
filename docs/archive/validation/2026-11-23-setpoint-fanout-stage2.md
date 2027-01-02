@@ -4,7 +4,7 @@
 Companion `2.0.5`–`2.0.8`, anonymised). Cases 1, 2 (`source: "coordinator"`), and 3 passed against the
 coordinator and all 4 heads; Case 4 (powered-down head) remains pending on site.
 
-See [`../first-write-procedure.md`](../first-write-procedure.md) for the general supervised-write
+See [`../first-write-procedure.md`](../../guides/first-write.md) for the general supervised-write
 rules; this note only adds what is specific to the setpoint fan-out.
 
 ## Preconditions

@@ -2,7 +2,7 @@
 
 Guide for agent sessions on this repo. Goal: a community HA integration for Danfoss Ally heads,
 room sensors (`014G2480`), and boiler relays (`014G2479`) — running in **v2.x Bridge + Companion**
-mode over Mosquitto (`zigbee2mqtt` + `danfoss2mqtt`, `docs/companion-contract.md`), while keeping
+mode over Mosquitto (`zigbee2mqtt` + `danfoss2mqtt`, `docs/architecture/companion-contract.md`), while keeping
 the **1.4.x direct-cloud** line (path 1a + local tunnel + Tuya cloud MQTT) frozen for backward
 compatibility.
 
@@ -25,7 +25,8 @@ In **v2.x**, Home Assistant connects solely to Mosquitto (`mqtt_companion.py`) a
 (path 1a), **Tuya cloud MQTT** (the app's broker; validated on real hardware, opt-in via
 `enable_cloud_mqtt`) and the **local tunnel**. Each operation goes to the channel **proven for it
 on real hardware**; with no proven channel up, the entity is unavailable. Routing tables and the
-rules for adding a route: `docs/architecture.md` and `docs/companion-contract.md`.
+rules for adding a route: `docs/architecture/overview.md` and
+`docs/architecture/companion-contract.md`.
 
 "MQTT" means three distinct things here: **local Mosquitto Companion** (`mqtt_companion.py`, v2
 integration ↔ `zigbee2mqtt`/`danfoss2mqtt`), **Tuya cloud MQTT** (`pydanfoss_cloud.mqtt_client`, channel to
@@ -37,7 +38,7 @@ Cases established on real hardware where the cloud **lies or does not act**:
 - The **switch to manual mode** (DP 2 `manual`) erases the head's schedule (R4); `at_home` /
   `leaving_home` published via DP 2 are only **labels** on the cloud side: the head keeps its
   schedule's setpoint (R5). The return to schedule = rewrite the room's schedule, then publish
-  `at_home`. Detail and rules R1–R7: `docs/interface-contract.md`.
+  `at_home`. Detail and rules R1–R7: `docs/archive/interface-contract.md`.
 - Preheat: cloud DP 1 only touches the gateway cache; the real lever is the Zigbee attribute
   **0x0025**, reachable only through the local tunnel.
 - `update_time` is event-driven: `online` is authoritative, not it.
@@ -52,7 +53,7 @@ fetched by the integration itself and serve both the local tunnel and the cloud-
 ## Code map
 
 - `custom_components/danfoss_ally_cloud/` — the integration.
-  - `install_material.py`: the app's installation material (`docs/install-material.md`).
+  - `install_material.py`: the app's installation material (`cloud-protocol.md` in `pydanfoss-cloud/docs`).
   - v2 Companion: `mqtt_companion.py`, `companion_rooms.py`, `companion_adapter.py`.
   - heating indicators (read only): `heating_indicators.py` (pure computation), `heating_history.py`
     (circuits, recorder), contract §3.7; journal of manual adjustments: `heating_journal.py`,
@@ -73,15 +74,16 @@ fetched by the integration itself and serve both the local tunnel and the cloud-
   (bidirectional Z2M codec), `bridge_daemon.py` (standalone `danfoss2mqtt` daemon).
 - `frontend/` — TypeScript + Lit Lovelace cards and panel (compiled bundle in
   `custom_components/danfoss_ally_cloud/frontend/danfoss-ally-cloud.js`).
-- `docs/` — `architecture.md` (channels, routing), `interface-contract.md` (R1–R7, DPs),
-  `companion-contract.md` + `v2-cutover.md` + `z2m-cloud-parity.md` (2.x), `cloud-mqtt-channel.md`,
-  `preheat.md`, `first-write-procedure.md` (supervised trials), `roadmap.md`, `reuse.md`; trial
-  records in `docs/validation/`.
+- `docs/` — `architecture/overview.md` (channels, routing), `architecture/companion-contract.md` (2.x),
+  `guides/first-write.md` (supervised trials), `guides/migration-z2m.md`, `roadmap.md`;
+  `archive/interface-contract.md` (R1–R7, DPs), `archive/v2-cutover.md`, trial records in
+  `archive/validation/`. Protocol docs are in `pydanfoss-cloud/docs`: `cloud-protocol.md`,
+  `cloud-mqtt-channel.md`, `z2m-parity.md`, `preheat.md`, `sensor-room-assign.md`.
 - `tests/` — pytest-homeassistant-custom-component.
 
 ## Reuse (do not rewrite)
 
-See `docs/reuse.md`. In short: the app's signature in `~/dev/danfoss-ally-signing-re`; keys, DPs,
+In short: the app's signature in `~/dev/danfoss-ally-signing-re`; keys, DPs,
 tunnel and fault decoding in `~/dev/danfoss-ally-mcp` (`tuya/pilote_tuya.py`, `local.py`,
 `modeles.py`); official DP names in `~/dev/danfoss-app-capture/dp_schema_officiel.md` (source of
 truth).

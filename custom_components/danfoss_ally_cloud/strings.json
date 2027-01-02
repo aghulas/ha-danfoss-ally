@@ -95,13 +95,13 @@
           "scan_interval": "Cloud polling interval (seconds)",
           "distinct_device_id": "Use a dedicated device id (coexist with the Danfoss app / MCP connector without logging each other out)",
           "enable_local": "Enable the local Zigbee tunnel (gateways) for writes the cloud misses",
-          "local_supervised_settings": "Supervised trial — head settings written through the LOCAL TUNNEL, NOT yet validated on real hardware, opened for a first write done in person on a test head (see docs/first-write-procedure.md). Needs the local tunnel. Leave empty otherwise",
+          "local_supervised_settings": "Supervised trial — head settings written through the LOCAL TUNNEL, NOT yet validated on real hardware, opened for a first write done in person on a test head (see docs/guides/first-write.md). Needs the local tunnel. Leave empty otherwise",
           "local_supervised_head": "Supervised trial — the ONE test head the local-tunnel settings ticked above open on. Every other head gets no write entity. Leave on — when no trial is running: nothing is then open",
           "post_command_refresh": "Refresh just-commanded heads via the per-device route (R-3: the bulk poll lags for minutes after a change). Off by default — turn on for a real-hardware validation session",
           "enable_vacation_write": "Enable vacation writes (holiday set/cancel). Off by default — turn on only for a supervised real-hardware validation",
           "enable_head_unbind": "Enable device unbind (disconnect a head, sensor or relay from the network). Destructive — off by default; turn on only for a supervised real-hardware validation",
           "enable_cloud_mqtt": "Enable the Tuya cloud MQTT channel (experimental, unofficial): writes the settings of a head that is in no room. Off by default — keeps a connection open to the Tuya broker on your account",
-          "cloud_mqtt_supervised_dps": "Supervised trial — settings NOT yet validated on the Tuya cloud MQTT channel, opened for a first write done in person on a test head (see docs/first-write-procedure.md). Leave empty otherwise",
+          "cloud_mqtt_supervised_dps": "Supervised trial — settings NOT yet validated on the Tuya cloud MQTT channel, opened for a first write done in person on a test head (see docs/guides/first-write.md). Leave empty otherwise",
           "cloud_mqtt_supervised_head": "Supervised trial — the ONE test head the settings ticked above open on (an isolated head). Every other head keeps its normal routing. Leave on — when no trial is running: nothing is then open",
           "cloud_mqtt_probe": "Measure what the Tuya cloud MQTT broker pushes (listen-only, nothing is sent to the heads; aggregates in the diagnostics). Off by default — opens a broker connection on your account, closes itself after 48 h",
           "mqtt_mode": "MQTT publishing: off, discovery (auto HA entities), zigbee2mqtt (z2m-compatible topics)",
@@ -116,7 +116,7 @@
           "mqtt_prefixes": "MQTT bridge prefixes (comma-separated)",
           "companion_feed_external_sensor": "Feed each virtual room's sensor temperature to its heads (external_measured_room_sensor): on a change of 0.2 °C or every 20 minutes, at most once every 5 minutes per head",
           "companion_feed_load_mean": "Write the room's mean load to its heads (load_room_mean) — NOT validated on real hardware. Only for rooms of two heads or more where every head reports load_balancing_enable on",
-          "companion_icon_trial_room": "Supervised trial — the ONE Danfoss Icon room whose setpoint can be changed from here. NOT validated on real hardware: only for the owner of an Icon, next to the thermostat (see docs/first-write-procedure.md). Leave on — otherwise: nothing is then sent to the Icon"
+          "companion_icon_trial_room": "Supervised trial — the ONE Danfoss Icon room whose setpoint can be changed from here. NOT validated on real hardware: only for the owner of an Icon, next to the thermostat (see docs/guides/first-write.md). Leave on — otherwise: nothing is then sent to the Icon"
         }
       }
     },
@@ -1117,7 +1117,7 @@
     },
     "duplicate_cloud_provider": {
       "title": "Danfoss Ally: duplicate provider active",
-      "description": "The Danfoss Ally **Companion** (zigbee2mqtt / danfoss2mqtt) is running, but another Danfoss Ally **direct-cloud** entry is also active. Both provide the same heads, so every head gets duplicate entities (the `_2` / `_3` entity-id suffixes). Make the Companion the sole provider: disable or remove the old direct-cloud entry, and stop any MQTT-discovery bridge still publishing the same heads. Step-by-step guide: `docs/v2-cutover.md`. This warning clears automatically once the old entry is gone."
+      "description": "The Danfoss Ally **Companion** (zigbee2mqtt / danfoss2mqtt) is running, but another Danfoss Ally **direct-cloud** entry is also active. Both provide the same heads, so every head gets duplicate entities (the `_2` / `_3` entity-id suffixes). Make the Companion the sole provider: disable or remove the old direct-cloud entry, and stop any MQTT-discovery bridge still publishing the same heads. Step-by-step guide: `docs/archive/v2-cutover.md`. This warning clears automatically once the old entry is gone."
     },
     "head_schedule_drift": {
       "title": "Danfoss Ally: {name} does not run the cloud's schedule",

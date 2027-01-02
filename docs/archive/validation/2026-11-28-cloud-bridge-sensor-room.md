@@ -8,9 +8,9 @@ Results: [Results](#results-2026-11-28) at the end. Every live write below neede
 
 What it covers: putting a cloud room sensor (`014G2480`, served by `danfoss2mqtt`) that is in no Danfoss room
 into the Tuya room of the heads it should serve, from the sensor's page in the integration's side panel
-(`sensor_room`, contract [`../companion-contract.md`](../companion-contract.md) §3, design
-[`../sensor-room-assign.md`](../sensor-room-assign.md)). Then taking it out and putting it back, to prove both
-routes. The general rules are in [`../first-write-procedure.md`](../first-write-procedure.md).
+(`sensor_room`, contract [`../companion-contract.md`](../../architecture/companion-contract.md) §3, design
+[`../sensor-room-assign.md`](https://github.com/aghulas/pydanfoss-cloud/blob/main/docs/sensor-room-assign.md)). Then taking it out and putting it back, to prove both
+routes. The general rules are in [`../first-write-procedure.md`](../../guides/first-write.md).
 
 ⚠ **This changes what the room's heads regulate on.** A sensor in a room is meant to become the reference
 measurement of its heads (`ext_measured_rs` stops being -8000). When the app did it on 2026-11-28, a head of that

@@ -8,7 +8,7 @@ Every write needed Rémi's explicit go-ahead, one per write, given at the keyboa
 
 What it covers: the `sensor_room` move of `pydanfoss-cloud` 0.11.0 (`danfoss2mqtt` 0.1.13) and the panel's
 "Move to this room" (integration 2.4.0; 2.4.1 was running). Design and earlier trials:
-[`../sensor-room-assign.md`](../sensor-room-assign.md),
+[`../sensor-room-assign.md`](https://github.com/aghulas/pydanfoss-cloud/blob/main/docs/sensor-room-assign.md),
 [`2026-11-28-cloud-bridge-sensor-room.md`](2026-11-28-cloud-bridge-sensor-room.md).
 
 Anonymised: `Sensor S` (the trial sensor), `Room R` (its room, 4 heads `H1`–`H4`), `Room T` (the target room, 1 head

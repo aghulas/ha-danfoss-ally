@@ -273,7 +273,7 @@ What may need something from you, by the version that introduced it:
 - **2.0.4** (Companion): the two periodic feeds to Zigbee2MQTT heads are options, off by default. A room sensor
   feed already in use is kept; the load mean (`companion_feed_load_mean`) must be turned on again if wanted.
 - **2.0.0**: the direct-cloud mode is frozen. To move to the Companion, follow
-  [`docs/v2-cutover.md`](docs/v2-cutover.md), so that each head has a single provider.
+  [`docs/v2-cutover.md`](docs/archive/v2-cutover.md), so that each head has a single provider.
 - **1.3.0**: schedule writes are refused on an isolated head that is not following a schedule, and
   `restore_schedule` on any isolated head. The battery sensor moved to the diagnostic category.
 - **1.1.0**: child lock and window detection of a head in a room are written on the room, so all its heads take
