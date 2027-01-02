@@ -275,3 +275,12 @@ CONF_COMPANION_FEED_LOAD_MEAN = "companion_feed_load_mean"
 # default: nothing is then ever sent to an Icon (companion_icon_write).
 CONF_COMPANION_ICON_TRIAL_ROOM = "companion_icon_trial_room"
 DEFAULT_COMPANION_FEED_LOAD_MEAN = False
+
+
+def parse_mqtt_prefixes(raw: object) -> list[str]:
+    """Normalize a companion prefixes input (list or comma string) to a de-duplicated list."""
+    if isinstance(raw, list):
+        prefixes = [str(p).strip().rstrip("/") for p in raw if str(p).strip().rstrip("/")]
+    else:
+        prefixes = [p.strip().rstrip("/") for p in str(raw).split(",") if p.strip().rstrip("/")]
+    return list(dict.fromkeys(prefixes))

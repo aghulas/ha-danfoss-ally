@@ -998,43 +998,73 @@ export class DanfossAllyPanel extends LitElement {
    * d'ensemble jusqu'à ce que `bridge/relays` montre l'état demandé (ou délai dépassé).
    * Rien n'est affiché comme fait avant cette relecture.
    */
+  private async _watchBridgeChange(
+    send: () => Promise<unknown>,
+    setPending: () => void,
+    clearPending: () => void,
+    isConfirmed: (overview: NonNullable<DanfossAllyPanel["_overview"]>) => boolean,
+    timeoutKey: "relay_rooms_timeout" | "sensor_room_timeout",
+    setNote: (note: string | null) => void,
+    onConfirmed?: () => void,
+  ): Promise<void> {
+    if (!this.hass) {
+      return;
+    }
+    setNote(null);
+    try {
+      await send();
+    } catch (err) {
+      setNote(
+        t(this.hass, "relay_rooms_error", {
+          message: err instanceof Error ? err.message : String(err),
+        }),
+      );
+      return;
+    }
+    setPending();
+    try {
+      for (let i = 0; i < RELAY_WATCH_TRIES; i += 1) {
+        await this._sleep(RELAY_WATCH_MS);
+        await this._live.read();
+        if (this._overview && !this._overviewFailed && isConfirmed(this._overview)) {
+          onConfirmed?.();
+          return;
+        }
+      }
+      setNote(t(this.hass, timeoutKey));
+    } finally {
+      clearPending();
+    }
+  }
+
   private async _toggleRelayRoom(relay: FleetRelay, room: FleetRelayRoom): Promise<void> {
     if (!this.hass || this._relayPending !== null || !this._relayWritable(relay)) {
       return;
     }
+    const hass = this.hass;
     const linked = !room.linked;
-    const question = t(this.hass, linked ? "relay_rooms_confirm_link" : "relay_rooms_confirm_unlink", {
+    const question = t(hass, linked ? "relay_rooms_confirm_link" : "relay_rooms_confirm_unlink", {
       room: room.name ?? room.room_id,
       relay: relay.name,
     });
     if (typeof globalThis.confirm !== "function" || !globalThis.confirm(question)) {
       return;
     }
-    this._relayNote = null;
-    try {
-      await linkRelayRoom(this.hass, relay.device_id, room.room_id, linked);
-    } catch (err) {
-      this._relayNote = t(this.hass, "relay_rooms_error", {
-        message: err instanceof Error ? err.message : String(err),
-      });
-      return;
-    }
     const pending: RelayPending = { relay: relay.device_id, room_id: room.room_id, linked };
-    this._relayPending = pending;
-    try {
-      for (let i = 0; i < RELAY_WATCH_TRIES; i += 1) {
-        await this._sleep(RELAY_WATCH_MS);
-        await this._live.read();
-        if (this._overview && !this._overviewFailed) {
-          if (pendingConfirmed(this._overview, pending)) {
-            return;
-          }
-        }
-      }
-      this._relayNote = t(this.hass, "relay_rooms_timeout");
-    } finally {
-      this._relayPending = null;
-    }
+    await this._watchBridgeChange(
+      () => linkRelayRoom(hass, relay.device_id, room.room_id, linked),
+      () => {
+        this._relayPending = pending;
+      },
+      () => {
+        this._relayPending = null;
+      },
+      (overview) => pendingConfirmed(overview, pending),
+      "relay_rooms_timeout",
+      (note) => {
+        this._relayNote = note;
+      },
+    );
   }
 
   /** Le capteur accepte un geste maintenant : pont qui annonce `sensor_room` + administrateur. */
@@ -1129,11 +1159,12 @@ export class DanfossAllyPanel extends LitElement {
     if (roomId === "") {
       return;
     }
+    const hass = this.hass;
     const target = roomId === null ? sensor.cloud_room : sensor.cloud_rooms?.find((r) => r.room_id === roomId);
     const roomName = target ? (target.name ?? target.room_id) : (roomId ?? "");
     const moving = roomId !== null && sensor.cloud_room;
     const question = t(
-      this.hass,
+      hass,
       roomId === null
         ? "sensor_room_confirm_remove"
         : moving
@@ -1148,32 +1179,24 @@ export class DanfossAllyPanel extends LitElement {
     if (typeof globalThis.confirm !== "function" || !globalThis.confirm(question)) {
       return;
     }
-    this._sensorNote = null;
-    try {
-      await setSensorRoom(this.hass, sensor.device_id, roomId);
-    } catch (err) {
-      this._sensorNote = t(this.hass, "relay_rooms_error", {
-        message: err instanceof Error ? err.message : String(err),
-      });
-      return;
-    }
     const pending: SensorRoomPending = { sensor: sensor.device_id, room_id: roomId };
-    this._sensorPending = pending;
-    try {
-      for (let i = 0; i < RELAY_WATCH_TRIES; i += 1) {
-        await this._sleep(RELAY_WATCH_MS);
-        await this._live.read();
-        if (this._overview && !this._overviewFailed) {
-          if (sensorPendingConfirmed(this._overview, pending)) {
-            this._sensorChoice = "";
-            return;
-          }
-        }
-      }
-      this._sensorNote = t(this.hass, "sensor_room_timeout");
-    } finally {
-      this._sensorPending = null;
-    }
+    await this._watchBridgeChange(
+      () => setSensorRoom(hass, sensor.device_id, roomId),
+      () => {
+        this._sensorPending = pending;
+      },
+      () => {
+        this._sensorPending = null;
+      },
+      (overview) => sensorPendingConfirmed(overview, pending),
+      "sensor_room_timeout",
+      (note) => {
+        this._sensorNote = note;
+      },
+      () => {
+        this._sensorChoice = "";
+      },
+    );
   }
 
   /** État connu d'un élément, tiré de `overview` / `rooms` (jamais supposé). */

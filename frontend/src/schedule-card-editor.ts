@@ -6,11 +6,11 @@
  * fonctionner dans la page de démo hors Home Assistant). Émet `config-changed`
  * comme attendu par l'éditeur de tableau de bord Lovelace.
  */
-import { LitElement, css, html, nothing, type TemplateResult } from "lit";
+import { LitElement, html, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 import { customElement } from "./define";
 
-import { t } from "./localize";
+import { editorBaseStyles, emitConfigChanged, renderRoomPicker } from "./editor-shared";
 import type { HassLike, Room, ScheduleCardConfig } from "./types";
 import { fetchRooms } from "./ws";
 
@@ -43,63 +43,18 @@ export class DanfossAllyScheduleCardEditor extends LitElement {
     const value = (ev.target as HTMLSelectElement).value;
     const config: ScheduleCardConfig = { ...this._config, room_id: value };
     this._config = config;
-    this.dispatchEvent(
-      new CustomEvent("config-changed", {
-        detail: { config },
-        bubbles: true,
-        composed: true,
-      }),
-    );
+    emitConfigChanged(this, config);
   }
 
   protected render(): TemplateResult {
     return html`
       <div class="editor">
-        <label for="room">${t(this.hass, "pick_room")}</label>
-        <select id="room" @change=${this._roomChanged}>
-          <option value="" ?selected=${!this._config.room_id}>—</option>
-          ${this._rooms.map(
-            (room) => html`
-              <option value=${room.id} ?selected=${room.id === this._config.room_id}>
-                ${room.name}
-              </option>
-            `,
-          )}
-        </select>
-        ${this._rooms.length === 0
-          ? html`<div class="hint">${t(this.hass, "rooms_unavailable")}</div>`
-          : nothing}
+        ${renderRoomPicker(this.hass, this._rooms, this._config.room_id, this._roomChanged)}
       </div>
     `;
   }
 
-  static styles = css`
-    :host {
-      display: block;
-    }
-    .editor {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      padding: 8px 0;
-    }
-    label {
-      font-weight: 500;
-      color: var(--primary-text-color);
-    }
-    select {
-      padding: 8px;
-      border-radius: 6px;
-      border: 1px solid var(--divider-color, #ccc);
-      background: var(--card-background-color, #fff);
-      color: var(--primary-text-color, #000);
-      font: inherit;
-    }
-    .hint {
-      color: var(--secondary-text-color);
-      font-size: 0.9rem;
-    }
-  `;
+  static styles = editorBaseStyles;
 }
 
 declare global {

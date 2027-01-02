@@ -93,6 +93,7 @@ from .const import (
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
     PLATFORMS,
+    parse_mqtt_prefixes,
 )
 from .coordinator import (
     CoordinatorProtocol,
@@ -198,11 +199,7 @@ async def _async_setup_companion_entry(hass: HomeAssistant, entry: ConfigEntry) 
         or entry.data.get(CONF_MQTT_PREFIXES)
         or list(DEFAULT_COMPANION_PREFIXES)
     )
-    prefixes = (
-        tuple(str(p) for p in raw_prefixes)
-        if isinstance(raw_prefixes, list)
-        else (tuple(p.strip() for p in str(raw_prefixes).split(",") if p.strip()))
-    )
+    prefixes = tuple(parse_mqtt_prefixes(raw_prefixes))
     companion = MqttCompanionCoordinator(hass, prefixes=prefixes or DEFAULT_COMPANION_PREFIXES)
     room_manager = CompanionRoomManager(companion)
     companion.async_set_icon_trial_room(entry.options.get(CONF_COMPANION_ICON_TRIAL_ROOM) or None)
@@ -294,11 +291,7 @@ async def _async_setup_companion_entry(hass: HomeAssistant, entry: ConfigEntry) 
         # a feed-only change applies live, no reload (the feeds read their flag at every tick).
         new_raw = updated.options.get(CONF_MQTT_PREFIXES) or updated.data.get(CONF_MQTT_PREFIXES)
         if new_raw is not None:
-            new_prefixes = (
-                tuple(str(p) for p in new_raw)
-                if isinstance(new_raw, list)
-                else tuple(p.strip() for p in str(new_raw).split(",") if p.strip())
-            )
+            new_prefixes = tuple(parse_mqtt_prefixes(new_raw))
             if new_prefixes and new_prefixes != prefixes:
                 await hass.config_entries.async_reload(updated.entry_id)
                 return
